@@ -46,7 +46,8 @@ Implementation of slot-key:
 3. FINAL COMMIT
 ============================================================
 
-Filled after git commit of this chapter.
+    f6e2eb008471a416637e6bcdca7289b5ef433f7a
+    MTF-WORKSPACE-V1: add a second ChartSlot without a second boot or WebSocket.
 
 ============================================================
 4. WORKSPACE MODEL
