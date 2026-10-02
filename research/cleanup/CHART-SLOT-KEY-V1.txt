@@ -30,7 +30,8 @@ Origin at the MTF stop was still:
 3. FINAL COMMIT
 ============================================================
 
-Written at certification; hash filled after git commit of this chapter.
+    d80e167dd7e27ecd8859b668678cd1365b1371be
+    CHART-SLOT-KEY-V1: address the one chart as SlotID primary.
 
 ============================================================
 4. FILES CHANGED
