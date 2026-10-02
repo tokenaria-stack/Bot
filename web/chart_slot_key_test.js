@@ -64,12 +64,15 @@ test('this chapter does not preload four TF stores', () => {
   assert.deepStrictEqual(MarketStore.keys(), ['BTCUSDT/15m']);
 });
 
-test('TimeCamera.for(live) is the same primary camera; no slot-2', () => {
-  assert.strictEqual(TimeCamera.slotCount(), 1);
+test('TimeCamera.for(live) is the same primary camera; slot-2 is a different instance', () => {
   assert.ok(TimeCamera.sameCamera('live', 'primary'));
   assert.strictEqual(TimeCamera.for('live'), TimeCamera);
   assert.strictEqual(TimeCamera.for('primary'), TimeCamera);
-  assert.strictEqual(TimeCamera.for('slot-2'), null);
+  const extra = TimeCamera.for('slot-2');
+  assert.ok(extra);
+  assert.notStrictEqual(extra, TimeCamera);
+  TimeCamera.destroy('slot-2');
+  assert.strictEqual(TimeCamera.slotCount(), 1);
 });
 
 test('ChartAdapter registry: live aliases primary, one state', () => {

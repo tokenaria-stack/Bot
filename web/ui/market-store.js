@@ -15,6 +15,10 @@ const MarketStore = (() => {
     return store;
   }
 
+  function peek(symbol, tf) {
+    return stores[key(symbol, tf)] || null;
+  }
+
   function get(symbol, tf) {
     const k = key(symbol, tf);
     if (!stores[k]) {
@@ -32,12 +36,15 @@ const MarketStore = (() => {
     return Object.keys(stores);
   }
 
-  function rekey(fromSymbol, fromTf, toSymbol, toTf) {
+  function rekey(fromSymbol, fromTf, toSymbol, toTf, opts) {
     const from = key(fromSymbol, fromTf);
     const to = key(toSymbol, toTf);
     if (from === to) return stores[from] || null;
     const existing = stores[from];
     if (!existing) return get(toSymbol, toTf);
+    if (opts && opts.keepSource) {
+      return get(toSymbol, toTf);
+    }
     stores[to] = existing;
     delete stores[from];
     return existing;
@@ -47,7 +54,7 @@ const MarketStore = (() => {
     Object.keys(stores).forEach((k) => { delete stores[k]; });
   }
 
-  return { key, get, has, keys, register, rekey, _resetForTests };
+  return { key, get, peek, has, keys, register, rekey, _resetForTests };
 })();
 
 if (typeof window !== 'undefined') window.MarketStore = MarketStore;

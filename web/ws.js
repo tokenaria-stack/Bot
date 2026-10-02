@@ -35,11 +35,12 @@ const WS = {
     }
   },
 
-  subscribe(tf, resolvedTf, slots, facts) {
-    // Case-sensitive: "1m" (minute) ≠ "1M" (month).
+  subscribe(tf, resolvedTf, slots, facts, extraTfs) {
     const subTf = String(resolvedTf ?? tf ?? '');
     if (!subTf) return;
     WS._subscribedTf = subTf;
+    const extra = Array.isArray(extraTfs) ? extraTfs.map((t) => String(t || '')).filter(Boolean) : [];
+    WS._subscribedTfs = Array.from(new Set([subTf].concat(extra)));
     if (Array.isArray(slots)) WS._slots = slots.slice();
     if (Array.isArray(facts)) WS._facts = facts.slice();
     WS._sendSubscribe(subTf);
@@ -57,6 +58,9 @@ const WS = {
         const payload = {
           type: 'subscribe',
           tf,
+          ...(Array.isArray(WS._subscribedTfs) && WS._subscribedTfs.length > 1
+            ? { tfs: WS._subscribedTfs.slice() }
+            : {}),
           ...(Array.isArray(WS._slots) ? { slots: WS._slots } : {}),
         };
         // Array (including []) is explicit demand. Omit only when never set (legacy ALL).
@@ -111,7 +115,9 @@ const WS = {
     if (msg.type === 'tick' && msg.data) {
       // Case-sensitive TF gate (defense-in-depth; server routeTick is SSOT).
       const tickTf = String(msg.data.timeframe || '');
-      if (WS._subscribedTf && tickTf && tickTf !== WS._subscribedTf) return;
+      if (Array.isArray(WS._subscribedTfs) && WS._subscribedTfs.length) {
+        if (tickTf && WS._subscribedTfs.indexOf(tickTf) < 0) return;
+      } else if (WS._subscribedTf && tickTf && tickTf !== WS._subscribedTf) return;
       WS._callbacks?.onTick?.(msg.data);
       return;
     }

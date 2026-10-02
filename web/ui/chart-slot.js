@@ -38,10 +38,38 @@ const ChartSlot = (() => {
     if (!next || next === s.timeframe) return s.timeframe;
     const prev = s.timeframe;
     s.timeframe = next;
+    const keep = ids().some((other) => {
+      if (other === s.id) return false;
+      const o = slots[other];
+      return o && o.symbol === s.symbol && o.timeframe === prev;
+    });
     if (typeof MarketStore !== 'undefined' && typeof MarketStore.rekey === 'function') {
-      MarketStore.rekey(s.symbol, prev, s.symbol, next);
+      MarketStore.rekey(s.symbol, prev, s.symbol, next, { keepSource: keep });
     }
     return s.timeframe;
+  }
+
+  function ensure(id, opts) {
+    const sid = resolveId(id);
+    if (slots[sid]) {
+      if (opts && opts.timeframe) slots[sid].timeframe = String(opts.timeframe);
+      if (opts && opts.symbol) slots[sid].symbol = String(opts.symbol);
+      return slots[sid];
+    }
+    slots[sid] = {
+      id: sid,
+      symbol: (opts && opts.symbol) || 'BTCUSDT',
+      timeframe: (opts && opts.timeframe) || '1h',
+    };
+    return slots[sid];
+  }
+
+  function destroy(id) {
+    const sid = resolveId(id);
+    if (sid === PRIMARY) return false;
+    if (!slots[sid]) return false;
+    delete slots[sid];
+    return true;
   }
 
   function marketKey(id) {
@@ -74,6 +102,7 @@ const ChartSlot = (() => {
   }
 
   function _resetForTests() {
+    Object.keys(slots).forEach((k) => { delete slots[k]; });
     slots[PRIMARY] = { id: PRIMARY, symbol: 'BTCUSDT', timeframe: '15m' };
   }
 
@@ -85,6 +114,8 @@ const ChartSlot = (() => {
     timeframe,
     symbol,
     setTimeframe,
+    ensure,
+    destroy,
     marketKey,
     init,
     bindWindowTf,

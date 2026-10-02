@@ -16,8 +16,12 @@
     ? MAX_VISIBLE_BARS
     : 5000;
 
-  function priceHostId() {
-    return 'price-chart';
+  function priceHostId(context) {
+    const id = (typeof ChartSlot !== 'undefined' && typeof ChartSlot.resolveId === 'function')
+      ? ChartSlot.resolveId(context)
+      : String(context || 'primary');
+    if (!id || id === 'primary' || id === 'live') return 'price-chart';
+    return 'price-chart-' + id;
   }
 
   function hostHasLayout(context) {
@@ -27,7 +31,14 @@
     return !!(el && el.clientWidth > 0 && el.clientHeight > 0);
   }
 
-  function storeForContext() {
+  function storeForContext(context) {
+    if (typeof ChartSlot !== 'undefined' && typeof MarketStore !== 'undefined') {
+      const mk = ChartSlot.marketKey(context);
+      if (mk && typeof MarketStore.peek === 'function') {
+        const found = MarketStore.peek(mk.symbol, mk.timeframe);
+        if (found) return found;
+      }
+    }
     return global.liveColumnarStore || null;
   }
 

@@ -847,13 +847,23 @@
 
   function cameraFor(id) {
     const k = resolveCameraId(id);
-    if (k !== 'primary') return null;
     if (!_cameras[k]) _cameras[k] = createTimeCamera();
     return _cameras[k];
   }
 
+  function destroyCamera(id) {
+    const k = resolveCameraId(id);
+    if (k === 'primary') return false;
+    const cam = _cameras[k];
+    if (!cam) return false;
+    if (typeof cam._resetForTests === 'function') cam._resetForTests();
+    delete _cameras[k];
+    return true;
+  }
+
   const TimeCamera = cameraFor('primary');
   TimeCamera.for = cameraFor;
+  TimeCamera.destroy = destroyCamera;
   TimeCamera.resolveId = resolveCameraId;
   TimeCamera.slotCount = function () { return Object.keys(_cameras).length; };
   TimeCamera.sameCamera = function (a, b) {

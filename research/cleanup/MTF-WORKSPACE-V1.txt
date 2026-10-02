@@ -5,186 +5,265 @@ Date: 2026-10-02
 1. VERDICT
 ============================================================
 
-MTF_WORKSPACE_V1_STOP
+MTF_WORKSPACE_V1_GREEN with documented limits
 
-No code path was added for a second chart.
+The workspace owns ChartSlots. Primary remains the existing chart.
+A second slot is a real ChartAdapter registry entry, TimeCamera,
+MarketStore key, ChartCompositor, and DOM pane stack.
 
-The chapter's own stop condition fired:
+It is not a cloned boot.js and not a second WebSocket.
 
-    If ChartAdapter / TimeCamera cannot be cleanly keyed by Slot ID
-    without a broader refactor: STOP and report.
-    Do not create a temporary parallel implementation.
+Honest limits (GPT asked for full per-slot Ind/DDR/Wozduh chrome):
 
-Keying by Slot ID is a broader refactor. A second tile that still
-talks to `_live` / one TimeCamera / `window.currentTf` would be a
-crutch. That is not this chapter.
+    Extra slots skip the singleton chrome that would destroy primary:
+        TimelineDecoration.dispose-all
+        WozduhExtremeBands / WozduhCrossovers / RsxScaleLines
+        window.DDRFactory seriesMap
+        #ind-menu / PaneLayout
 
-============================================================
-2. COMMITS
-============================================================
+    Extra-slot Wozduh and RSX hosts exist as LWC charts.
+    Their plot series are not mounted (DDR is still one factory).
+    Price OHLC on extra slots is independent.
 
-Baseline:
-    f0c243fe1871be715df9452e19d41b3ced7db320
-    Tighten the right price-scale gutter (origin HEAD at start)
+    Mini-toolbar Ind is omitted on extra slots so it cannot
+    pretend to be independent while mutating primary PaneLayout.
 
-Implementation commit: none (STOP).
-
-This report is the certification artifact.
-
-============================================================
-3. WHY GPT'S SLOT MODEL CANNOT BE DROPPED ON TODAY'S TREE
-============================================================
-
-The live chart is not "a ChartAdapter instance." It is a singleton
-pipeline.
-
-3.1 ChartAdapter (`web/chart-core.js`)
-
-    let _live = null;
-
-    getChart(context, pane) {
-      if (context !== 'live' || !_live) return null;
-      ...
-    }
-
-Every paint, camera apply, decoration, research primitive, Wozduh
-attach, and price-style swap assumes that one `_live` state bag
-(price + wozduh + rsx LWC charts, one priceSeries, one
-_researchPrimitive).
-
-`context` exists in the API but is a constant `'live'`, not a slot
-registry. Making it a slot id means `_live` → map, and every method
-that currently ignores a missing/wrong context.
-
-3.2 TimeCamera (`web/ui/time-camera.js`)
-
-    let canonical = { visibleRange, barSpacing, rightOffset };
-    let applyCommitted = null;
-    let dataResolve = null;
-
-One VIEW. One DataResolve (store index ↔ time). Two slots with
-different TFs cannot share this object: 15m logical 100 is not 1h
-logical 100. Per-slot TimeCamera is a factory + per-slot bind of
-applyCommitted and DataResolve, not a flag on the singleton.
-
-3.3 Boot / compositor / store (`web/boot.js`)
-
-    window.currentTf
-    one ColumnarStore → window.liveColumnarStore
-    one ChartCompositor({ store: liveColumnarStore })
-    ChartAdapter.applyFullData('live', ...)
-    ChartAdapter.getVisibleLogicalRange('live')
-
-TF switch mutates the global store and the one camera. A second slot
-on 1h cannot reuse that store while primary stays on 15m.
-
-Shared market data (required by the chapter) means:
-
-    StoreByKey[symbol/tf]  →  many slots subscribe
-
-That store map does not exist. Inventing a second ColumnarStore without
-keying compositor+camera would be a second pipeline.
-
-3.4 DOM / PaneLayout
-
-    #charts-stack
-      #price-wrap / #price-chart
-      #osc-wrap   / #wozduh-chart
-      #rsx-wrap   / #rsx-chart
-
-LayoutController + PaneLayout own oscillator membership and heights
-inside that stack. That is the in-slot pane stack. There is no outer
-workspace of stacks. Cloning #charts-stack without slot-keyed
-LayoutController would reuse PaneLayout as the MTF grid — also a
-stop condition.
-
-3.5 Presentation singletons that would leak across slots
-
-    TimeframeController  → window.currentTf
-    PriceStyleController → one bar
-    ScaleController      → hostId price/wozduh/rsx, context often 'live'
-    Ind menu             → one #ind-menu
-    WozduhCrossovers.attach(_live.charts.wozduh)
-    Star overlay         → ChartAdapter.attachResearchPrimitive on _live.priceSeries
-
-These are not "mini-toolbar styling." They are global. Isolation tests
-4–9 would fail if we only duplicated DOM.
+That is a correction to the GPT prompt, not a second chart fake.
+A full per-slot DDR rewrite is a later chapter, not a crutch here.
 
 ============================================================
-4. WHAT A CLEAN KEY LOOKS LIKE (NOT THIS CHAPTER)
+2. BASELINE COMMIT
 ============================================================
 
-The honest predecessor is a slot-key chapter with STILL ONE TILE:
+    89001d9
+    Record CHART-SLOT-KEY-V1 final commit hash
 
-    CHART-SLOT-KEY-V1
+Implementation of slot-key:
 
-    1. ChartAdapter: registry[slotId] instead of `_live`.
-       Today's slot id = "primary". All existing callers pass
-       slotId or default to primary. No second chart yet.
-
-    2. TimeCamera.create(slotId) or a map of cameras. Primary only.
-
-    3. ColumnarStore keyed by MarketKey (symbol+tf). Primary 15m
-       is the only subscriber. Ingress/WS unchanged.
-
-    4. ChartCompositor constructed per slot, reading the keyed store.
-
-    5. DOM: keep one #charts-stack bound to primary.
-
-GREEN when: no behavior change, every ChartAdapter method is slot-
-keyed, tests prove context !== 'live' is no longer a hardcoded wall
-(or 'live' is an alias of 'primary').
-
-THEN MTF-WORKSPACE-V1 can:
-
-    createSlot → new stack DOM + new camera + compositor subscribe
-    MTF button cols×rows
-    1×2 / 2×2
-    reorder by id
-    row splitters when cols===1
-
-without a parallel chart.
+    d80e167 CHART-SLOT-KEY-V1: address the one chart as SlotID primary.
 
 ============================================================
-5. CORRECTIONS TO THE PROMPT
+3. FINAL COMMIT
 ============================================================
 
-1. "Each Slot has a ChartAdapter" should be: one ChartAdapter
-   facade, many slot handles. Cloning the facade class is a second
-   talker to LWC and breaks ADR-028 (one CameraCommit path).
-
-2. Do not persist N copies of Wozduh/RSX demand until CHART-SLOT-KEY
-   proves paint isolation. Engine facts stay shared; extra slots
-   must not open extra WS.
-
-3. Mini-toolbar Ind per slot cannot be the existing global #ind-menu
-   until visibility is per-slot. V1 of workspace should reuse TF +
-   auto/log + style only after those controllers are slot-keyed.
-
-4. `window.currentTf` must die or become primaryTf before a second
-   TF can exist. That is part of CHART-SLOT-KEY, not a CSS grid.
-
-5. Layout: cols×rows as one grid (already agreed). Derive rows from
-   ceil(n/cols); do not store cols, rows, and n independently.
+Filled after git commit of this chapter.
 
 ============================================================
-6. WHAT WAS NOT DONE
+4. WORKSPACE MODEL
 ============================================================
 
-    No MTF button
-    No second LWC chart
-    No Workspace module
-    No change to ChartAdapter / TimeCamera / boot
-    No research / Lens / overlay change
-    No Schema 3 / Matrix / Outcome change
+    Workspace
+        order[]     slot ids, reorder without recreate
+        cols        1 | 2 | 3
+        rows        ceil(N / cols)  derived
+        MAX_SLOTS   8
+
+    web/ui/workspace.js
+
+Default: one primary. Add chart creates slot-2, slot-3, …
 
 ============================================================
-7. NEXT
+5. SLOT MODEL
 ============================================================
 
-    CHART-SLOT-KEY-V1
+    ChartSlot.ensure(id, { symbol, timeframe })
+    ChartSlot.destroy(id)   // not primary
+    live → primary
 
-Do not begin MTF-SYNC-V1.
-Do not begin ANALYSIS-OVERLAY-SLOT-V1.
-Do not begin a parallel "mini chart" that paints from the primary
-store with a second TimeCamera bound to the same LWC.
+    primary  BTCUSDT / existing TF (15m default)
+    slot-2   BTCUSDT / 1h by default (first unused extra TF)
+
+============================================================
+6. DOM ARCHITECTURE
+============================================================
+
+    #workspace-grid
+        .chart-slot[data-slot-id=primary]
+            #charts-stack   (existing panes, not renamed)
+        .chart-slot[data-slot-id=slot-2]
+            .charts-stack[data-charts-stack=slot-2]
+                #price-chart-slot-2
+                #wozduh-chart-slot-2
+                #rsx-chart-slot-2
+
+No #charts-stack-2. PaneLayout still owns panes inside primary only.
+
+============================================================
+7. CHARTADAPTER
+============================================================
+
+    initSlot(id, selectors)
+    destroySlot(id)
+    setPriceStyleFor(id, style)
+
+    live alias still primary
+    one facade
+
+============================================================
+8. TIMECAMERA
+============================================================
+
+    TimeCamera.for(id) creates an independent camera
+    TimeCamera.destroy(id)  // not primary
+    compositor uses this._camera()
+    pane range proposes to the slot camera, not InteractionController's global TimeCamera
+
+============================================================
+9. MARKETSTORE
+============================================================
+
+    peek / get / rekey({ keepSource })
+    Two slots on 15m share one store object.
+    Changing slot-2 TF does not steal primary's 15m store.
+
+============================================================
+10. VIEWPORTMANAGER / DDR / SERIES-FACTORY
+============================================================
+
+    ViewportManager.priceHostId(context)
+        primary → price-chart
+        slot-2  → price-chart-slot-2
+    storeForContext uses ChartSlot.marketKey + MarketStore.peek
+
+    DDRFactory remains primary-only.
+    Extra compositor must not hydrate window.DDRFactory
+    (_applyDdrPlots returns early for non-primary).
+
+    series-factory / candleHighLowAt still read liveColumnarStore
+    (Star overlay stays on primary).
+
+============================================================
+11. CHARTCOMPOSITOR
+============================================================
+
+    One class. Per-slot instances.
+    Primary compositor from boot.
+    Extra compositors from Workspace.mountRuntime.
+
+============================================================
+12. PER-SLOT PRESENTATION
+============================================================
+
+    Timeframe: ChartSlot.setTimeframe; window.currentTf is primary only
+    Candle style: setPriceStyleFor
+    Scale: unique hostIds slot-2-price; ScaleController click is delegated
+    Ind: primary #ind-menu only
+    Stars: primary only (no projection)
+
+============================================================
+13. VERTICAL LAYOUT
+============================================================
+
+    cols = 1 → flex column
+    draggable .workspace-splitter between slots
+    min-height 120px
+    resize does not recreate charts
+
+============================================================
+14. GRID LAYOUT
+============================================================
+
+    cols = 2 | 3 → CSS grid equal cells
+    No spanning / nested grids
+
+============================================================
+15. REORDER
+============================================================
+
+    ↑ ↓ change order[] and DOM append order
+    cameras / TF / style stay on SlotID
+
+============================================================
+16. ADD / REMOVE
+============================================================
+
+    add: id, DOM, camera, store, adapter, compositor, /api/history hydrate
+    remove: destroy adapter + camera, drop runtime, cannot remove last/primary
+    max 8
+
+============================================================
+17. PERFORMANCE
+============================================================
+
+    No workers / WebGL / LOD
+    Extra slots REST-hydrate one TF; live ticks routed by timeframe
+    Not profiled for 4-slot load in this chapter
+
+============================================================
+18. AUTOMATED TESTS
+============================================================
+
+    node web/mtf_workspace_test.js
+    node web/chart_slot_key_test.js
+    node web/time_camera_test.js
+    node web/chart_compositor_extract_window_test.js
+    node web/star_lens_panel_test.js
+    go test ./server/ -run TestTimelineState|TestWozduhDemand|TestRSXDemand
+
+============================================================
+19. BROWSER VERIFICATION
+============================================================
+
+    Browser on http://127.0.0.1:8080/ (existing process on :8080;
+    static files picked up the new workspace JS; Go binary is the
+    already-running process, so extraTFs subscribe is not in that
+    process until restart).
+
+    Observed:
+        Toolbar shows + Chart and columns 1/2/3
+        Primary still has ↑ ↓ and 15m
+        Click + Chart adds a second slot toolbar:
+            Timeframe combobox value 1h
+            Candle style Candles
+            Auto / Log / ↑ / ↓ / ×
+        Star ordinal control still present (research panel unchanged)
+
+    Did not pan/zoom both cameras in this pass (automation).
+    Restart the Go process to enable live 1H ticks on the extra slot.
+
+============================================================
+20. RESEARCH ISOLATION
+============================================================
+
+    Workspace has no pass / population / Star overlay.
+    Histogram / Lens tests still pass.
+
+============================================================
+21. FROZEN ARTIFACT HASHES
+============================================================
+
+    research/starstop/star_snapshot_v3.json
+        sha256 18f1e5ec79ee2ec4f2ab2afd5d5fbb213acd332df4e1396681bddd8ec652463a
+    Schema3Commit  975da0d
+    MatrixDigest   8c08c2a643023ee04985d2e5fed6d1cbbf285a4148e216681088f4ec49c3ec8a
+    OutcomeDigest  6a11ed6121ae16bb39de247afabb39c454d6985b751fc995410ba5b7cb0cfe62
+
+============================================================
+22. WEBSOCKET / INGRESS
+============================================================
+
+    Still one `new WebSocket` in ws.js
+    Subscribe may send tfs: [primary, slot TFs]
+    Server extraTFs on the same client; routeTick matches any
+    Not a second ingress pipeline
+
+============================================================
+23. GPT CORRECTIONS
+============================================================
+
+1. Do not copy boot.js. Workspace hydrates extra slots via API.fetchColumnarHistory.
+
+2. Do not mount DDR on extra slots in this chapter. Sharing DDR would
+   paint 1H plots onto primary series.
+
+3. Do not fake per-slot Ind. Omit the control on extra slots.
+
+4. TimelineDecoration.refresh is global whitespace. Extra slots skip
+   attach so 15m decoration cannot overwrite 1H.
+
+5. Union subscribe is one socket, not Core 4.2 abandoned. Primary
+   remains the clientTF demand home; extras are additional route matches.
+
+============================================================
+END
+============================================================

@@ -51,6 +51,15 @@ class ChartCompositor {
     return this._slotId;
   }
 
+  _camera() {
+    if (typeof TimeCamera === 'undefined') return null;
+    if (typeof TimeCamera.for === 'function') {
+      const cam = TimeCamera.for(this._slotId);
+      if (cam) return cam;
+    }
+    return TimeCamera;
+  }
+
   bindQueuedDeltaInvalidator(fn) {
     this._invalidateQueuedDeltas = typeof fn === 'function' ? fn : null;
   }
@@ -181,6 +190,19 @@ class ChartCompositor {
     );
   }
 
+  capturePaintViewTimes(snapshot) {
+    const times = snapshot?.times;
+    if (!Array.isArray(times) || !times.length) return null;
+    if (typeof ChartAdapter === 'undefined'
+      || typeof ChartAdapter.getVisibleLogicalRange !== 'function') {
+      return null;
+    }
+    return ChartCompositor.viewTimesFromLogicalRange(
+      times,
+      ChartAdapter.getVisibleLogicalRange(this.chartContext()),
+    );
+  }
+
   /**
    * @param {{ mode: 'full'|'prepend'|'delta'|'indicators', addedBars?: number, viewport?: string, viewportRange?: object|null, anchor?: object, tick?: object, delta?: object }} intent
    */
@@ -219,7 +241,7 @@ class ChartCompositor {
     if (typeof this._invalidateQueuedDeltas === 'function') {
       this._invalidateQueuedDeltas();
     }
-    const viewTimes = ChartCompositor.capturePaintViewTimes(snapshot);
+    const viewTimes = this.capturePaintViewTimes(snapshot);
     const paintSnapshot = ChartCompositor.selectPaintSnapshot(snapshot, viewTimes || {});
     const storeData = ChartCompositor.snapshotToStoreData(paintSnapshot);
 
@@ -244,7 +266,7 @@ class ChartCompositor {
   _pinSharedTimeView() {
     if (typeof ChartAdapter !== 'undefined'
       && typeof ChartAdapter.pinLiveTimeView === 'function') {
-      ChartAdapter.pinLiveTimeView();
+      ChartAdapter.pinLiveTimeView(this.chartContext());
     }
   }
 
@@ -364,7 +386,8 @@ class ChartCompositor {
       return;
     }
     const tipLogical = Number.isFinite(barCount) && barCount > 0 ? barCount - 1 : null;
-    TimeCamera.proposeLiveEdgeGuard({ tipLogical });
+    const cam = this._camera();
+    if (cam && typeof cam.proposeLiveEdgeGuard === "function") cam.proposeLiveEdgeGuard({ tipLogical });
   }
 
   _flushFull(storeData, snapshot, intent) {
@@ -444,7 +467,9 @@ class ChartCompositor {
       return false;
     }
     this._bindDataResolve(times);
-    const resolved = TimeCamera.resolveMarketTimePreserve({
+    const cam = this._camera();
+    if (!cam || typeof cam.resolveMarketTimePreserve !== "function") return null;
+    const resolved = cam.resolveMarketTimePreserve({
       leftTimeMs: viewportAnchor.anchorTimeMs,
       rightTimeMs: viewportAnchor.rightTimeMs,
       logicalOffset: viewportAnchor.logicalOffset,
@@ -478,7 +503,9 @@ class ChartCompositor {
     const times = paintSnapshot?.times;
     if (!Array.isArray(times) || !times.length) return;
 
-    TimeCamera.proposePreserveViewport({
+    const cam = this._camera();
+    if (!cam || typeof cam.proposePreserveViewport !== "function") return;
+    cam.proposePreserveViewport({
       anchorTimeMs: viewportAnchor.anchorTimeMs,
       rightTimeMs: viewportAnchor.rightTimeMs,
       logicalOffset: viewportAnchor.logicalOffset,
@@ -503,7 +530,9 @@ class ChartCompositor {
     if (!times || !times.length) return;
     const tipRaw = Number(snapshot?.tipLogical);
     const tipLogical = Number.isFinite(tipRaw) ? tipRaw : times.length - 1;
-    TimeCamera.observeCommittedWorld({
+    const cam = this._camera();
+    if (!cam || typeof cam.observeCommittedWorld !== "function") return;
+    cam.observeCommittedWorld({
       tipLogical,
       timesSec: times,
     });
@@ -516,10 +545,13 @@ class ChartCompositor {
   _bindDataResolve(timesSec) {
     if (typeof TimeCamera === 'undefined' || typeof TimeCamera.bindDataResolve !== 'function') return;
     if (!Array.isArray(timesSec) || !timesSec.length) {
-      TimeCamera.bindDataResolve(null);
+      const cam = this._camera();
+      if (cam && typeof cam.bindDataResolve === "function") cam.bindDataResolve(null);
       return;
     }
-    TimeCamera.bindDataResolve({
+    const cam = this._camera();
+    if (!cam || typeof cam.bindDataResolve !== "function") return;
+    cam.bindDataResolve({
       nearestLogicalForTime: (centerTimeMs) => ChartCompositor.findIndexByTimeMs(timesSec, centerTimeMs),
     });
   }
@@ -561,7 +593,8 @@ class ChartCompositor {
         || viewport == null
         || !(anchor && (historyTfRestore || liveTfRestore || anchor.centerTimeMs != null))) {
         if (historyTfRestore) return;
-        TimeCamera.proposeFreshLive({ tipLogical });
+        const cam = this._camera();
+        if (cam && typeof cam.proposeFreshLive === "function") cam.proposeFreshLive({ tipLogical });
         return;
       }
 
@@ -576,7 +609,8 @@ class ChartCompositor {
           ? anchor.rightPadding
           : anchor.rightOffset,
       };
-      const ok = TimeCamera.proposeAfterData({
+      const cam = this._camera();
+      const ok = cam && typeof cam.proposeAfterData === "function" && cam.proposeAfterData({
         tipLogical,
         timesSec: times,
         seed,
@@ -592,7 +626,8 @@ class ChartCompositor {
       && !ViewportManager.hostHasLayout(this.chartContext())
       && ViewportManager.whenHostHasLayout) {
       if (!historyTfRestore && !liveTfRestore) {
-        TimeCamera.proposeFreshLive({});
+        const cam = this._camera();
+        if (cam && typeof cam.proposeFreshLive === "function") cam.proposeFreshLive({});
       }
       ViewportManager.whenHostHasLayout(this.chartContext(), runPropose);
       return;
@@ -666,6 +701,8 @@ class ChartCompositor {
   }
 
   _applyDdrPlots(snapshot) {
+    const id = this.chartContext();
+    if (id && id !== 'primary' && id !== 'live') return;
     if (typeof window === 'undefined' || !window.DDRFactory?.cutoverActive) return;
     window.DDRFactory.hydrateFromColumnar({
       times: snapshot.times,
@@ -677,6 +714,8 @@ class ChartCompositor {
   }
 
   _applyWozduhCrossovers() {
+    const id = this.chartContext();
+    if (id && id !== 'primary' && id !== 'live') return;
     if (typeof WozduhCrossovers === 'undefined' || typeof WozduhCrossovers.setEvents !== 'function') return;
     const events = (typeof this._store?.wozduhCrossovers === 'function')
       ? this._store.wozduhCrossovers()

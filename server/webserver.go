@@ -43,10 +43,11 @@ var errWarmingUp = errors.New("warming_up")
 // WSClient wraps a WebSocket connection with a per-connection write mutex.
 // gorilla/websocket permits only one concurrent writer per connection.
 type WSClient struct {
-	Conn    *websocket.Conn
-	mu      sync.Mutex
-	plotIDs []string  // nil = unfiltered live plots; snapshot under clientsMu
-	facts   *[]string // nil = omitted facts (all families); &[]string{} = none
+	Conn     *websocket.Conn
+	mu       sync.Mutex
+	plotIDs  []string  // nil = unfiltered live plots; snapshot under clientsMu
+	facts    *[]string // nil = omitted facts (all families); &[]string{} = none
+	extraTFs []string  // additional live TFs on the same socket (MTF workspace)
 }
 
 func (c *WSClient) WriteMessage(messageType int, data []byte) error {
@@ -573,8 +574,7 @@ func (d *DashboardServer) routeTick(timeframe string, msg wsEnvelope) {
 			return
 		}
 		d.writeToClients(payload, func(client *WSClient) bool {
-			tf := strings.TrimSpace(d.clientTF[client])
-			return tf == want
+			return d.clientWantsTF(client, want)
 		})
 		return
 	}
@@ -586,8 +586,7 @@ func (d *DashboardServer) routeTick(timeframe string, msg wsEnvelope) {
 	}
 	snapshot := make([]dest, 0, len(d.clients))
 	for client := range d.clients {
-		tf := strings.TrimSpace(d.clientTF[client])
-		if tf != want {
+		if !d.clientWantsTF(client, want) {
 			continue
 		}
 		snapshot = append(snapshot, dest{
@@ -1419,14 +1418,53 @@ func (d *DashboardServer) setClientTimeframe(client *WSClient, tf string) {
 	d.setClientSubscribe(client, tf, nil, nil)
 }
 
+func (d *DashboardServer) clientWantsTF(client *WSClient, want string) bool {
+	if client == nil {
+		return false
+	}
+	if strings.TrimSpace(d.clientTF[client]) == want {
+		return true
+	}
+	for _, tf := range client.extraTFs {
+		if strings.TrimSpace(tf) == want {
+			return true
+		}
+	}
+	return false
+}
+
 func (d *DashboardServer) setClientSubscribe(client *WSClient, tf string, plotIDs []string, facts *[]string) {
+	d.setClientSubscribeTFs(client, tf, nil, plotIDs, facts)
+}
+
+func (d *DashboardServer) setClientSubscribeTFs(client *WSClient, tf string, extra []string, plotIDs []string, facts *[]string) {
 	spec, err := ResolveTimeframe(tf)
 	if err != nil {
 		return
 	}
+	extras := make([]string, 0, len(extra))
+	seen := map[string]bool{spec.ID: true}
+	oldExtras := []string{}
 	d.clientsMu.Lock()
+	if client != nil {
+		oldExtras = append([]string(nil), client.extraTFs...)
+	}
+	for _, raw := range extra {
+		es, eerr := ResolveTimeframe(raw)
+		if eerr != nil {
+			continue
+		}
+		if seen[es.ID] {
+			continue
+		}
+		seen[es.ID] = true
+		extras = append(extras, es.ID)
+	}
 	oldTF := strings.TrimSpace(d.clientTF[client])
 	d.clientTF[client] = spec.ID
+	if client != nil {
+		client.extraTFs = extras
+	}
 	if plotIDs != nil {
 		client.plotIDs = append([]string(nil), plotIDs...)
 	}
@@ -1435,10 +1473,20 @@ func (d *DashboardServer) setClientSubscribe(client *WSClient, tf string, plotID
 		client.facts = &cp
 	}
 	d.clientsMu.Unlock()
-	if oldTF != "" && oldTF != spec.ID {
-		d.recomputeAnalyticalDemand(oldTF)
+	touched := map[string]bool{}
+	if oldTF != "" {
+		touched[oldTF] = true
 	}
-	d.recomputeAnalyticalDemand(spec.ID)
+	touched[spec.ID] = true
+	for _, t := range oldExtras {
+		touched[t] = true
+	}
+	for _, t := range extras {
+		touched[t] = true
+	}
+	for t := range touched {
+		d.recomputeAnalyticalDemand(t)
+	}
 }
 
 func (d *DashboardServer) snapshotClientDemand(tfID string) (nodes.WozduhMask, nodes.RSXWorkMask) {
@@ -1446,7 +1494,7 @@ func (d *DashboardServer) snapshotClientDemand(tfID string) (nodes.WozduhMask, n
 	lists := make([][]string, 0)
 	rsx := make([]nodes.RSXClientDemand, 0)
 	for client := range d.clients {
-		if strings.TrimSpace(d.clientTF[client]) != tfID {
+		if !d.clientWantsTF(client, tfID) {
 			continue
 		}
 		plots := append([]string(nil), client.plotIDs...)
@@ -1488,11 +1536,18 @@ func (d *DashboardServer) recomputeWozduhDemand(tfID string) {
 func (d *DashboardServer) dropWSClient(client *WSClient) {
 	d.clientsMu.Lock()
 	tf := strings.TrimSpace(d.clientTF[client])
+	extras := []string{}
+	if client != nil {
+		extras = append([]string(nil), client.extraTFs...)
+	}
 	delete(d.clients, client)
 	delete(d.clientTF, client)
 	d.clientsMu.Unlock()
 	if tf != "" {
 		d.recomputeAnalyticalDemand(tf)
+	}
+	for _, t := range extras {
+		d.recomputeAnalyticalDemand(t)
 	}
 }
 
@@ -1739,6 +1794,7 @@ func (d *DashboardServer) handleWS(w http.ResponseWriter, r *http.Request) {
 		var msg struct {
 			Type  string    `json:"type"`
 			TF    string    `json:"tf"`
+			TFs   []string  `json:"tfs"`
 			Slots []string  `json:"slots"`
 			Facts *[]string `json:"facts"`
 		}
@@ -1746,7 +1802,7 @@ func (d *DashboardServer) handleWS(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		if msg.Type == "subscribe" && msg.TF != "" {
-			d.setClientSubscribe(client, msg.TF, msg.Slots, msg.Facts)
+			d.setClientSubscribeTFs(client, msg.TF, msg.TFs, msg.Slots, msg.Facts)
 			continue
 		}
 		if msg.Type == "timeline_state_request" {

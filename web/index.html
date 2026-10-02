@@ -1063,6 +1063,12 @@
       <div id="ind-menu" class="indicator-settings-menu indicator-settings-menu--floating" data-float-direction="down" hidden></div>
     </div>
 
+    <button type="button" class="matrix-btn" id="workspace-add-slot" title="Add chart">+ Chart</button>
+    <span class="workspace-cols" title="Workspace columns">
+      <button type="button" class="matrix-btn" data-workspace-cols="1">1</button>
+      <button type="button" class="matrix-btn" data-workspace-cols="2">2</button>
+      <button type="button" class="matrix-btn" data-workspace-cols="3">3</button>
+    </span>
     <div class="command-spacer"></div>
     <span id="sandbox-badge" class="sandbox-badge">SANDBOX</span>
   </div>
@@ -1071,6 +1077,7 @@
   <main class="workspace-main" id="workspace-main">
     <div id="tab-live" class="tab-content active">
       <div id="live-chart-container" class="pro-chart-root">
+      <div id="workspace-grid" class="workspace-grid" data-cols="1">
       <div class="charts-stack" id="charts-stack">
       <div class="chart-wrap chart-wrapper" id="price-wrap" data-pane-host="price">
         <div class="pane-label" id="volume-label">Vol<span class="val" id="volume-val">—</span></div>
@@ -1393,10 +1400,11 @@
   <script src="/columnar-store.js?v=4.16.1-no-spike-paint" defer></script>
   <script src="/ui/chart-slot.js?v=1.0.0-chart-slot-key-1" defer></script>
   <script src="/ui/market-store.js?v=1.0.0-chart-slot-key-1" defer></script>
-  <script src="/chart-compositor.js?v=4.37.1-chart-slot-key-1" defer></script>
+  <script src="/chart-compositor.js?v=4.38.0-mtf-workspace-1" defer></script>
   <script src="/render-scheduler.js?v=3.8.0-delta-catchup-1"></script>
-  <script src="/ui/scale-controller.js?v=4.1.2-scale-gutter" defer></script>
-  <script src="/ui/time-camera.js?v=1.7.0-chart-slot-key-1" defer></script>
+  <script src="/ui/workspace.js?v=1.0.0-mtf-workspace-1" defer></script>
+  <script src="/ui/scale-controller.js?v=4.2.0-mtf-workspace-1" defer></script>
+  <script src="/ui/time-camera.js?v=1.8.0-mtf-workspace-1" defer></script>
   <script src="/ui/crosshair-controller.js?v=1.2.0" defer></script>
   <script src="/ui/interaction-controller.js?v=1.3.0" defer></script>
   <script src="/ui/ruler-metrics.js?v=1.0.0" defer></script>
@@ -1406,10 +1414,10 @@
   <script src="/wozduh-extreme-bands.js?v=1.4.0-crosshair-pane-host-1" defer></script>
   <script src="/wozduh-crossovers.js?v=1.0.0-wozduh-crossover-1" defer></script>
   <script src="/rsx-scale-lines.js?v=1.2.2-pane-autoscale-owner-1" defer></script>
-  <script src="/chart-core.js?v=4.31.0-chart-slot-key-1" defer></script>
-  <script src="/ui/viewport-manager.js?v=4.4.0-max-visible-20k" defer></script>
+  <script src="/chart-core.js?v=4.32.0-mtf-workspace-1" defer></script>
+  <script src="/ui/viewport-manager.js?v=4.5.0-mtf-workspace-1" defer></script>
   <script src="/api.js?v=3.3.0-rsx-vis-1" defer></script>
-  <script src="/ws.js?v=4.6.0-timeline-state-1" defer></script>
+  <script src="/ws.js?v=4.7.0-mtf-workspace-1" defer></script>
   <script src="/timeline-recovery.js?v=1.1.0-state-1" defer></script>
   <script src="/ui/tabs-controller.js?v=3.2.0" defer></script>
   <script src="/ui/strategy-controller.js?v=3.1.0" defer></script>
@@ -1434,6 +1442,6 @@
   <script src="/ui/star-inspection-panel.js?v=1.0.14-tool-dock" defer></script>
   <script src="/ui/tool-dock.js?v=1.0.1-tool-dock" defer></script>
   <script src="/ui/star-lens-panel.js?v=1.0.10-overlay-viewport" defer></script>
-  <script src="/boot.js?v=4.42.0-chart-slot-key-1" defer></script>
+  <script src="/boot.js?v=4.43.0-mtf-workspace-1" defer></script>
 </body>
 </html>

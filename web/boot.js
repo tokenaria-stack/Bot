@@ -681,6 +681,9 @@
       },
     });
     liveRenderScheduler = new RenderScheduler(compositor);
+    if (typeof Workspace !== 'undefined' && typeof Workspace.adoptPrimary === 'function') {
+      Workspace.adoptPrimary(liveColumnarStore, compositor, liveRenderScheduler);
+    }
   }
 
   function beginDataUpdate() {
@@ -867,8 +870,16 @@
     if (typeof WS === 'undefined') return;
     const slots = resolveLiveSlotIds();
     const facts = resolveLiveFactIds();
-    WS.subscribe(tf, tf, slots, facts);
+    const extra = (typeof Workspace !== 'undefined' && typeof Workspace.uniqueTfs === 'function')
+      ? Workspace.uniqueTfs()
+      : [];
+    WS.subscribe(tf, tf, slots, facts, extra);
   }
+
+  function subscribeWorkspaceTfs() {
+    wsSubscribeTf(window.currentTf);
+  }
+  window.subscribeWorkspaceTfs = subscribeWorkspaceTfs;
 
   function resolveLiveFactIds() {
     const settings = typeof RsxController !== 'undefined' && typeof RsxController.getSettings === 'function'
@@ -1501,6 +1512,9 @@
   function pushLiveTickDelta(tick, options = {}) {
     if (!liveColumnarStore || !liveRenderScheduler || liveColumnarStore.isSealed()) return false;
     const tickTf = tick?.timeframe || window.currentTf;
+    if (tick && tick.timeframe && String(tick.timeframe) !== String(window.currentTf || '')) {
+      return false;
+    }
     const denseTick = typeof requiresDenseTimeContinuity === 'function'
       ? requiresDenseTimeContinuity(tickTf)
       : true;
@@ -1682,6 +1696,9 @@
     if (typeof chartTime === 'function' && chartTime(d.time) == null) return;
     if (!isCurrentEpoch(epoch)) return;
     pushLiveTickDelta(d);
+    if (typeof Workspace !== 'undefined' && typeof Workspace.routeTick === 'function') {
+      Workspace.routeTick(d);
+    }
   }
 
   function initLiveWebSocket() {
@@ -1979,6 +1996,12 @@
     });
     safeInit('UI toolbar', () => ToolbarController.init());
     safeInit('UI scale', () => ScaleController.init());
+    safeInit('UI workspace', () => {
+      if (typeof Workspace === 'undefined') return;
+      Workspace.wrapPrimary();
+      Workspace.bindChrome();
+      Workspace.applyLayout();
+    });
     safeInit('UI layout', () => LayoutController.init());
     safeInit('UI navigator', () => NavigatorController.init());
     (async () => {

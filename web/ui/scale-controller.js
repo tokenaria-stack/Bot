@@ -431,17 +431,17 @@
       return;
     }
     buttonsBound = true;
-    document.querySelectorAll('.scale-controls').forEach((controls) => {
-      controls.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-action]');
-        if (!btn || !controls.contains(btn)) return;
-        e.stopPropagation();
-        const context = String(controls.getAttribute('data-scale-context') || 'live');
-        const hostId = String(controls.getAttribute('data-scale-pane') || 'price');
-        const action = btn.getAttribute('data-action');
-        if (action === 'auto') toggleAuto(context, hostId);
-        else if (action === 'log') toggleLog(context, hostId);
-      });
+    document.addEventListener('click', (e) => {
+      const controls = e.target.closest('.scale-controls');
+      if (!controls) return;
+      const btn = e.target.closest('[data-action]');
+      if (!btn || !controls.contains(btn)) return;
+      e.stopPropagation();
+      const context = String(controls.getAttribute('data-scale-context') || 'live');
+      const hostId = String(controls.getAttribute('data-scale-pane') || 'price');
+      const action = btn.getAttribute('data-action');
+      if (action === 'auto') toggleAuto(context, hostId);
+      else if (action === 'log') toggleLog(context, hostId);
     });
     syncUI();
   }

@@ -392,9 +392,10 @@
   }
 
   /** ChartAdapter-only LWC apply of a TimeCamera-committed snapshot. */
-  function applyCommittedCamera(state) {
-    if (!primaryState()?.charts || !state) return;
-    const charts = [primaryState().charts.price, primaryState().charts.wozduh, primaryState().charts.rsx].filter(Boolean);
+  function applyCommittedCamera(state, bag) {
+    const live = bag || primaryState();
+    if (!live?.charts || !state) return;
+    const charts = [live.charts.price, live.charts.wozduh, live.charts.rsx].filter(Boolean);
     const applyRange = () => {
       if (!isFiniteLogicalRange(state.visibleRange)) return;
       const range = { from: state.visibleRange.from, to: state.visibleRange.to };
@@ -425,18 +426,29 @@
     }
     applyRange();
     refreshRulerOverlay();
-    refreshPeerCrosshair(primaryState());
-    refreshDecorationFromState(primaryState());
+    refreshPeerCrosshair(live);
+    refreshDecorationFromState(live);
     applyRange();
   }
 
-  function bindTimeCamera() {
+  function cameraForSlot(slotId) {
+    if (typeof TimeCamera === 'undefined') return null;
+    if (typeof TimeCamera.for === 'function') {
+      return TimeCamera.for(slotId || PRIMARY);
+    }
+    return TimeCamera;
+  }
+
+  function bindTimeCamera(slotId) {
     if (typeof TimeCamera === 'undefined') return;
-    TimeCamera.bind({
-      applyCommitted: applyCommittedCamera,
+    const id = resolveSlotId(slotId);
+    const cam = cameraForSlot(id);
+    if (!cam || typeof cam.bind !== 'function') return;
+    cam.bind({
+      applyCommitted: (state) => applyCommittedCamera(state, slotState(id)),
       shouldSkip: () => _liveUpdating,
       onUserViewCommit: (range) => {
-        if (typeof _onUserViewCommit === 'function') _onUserViewCommit(range);
+        if (id === PRIMARY && typeof _onUserViewCommit === 'function') _onUserViewCommit(range);
       },
     });
   }
@@ -445,8 +457,9 @@
    * ADR-021/024: every pane proposes via InteractionController → TimeCamera.
    * Y-scale gestures do not emit visible-logical-range changes (LWC).
    */
-  function subscribePaneTimeProposals(state) {
+  function subscribePaneTimeProposals(state, slotId) {
     if (typeof InteractionController === 'undefined' || !state?.charts) return;
+    const cam = cameraForSlot(slotId);
     const panes = [
       { hostId: 'price', chart: state.charts.price },
       { hostId: 'wozduh', chart: state.charts.wozduh },
@@ -462,6 +475,10 @@
           const s = chart.timeScale().options()?.barSpacing;
           if (Number.isFinite(s) && s > 0) barSpacing = s;
         } catch { /* */ }
+        if (cam && typeof cam.proposeFromPane === 'function') {
+          cam.proposeFromPane(hostId, range, barSpacing);
+          return;
+        }
         InteractionController.onRangeChanged(hostId, range, barSpacing);
       });
     });
@@ -1249,8 +1266,10 @@
     state.priceSeries.update(pt);
   }
 
-  function buildLiveState(selectors) {
+  function buildLiveState(selectors, opts) {
     const sel = selectors || (typeof LIVE_CHART_SELECTORS !== 'undefined' ? LIVE_CHART_SELECTORS : {});
+    const slotId = resolveSlotId(opts && opts.slotId);
+    const skipGlobalChrome = !!(opts && opts.skipGlobalChrome);
     const priceHost = document.getElementById(sel.chartContainer || 'price-chart');
     const wozHost = document.getElementById(sel.oscContainer || 'wozduh-chart');
     const rsxHost = document.getElementById(sel.rsxContainer || 'rsx-chart');
@@ -1283,7 +1302,10 @@
     const priceMargins = priceCfg?.priceScale?.scaleMargins || { top: 0.05, bottom: 0.22 };
     const volumeMargins = priceCfg?.volumeScale?.scaleMargins || { top: 0.82, bottom: 0 };
     const prefs = typeof ScaleController !== 'undefined'
-      ? ScaleController.getState('live', 'price')
+      ? ScaleController.getState(
+        slotId === PRIMARY ? 'live' : slotId,
+        slotId === PRIMARY ? 'price' : `${slotId}-price`,
+      )
       : { isAuto: true, isLog: false };
     const priceMode = (typeof LightweightCharts !== 'undefined' && prefs.isLog)
       ? LightweightCharts.PriceScaleMode.Logarithmic
@@ -1299,29 +1321,34 @@
     });
 
     if (typeof ScaleController !== 'undefined') {
+      const ctx = slotId === PRIMARY ? 'live' : slotId;
+      const priceHostId = slotId === PRIMARY ? 'price' : `${slotId}-price`;
+      const wozHostId = slotId === PRIMARY ? 'wozduh' : `${slotId}-wozduh`;
+      const rsxHostId = slotId === PRIMARY ? 'rsx' : `${slotId}-rsx`;
       ScaleController.register({
-        context: 'live',
-        hostId: 'price',
+        context: ctx,
+        hostId: priceHostId,
         chart: priceChart,
         host: priceHost,
         allowLog: true,
       });
       ScaleController.register({
-        context: 'live',
-        hostId: 'wozduh',
+        context: ctx,
+        hostId: wozHostId,
         chart: wozduhChart,
         host: wozHost,
         allowLog: false,
       });
       ScaleController.register({
-        context: 'live',
-        hostId: 'rsx',
+        context: ctx,
+        hostId: rsxHostId,
         chart: rsxChart,
         host: rsxHost,
         allowLog: false,
       });
     }
     const state = {
+      slotId,
       charts: { price: priceChart, wozduh: wozduhChart, rsx: rsxChart },
       priceSeries,
       volumeSeries,
@@ -1334,7 +1361,7 @@
     };
 
     // ADR-027: decoration plane on every live pane (TimeCamera logical alignment + ADR-023 axis owner).
-    if (typeof TimelineDecoration !== 'undefined') {
+    if (!skipGlobalChrome && typeof TimelineDecoration !== 'undefined') {
       TimelineDecoration.dispose();
       TimelineDecoration.attach(priceChart);
       TimelineDecoration.attach(wozduhChart);
@@ -1344,21 +1371,21 @@
       });
     }
 
-    if (typeof WozduhExtremeBands !== 'undefined') {
+    if (!skipGlobalChrome && typeof WozduhExtremeBands !== 'undefined') {
       WozduhExtremeBands.dispose();
       WozduhExtremeBands.attach(wozduhChart);
       state._disposers.push(() => {
         if (typeof WozduhExtremeBands !== 'undefined') WozduhExtremeBands.dispose();
       });
     }
-    if (typeof WozduhCrossovers !== 'undefined') {
+    if (!skipGlobalChrome && typeof WozduhCrossovers !== 'undefined') {
       WozduhCrossovers.dispose();
       WozduhCrossovers.attach(wozduhChart);
       state._disposers.push(() => {
         if (typeof WozduhCrossovers !== 'undefined') WozduhCrossovers.dispose();
       });
     }
-    if (typeof RsxScaleLines !== 'undefined') {
+    if (!skipGlobalChrome && typeof RsxScaleLines !== 'undefined') {
       RsxScaleLines.dispose();
       RsxScaleLines.attach(rsxChart);
       state._disposers.push(() => {
@@ -1366,13 +1393,15 @@
       });
     }
 
-    bindTimeCamera();
+    bindTimeCamera(slotId);
     bindResize(priceHost, priceChart, state._disposers);
     bindResize(wozHost, wozduhChart, state._disposers);
     bindResize(rsxHost, rsxChart, state._disposers);
-    subscribePaneTimeProposals(state);
-    bindCrosshairController(state);
-    bindRulerController(state);
+    subscribePaneTimeProposals(state, slotId);
+    if (!skipGlobalChrome) {
+      bindCrosshairController(state);
+      bindRulerController(state);
+    }
     return state;
   }
 
@@ -1522,7 +1551,7 @@
         }
         return true;
       }
-      _slots[PRIMARY] = buildLiveState(selectors);
+      _slots[PRIMARY] = buildLiveState(selectors, { slotId: PRIMARY });
       // ADR-023: LayoutController often attaches before charts exist — re-mirror owner now.
       if (typeof LayoutController !== 'undefined' && typeof LayoutController.apply === 'function') {
         LayoutController.apply();
@@ -1533,6 +1562,39 @@
         StarResearch.bindChartClick();
       }
       return !!primaryState();
+    },
+
+    initSlot(slotId, selectors) {
+      if (typeof LightweightCharts === 'undefined') return false;
+      const id = resolveSlotId(slotId);
+      if (id === PRIMARY) return ChartAdapter.initLiveCharts(selectors);
+      if (_slots[id]?.charts?.price) return true;
+      const state = buildLiveState(selectors, { slotId: id, skipGlobalChrome: true });
+      if (!state) return false;
+      state.slotId = id;
+      _slots[id] = state;
+      return true;
+    },
+
+    destroySlot(slotId) {
+      const id = resolveSlotId(slotId);
+      if (id === PRIMARY) return false;
+      const state = _slots[id];
+      if (!state) return false;
+      if (Array.isArray(state._disposers)) {
+        state._disposers.slice().forEach((fn) => {
+          try { fn(); } catch { /* */ }
+        });
+      }
+      ['price', 'wozduh', 'rsx'].forEach((pane) => {
+        const chart = state.charts && state.charts[pane];
+        try { chart?.remove?.(); } catch { /* */ }
+      });
+      delete _slots[id];
+      if (typeof TimeCamera !== 'undefined' && typeof TimeCamera.destroy === 'function') {
+        TimeCamera.destroy(id);
+      }
+      return true;
     },
 
     getPriceSeries(context) {
@@ -1570,6 +1632,24 @@
       if (typeof StarResearchOverlay !== 'undefined' && typeof StarResearchOverlay.refresh === 'function') {
         StarResearchOverlay.refresh();
       }
+      return true;
+    },
+
+    setPriceStyleFor(slotId, id) {
+      const state = slotState(slotId);
+      if (!state?.charts?.price) return false;
+      const next = normalizePriceStyle(id);
+      const chart = state.charts.price;
+      if (state.priceStyle === next && state.priceSeries) return true;
+      const painted = Array.isArray(state._realCandles) ? state._realCandles : [];
+      const prev = state.priceSeries;
+      if (prev && typeof chart.removeSeries === 'function') {
+        try { chart.removeSeries(prev); } catch { /* already detached */ }
+      }
+      const series = addPriceSeries(chart, next, resolvePricePaneConfig());
+      state.priceSeries = series;
+      state.priceStyle = next;
+      if (painted.length) applyPriceSeriesData(state, painted);
       return true;
     },
 
@@ -1643,19 +1723,19 @@
      * Re-apply TimeCamera VIEW on all panes even when commit is not dirty.
      * Must run while `_liveUpdating` so pane echo cannot proposeFromPane.
      */
-    pinLiveTimeView() {
-      if (!primaryState()?.charts) return false;
-      if (typeof TimeCamera === 'undefined' || typeof TimeCamera.getCanonical !== 'function') {
-        return false;
-      }
-      const c = TimeCamera.getCanonical();
+    pinLiveTimeView(context) {
+      const state = slotState(context);
+      if (!state?.charts) return false;
+      const cam = cameraForSlot(context);
+      if (!cam || typeof cam.getCanonical !== 'function') return false;
+      const c = cam.getCanonical();
       if (!c || !isFiniteLogicalRange(c.visibleRange)) return false;
       applyCommittedCamera({
         visibleRange: c.visibleRange,
         barSpacing: c.barSpacing,
         rightOffset: c.rightOffset,
         sourceHostId: 'system',
-      });
+      }, state);
       return true;
     },
 
