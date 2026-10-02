@@ -1,0 +1,190 @@
+MTF-WORKSPACE-V1
+Date: 2026-10-02
+
+============================================================
+1. VERDICT
+============================================================
+
+MTF_WORKSPACE_V1_STOP
+
+No code path was added for a second chart.
+
+The chapter's own stop condition fired:
+
+    If ChartAdapter / TimeCamera cannot be cleanly keyed by Slot ID
+    without a broader refactor: STOP and report.
+    Do not create a temporary parallel implementation.
+
+Keying by Slot ID is a broader refactor. A second tile that still
+talks to `_live` / one TimeCamera / `window.currentTf` would be a
+crutch. That is not this chapter.
+
+============================================================
+2. COMMITS
+============================================================
+
+Baseline:
+    f0c243fe1871be715df9452e19d41b3ced7db320
+    Tighten the right price-scale gutter (origin HEAD at start)
+
+Implementation commit: none (STOP).
+
+This report is the certification artifact.
+
+============================================================
+3. WHY GPT'S SLOT MODEL CANNOT BE DROPPED ON TODAY'S TREE
+============================================================
+
+The live chart is not "a ChartAdapter instance." It is a singleton
+pipeline.
+
+3.1 ChartAdapter (`web/chart-core.js`)
+
+    let _live = null;
+
+    getChart(context, pane) {
+      if (context !== 'live' || !_live) return null;
+      ...
+    }
+
+Every paint, camera apply, decoration, research primitive, Wozduh
+attach, and price-style swap assumes that one `_live` state bag
+(price + wozduh + rsx LWC charts, one priceSeries, one
+_researchPrimitive).
+
+`context` exists in the API but is a constant `'live'`, not a slot
+registry. Making it a slot id means `_live` → map, and every method
+that currently ignores a missing/wrong context.
+
+3.2 TimeCamera (`web/ui/time-camera.js`)
+
+    let canonical = { visibleRange, barSpacing, rightOffset };
+    let applyCommitted = null;
+    let dataResolve = null;
+
+One VIEW. One DataResolve (store index ↔ time). Two slots with
+different TFs cannot share this object: 15m logical 100 is not 1h
+logical 100. Per-slot TimeCamera is a factory + per-slot bind of
+applyCommitted and DataResolve, not a flag on the singleton.
+
+3.3 Boot / compositor / store (`web/boot.js`)
+
+    window.currentTf
+    one ColumnarStore → window.liveColumnarStore
+    one ChartCompositor({ store: liveColumnarStore })
+    ChartAdapter.applyFullData('live', ...)
+    ChartAdapter.getVisibleLogicalRange('live')
+
+TF switch mutates the global store and the one camera. A second slot
+on 1h cannot reuse that store while primary stays on 15m.
+
+Shared market data (required by the chapter) means:
+
+    StoreByKey[symbol/tf]  →  many slots subscribe
+
+That store map does not exist. Inventing a second ColumnarStore without
+keying compositor+camera would be a second pipeline.
+
+3.4 DOM / PaneLayout
+
+    #charts-stack
+      #price-wrap / #price-chart
+      #osc-wrap   / #wozduh-chart
+      #rsx-wrap   / #rsx-chart
+
+LayoutController + PaneLayout own oscillator membership and heights
+inside that stack. That is the in-slot pane stack. There is no outer
+workspace of stacks. Cloning #charts-stack without slot-keyed
+LayoutController would reuse PaneLayout as the MTF grid — also a
+stop condition.
+
+3.5 Presentation singletons that would leak across slots
+
+    TimeframeController  → window.currentTf
+    PriceStyleController → one bar
+    ScaleController      → hostId price/wozduh/rsx, context often 'live'
+    Ind menu             → one #ind-menu
+    WozduhCrossovers.attach(_live.charts.wozduh)
+    Star overlay         → ChartAdapter.attachResearchPrimitive on _live.priceSeries
+
+These are not "mini-toolbar styling." They are global. Isolation tests
+4–9 would fail if we only duplicated DOM.
+
+============================================================
+4. WHAT A CLEAN KEY LOOKS LIKE (NOT THIS CHAPTER)
+============================================================
+
+The honest predecessor is a slot-key chapter with STILL ONE TILE:
+
+    CHART-SLOT-KEY-V1
+
+    1. ChartAdapter: registry[slotId] instead of `_live`.
+       Today's slot id = "primary". All existing callers pass
+       slotId or default to primary. No second chart yet.
+
+    2. TimeCamera.create(slotId) or a map of cameras. Primary only.
+
+    3. ColumnarStore keyed by MarketKey (symbol+tf). Primary 15m
+       is the only subscriber. Ingress/WS unchanged.
+
+    4. ChartCompositor constructed per slot, reading the keyed store.
+
+    5. DOM: keep one #charts-stack bound to primary.
+
+GREEN when: no behavior change, every ChartAdapter method is slot-
+keyed, tests prove context !== 'live' is no longer a hardcoded wall
+(or 'live' is an alias of 'primary').
+
+THEN MTF-WORKSPACE-V1 can:
+
+    createSlot → new stack DOM + new camera + compositor subscribe
+    MTF button cols×rows
+    1×2 / 2×2
+    reorder by id
+    row splitters when cols===1
+
+without a parallel chart.
+
+============================================================
+5. CORRECTIONS TO THE PROMPT
+============================================================
+
+1. "Each Slot has a ChartAdapter" should be: one ChartAdapter
+   facade, many slot handles. Cloning the facade class is a second
+   talker to LWC and breaks ADR-028 (one CameraCommit path).
+
+2. Do not persist N copies of Wozduh/RSX demand until CHART-SLOT-KEY
+   proves paint isolation. Engine facts stay shared; extra slots
+   must not open extra WS.
+
+3. Mini-toolbar Ind per slot cannot be the existing global #ind-menu
+   until visibility is per-slot. V1 of workspace should reuse TF +
+   auto/log + style only after those controllers are slot-keyed.
+
+4. `window.currentTf` must die or become primaryTf before a second
+   TF can exist. That is part of CHART-SLOT-KEY, not a CSS grid.
+
+5. Layout: cols×rows as one grid (already agreed). Derive rows from
+   ceil(n/cols); do not store cols, rows, and n independently.
+
+============================================================
+6. WHAT WAS NOT DONE
+============================================================
+
+    No MTF button
+    No second LWC chart
+    No Workspace module
+    No change to ChartAdapter / TimeCamera / boot
+    No research / Lens / overlay change
+    No Schema 3 / Matrix / Outcome change
+
+============================================================
+7. NEXT
+============================================================
+
+    CHART-SLOT-KEY-V1
+
+Do not begin MTF-SYNC-V1.
+Do not begin ANALYSIS-OVERLAY-SLOT-V1.
+Do not begin a parallel "mini chart" that paints from the primary
+store with a second TimeCamera bound to the same LWC.
