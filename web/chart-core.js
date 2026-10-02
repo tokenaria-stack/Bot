@@ -9,9 +9,25 @@
   'use strict';
 
   const PRICE_SCALE_MIN = 48;
-  /** @type {{ charts: object, priceSeries: object, volumeSeries: object, priceStyle: string, _syncingCrosshair: boolean, _disposers: (() => void)[] }|null} */
-  let _live = null;
+  const PRIMARY = (typeof ChartSlot !== 'undefined' && ChartSlot.PRIMARY) ? ChartSlot.PRIMARY : 'primary';
+  const _slots = Object.create(null);
   let _liveUpdating = false;
+
+  function resolveSlotId(context) {
+    if (typeof ChartSlot !== 'undefined' && typeof ChartSlot.resolveId === 'function') {
+      return ChartSlot.resolveId(context);
+    }
+    if (context == null || context === '' || context === 'live') return PRIMARY;
+    return String(context);
+  }
+
+  function slotState(context) {
+    return _slots[resolveSlotId(context)] || null;
+  }
+
+  function primaryState() {
+    return _slots[PRIMARY] || null;
+  }
   /** Boot: TimeCamera user VIEW → history demand (not LWC range echoes). */
   let _onUserViewCommit = null;
 
@@ -346,13 +362,13 @@
    * @param {string} ownerHostId from PaneLayout.getBottomTimeAxisHostId()
    */
   function setBottomTimeAxis(ownerHostId) {
-    if (!_live?.charts) return;
+    if (!primaryState()?.charts) return;
     const owner = String(ownerHostId || 'price').trim() || 'price';
-    _live._bottomTimeAxisHostId = owner;
+    primaryState()._bottomTimeAxisHostId = owner;
     const panes = [
-      { hostId: 'price', chart: _live.charts.price },
-      { hostId: 'wozduh', chart: _live.charts.wozduh },
-      { hostId: 'rsx', chart: _live.charts.rsx },
+      { hostId: 'price', chart: primaryState().charts.price },
+      { hostId: 'wozduh', chart: primaryState().charts.wozduh },
+      { hostId: 'rsx', chart: primaryState().charts.rsx },
     ];
     for (const { hostId, chart } of panes) {
       if (!chart || typeof chart.timeScale !== 'function') continue;
@@ -377,8 +393,8 @@
 
   /** ChartAdapter-only LWC apply of a TimeCamera-committed snapshot. */
   function applyCommittedCamera(state) {
-    if (!_live?.charts || !state) return;
-    const charts = [_live.charts.price, _live.charts.wozduh, _live.charts.rsx].filter(Boolean);
+    if (!primaryState()?.charts || !state) return;
+    const charts = [primaryState().charts.price, primaryState().charts.wozduh, primaryState().charts.rsx].filter(Boolean);
     const applyRange = () => {
       if (!isFiniteLogicalRange(state.visibleRange)) return;
       const range = { from: state.visibleRange.from, to: state.visibleRange.to };
@@ -409,8 +425,8 @@
     }
     applyRange();
     refreshRulerOverlay();
-    refreshPeerCrosshair(_live);
-    refreshDecorationFromState(_live);
+    refreshPeerCrosshair(primaryState());
+    refreshDecorationFromState(primaryState());
     applyRange();
   }
 
@@ -824,7 +840,7 @@
       } catch { /* */ }
     }
     if (time == null) {
-      time = resolveDisplayTimeAtLogical(_live, logical);
+      time = resolveDisplayTimeAtLogical(primaryState(), logical);
     }
     return { logical, time };
   }
@@ -914,7 +930,7 @@
 
   function rulerMinMove() {
     try {
-      const fmt = _live?.priceSeries?.options?.()?.priceFormat;
+      const fmt = primaryState()?.priceSeries?.options?.()?.priceFormat;
       const mm = Number(fmt?.minMove);
       if (Number.isFinite(mm) && mm > 0) return mm;
     } catch { /* */ }
@@ -930,13 +946,13 @@
     const dom = ensureRulerDom();
     if (!dom) return;
     const { wrap, shade, tip } = dom;
-    if (!geo || geo.hostId !== 'price' || !_live?.charts?.price || !_live?.priceSeries) {
+    if (!geo || geo.hostId !== 'price' || !primaryState()?.charts?.price || !primaryState()?.priceSeries) {
       shade.style.display = 'none';
       tip.style.display = 'none';
       return;
     }
-    const chart = _live.charts.price;
-    const series = _live.priceSeries;
+    const chart = primaryState().charts.price;
+    const series = primaryState().priceSeries;
     const a = geo.anchorA;
     const b = geo.anchorB;
     let x1;
@@ -1010,7 +1026,7 @@
    * @returns {{ logical: number, price: number, time: *|null }|null}
    */
   function logicalPointFromClient(hostId, clientX, clientY) {
-    if (hostId !== 'price' || !_live?.charts?.price || !_live?.priceSeries) return null;
+    if (hostId !== 'price' || !primaryState()?.charts?.price || !primaryState()?.priceSeries) return null;
     const host = document.getElementById('price-chart');
     if (!host) return null;
     const rect = host.getBoundingClientRect();
@@ -1020,16 +1036,16 @@
     if (x < -2 || y < -2 || x > rect.width + 2 || y > rect.height + 2) return null;
     if (typeof ScaleController !== 'undefined'
       && ScaleController.isPointerOnPriceScale
-      && ScaleController.isPointerOnPriceScale(host, _live.charts.price, clientX)) {
+      && ScaleController.isPointerOnPriceScale(host, primaryState().charts.price, clientX)) {
       return null;
     }
     let logical;
     let price;
     let time = null;
     try {
-      const ts = _live.charts.price.timeScale();
+      const ts = primaryState().charts.price.timeScale();
       logical = ts.coordinateToLogical(x);
-      price = _live.priceSeries.coordinateToPrice(y);
+      price = primaryState().priceSeries.coordinateToPrice(y);
       try {
         time = ts.coordinateToTime(x);
       } catch {
@@ -1500,13 +1516,13 @@
   const ChartAdapter = {
     initLiveCharts(selectors) {
       if (typeof LightweightCharts === 'undefined') return false;
-      if (_live?.charts?.price) {
+      if (primaryState()?.charts?.price) {
         if (typeof StarResearch !== 'undefined' && typeof StarResearch.bindChartClick === 'function') {
           StarResearch.bindChartClick();
         }
         return true;
       }
-      _live = buildLiveState(selectors);
+      _slots[PRIMARY] = buildLiveState(selectors);
       // ADR-023: LayoutController often attaches before charts exist — re-mirror owner now.
       if (typeof LayoutController !== 'undefined' && typeof LayoutController.apply === 'function') {
         LayoutController.apply();
@@ -1516,16 +1532,16 @@
       if (typeof StarResearch !== 'undefined' && typeof StarResearch.bindChartClick === 'function') {
         StarResearch.bindChartClick();
       }
-      return !!_live;
+      return !!primaryState();
     },
 
     getPriceSeries(context) {
-      if (context !== 'live' || !_live) return null;
-      return _live.priceSeries;
+      const state = slotState(context);
+      return state ? state.priceSeries : null;
     },
 
     getPriceStyle() {
-      return _live?.priceStyle || currentPriceStyle();
+      return primaryState()?.priceStyle || currentPriceStyle();
     },
 
     getChartType() {
@@ -1537,20 +1553,20 @@
      * @param {string} id
      */
     setPriceStyle(id) {
-      if (!_live?.charts?.price) return false;
+      if (!primaryState()?.charts?.price) return false;
       const next = normalizePriceStyle(id);
-      const chart = _live.charts.price;
-      if (_live.priceStyle === next && _live.priceSeries) return true;
-      const painted = Array.isArray(_live._realCandles) ? _live._realCandles : [];
-      const prev = _live.priceSeries;
+      const chart = primaryState().charts.price;
+      if (primaryState().priceStyle === next && primaryState().priceSeries) return true;
+      const painted = Array.isArray(primaryState()._realCandles) ? primaryState()._realCandles : [];
+      const prev = primaryState().priceSeries;
       if (prev && typeof chart.removeSeries === 'function') {
         try { chart.removeSeries(prev); } catch { /* already detached */ }
       }
       const series = addPriceSeries(chart, next, resolvePricePaneConfig());
-      _live.priceSeries = series;
-      _live.priceStyle = next;
-      _live._researchPrimitiveSeries = null;
-      if (painted.length) applyPriceSeriesData(_live, painted);
+      primaryState().priceSeries = series;
+      primaryState().priceStyle = next;
+      primaryState()._researchPrimitiveSeries = null;
+      if (painted.length) applyPriceSeriesData(primaryState(), painted);
       if (typeof StarResearchOverlay !== 'undefined' && typeof StarResearchOverlay.refresh === 'function') {
         StarResearchOverlay.refresh();
       }
@@ -1562,37 +1578,38 @@
      * No-op when the active visual is not line.
      */
     applyPriceLinePaint(opts) {
-      if (!_live?.priceSeries || _live.priceStyle !== 'line') return false;
-      if (!opts || typeof _live.priceSeries.applyOptions !== 'function') return false;
+      if (!primaryState()?.priceSeries || primaryState().priceStyle !== 'line') return false;
+      if (!opts || typeof primaryState().priceSeries.applyOptions !== 'function') return false;
       const next = {};
       if (opts.color != null) next.color = String(opts.color);
       const width = Number(opts.lineWidth);
       if (Number.isFinite(width)) next.lineWidth = width;
       if (!Object.keys(next).length) return false;
-      _live.priceSeries.applyOptions(next);
+      primaryState().priceSeries.applyOptions(next);
       return true;
     },
 
     getChart(context, pane = 'price') {
-      if (context !== 'live' || !_live) return null;
-      if (pane === 'wozduh' || pane === 'osc') return _live.charts.wozduh;
-      if (pane === 'rsx') return _live.charts.rsx;
-      return _live.charts.price;
+      const state = slotState(context);
+      if (!state) return null;
+      if (pane === 'wozduh' || pane === 'osc') return state.charts.wozduh;
+      if (pane === 'rsx') return state.charts.rsx;
+      return state.charts.price;
     },
 
     /** After DDR mount so the overlay host is the last Wozduh series (dots above strokes). */
     remountWozduhCrossovers() {
-      if (!_live?.charts?.wozduh || typeof WozduhCrossovers === 'undefined') return false;
+      if (!primaryState()?.charts?.wozduh || typeof WozduhCrossovers === 'undefined') return false;
       const prevUpdating = _liveUpdating;
       _liveUpdating = true;
       let ok = false;
       try {
         if (typeof WozduhCrossovers.dispose === 'function') WozduhCrossovers.dispose();
         ok = typeof WozduhCrossovers.attach === 'function'
-          ? WozduhCrossovers.attach(_live.charts.wozduh)
+          ? WozduhCrossovers.attach(primaryState().charts.wozduh)
           : false;
         if (typeof WozduhCrossovers.refresh === 'function') {
-          WozduhCrossovers.refresh(_live._lastRealCandleTime);
+          WozduhCrossovers.refresh(primaryState()._lastRealCandleTime);
         }
       } finally {
         _liveUpdating = prevUpdating;
@@ -1601,23 +1618,24 @@
     },
 
     applyFullData(context, storeData, options = {}) {
-      if (context !== 'live' || !_live) return;
-      paintCandles(_live, storeData?.candles || [], {
+      const state = slotState(context);
+      if (!state) return;
+      paintCandles(state, storeData?.candles || [], {
         skipDecoration: options.skipDecoration === true,
       });
     },
 
     /** ADR-027 whitespace strip — call after camera settle on LEFT prepend. */
     refreshLiveDecoration() {
-      if (!_live) return;
-      refreshDecorationFromState(_live);
+      if (!primaryState()) return;
+      refreshDecorationFromState(primaryState());
       refreshRulerOverlay();
     },
 
     /** After DDR setData: RSX chrome host firstValue on the indexed RSX timeline. */
     refreshOscillatorPaneChrome() {
-      if (!_live) return;
-      refreshOscillatorPaneChrome(_live);
+      if (!primaryState()) return;
+      refreshOscillatorPaneChrome(primaryState());
     },
 
     /**
@@ -1626,7 +1644,7 @@
      * Must run while `_liveUpdating` so pane echo cannot proposeFromPane.
      */
     pinLiveTimeView() {
-      if (!_live?.charts) return false;
+      if (!primaryState()?.charts) return false;
       if (typeof TimeCamera === 'undefined' || typeof TimeCamera.getCanonical !== 'function') {
         return false;
       }
@@ -1646,10 +1664,11 @@
      * Used by LEFT prepend restore immediately after setData.
      */
     forceVisibleLogicalRange(context, range) {
-      if (context !== 'live' || !_live?.charts) return false;
+      const state = slotState(context);
+      if (!state?.charts) return false;
       if (!isFiniteLogicalRange(range)) return false;
       const expected = { from: range.from, to: range.to };
-      const charts = [_live.charts.price, _live.charts.wozduh, _live.charts.rsx].filter(Boolean);
+      const charts = [state.charts.price, state.charts.wozduh, state.charts.rsx].filter(Boolean);
       charts.forEach((chart) => {
         try {
           chart.timeScale().setVisibleLogicalRange(expected);
@@ -1671,7 +1690,8 @@
     },
 
     applyDelta(context, delta) {
-      if (context !== 'live' || !_live || !delta) return false;
+      const state = slotState(context);
+      if (!state || !delta) return false;
       // Shot 11E: compositor may pass a boundary chain (close tip → open new bar).
       if (Array.isArray(delta)) {
         let any = false;
@@ -1681,14 +1701,14 @@
         return any;
       }
       if (!delta.candle) return false;
-      if (isOlderThanPaintedTip(_live, delta.candle)) return false;
+      if (isOlderThanPaintedTip(state, delta.candle)) return false;
       const barCount = Number.isFinite(delta.barCount) ? delta.barCount : 0;
       if (barCount <= 1) {
         const candles = delta.candle ? [delta.candle] : [];
-        paintCandles(_live, candles);
+        paintCandles(state, candles);
         return true;
       }
-      updateCandle(_live, delta.candle);
+      updateCandle(state, delta.candle);
       return true;
     },
 
@@ -1711,12 +1731,13 @@
     },
 
     getVisibleLogicalRange(context) {
-      if (context !== 'live' || !_live?.charts?.price) return null;
-      return _live.charts.price.timeScale().getVisibleLogicalRange();
+      const state = slotState(context);
+      if (!state?.charts?.price) return null;
+      return state.charts.price.timeScale().getVisibleLogicalRange();
     },
 
     setVisibleLogicalRange(context, range, options = {}) {
-      if (context !== 'live' || !_live || !isFiniteLogicalRange(range)) return;
+      if (!slotState(context) || !isFiniteLogicalRange(range)) return;
       // Debt #80: 0×0 host → LWC NaN scale (blank chart). Caller must use fresh camera.
       const host = typeof document !== 'undefined'
         ? document.getElementById('price-chart')
@@ -1758,8 +1779,8 @@
     },
 
     applyCrosshairVisibility(map) {
-      if (!_live) return;
-      applyHorzVisibility(_live, map);
+      if (!primaryState()) return;
+      applyHorzVisibility(primaryState(), map);
     },
 
     /**
@@ -1768,8 +1789,8 @@
      * @param {{ logical: number, time?: *|null }} pos
      */
     renderPeerCrosshair(sourceHostId, pos) {
-      if (!_live) return;
-      applyPeerCrosshair(_live, sourceHostId, pos);
+      if (!primaryState()) return;
+      applyPeerCrosshair(primaryState(), sourceHostId, pos);
     },
 
     /** @deprecated ADR-026 — use renderPeerCrosshair({ logical, time? }) */
@@ -1835,18 +1856,18 @@
      * Does not read or write the camera.
      */
     onWozduhClick(fn) {
-      if (typeof fn !== 'function' || !_live) return false;
-      const chart = _live.charts && _live.charts.wozduh;
+      if (typeof fn !== 'function' || !primaryState()) return false;
+      const chart = primaryState().charts && primaryState().charts.wozduh;
       if (!chart || typeof chart.subscribeClick !== 'function') return false;
-      _live._wozduhClickFn = fn;
-      if (_live._wozduhClick) return true;
+      primaryState()._wozduhClickFn = fn;
+      if (primaryState()._wozduhClick) return true;
       const handler = (param) => {
         if (!param || param.point == null) return;
-        const next = _live._wozduhClickFn;
+        const next = primaryState()._wozduhClickFn;
         if (typeof next === 'function') next({ x: param.point.x, y: param.point.y });
       };
       chart.subscribeClick(handler);
-      _live._wozduhClick = handler;
+      primaryState()._wozduhClick = handler;
       return true;
     },
 
@@ -1855,7 +1876,7 @@
      * Does not read the camera and does not write a range.
      */
     applyResearchMarkers(markers) {
-      const series = _live?.priceSeries;
+      const series = primaryState()?.priceSeries;
       if (!series || typeof series.setMarkers !== 'function') return false;
       const list = Array.isArray(markers) ? markers.slice() : [];
       list.sort((a, b) => a.time - b.time);
@@ -1902,13 +1923,13 @@
 
     /** Same price series. A replaced series (style swap) is attached again. */
     attachResearchPrimitive(primitive) {
-      const series = _live?.priceSeries;
+      const series = primaryState()?.priceSeries;
       if (!series || typeof series.attachPrimitive !== 'function' || !primitive) return false;
-      if (_live._researchPrimitive === primitive && _live._researchPrimitiveSeries === series) return true;
+      if (primaryState()._researchPrimitive === primitive && primaryState()._researchPrimitiveSeries === series) return true;
       try {
         series.attachPrimitive(primitive);
-        _live._researchPrimitive = primitive;
-        _live._researchPrimitiveSeries = series;
+        primaryState()._researchPrimitive = primitive;
+        primaryState()._researchPrimitiveSeries = series;
         return true;
       } catch {
         return false;
@@ -1922,7 +1943,16 @@
     renderRuler,
 
     isInitialized(context) {
-      return context === 'live' && !!_live?.charts?.price;
+      return !!slotState(context)?.charts?.price;
+    },
+
+    PRIMARY,
+    resolveSlotId,
+    slotCount() {
+      return Object.keys(_slots).length;
+    },
+    sameSlot(a, b) {
+      return slotState(a) === slotState(b) && slotState(a) != null;
     },
   };
 

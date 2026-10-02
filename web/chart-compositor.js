@@ -16,6 +16,9 @@ class ChartCompositor {
    */
   constructor(options = {}) {
     this._store = options.store;
+    this._slotId = (typeof ChartSlot !== 'undefined' && typeof ChartSlot.resolveId === 'function')
+      ? ChartSlot.resolveId(options.slotId)
+      : (options.slotId && options.slotId !== 'live' ? String(options.slotId) : 'primary');
     this._shouldPaint = typeof options.shouldPaint === 'function' ? options.shouldPaint : () => true;
     this._onAfterFlush = typeof options.onAfterFlush === 'function' ? options.onAfterFlush : null;
     this._getNavigatorResult = typeof options.getNavigatorResult === 'function'
@@ -36,6 +39,18 @@ class ChartCompositor {
    * PAINT-ORDER-1: scheduler binds this so F1 snapshot can drop stale pending deltas.
    * @param {() => void} fn
    */
+  slotId() {
+    return this._slotId;
+  }
+
+  store() {
+    return this._store;
+  }
+
+  chartContext() {
+    return this._slotId;
+  }
+
   bindQueuedDeltaInvalidator(fn) {
     this._invalidateQueuedDeltas = typeof fn === 'function' ? fn : null;
   }
@@ -157,9 +172,12 @@ class ChartCompositor {
       || typeof ChartAdapter.getVisibleLogicalRange !== 'function') {
       return null;
     }
+    const slot = (typeof ChartSlot !== 'undefined' && ChartSlot.PRIMARY)
+      ? ChartSlot.PRIMARY
+      : 'primary';
     return ChartCompositor.viewTimesFromLogicalRange(
       times,
-      ChartAdapter.getVisibleLogicalRange('live'),
+      ChartAdapter.getVisibleLogicalRange(slot),
     );
   }
 
@@ -301,7 +319,7 @@ class ChartCompositor {
           ...delta,
           barCount: delta.barCount ?? this._store.barCount(),
         };
-        const ok = ChartAdapter.applyDelta('live', payload);
+        const ok = ChartAdapter.applyDelta(this.chartContext(), payload);
         if (ok === false) continue;
         applied.push(delta);
         const tick = ticks[i] ?? (i === chain.length - 1 ? fallbackTick : null);
@@ -354,7 +372,7 @@ class ChartCompositor {
     // must commit in one call stack. F2 RAF is a no-op (already painted on F1).
     if (intent.phase === 'F2') return;
 
-    ChartAdapter.applyFullData('live', storeData, { skipAnnotations: true });
+    ChartAdapter.applyFullData(this.chartContext(), storeData, { skipAnnotations: true });
     this._applyDdrPlots(snapshot);
     if (typeof ChartAdapter !== 'undefined'
       && typeof ChartAdapter.refreshOscillatorPaneChrome === 'function') {
@@ -363,8 +381,8 @@ class ChartCompositor {
     this._applyAnnotations(storeData);
     const nav = this._getNavigatorResult();
     if (nav) {
-      ChartAdapter.setNavigatorOverlay('live', { navigators: nav }, storeData.candles, {
-        context: 'live',
+      ChartAdapter.setNavigatorOverlay(this.chartContext(), { navigators: nav }, storeData.candles, {
+        context: this.chartContext(),
         updateLoadedCandles: false,
       });
     }
@@ -379,7 +397,7 @@ class ChartCompositor {
     const times = Array.isArray(snapshot?.times) ? snapshot.times : [];
     const leftEdge = intent?.edge !== 'right';
 
-    ChartAdapter.applyFullData('live', storeData, {
+    ChartAdapter.applyFullData(this.chartContext(), storeData, {
       skipAnnotations: true,
       skipDecoration: true,
     });
@@ -401,8 +419,8 @@ class ChartCompositor {
     }
     const nav = this._getNavigatorResult();
     if (nav) {
-      ChartAdapter.setNavigatorOverlay('live', { navigators: nav }, storeData.candles, {
-        context: 'live',
+      ChartAdapter.setNavigatorOverlay(this.chartContext(), { navigators: nav }, storeData.candles, {
+        context: this.chartContext(),
         updateLoadedCandles: false,
       });
     }
@@ -439,7 +457,7 @@ class ChartCompositor {
       return false;
     }
     if (typeof ChartAdapter.forceVisibleLogicalRange !== 'function') return false;
-    return ChartAdapter.forceVisibleLogicalRange('live', {
+    return ChartAdapter.forceVisibleLogicalRange(this.chartContext(), {
       from: resolved.from,
       to: resolved.to,
     });
@@ -571,12 +589,12 @@ class ChartCompositor {
     // Debt #80: defer propose until host has layout; still via TimeCamera (no raw LWC).
     if (typeof ViewportManager !== 'undefined'
       && ViewportManager.hostHasLayout
-      && !ViewportManager.hostHasLayout('live')
+      && !ViewportManager.hostHasLayout(this.chartContext())
       && ViewportManager.whenHostHasLayout) {
       if (!historyTfRestore && !liveTfRestore) {
         TimeCamera.proposeFreshLive({});
       }
-      ViewportManager.whenHostHasLayout('live', runPropose);
+      ViewportManager.whenHostHasLayout(this.chartContext(), runPropose);
       return;
     }
 

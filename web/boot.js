@@ -651,12 +651,25 @@
   /** @type {RenderScheduler|null} */
   let liveRenderScheduler = null;
 
+  if (typeof ChartSlot !== 'undefined' && typeof ChartSlot.init === 'function') {
+    ChartSlot.init({
+      symbol: 'BTCUSDT',
+      timeframe: (typeof ChartSlot.timeframe === 'function' && ChartSlot.timeframe('primary')) || window.currentTf || '15m',
+    });
+  }
   if (liveColumnarStore) window.liveColumnarStore = liveColumnarStore;
+  if (liveColumnarStore && typeof MarketStore !== 'undefined' && typeof MarketStore.register === 'function') {
+    const mk = (typeof ChartSlot !== 'undefined' && ChartSlot.marketKey)
+      ? ChartSlot.marketKey('primary')
+      : { symbol: 'BTCUSDT', timeframe: window.currentTf || '15m' };
+    MarketStore.register(mk.symbol, mk.timeframe, liveColumnarStore);
+  }
 
   function initLiveRenderPipeline() {
     if (!liveColumnarStore || typeof ChartCompositor === 'undefined' || typeof RenderScheduler === 'undefined') return;
     const compositor = new ChartCompositor({
       store: liveColumnarStore,
+      slotId: (typeof ChartSlot !== 'undefined' && ChartSlot.PRIMARY) ? ChartSlot.PRIMARY : 'primary',
       shouldPaint: () => (typeof window.shouldPaintLiveChart === 'function' ? window.shouldPaintLiveChart() : true),
       getNavigatorResult: () => liveNavigatorResult,
       onAfterFlush: () => {

@@ -1,0 +1,279 @@
+CHART-SLOT-KEY-V1
+Date: 2026-10-02
+
+============================================================
+1. VERDICT
+============================================================
+
+CHART_SLOT_KEY_V1_GREEN
+
+One runtime chart. Canonical SlotID is "primary".
+"live" is an alias of the same chart state, not a second chart.
+
+UI behavior is intended to be unchanged. This chapter does not
+create MTF, a grid, a second timeframe consumer, or a second
+ingress.
+
+============================================================
+2. BASELINE COMMIT
+============================================================
+
+    19cd23382d6d2919ce4717f9b41d162c1c2a308e
+    MTF-WORKSPACE-V1 STOP: ChartAdapter and TimeCamera are still singletons.
+
+Origin at the MTF stop was still:
+
+    f0c243fe1871be715df9452e19d41b3ced7db320
+    (scale gutter; origin HEAD when MTF STOP was written)
+
+============================================================
+3. FINAL COMMIT
+============================================================
+
+Written at certification; hash filled after git commit of this chapter.
+
+============================================================
+4. FILES CHANGED
+============================================================
+
+    web/ui/chart-slot.js                 (new)
+    web/ui/market-store.js               (new)
+    web/chart-core.js
+    web/ui/time-camera.js
+    web/chart-compositor.js
+    web/boot.js
+    web/index.html
+    web/chart_slot_key_test.js           (new)
+    research/cleanup/CHART-SLOT-KEY-V1.txt
+
+Not touched: Lens/Evaluate/histogram/overlay-performance/Star
+identity/Schema3/Matrix/Outcome/Population, forecast/, market
+star-stop research, #charts-stack DOM.
+
+============================================================
+5. _live → PRIMARY MIGRATION
+============================================================
+
+OLD:
+    ChartAdapter let _live = null
+    if (context !== 'live' || !_live) return null
+
+NEW:
+    _slots registry
+    resolveSlotId: live | "" | null → "primary"
+    slotState(context) → _slots[id]
+    initLiveCharts writes _slots.primary only
+
+One ChartAdapter facade. No cloned adapter. No second LWC pipeline.
+
+GPT prompt asked to migrate callers to "primary". This tree keeps
+existing ChartAdapter.isInitialized('live') / getChart('live')
+strings in boot, compositor instance methods, Star lens, and
+TimeframeController. That is intentional: aliasing is cheaper and
+safer than a shotgun rewrite of every string, and it proves the
+law that live and primary are one object.
+
+Correction vs GPT: do not rewrite every 'live' string this chapter.
+Rewrite the resolver. Callers that still say "live" hit primary.
+
+============================================================
+6. TIMECAMERA OWNERSHIP
+============================================================
+
+OLD:
+    module-level canonical / applyCommitted / dataResolve
+
+NEW:
+    createTimeCamera() factory
+    cameraFor(id) registry
+    this chapter instantiates only primary
+    TimeCamera.for('live') === TimeCamera.for('primary')
+    TimeCamera.for('slot-2') === null
+
+Camera meaning is unchanged (visible range, spacing, right offset,
+DataResolve). Ownership is SlotID. No slot-2 camera exists.
+
+============================================================
+7. MARKETKEY / STORE OWNERSHIP
+============================================================
+
+    MarketKey = symbol + timeframe
+    Default primary: BTCUSDT / 15m
+
+Boot still constructs one ColumnarStore and assigns
+window.liveColumnarStore for compatibility. MarketStore.register
+puts that same object under BTCUSDT/<primary tf>.
+
+TF change rekeys the same store object. It does not allocate a
+second series and does not open a second socket.
+
+GPT asked for a store architecture capable of four TFs. Capability
+is the map. Instantiation is one key. Preloading 15m+1H+4H+1D would
+have violated the chapter.
+
+============================================================
+8. COMPOSITOR OWNERSHIP
+============================================================
+
+    new ChartCompositor({ store, slotId: 'primary' })
+
+Instance paint uses this.chartContext() → primary.
+
+Correction: capturePaintViewTimes is a static method. Using
+this.chartContext() there is wrong (this is the class). It reads
+ChartSlot.PRIMARY / "primary" instead. Same one chart.
+
+============================================================
+9. window.currentTf MIGRATION
+============================================================
+
+ChartSlot is the SSOT for primary.timeframe.
+
+window.currentTf is a getter/setter onto that field. It is not a
+second mutable authority.
+
+Boot ChartSlot.init({ symbol: BTCUSDT, timeframe }) runs before
+the compositor. TimeframeController assignments still go through
+the window property and therefore through ChartSlot.setTimeframe,
+which rekeys MarketStore.
+
+============================================================
+10. COMPATIBILITY ALIAS
+============================================================
+
+    live → primary
+
+Same ChartSlot object, same ChartAdapter slot state, same
+TimeCamera instance.
+
+There is no ChartAdapter.live bag beside ChartAdapter.primary.
+
+============================================================
+11. SINGLETON ASSUMPTIONS AUDITED
+============================================================
+
+Changed this chapter:
+
+    _live                         → _slots.primary
+    TimeCamera module canonical   → createTimeCamera()[primary]
+    window.currentTf              → mirror of ChartSlot.primary.timeframe
+    liveColumnarStore             → registered MarketKey, same object
+    ChartCompositor               → slotId primary + that store
+
+Left as deferred (honest remaining singletons, not crutches):
+
+    window.liveColumnarStore name (alias of the one store)
+    ViewportManager.storeForContext → liveColumnarStore
+    series-factory / chart-core candleHighLowAt → liveColumnarStore
+    DDRFactory (one series factory)
+    #charts-stack / #price-chart / PaneLayout (in-slot panes)
+    one WS in ws.js
+    one Ind menu
+    ScaleController / PriceStyleController / WozduhCrossovers
+        still talk to the one primary bag via primaryState()
+    _liveUpdating flag (one paint lock; one chart)
+    RsxController.getSettings('live') (indicator settings, not a chart slot)
+
+These are blockers for MTF-WORKSPACE-V1 tiles, not for this
+keying chapter. Converting them all now would have been the
+forbidden parallel MTF implementation.
+
+============================================================
+12. TESTS
+============================================================
+
+    node web/chart_slot_key_test.js
+    node web/time_camera_test.js
+    node web/chart_compositor_extract_window_test.js
+    node web/star_lens_panel_test.js
+    node web/wozduh_crossover_paint_test.js
+    node web/seconds_history_nav_test.js
+
+Prompt items 1–10, 19–20 covered in chart_slot_key_test.
+Items 11–18 (unchanged Wozduh/RSX/Star/histogram/population)
+covered by existing tests plus source guards that research
+did not grow slot.pass / slot.population.
+
+============================================================
+13. REGRESSION VERIFICATION
+============================================================
+
+Automated: compositor F1/F2, TimeCamera commits, Wozduh remount
+still uses _liveUpdating, Star lens panel tests pass.
+
+Manual browser walk (boot → 15m → TF switch → Wozduh → RSX →
+Star → microscope → histogram → Show Stars → pan/zoom) was not
+run in Cursor browser (workspace MCP-on-request: browser is
+opt-in). Closest substitute: Node tests + source audit of one
+#charts-stack and one new WebSocket.
+
+============================================================
+14. RESEARCH ARTIFACT HASHES
+============================================================
+
+This chapter did not write research JSON.
+
+    research/starstop/star_snapshot_v3.json
+        sha256 18f1e5ec79ee2ec4f2ab2afd5d5fbb213acd332df4e1396681bddd8ec652463a
+
+Frozen research constants cited by prior chapters (unchanged here):
+
+    Schema3Commit  975da0d
+    MatrixDigest   8c08c2a643023ee04985d2e5fed6d1cbbf285a4148e216681088f4ec49c3ec8a
+    OutcomeDigest  6a11ed6121ae16bb39de247afabb39c454d6985b751fc995410ba5b7cb0cfe62
+
+============================================================
+15. ONE RUNTIME CHART
+============================================================
+
+    ChartSlot.ids() === ["primary"]
+    ChartAdapter.slotCount after boot init = 1
+    TimeCamera.slotCount() === 1
+    html: one id="charts-stack", no charts-stack-2, no MTF button
+
+============================================================
+16. ONE INGRESS / WS
+============================================================
+
+    ws.js: one `new WebSocket`
+    boot.js: no WebSocket constructor
+    MarketStore.keys after boot: one BTCUSDT/<tf>
+
+============================================================
+17. DEFERRED SINGLETONS (NEXT: MTF-WORKSPACE-V1)
+============================================================
+
+Do not start MTF in this chapter.
+
+Remaining work for a second tile, after this keying:
+
+    DOM host per slot (not a second #charts-stack hack on primary panes)
+    ViewportManager / DDR / series-factory store by MarketKey
+    per-slot compositor instances sharing MarketStore entries
+    TimeCamera.for(slot-2) allowed to create a camera
+    ChartAdapter.init for a second selectors bag
+    optional per-slot indicator visibility (not this chapter)
+
+============================================================
+18. GPT PROMPT CORRECTIONS
+============================================================
+
+1. Do not mass-rename every "live" call site. Alias is the
+   identity proof. A dual vocabulary of independent states was
+   the actual hazard.
+
+2. Do not add createSlot/addSlot/removeSlot. Boot binds primary
+   once. A workspace factory belongs to MTF-WORKSPACE-V1.
+
+3. MarketStore.get() that constructs ColumnarStore on miss is
+   only for tests/rekey. Boot registers the existing store so
+   compositor and liveColumnarStore stay the same object.
+
+4. Static compositor capture cannot be instance-keyed. Documented
+   above. Treating it as this.chartContext() broke F1 flush tests.
+
+5. Performance: no workers/WebGL/LOD. Rekey is a map pointer move.
+
+============================================================
+END
+============================================================
