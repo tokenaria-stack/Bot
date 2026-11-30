@@ -1,0 +1,26 @@
+LWC-V5-CH4-SCALE-CHROME-IMPLEMENTATION-V1
+Date: 2026-11-30
+Scope: Auto/Log overlay geometry only. Scale-mode inheritance (prior change) not reopened.
+
+What
+  Scale controls sit at the bottom-right of each native LWC pane, using
+  ChartAdapter.getPane(...).getHeight() accumulation, not #price-wrap /
+  #osc-wrap / #rsx-wrap boxes (those still share one full-stack rectangle).
+
+  layoutNativeControls() in ScaleController. CSS: native stack uses
+  bottom:auto; JS sets top. ResizeObserver + pointer-drag rAF follow
+  pane separators. Last pane keeps 22px time-axis inset; others 4px.
+
+  ScaleController Auto/Log apply path unchanged (pane.priceScale).
+
+Live cert (operator Chrome http://localhost:8080/ after reload)
+  scale-controller.js?v=4.3.3-lwc-v5-pane-scale-chrome
+  Control wrap-relative top: Price 460 / Wozduh 654 / RSX 798 (not clustered).
+  LWC getHeight() on extra panes was 0 this session; layout used create
+  stretch 3 : 1.2 : 1 of host 836px. Did not call pane.setHeight (it
+  poisoned stretch and did not restore getHeight).
+
+Assets
+  scale-controller.js?v=4.3.3-lwc-v5-pane-scale-chrome
+  chart-core.js?v=5.1.3-lwc-v5-pane-scale-chrome
+  style.css?v=4.3.22-pane-scale-controls

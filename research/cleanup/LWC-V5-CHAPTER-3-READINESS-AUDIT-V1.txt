@@ -1,0 +1,223 @@
+LWC-V5-CHAPTER-3-READINESS-AUDIT-V1
+Date: 2026-11-30
+Kind: READ-ONLY. No production edits.
+
+Baseline (CONFIRMED after push, no fetch after this inspect):
+    Chapter 1  54939b15edbc3b275dfb4d3c0e4f63d94219c308
+    Chapter 2  d5591a8d0b2c99979eb329171e91c567c8956f8f
+    HEAD == origin/2026-07-06-puvo == d5591a8
+    Unrelated dirty work not pushed.
+
+Verdict: READY WITH CONDITIONS
+
+------------------------------------------------------------------------
+0. OBJECTIVE
+------------------------------------------------------------------------
+    Rendering-destination only. DDR + invisible scale hosts + crossovers
+    onto native panes. No math, colors, IDs, ignore/bounded swap,
+    TimeCamera, ScaleController, Ind, or overlay CSS.
+
+------------------------------------------------------------------------
+1. CURRENT IMPLEMENTATION MAP
+------------------------------------------------------------------------
+    boot.js mountDDRLiveCutover
+        hostMap { rsx: {chart: getChart('live','rsx')},
+                  wozduh: {chart: getChart('live','wozduh')} }
+        getChart voids hostId → same IChartApi → pane 0.
+
+    series-factory.js buildPanes / _mountComponent
+        LwcSeries.add(chart, kind) or chart.addCustomSeries.
+        Stores hostId on the map entry; never calls getPane.
+        Channel: requires chart.addCustomSeries.
+
+    lwc-v5-series.js
+        host.addSeries(Def) if present (works for IPaneApi.addSeries,
+        which passes this.paneIndex()). Does not wrap custom series.
+
+    chart-core.js
+        getPane(ctx, hostId) already returns state.panes[wozduh|rsx|price].
+        getChart(ctx, hostId) TEMP shim — keep for IChartApi consumers.
+        Overlays: ExtremeBands / Crossovers / RsxScaleLines .attach(chart)
+        remountWozduhCrossovers → charts.wozduh (same engine).
+        Candles/volume already on price pane. TimelineDecoration.attach(chart)
+        — keep (Price / shared time path).
+
+    ScaleController.register still chart.priceScale('right') — Chapter 4.
+
+    Tests mock hostMap as { wozduh: { chart: { addCustomSeries } } }.
+    They will need { pane, chart } but must not fake a second IChartApi.
+
+------------------------------------------------------------------------
+2. SERIES → PANE MAPPING (INTENDED, UNCHANGED IDS)
+------------------------------------------------------------------------
+    Price (already):
+        candles, volume (priceScaleId volume), TimelineDecoration
+
+    Wozduh (hostId wozduh, ui_config/wozduh_layout.go):
+        DDR lines/channels (all scaleContribution ignore), including
+        woz_vol_rsi_ema5 (visible plot, NOT scale owner)
+        WozduhExtremeBands invisible host  bounded [-5,105]
+        WozduhCrossovers ignore overlay
+
+    RSX (hostId rsx, ui_config/rsx_layout.go):
+        line_rsx, line_rsx_signal  ignore
+        RsxScaleLines invisible host  bounded [-5,105]
+
+    Do not restore woz_slow / ema5 / line_rsx as Auto owners.
+
+------------------------------------------------------------------------
+3. PRIVATE SCALE-HOST OWNERSHIP
+------------------------------------------------------------------------
+    CONFIRMED frozen: Extreme Bands and RsxScaleLines own [-5,105].
+    They must attach via pane.addSeries(LineSeries, hostOpts) on the
+    matching pane so autoscaleInfoProvider applies to that pane’s
+    right scale. Attaching to chart still puts them on Price.
+
+------------------------------------------------------------------------
+4. CHANNELSERIES — HARD GATE (TECHNICAL)
+------------------------------------------------------------------------
+    Implementation: web/channel-series.js
+        ICustomSeries-style: defaultOptions, isWhitespace,
+        priceValueBuilder([lower,upper,mid]), renderer().
+        ChannelRenderer.draw(target, priceToCoordinate) uses
+        data.bars[].x, originalData, visibleRange, barSpacing,
+        target.useMediaCoordinateSpace.
+
+    LWC 5.3.0 (minified standalone, CONFIRMED read of bundle):
+        Custom wrapper calls:
+            Kh.update({ bars: map Hs, barSpacing, visibleRange }, options)
+            Hs: { x, time, originalData, barColor }  — same as 4.2 shape
+            renderer.draw(target, priceConverter, extra, extra)
+            priceConverter = jM = series’ own price scale Nt()
+        Extra draw args are ignored by current ChannelRenderer.
+        Coordinate contract is COMPATIBLE if the series lives on the
+        Wozduh pane (jM then uses that pane’s Y).
+
+    IPaneApi quirk (CONFIRMED in 5.3.0 bundle):
+        pane.addSeries(def, opts) → GM.addSeries(def, opts, this.paneIndex())
+        pane.addCustomSeries(ctor, opts) → GM.addCustomSeries(ctor, opts, n)
+            with n defaulting to 0.
+
+        Naïve pane.addCustomSeries(new ChannelSeries(), opts) WOULD
+        STILL LAND ON PANE 0 (Price). That is the Chapter 3 killer if
+        missed.
+
+    Required mount (do not paper over in canvas):
+        const idx = pane.paneIndex();
+        chart.addCustomSeries(new ChannelCtor(), opts, idx);
+        // or pane.addCustomSeries(ctor, opts, pane.paneIndex())
+
+    Certification (must not stop at addCustomSeries succeeding):
+        After mount, pane.getSeries() on Wozduh includes the channel;
+        Price pane.getSeries() does not.
+        Headless: screenshot / CDP pixels in Wozduh pane rect show fill
+        not in Price candle area (or series.seriesType() Custom only on
+        pane 1 plus priceToCoordinate of 50 maps inside woz pane height).
+        After prepend + Mode B restore: channel x follows the same unix
+        window as candles (no jump to Price).
+        Identity: same component.id, plots upper/mid/lower, ignore
+        autoscale.
+
+    If LWC maps custom series to pane 0 despite explicit index: STOP.
+    No CSS clip, no second draw in JS.
+
+------------------------------------------------------------------------
+5. PANE-AWARE ACCESS CONTRACT
+------------------------------------------------------------------------
+    Series / overlay attach:
+        ChartAdapter.getPane(context, hostId) → IPaneApi
+        ChartAdapter.getChart(context) → IChartApi (no hostId)
+
+    hostMap entry:
+        { chart, pane, defaultPriceScaleId: 'right' }
+        _mountComponent uses pane for addSeries; chart+paneIndex for
+        addCustomSeries.
+
+    Keep getChart(ctx, hostId) shim for this chapter (timeScale,
+    getChartHandle, layout hit-test, star-lens). Do not invent fake
+    per-host IChartApi objects.
+
+    Callers to change in Chapter 3:
+        boot.js mountDDRLiveCutover hostMap
+        series-factory.js _mountComponent (+ tests’ hostMap shape)
+        chart-core.js ExtremeBands/Crossovers/RsxScaleLines attach(pane)
+        remountWozduhCrossovers → getPane(..., 'wozduh')
+
+    Callers NOT Chapter 3:
+        ScaleController, layout-controller getChart for axis hit-test,
+        TimeCamera, Ind, overlay wrap CSS, getChartHandle navigator
+        (still wants IChartApi). Chapter 4.
+
+------------------------------------------------------------------------
+6. COMPATIBILITY-SHIM REMOVAL PLAN
+------------------------------------------------------------------------
+    Chapter 3: stop using getChart(ctx, 'wozduh'|'rsx') for series
+    creation. Shim may remain so old calls do not throw.
+    Chapter 4+: delete hostId argument once ScaleController/layout
+    use getPane. Not this chapter.
+
+------------------------------------------------------------------------
+7. TEST PLAN
+------------------------------------------------------------------------
+    N1  Price pane series = candles + volume + price overlays +
+        TimelineDecoration host; no woz_* / line_rsx.
+    N2  Wozduh pane contains DDR woz_* ids + ExtremeBands + Crossovers.
+    N3  RSX pane contains line_rsx* + RsxScaleLines.
+    N4  ExtremeBands / RsxScaleLines autoscaleInfoProvider still
+        [-5,105]; DDR still ignore.
+    N5  RenderOptions colors/widths unchanged (existing factory tests).
+    N6  setSeriesVisible still toggles series.visible; no remount.
+    N7  Channel on Wozduh paneIndex; not Price/RSX; fills/strokes
+        (headless or pane membership + priceToCoordinate in pane).
+    N8  Prepend: Mode B + channel still on Wozduh; unix window holds.
+    N9  Extra slot: createChart still 3 panes; DDR cutover remains
+        live/primary unless already mounted per slot — do not invent
+        extra-slot DDR in Ch3. Lifecycle: add/remove slot must not
+        throw.
+    N10 chart_v5_ch1 + chart_v5_ch2 tests still pass.
+
+------------------------------------------------------------------------
+8. EXCLUSIONS (RECONFIRMED)
+------------------------------------------------------------------------
+    ScaleController Y, crosshair Y, Ind stretch, overlay geometry,
+    TimeCamera, MTF unix, Go, indicator math, research json.
+
+------------------------------------------------------------------------
+9. RISKS / UNRESOLVED
+------------------------------------------------------------------------
+    C1  Must pass paneIndex into addCustomSeries. CONFIRMED API trap.
+    C2  Visual channel isolation must be certified, not inferred.
+    C3  Overlay legends still full-stack (Ch4). Expected after Ch3.
+    C4  Extra-slot DDR not in live cutover — document, don’t expand.
+    C5  Primitive ExtremeBands.priceToCoordinate after pane move —
+        same host series pattern as today; should follow pane Y.
+        UNVERIFIED until Ch3 smoke.
+    D1  Whether LwcSeries should grow addCustom(host, ctor, opts) —
+        optional helper; not a second factory.
+
+------------------------------------------------------------------------
+10. IMPLEMENTATION SEQUENCE (WHEN AUTHORIZED)
+------------------------------------------------------------------------
+    1. series-factory: mount on entry.pane; custom series with paneIndex.
+    2. boot hostMap includes getPane.
+    3. Overlay attach(pane) + remountWozduhCrossovers pane.
+    4. Update Node hostMap mocks.
+    5. Headless ChannelSeries + domain + prepend gates.
+    6. STOP. No Chapter 4.
+
+    Rollback: revert the Chapter 3 commit; Ch1+Ch2 stay
+    (54939b1, d5591a8).
+
+------------------------------------------------------------------------
+11. CONDITIONS FOR READY WITH CONDITIONS
+------------------------------------------------------------------------
+    Must implement explicit pane index for ChannelSeries.
+    Must certify Wozduh-pane fills (not addCustomSeries alone).
+    Must not move TimeCamera / ScaleController / Ind.
+    Must not replace private hosts with DDR plots.
+
+    If paneIndex still paints on Price: NOT READY (stop, report).
+
+------------------------------------------------------------------------
+VERDICT: READY WITH CONDITIONS
+STOP. No Chapter 3 implementation until authorized.

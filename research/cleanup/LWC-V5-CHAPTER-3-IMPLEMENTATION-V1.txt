@@ -1,0 +1,121 @@
+LWC-V5-CHAPTER-3-IMPLEMENTATION-V1
+Date: 2026-11-30
+Baseline: d5591a8 (Chapter 2, origin). Not committed. Not pushed.
+
+Verdict: PASS WITH DOCUMENTED VISUAL LIMIT
+
+------------------------------------------------------------------------
+1. FILES CHANGED AND WHY
+------------------------------------------------------------------------
+    web/series-factory.js
+        buildPanes accepts { chart, pane }.
+        Lines/area/histogram: LwcSeries.add(pane || chart).
+        Channel: DDRFactory._addCustomSeries(chart, pane, impl, opts)
+            → chart.addCustomSeries(impl, opts, pane.paneIndex())
+            when paneIndex is finite. Node mocks without pane keep
+            two-arg addCustomSeries.
+
+    web/boot.js mountDDRLiveCutover
+        One getChart('live') + getPane wozduh/rsx. No getChart(hostId)
+        for series creation.
+
+    web/chart-core.js
+        ExtremeBands.attach(panes.wozduh)
+        Crossovers.attach(panes.wozduh)
+        RsxScaleLines.attach(panes.rsx)
+        TimelineDecoration.attach(chart) unchanged.
+        remountWozduhCrossovers uses panes.wozduh.
+        getChart(ctx, hostId) shim kept.
+
+    web/wozduh-extreme-bands.js
+    web/wozduh-crossovers.js
+    web/rsx-scale-lines.js
+        findAttachment also matches primitive._chart so RSX
+        setCrosshairPosition(IChartApi) still finds a pane-mounted host.
+        Not a Y-scale redesign.
+
+    web/index.html  cache-bust Ch3 script URLs (incl. boot.js).
+
+    Tests:
+        web/chart_v5_ch3_test.js
+        web/chart_v5_ch3_browser_smoke.mjs
+        wozduh_extreme_bands_test / rsx_scale_lines_test source contracts
+        updated to attach(panes.*).
+
+    Unrelated dirty (hydration, star-stop, MCP, etc.) not edited.
+
+------------------------------------------------------------------------
+2. ROUTING / OWNERSHIP
+------------------------------------------------------------------------
+    Price pane: Candlestick + Histogram + Line (TimelineDecoration).
+        Headless getSeries: those three. No Custom.
+    Wozduh pane: 15 series including 2 Custom
+        (woz_vol_rsi_ema5_chan, woz_rsi_close_chan) + DDR lines
+        + ExtremeBands + Crossovers hosts.
+        ddrWozCount 11 (DDR map hostId wozduh).
+    RSX pane: 3 Line (line_rsx, signal, RsxScaleLines).
+        ddrRsxCount 2.
+
+    ExtremeBands / RsxScaleLines still bounded [-5,105], lineVisible false.
+    DDR plots remain ignore (existing owner tests PASS).
+    woz_vol_rsi_ema5 still a visible ignore plot, not the scale owner.
+
+------------------------------------------------------------------------
+3. CHANNELSERIES PANE INDEX
+------------------------------------------------------------------------
+    DDRFactory._addCustomSeries: explicit pane.paneIndex() as 3rd arg.
+    Node test: idxSeen === 1.
+    Live: Custom series only on Wozduh getSeries(); Price has zero Custom.
+
+    ChannelRenderer not rewritten.
+
+------------------------------------------------------------------------
+4. TESTS
+------------------------------------------------------------------------
+    Automated (PASS):
+        node web/chart_v5_ch3_test.js
+        node web/chart_v5_ch1_test.js
+        node web/chart_v5_ch2_test.js
+        node web/channel_paint_test.js
+        node web/wozduh_extreme_bands_test.js
+        node web/rsx_scale_lines_test.js
+        node web/wozduh_crossover_paint_test.js
+        node web/wozduh_pane_autoscale_owner_test.js
+        node web/rsx_pane_autoscale_owner_test.js
+        node web/hidden_render_skip_test.js
+        node web/wozduh_wire_test.js
+        node web/wozduh_color_overrides_test.js
+        node web/viewport_preserve_prepend_test.js
+        node web/time_camera_test.js
+
+    Headless smoke web/chart_v5_ch3_browser_smoke.mjs  EXIT 0
+        Pane membership (LWC getSeries) as above.
+        Extra slot: 3 panes, primary remains, remove ok.
+        Prepend +40: Wozduh Custom count 2 → 2. Unix from drifted 480s
+        on a wide live window (not a region jump of the channel off pane).
+
+    Pixel / screenshot:
+        Page.captureScreenshot /tmp/lwc-ch3-panes.png in this environment
+        showed pane separators and stacked Auto buttons but did not
+        capture candle/channel raster (headless chart often still dark).
+        Do NOT treat that PNG as proof of fills.
+        Proof of ChannelSeries location is pane membership (Custom on
+        Wozduh, not Price), plus Node paneIndex argument.
+
+------------------------------------------------------------------------
+5. KNOWN LIMITATIONS (CHAPTER 4)
+------------------------------------------------------------------------
+    Overlay #osc-wrap/#rsx-wrap still stretch; Auto buttons overlap.
+    Ind still no-op for native panes.
+    ScaleController still chart.priceScale('right') (Price).
+    getChart(ctx, hostId) shim still present.
+    Extra-slot DDR not mounted (unchanged).
+
+------------------------------------------------------------------------
+6. GIT
+------------------------------------------------------------------------
+    HEAD still d5591a8. Chapter 3 uncommitted.
+    Do not git add -A. Do not commit until authorized.
+
+------------------------------------------------------------------------
+STOP. No Chapter 4.

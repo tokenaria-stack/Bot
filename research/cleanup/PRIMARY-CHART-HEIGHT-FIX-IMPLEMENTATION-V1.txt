@@ -1,0 +1,101 @@
+PRIMARY-CHART-HEIGHT-FIX-IMPLEMENTATION-V1
+Date: 2026-11-30
+HEAD baseline: d5591a8  (Chapter 2). Not committed. Not pushed.
+Chapter 3 routing remains uncommitted and was not edited in this change.
+
+Verdict: PASS. CSS-only. Primary one-column slot fills workspace.
+
+------------------------------------------------------------------------
+1. FILES CHANGED
+------------------------------------------------------------------------
+    web/style.css
+        .workspace-grid--stack > .chart-slot {
+            flex: 1 1 0;
+            min-height: 0;
+        }
+        Comment documents splitter inline flex:none still wins.
+
+    web/mtf_workspace_test.js
+        Source contract that the CSS rule exists.
+
+    web/ui/workspace.js  NOT edited (already dirty from unrelated Ch3 work).
+
+------------------------------------------------------------------------
+2. ROOT CAUSE ADDRESSED
+------------------------------------------------------------------------
+#workspace-grid.workspace-grid--stack is a flex column that already
+fills the workspace. section.chart-slot was flex: 0 1 auto, so it
+sized to toolbar + #charts-stack min-height:480px (~513 px) and left
+~364 px of unused grid below.
+
+flex: 1 1 0 on the slot consumes remaining height. Existing
+.chart-slot .charts-stack { flex: 1 1 auto } then expands. Existing
+ResizeObserver on #charts-stack feeds LWC applyOptions.
+
+------------------------------------------------------------------------
+3. BEFORE / AFTER (CDP, window ~1600×1000, innerH 913)
+------------------------------------------------------------------------
+BEFORE (height audit):
+    workspace-grid   h=876  bottom=913
+    chart-slot       h=513  bottom=550   flex 0 1 auto
+    charts-stack     h=488  bottom=549   min-height 480
+    LWC height       484
+    gap (ws-stack)   364 px
+    panes            262 / 105 / 87     stretch 3 / 1.2 / 1
+
+AFTER:
+    workspace-grid   h=876  bottom=913
+    chart-slot       h=876  bottom=913   flex 1 1 0
+    charts-stack     h=851  bottom=912
+    #price-chart     h=847
+    LWC height       847   autoSize false
+    gap              1 px (border)
+    panes            471 / 188 / 157    stretch 3 / 1.2 / 1
+    body overflow    hidden; scrollHeight === clientHeight 913
+                     (no page scroll)
+
+Slot height 876 vs stack 851 = slot toolbar + borders. Expected.
+
+------------------------------------------------------------------------
+4. RESIZE
+------------------------------------------------------------------------
+Emulation 1400×700:
+    innerH 700, grid 663, slot 663, stack 638, LWC 634
+    panes 348 / 139 / 117   stretch unchanged
+    gap 1 px; no document scroll
+
+Restore 1600×1000:
+    innerH 1000, grid 963, slot 963, stack 938, LWC 934
+    panes 522 / 209 / 173   stretch 3 / 1.2 / 1
+    gap 1 px
+
+ResizeObserver / applyOptions follow container height.
+
+------------------------------------------------------------------------
+5. PANE SEPARATORS / STRETCH
+------------------------------------------------------------------------
+setStretchFactor still present on all three IPaneApi.
+Probe: wozduh 1.2 → 2.4 → restore 1.2. Heights after restore
+471 / 188 / 157. Ratio 471:188:157 ≈ 3 : 1.20 : 1.00.
+
+Native LWC pane-separator hit testing was not pointer-dragged in
+headless Chrome. Code path for separators was not modified.
+Operator should confirm a live drag once.
+
+------------------------------------------------------------------------
+6. TESTS
+------------------------------------------------------------------------
+    node web/mtf_workspace_test.js    PASS (incl. new CSS contract)
+
+------------------------------------------------------------------------
+7. GIT
+------------------------------------------------------------------------
+This change: web/style.css, web/mtf_workspace_test.js, this report.
+workspace.js dirty from Chapter 3 — not touched here.
+Unrelated dirty (api, star-stop, boot, chart-core, series-factory,
+Chapter 3 reports, etc.) not staged, not reset.
+
+Do not git add -A. Do not commit until authorized.
+
+------------------------------------------------------------------------
+STOP. No MTF redesign. No Chapter 4.

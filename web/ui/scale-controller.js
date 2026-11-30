@@ -5,7 +5,8 @@
  * Log only when allowLog=true (price). Visibility must never reset prefs.
  *
  * Command: UI / prefs → applyBinding → LWC (buttons, register, dblclick reset).
- * Observation: LWC native axis gesture → prefs + UI only (never echo applyOptions).
+ * Binding.pane.priceScale('right') is the apply target when provided; chart.priceScale
+ * is fallback only (legacy single-chart hosts). Observation never echoes applyOptions.
  */
 (function (global) {
   'use strict';
@@ -22,7 +23,7 @@
   let prefsByHost = new Map();
 
   /**
-   * @typedef {{ context: string, hostId: string, chart: object, host?: HTMLElement|null, allowLog: boolean, scaleGroup: string }} ScaleBinding
+   * @typedef {{ context: string, hostId: string, chart: object, pane?: object|null, host?: HTMLElement|null, allowLog: boolean, scaleGroup: string }} ScaleBinding
    * @type {Map<string, ScaleBinding>}
    */
   const bindings = new Map();
@@ -220,11 +221,31 @@
       : LightweightCharts.PriceScaleMode.Normal;
   }
 
-  function applyScaleModeToChart(chart, pane, allowLog) {
-    if (!chart?.priceScale) return;
-    const p = clonePane(pane);
+  function resolveRightPriceScale(binding, fallbackChart) {
+    const pane = binding && binding.pane;
+    if (pane && typeof pane.priceScale === 'function') {
+      try {
+        return pane.priceScale('right');
+      } catch {
+        /* fall through */
+      }
+    }
+    const chart = (binding && binding.chart) || fallbackChart;
+    if (chart && typeof chart.priceScale === 'function') {
+      try {
+        return chart.priceScale('right');
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  function applyOptionsToScale(scale, panePrefs, allowLog) {
+    if (!scale || typeof scale.applyOptions !== 'function') return;
+    const p = clonePane(panePrefs);
     try {
-      chart.priceScale('right').applyOptions({
+      scale.applyOptions({
         autoScale: !!p.isAuto,
         mode: logModeFor(p, !!allowLog),
       });
@@ -237,14 +258,155 @@
     }
   }
 
+  function applyScaleModeToChart(chart, pane, allowLog) {
+    if (!chart?.priceScale) return;
+    applyOptionsToScale(chart.priceScale('right'), pane, allowLog);
+  }
+
   function applyBinding(binding) {
-    if (!binding?.chart) return;
-    applyScaleModeToChart(binding.chart, ensurePrefs(binding.hostId), binding.allowLog);
+    if (!binding?.chart && !binding?.pane) return;
+    applyOptionsToScale(
+      resolveRightPriceScale(binding),
+      ensurePrefs(binding.hostId),
+      binding.allowLog,
+    );
   }
 
   function applyAll() {
     bindings.forEach((b) => applyBinding(b));
     syncUI();
+  }
+
+  function paneKeyFromScaleAttr(attr) {
+    const s = String(attr || '').trim();
+    if (s === 'wozduh' || s.endsWith('-wozduh')) return 'wozduh';
+    if (s === 'rsx' || s.endsWith('-rsx')) return 'rsx';
+    return 'price';
+  }
+
+  /**
+   * Prefer LWC getHeight(). If any native pane still reports 0 (stretch set,
+   * pixels not flushed), split the host by stretch factors instead.
+   */
+  function resolvePaneHeights(measured, stretches, hostHeight) {
+    const m = Array.isArray(measured) ? measured.map((h) => Number(h) || 0) : [];
+    if (m.length && m.every((h) => h > 1)) return m;
+    const s = Array.isArray(stretches) && stretches.length
+      ? stretches.map((v) => (Number(v) > 0 ? Number(v) : 1))
+      : m.map(() => 1);
+    const n = Math.max(m.length, s.length);
+    const weights = [];
+    for (let i = 0; i < n; i++) weights.push(s[i] > 0 ? s[i] : 1);
+    const sum = weights.reduce((a, b) => a + b, 0) || 1;
+    const h = Number(hostHeight) || 0;
+    return weights.map((w) => Math.round(h * w / sum));
+  }
+
+  /**
+   * Native LWC pane bottoms → wrap-relative top for each scale-control row.
+   * Does not read wrap getBoundingClientRect (those share one full-stack box).
+   */
+  function computePaneBands(paneHeights, separatorPx) {
+    const heights = Array.isArray(paneHeights) ? paneHeights : [];
+    const sep = Number.isFinite(separatorPx) ? separatorPx : 1;
+    const bands = [];
+    let y = 0;
+    for (let i = 0; i < heights.length; i++) {
+      const h = Number(heights[i]) || 0;
+      bands.push({ top: y, height: h, bottom: y + h });
+      y += h + sep;
+    }
+    return bands;
+  }
+
+  function computeScaleControlTops(paneHeights, opts) {
+    const controlH = Number.isFinite(opts?.controlHeight) ? opts.controlHeight : 18;
+    const inset = Number.isFinite(opts?.insetPx) ? opts.insetPx : 4;
+    const lastInset = Number.isFinite(opts?.lastInsetPx) ? opts.lastInsetPx : 22;
+    const bands = computePaneBands(paneHeights, opts?.separatorPx);
+    return bands.map((band, i) => {
+      const edge = i === bands.length - 1 ? lastInset : inset;
+      let top = band.top + band.height - controlH - edge;
+      if (top < band.top + 2) top = band.top + 2;
+      return top;
+    });
+  }
+
+  function stackChartContext(stack) {
+    const named = stack.getAttribute('data-charts-stack');
+    if (named) return named;
+    return 'live';
+  }
+
+  function layoutNativeControls() {
+    if (typeof document === 'undefined') return;
+    if (typeof ChartAdapter === 'undefined' || typeof ChartAdapter.getPane !== 'function') return;
+    const order = ['price', 'wozduh', 'rsx'];
+    document.querySelectorAll('.charts-stack[data-lwc-panes="1"]').forEach((stack) => {
+      const ctx = stackChartContext(stack);
+      const paneObjs = order.map((id) => ChartAdapter.getPane(ctx, id));
+      const measured = paneObjs.map((pane) => (
+        pane && typeof pane.getHeight === 'function' ? pane.getHeight() : 0
+      ));
+      const DEFAULT_STRETCH = { price: 3, wozduh: 1.2, rsx: 1 };
+      const measuredOk = measured.every((h) => h > 1);
+      const stretches = order.map((id, i) => {
+        if (measuredOk && paneObjs[i] && typeof paneObjs[i].getStretchFactor === 'function') {
+          return paneObjs[i].getStretchFactor();
+        }
+        return DEFAULT_STRETCH[id];
+      });
+      const hostEl = stack.querySelector('.chart-wrapper > .lwc-host, #price-chart') || stack;
+      const hostH = hostEl.clientHeight || stack.clientHeight || 0;
+      const heights = resolvePaneHeights(measured, stretches, hostH);
+      if (!heights.some((h) => h > 0)) return;
+      const sample = stack.querySelector('.scale-controls');
+      const controlH = sample && sample.offsetHeight ? sample.offsetHeight : 18;
+      const bands = computePaneBands(heights);
+      const byHost = { price: bands[0], wozduh: bands[1], rsx: bands[2] };
+      const tops = computeScaleControlTops(heights, { controlHeight: controlH });
+      const scaleTop = { price: tops[0], wozduh: tops[1], rsx: tops[2] };
+      stack.querySelectorAll('.scale-controls').forEach((el) => {
+        const key = paneKeyFromScaleAttr(el.getAttribute('data-scale-pane'));
+        const top = scaleTop[key];
+        if (!Number.isFinite(top)) return;
+        el.style.top = `${Math.round(top)}px`;
+        el.style.bottom = 'auto';
+      });
+      stack.querySelectorAll('.chart-legend[data-pane]').forEach((el) => {
+        const key = paneKeyFromScaleAttr(el.getAttribute('data-pane'));
+        const band = byHost[key];
+        if (!band || !Number.isFinite(band.top)) return;
+        el.style.top = `${Math.round(band.top)}px`;
+      });
+    });
+  }
+
+  let nativeLayoutWatchBound = false;
+
+  function bindNativeLayoutWatch() {
+    if (typeof document === 'undefined' || nativeLayoutWatchBound) return;
+    nativeLayoutWatchBound = true;
+    let dragging = false;
+    let raf = 0;
+    const tick = () => {
+      raf = 0;
+      layoutNativeControls();
+      if (dragging) raf = requestAnimationFrame(tick);
+    };
+    document.addEventListener('pointerdown', (e) => {
+      if (!e.target || typeof e.target.closest !== 'function') return;
+      if (!e.target.closest('.charts-stack[data-lwc-panes="1"]')) return;
+      dragging = true;
+      if (!raf) raf = requestAnimationFrame(tick);
+    });
+    document.addEventListener('pointerup', () => {
+      dragging = false;
+      layoutNativeControls();
+    });
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('resize', () => layoutNativeControls());
+    }
   }
 
   function syncUI() {
@@ -261,6 +423,7 @@
         logBtn.hidden = !allow;
       }
     });
+    layoutNativeControls();
   }
 
   function setPanePrefs(hostId, patch, { apply = true } = {}) {
@@ -300,11 +463,22 @@
    * Observation: LWC already changed Auto/Manual. Copy into prefs + UI.
    * Must not applyBinding — echoing autoScale into LWC resets the native range.
    */
+  function bindingForHost(hostId) {
+    const id = String(hostId || '').trim();
+    let found = null;
+    bindings.forEach((b) => {
+      if (b.hostId === id && !found) found = b;
+    });
+    return found;
+  }
+
   function syncPanePrefsFromChart(hostId, chart) {
     const id = String(hostId || '').trim();
-    if (!id || !chart) return false;
+    if (!id) return false;
     const cur = ensurePrefs(id);
-    const autoOn = readChartAutoScale(chart, cur.isAuto);
+    const scale = resolveRightPriceScale(bindingForHost(id), chart);
+    if (!scale && !chart) return false;
+    const autoOn = readRightAutoScale(scale || (chart && chart.priceScale && chart.priceScale('right')), cur.isAuto);
     if (cur.isAuto === autoOn) return false;
     const next = clonePane(cur);
     next.isAuto = autoOn;
@@ -349,9 +523,9 @@
     return setPanePrefs('price', patch, opts);
   }
 
-  function readChartAutoScale(chart, fallbackAuto) {
+  function readRightAutoScale(scale, fallbackAuto) {
     try {
-      return chart.priceScale('right').options().autoScale !== false;
+      return scale.options().autoScale !== false;
     } catch {
       return !!fallbackAuto;
     }
@@ -451,6 +625,7 @@
    * @param {string} args.context
    * @param {string} args.hostId
    * @param {object} args.chart
+   * @param {object} [args.pane] native IPaneApi; right scale owner when present
    * @param {HTMLElement} [args.host]
    * @param {boolean} [args.allowLog]
    * @param {string} [args.scaleGroup] dormant socket; default hostId
@@ -481,7 +656,8 @@
       }
     }
 
-    const binding = { context, hostId, chart, host, allowLog, scaleGroup };
+    const pane = args.pane || null;
+    const binding = { context, hostId, chart, pane, host, allowLog, scaleGroup };
     bindings.set(key, binding);
     applyBinding(binding);
     if (host) attachManualScaleWatch(binding);
@@ -490,7 +666,7 @@
 
   /**
    * Dual API:
-   * - register({ context, hostId, chart, host, allowLog, scaleGroup })
+   * - register({ context, hostId, chart, pane, host, allowLog, scaleGroup })
    * - register(context, chart, host) legacy → hostId 'price', allowLog true
    */
   function register(arg1, arg2, arg3) {
@@ -522,6 +698,7 @@
     storage = resolveStorage(options.storage);
     hydratePrefsFromStorage(storage);
     bindButtons();
+    bindNativeLayoutWatch();
     syncUI();
   }
 
@@ -553,6 +730,11 @@
     toggleAuto,
     toggleLog,
     syncUI,
+    layoutNativeControls,
+    computeScaleControlTops,
+    computePaneBands,
+    resolvePaneHeights,
+    paneKeyFromScaleAttr,
     isPointerOnPriceScale,
     priceScaleWidth,
     repairScalePrefs,

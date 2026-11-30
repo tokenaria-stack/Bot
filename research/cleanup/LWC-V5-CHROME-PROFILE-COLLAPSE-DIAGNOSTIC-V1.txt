@@ -1,0 +1,77 @@
+LWC-V5-CHROME-PROFILE-COLLAPSE-DIAGNOSTIC-V1
+Date: 2026-11-30 (measurements from operator Chrome after Apple Events JS enabled)
+READ-ONLY. No prefs/storage reset. No production edits.
+Tab: Chrome window 463924059 tab 1  http://localhost:8080/  "Trading Bot Dashboard"
+Apple Events JS runs in an isolated world; dump used a temporary page-world <script>
+that was removed. ChartAdapter.getPane('primary', …) was the API.
+
+------------------------------------------------------------------------
+LOADED ASSETS (not stale)
+------------------------------------------------------------------------
+series-factory.js?v=5.1.0-lwc-v5-ch3
+chart-core.js?v=5.1.0-lwc-v5-ch3
+boot.js?v=5.1.0-lwc-v5-ch3
+wozduh-extreme-bands.js?v=1.5.0-lwc-v5-ch3
+rsx-scale-lines.js?v=1.3.0-lwc-v5-ch3
+style.css?v=4.3.21-scale-gutter
+LWC 5.3.0 from unpkg.
+
+------------------------------------------------------------------------
+PREFS vs LIVE SCALE
+------------------------------------------------------------------------
+chart_scale_prefs_v3:
+  price   isAuto true  isLog true
+  wozduh  isAuto true  isLog false
+  rsx     isAuto true  isLog false
+
+Live pane.priceScale('right'):
+  Price   autoScale true  mode 0 Normal       range 55126.7 .. 76210.4  height 465
+  Wozduh  autoScale true  mode 1 Logarithmic  range -5 .. 105           height 186
+  RSX     autoScale true  mode 1 Logarithmic  range -5 .. 105           height 155
+
+Prefs isLog is inverted vs runtime for all three panes.
+
+------------------------------------------------------------------------
+priceToCoordinate vs midpoint (Wozduh height 186, mid 93; RSX 155, mid 77.5)
+------------------------------------------------------------------------
+Wozduh y(value):  -5→176   0→103   1→41   10→25   20→20   50→14   80→11   100→9.6   105→9.3
+RSX    y(value):  -5→146   0→86    1→34   10→21   20→17   50→12   80→9    100→8     105→7.8
+
+50 is near the TOP, not the pane midpoint (delta ≈ −79 Wozduh, −66 RSX).
+The entire 1..100 oscillator band occupies ~32 px at the top of Wozduh.
+That is the thin-line collapse. Data itself is not collapsed:
+  Wozduh lines ~0.25..99.9 last ~52
+  RSX line 0.20..100 last 40.6 / 54.7
+  Custom channels last mid ~44 and ~54 (in 0..100)
+
+wozduh_visibility_prefs_live has several channels ON
+(woz_vol_chan_*, woz_price_chan_*, ema/close channels). Auto range stayed [-5,105].
+ChannelSeries Auto-steal is not this defect.
+
+------------------------------------------------------------------------
+CAUSE
+------------------------------------------------------------------------
+1. createSlotChart() sets chart rightPriceScale.mode from PRICE prefs.
+   This profile has price isLog true → Logarithmic at createChart.
+2. addPane() Wozduh/RSX inherit that Logarithmic mode.
+3. ChartAdapter applyOptions on those panes never sets mode (only autoScale / margins).
+4. ScaleController.applyBinding uses chart.priceScale('right') — LWC 5 Price pane —
+   for every hostId. Register order is price, wozduh, rsx. Last apply is RSX
+   (allowLog false → Normal) so PRICE becomes Normal while prefs still say Log.
+   Oscillator panes never receive mode: Normal.
+
+Incognito / 127.0.0.1 look correct because those origins typically have
+price isLog false, so createChart is Normal and inherited panes stay linear.
+Same code, different stored Price Log flag.
+
+Not stale cache. Not Go math. Not ChannelSeries stealing Auto.
+
+------------------------------------------------------------------------
+SMALLEST CORRECTION (NOT DONE — wait for authorization)
+------------------------------------------------------------------------
+On Wozduh/RSX pane.priceScale('right'), apply mode: Normal (and keep Auto).
+ScaleController must bind pane.priceScale('right'), not chart.priceScale('right').
+Do not flip the operator's stored Price Log as a substitute for that bind.
+Do not clear origin storage as the fix.
+
+Chapter 4 is the natural owner. No implementation in this diagnostic.

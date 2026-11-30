@@ -108,7 +108,7 @@ class DDRFactory {
   /**
    * Mounts manifest components onto charts via hostId routing from the backend manifest.
    *
-   * @param {Record<string, { chart: import('lightweight-charts').IChartApi, defaultPriceScaleId?: string }>} hostMap
+   * @param {Record<string, { chart?: object, pane?: object, defaultPriceScaleId?: string }>} hostMap
    * @param {Record<string, object[]>} [panesData]
    */
   buildPanes(hostMap, panesData) {
@@ -122,7 +122,7 @@ class DDRFactory {
         const hostId = component.hostId || component.hostID;
         if (!hostId) continue;
         const entry = hostMap[hostId];
-        if (!entry?.chart) continue;
+        if (!entry || (!entry.chart && !entry.pane)) continue;
         this._mountComponent(entry, component);
       }
     }
@@ -217,6 +217,20 @@ class DDRFactory {
     if (entry.series && typeof entry.series.setData === 'function') return entry.series;
     if (typeof entry.setData === 'function') return entry;
     return null;
+  }
+
+  /**
+   * LWC 5 IPaneApi.addCustomSeries(ctor, opts) defaults pane index to 0 (Price).
+   * Always pass pane.paneIndex() on IChartApi.addCustomSeries.
+   */
+  static _addCustomSeries(chart, pane, impl, opts) {
+    if (!chart || typeof chart.addCustomSeries !== 'function') return null;
+    let idx;
+    if (pane && typeof pane.paneIndex === 'function') {
+      idx = pane.paneIndex();
+    }
+    if (Number.isFinite(idx)) return chart.addCustomSeries(impl, opts || {}, idx);
+    return chart.addCustomSeries(impl, opts || {});
   }
 
   /**
@@ -581,7 +595,8 @@ class DDRFactory {
 
   _mountComponent(chartEntry, component) {
     const chart = chartEntry?.chart;
-    if (!chart || !component?.id) return;
+    const host = chartEntry?.pane || chart;
+    if (!host || !component?.id) return;
     if (this.seriesMap.has(component.id)) return;
 
     const kind = String(component.kind || 'line').toLowerCase();
@@ -620,13 +635,13 @@ class DDRFactory {
     switch (kind) {
       case 'area':
         series = (typeof LwcSeries !== 'undefined' && LwcSeries.add)
-          ? LwcSeries.add(chart, 'area', seriesOpts)
-          : chart.addAreaSeries(seriesOpts);
+          ? LwcSeries.add(host, 'area', seriesOpts)
+          : (typeof host.addAreaSeries === 'function' ? host.addAreaSeries(seriesOpts) : null);
         break;
       case 'histogram':
         series = (typeof LwcSeries !== 'undefined' && LwcSeries.add)
-          ? LwcSeries.add(chart, 'histogram', seriesOpts)
-          : chart.addHistogramSeries(seriesOpts);
+          ? LwcSeries.add(host, 'histogram', seriesOpts)
+          : (typeof host.addHistogramSeries === 'function' ? host.addHistogramSeries(seriesOpts) : null);
         break;
       case 'channel': {
         const ChannelCtor = (typeof ChannelSeriesApi !== 'undefined' && ChannelSeriesApi.ChannelSeries)
@@ -634,10 +649,10 @@ class DDRFactory {
           : (typeof require === 'function'
             ? (() => { try { return require('./channel-series.js').ChannelSeries; } catch { return null; } })()
             : null);
-        if (!ChannelCtor || typeof chart.addCustomSeries !== 'function') return;
+        if (!ChannelCtor || !chart || typeof chart.addCustomSeries !== 'function') return;
         const plots = renderOpts.plots && typeof renderOpts.plots === 'object' ? renderOpts.plots : null;
         if (!plots?.upper || !plots?.mid || !plots?.lower) return;
-        series = chart.addCustomSeries(new ChannelCtor(), seriesOpts);
+        series = DDRFactory._addCustomSeries(chart, chartEntry?.pane, new ChannelCtor(), seriesOpts);
         this.seriesMap.set(component.id, {
           chart,
           series,
@@ -661,10 +676,11 @@ class DDRFactory {
       case 'line':
       default:
         series = (typeof LwcSeries !== 'undefined' && LwcSeries.add)
-          ? LwcSeries.add(chart, 'line', seriesOpts)
-          : chart.addLineSeries(seriesOpts);
+          ? LwcSeries.add(host, 'line', seriesOpts)
+          : (typeof host.addLineSeries === 'function' ? host.addLineSeries(seriesOpts) : null);
         break;
     }
+    if (!series) return;
     // Own scale only — never push margins onto shared right/overlay host (would crush Wozduh).
     if (scaleMargins && priceScaleId !== '' && priceScaleId != null) {
       series.priceScale()?.applyOptions?.({ scaleMargins });

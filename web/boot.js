@@ -1000,12 +1000,15 @@
 
   async function mountDDRLiveCutover() {
     if (!window.DDRFactory?.manifest || !ChartAdapter.isInitialized('live')) return false;
-    const rsx = ChartAdapter.getChart('live', 'rsx');
-    const wozduh = ChartAdapter.getChart('live', 'wozduh');
-    if (!rsx || !wozduh) return false;
+    const chart = ChartAdapter.getChart('live');
+    const rsxPane = typeof ChartAdapter.getPane === 'function'
+      ? ChartAdapter.getPane('live', 'rsx') : null;
+    const wozPane = typeof ChartAdapter.getPane === 'function'
+      ? ChartAdapter.getPane('live', 'wozduh') : null;
+    if (!chart || !rsxPane || !wozPane) return false;
     window.DDRFactory.buildPanes({
-      rsx: { chart: rsx, defaultPriceScaleId: 'right' },
-      wozduh: { chart: wozduh, defaultPriceScaleId: 'right' },
+      rsx: { chart, pane: rsxPane, defaultPriceScaleId: 'right' },
+      wozduh: { chart, pane: wozPane, defaultPriceScaleId: 'right' },
     }, window.DDRFactory.manifest.panes);
     if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.remountWozduhCrossovers === 'function') {
       ChartAdapter.remountWozduhCrossovers();

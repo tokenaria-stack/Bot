@@ -1,0 +1,245 @@
+LWC-V5-INDICATOR-SCALE-VISUAL-AUDIT-V1
+Date: 2026-11-30
+Mode: READ-ONLY. No production edits. No commit.
+Baseline: Chapter 2 HEAD d5591a8 + uncommitted Chapter 3 routing
+          + uncommitted primary height CSS.
+Method: live CDP after height fix; canvas pixel counts; PNG capture
+        /tmp/lwc-iscale.png with visible candles, volume, Wozduh, RSX.
+
+Verdict: NO SCALE DEFECT after the height fix.
+         Wozduh and RSX are RSI-like 0–100 series whose natural center
+         is 50. Frozen domain [-5, 105] is the correct shared box.
+         Zero at mid-pane would be wrong for these contracts.
+         Full-height panes make traces readable. Keep domain. Keep stretch.
+
+------------------------------------------------------------------------
+1. PANE GEOMETRY AFTER HEIGHT FIX
+------------------------------------------------------------------------
+Price   height 473  stretch 3
+Wozduh  height 189  stretch 1.2   (was 106 before height fix)
+RSX     height 158  stretch 1     (was 88)
+
+Both oscillator right scales:
+    autoScale true, mode 0 (linear), invert false
+    scaleMargins { top: 0.05, bottom: 0.05 }
+    visibleRange { from: -5, to: 105 }     host autoscaleInfoProvider
+
+px per RSI unit (drawable = 0.90 * paneHeight / 110):
+    Wozduh  1.55 px/unit   (was 0.86)
+    RSX     1.29 px/unit   (was 0.72)
+
+priceToCoordinate (y down; pane-local host series):
+
+    price   Wozduh y   RSX y
+     -5     178.6      149.1     bottom margin
+      0     170.9      142.7     near BOTTOM, not center
+     30     124.7      104.2
+     50      94.0       78.5     geometric center
+     70      63.3       52.8
+    100      17.1       14.3
+    105       9.4        7.9     top margin
+
+50 is mid-pane by construction of [-5,105]. Proven, not a mis-map.
+
+------------------------------------------------------------------------
+2. VISUAL EVIDENCE
+------------------------------------------------------------------------
+PNG /tmp/lwc-iscale.png (headless 1600×1000, live data):
+    Price candles + volume histogram render.
+    Wozduh: aqua/blue volume-RSI EMAs, pink/purple RSI, yellow
+            ExtremeBands at extremes, dotted 30/50/70 chrome,
+            crossover dots on the traces.
+    RSX: gray/purple/green strokes, 30/50/70 dotted guides.
+    Right-axis labels: Wozduh ~0/40/80/100; RSX ~0/25/50/75/100.
+    0 sits near the bottom of each osc pane; 100 near the top.
+
+Canvas getImageData (not empty):
+    Wozduh plot canvas 1106×189  sample 200×80  lit=2402 / 16000
+    RSX plot canvas    1106×158  sample 200×80  lit=783  / 16000
+    Price plot canvas  top-left sample mostly dark (candles sit
+                       lower-right of that 200×80 crop); volume visible
+                       in the screenshot.
+
+This is visual certification of raster, not a blank capture.
+
+------------------------------------------------------------------------
+3. WOZDUH — PER-INDICATOR (Go + Pine + live data)
+------------------------------------------------------------------------
+Source: core/nodes/wozduh.go, docs/PINE_INDICATOR_SOURCES.md
+        RSIVol_2graf.02, ui_config/wozduh_layout.go
+All mounted series priceScaleId "right" on the Wozduh pane.
+DDR ignore. ExtremeBands host owns [-5,105].
+
+Default VISIBLE:
+
+  woz_rsi_hl2          RSI14(HL2)
+      range intended 0–100, center 50
+      live min/max 5.53–92.93  mean 49.33  last 39.04
+      last80 p10–p90  28.3–61.0
+
+  woz_vol_rsi_ema5     EMA5 of RSI24(VWEMA24(close, volume))
+      0–100, center 50; not scale owner
+      live 1.56–98.03  mean 47.90  last 12.99
+      last80 13.0–95.3  (uses most of the pane in this window)
+
+  woz_vol_rsi_ema12    EMA12 of the same volume RSI
+      0–100, center 50
+      live 1.81–97.78  mean 47.94  last 15.22
+      last80 15.2–94.9
+
+  woz_rsi_close        RSI14(close)
+      0–100, center 50
+      live 7.81–91.93  mean 49.49  last 42.96
+      last80 26.9–72.8
+
+Default HIDDEN (still ignore; same pane if shown):
+
+  woz_rsi_ad           RSI of Accumulation/Distribution — 0–100
+  woz_rsi_hl2_vwema    RSI of VWEMA(HL2) — 0–100 (Star edge A)
+  woz_rsi_rsi_close    RSI14(RSI14(close)) — 0–100
+  woz_rsi_close_ema7   EMA7(RSI14(close)) — 0–100
+  woz_macd_rsi_close   MACD(7,24,9) of RSI24(close) THEN +50
+                       Go: macdOnRsiClose.Update(...) + 50.0
+                       Pine: macd=(ee1-ee2)*mmn+50
+                       Native MACD oscillates around 0; the WIRE VALUE
+                       is offset to 50 so it shares the RSI pane.
+                       Center 50 by contract. Do not treat as a 0-centered
+                       MACD pane.
+
+Channels (kind channel, defaultVisible false, ignore, same Y):
+
+  woz_vol_rsi_ema5_chan     SMA24(ema5) ± 1.6185·σ
+  woz_rsi_close_chan        SMA24(rsi_close) ± 1.6185·σ
+  ChannelRenderer uses the series priceToCoordinate(upper/mid/lower)
+  — same pane scale as DDR lines. No second transform.
+  Projector-only mid/up/dn columns are not LineSeries.
+
+Chrome:
+
+  WozduhExtremeBands host  one point value 50, lineVisible false
+      LEVELS: 5/8 (urvol yellow), 27–30 red, 50 mid, 67–70 green,
+              89/92 yellow. Pine hline(urvol=8) family + TV 30/50/70.
+      Renderer: host.priceToCoordinate(LEVELS.*) in media space.
+      Coords for 8/30/50/70/92 match the table above.
+
+  WozduhCrossovers  ignore host, Y = B numeric of the pair
+      (same 0–100 family). Dots visible on the capture at trace Y.
+
+------------------------------------------------------------------------
+4. RSX — PER-INDICATOR
+------------------------------------------------------------------------
+Jurik RSX: indicators/jurik.go  (v14/v20+1)*50  → 0–100, center 50.
+Pine OB/OS chrome 70/30. Bot stroke color uses 50 as rise/fall split
+(documented dashboard difference; not a Y-scale difference).
+
+  line_rsx          visible, ignore, priceScaleId right
+      live 2.06–96.92  mean 49.54  last 40.57
+      last80 p10–p90  15.8–71.5
+
+  line_rsx_signal   visible, ignore
+      live 7.24–87.11  mean 49.55  last 22.69
+      last80 14.3–71.7
+
+  RsxScaleLines host  bounded [-5,105], seed 50
+      LEVELS 30 / 50 / 70 via host.priceToCoordinate
+      Matches live axis and dotted guides on the PNG.
+
+Markers remain on line_rsx (accepted paint socket). Not a scale issue.
+
+------------------------------------------------------------------------
+5. PROVEN vs INTENTIONAL
+------------------------------------------------------------------------
+Proven working:
+    Independent pane scales; Price ~60k not leaking into osc.
+    Host provider applied; visibleRange exactly [-5,105].
+    DDR ignore; values are raw 0–100, not normalized 0–1.
+    ExtremeBands / RsxScaleLines / ChannelRenderer / crossovers
+    all use the pane series priceToCoordinate.
+    Axis labels agree with that range (0 near bottom, 100 near top).
+    Height fix removed the “crushed into a few pixels” artifact.
+    Volume RSI last80 spans ~13–95 → most of the 189 px pane.
+
+Intentional, not a bug:
+    Visual center ≈ 50. RSI / RSX / MACD+50 are 50-centered.
+    Zero is a lower bound, not the midline.
+    Shared pane for all Wozduh plots (Pine one-oscillator layout).
+    Channels off by default.
+    5% scaleMargins (TV-like padding around [-5,105]).
+    Stretch 3:1.2:1 — Price still majority; osc now usable.
+
+Not found:
+    Overlay Y displacement vs traces.
+    Wrong priceScaleId.
+    Dummy-host domain ignored (it is applied).
+    Need for a 0-centered domain on current visible plots.
+
+------------------------------------------------------------------------
+6. OPTIONS A–E (NOT IMPLEMENTED)
+------------------------------------------------------------------------
+A. Keep common [-5, 105] for RSI-like plots.
+   Benefit: matches Pine, ExtremeBands, RSX 30/50/70, MACD+50,
+            history extrema (~2–98). One Auto owner per pane.
+   Cost: 0 is not mid-pane (correct).
+   Risk: none. RECOMMENDED.
+
+B. Split domains by semantics.
+   Only candidate: raw MACD without +50 (center 0). The stored
+   contract is already +50. A second Y scale on the same pane
+   would be a new LWC overlay scale and a new owner — forbidden
+   by “no second scale owner.” Separate pane = layout chapter,
+   not a silent domain change. NOT justified by current data.
+
+C. Tighter scaleMargins.
+   0.05 already. Reducing it gains ~10 px. Not the bottleneck.
+   Do not use margins to fake a different domain.
+
+D. Change stretch (give osc more of the 3:1.2:1).
+   After height fix, 189/158 px and ~1.3–1.5 px/unit is readable
+   on the capture. Optional later if the operator wants oscillators
+   larger than Price. That is Chapter 4 Ind/stretch, not a scale
+   bug. Do not touch stretch to “center on 0.”
+
+E. Overlay coordinate fix.
+   Not needed. Hosts and ChannelRenderer already use pane-local
+   priceToCoordinate. Chapter 4 still owns overlay CSS chrome
+   (Auto button stacking), which is not Y-scale.
+
+Do not shrink [-5,105] to auto-fit last80. That would make
+ExtremeBands 5/8 and 89/92 clip whenever RSI is quiet, and would
+re-bind Auto to hideable data (the bug WOZDUH/RSX-PANE-AUTOSCALE
+already removed).
+
+------------------------------------------------------------------------
+7. RECOMMENDED SCALE POLICY
+------------------------------------------------------------------------
+Keep frozen ownership and [-5, 105] on both oscillator panes.
+Keep DDR ignore. Keep HOST_VALUE=50 as seed only.
+Keep MACD+50. Keep ExtremeBands / RsxScaleLines LEVELS.
+No Chapter 3 amendment. No Go math change.
+
+If a later chapter changes presentation, order:
+
+    1. Operator confirm live drag + this look on a real display.
+    2. Chapter 4 ScaleController bind pane.priceScale (Price vs osc).
+    3. Optional stretch tweak only with a measured px/unit target.
+    4. Never move bounded Auto back onto line_rsx / ema5.
+
+------------------------------------------------------------------------
+8. TESTS FOR A LATER IMPLEMENTATION CHAPTER
+------------------------------------------------------------------------
+If anything is changed (not now):
+    wozduh_pane_autoscale_owner_test / rsx_pane_autoscale_owner_test
+    extreme_bands / rsx_scale_lines LEVELS + provider [-5,105]
+    live visibleRange from/to == -5/105
+    priceToCoordinate(50) ≈ paneHeight/2
+    priceToCoordinate(0) near bottom
+    ChannelSeries still Wozduh paneIndex
+    Chapter 1–3 + height CSS regression
+
+------------------------------------------------------------------------
+9. CHAPTER BOUNDARY
+------------------------------------------------------------------------
+No production edit. Workspace height fix left in place.
+Chapter 3 routing not amended. Chapter 4 not started.
+
+STOP.

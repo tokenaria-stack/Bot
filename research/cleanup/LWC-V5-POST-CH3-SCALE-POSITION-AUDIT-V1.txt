@@ -1,0 +1,203 @@
+LWC-V5-POST-CH3-SCALE-POSITION-AUDIT-V1
+Date: 2026-11-30
+Mode: READ-ONLY. No production edits. No commit.
+Baseline: Chapter 2 HEAD d5591a8 + uncommitted Chapter 3 routing.
+Probe: headless Chrome CDP against http://127.0.0.1:8080 (live process).
+Not inferred from screenshots.
+
+Verdict: NOT a Chapter 3 routing defect.
+         Visible Y layout is the frozen [-5, 105] pane domain
+         mapped into short native panes. Zero is near the bottom.
+         Visual center ≈ 50 is mathematically required.
+         Empty lower screen is pane stretch + Price volume margin,
+         not leftover CSS chart rows.
+
+------------------------------------------------------------------------
+1. QUESTION
+------------------------------------------------------------------------
+After Chapter 3, Wozduh/RSX lines sit in the correct panes, but
+indicator lines and scale zones appear centered around ~30–50 rather
+than a 0 Y-reference, and traces look compressed. The lower half of
+the stack looks dark / unused.
+
+------------------------------------------------------------------------
+2. LIVE SCALE OWNERSHIP (MEASURED)
+------------------------------------------------------------------------
+Wozduh pane right scale:
+    autoScale: true
+    visibleRange: { from: -5, to: 105 }     EXACT PANE_DOMAIN
+    scaleMargins: { top: 0.05, bottom: 0.05 }
+    stretchFactor: 1.2
+    getHeight(): 106 px
+    series: 15–16 (DDR + ExtremeBands + Crossovers hosts)
+
+RSX pane right scale:
+    autoScale: true
+    visibleRange: { from: -5, to: 105 }     EXACT PANE_DOMAIN
+    scaleMargins: { top: 0.05, bottom: 0.05 }
+    stretchFactor: 1
+    getHeight(): 88 px
+    series: 3 (RsxScaleLines host + line_rsx + line_rsx_signal)
+
+Price pane right scale (control):
+    visibleRange: { from: 59619.2, to: 60631.5 }   BTCUSDT, not osc
+    scaleMargins: { top: 0.05, bottom: 0.22 }      volume reserve
+    stretchFactor: 3
+    getHeight(): 264 px
+
+Private hosts (first series on each osc pane):
+    priceScaleId: "right"
+    lineVisible: false
+    data: one point { time: tip, value: 50 }     HOST_VALUE seed
+    autoscaleInfoProvider(): { priceRange: { minValue: -5, maxValue: 105 } }
+
+DDR plots (window.DDRFactory.seriesMap):
+    All mounted Wozduh/RSX IDs hostId-correct.
+    autoscaleInfoProvider() returns null  → ignore translator applied.
+    woz_vol_rsi_ema5 is a visible ignore plot, not the scale owner.
+    line_rsx and line_rsx_signal ignore.
+
+Frozen ownership is LIVE, not merely configured.
+
+------------------------------------------------------------------------
+3. COORDINATES  (priceToCoordinate on the pane host)
+------------------------------------------------------------------------
+Wozduh paneHeight=106  (y grows downward; 0 = top of pane)
+
+    price    y(px)    fraction from top
+    -5       99.7     0.94   (bottom, inside 5% margin)
+     0       95.4     0.90   ← zero is near the BOTTOM, not center
+    30       69.7     0.66
+    50       52.5     0.50   ← geometric center of [-5,105]
+    70       35.3     0.33
+   100        9.6     0.09
+   105        5.3     0.05   (top margin)
+
+RSX paneHeight=88
+
+    0        79.0
+    50       43.5     (center)
+   100        8.0
+
+Check: domain span 110; drawable height ≈ pane * (1-0.05-0.05).
+Wozduh: 106 * 0.90 = 95.4;  (50-(-5))/110 * 95.4 + 5.3 ≈ 52.5. Matches.
+
+Therefore: if the eye looks for 0 at mid-pane, it will see ~50 instead.
+That is the frozen domain, not a mis-attached scale.
+
+------------------------------------------------------------------------
+4. ACTUAL INDICATOR VALUES (not transformed)
+------------------------------------------------------------------------
+Visible Wozduh DDR (3000 points, raw series.data()):
+
+    id                    min     max     mean     last
+    woz_rsi_hl2           5.53    92.93   49.44    54.85
+    woz_vol_rsi_ema5      1.56    98.03   48.28    70.05
+    woz_vol_rsi_ema12     1.81    97.78   48.30    69.23
+    woz_rsi_close         7.81    91.93   49.57    54.76
+
+Visible RSX DDR:
+
+    line_rsx              2.06    96.92   49.73    45.52
+    line_rsx_signal       7.24    87.11   49.72    66.95
+
+No pre-render 0–1 normalize. Values are RSI-like 0–100.
+History min/max already nearly fill [-5,105].
+At the live tip the cluster is ~45–70.
+
+On a 106 px Wozduh pane:
+    50 → y=52.5
+    70 → y=35.3
+    Δ20 RSI units = 17 px.  That is the “compressed into lines” look.
+
+Band chrome (5/8, 27–30, 50, 67–70, 89/92) is Pine RSI chrome centered
+on 50, not on 0. MACD-of-RSI is stored as MACD+50 (woz_macd_rsi_close),
+so even that plot is 50-centered when shown.
+
+------------------------------------------------------------------------
+5. CAUSE CHECKLIST
+------------------------------------------------------------------------
+Pane membership after Chapter 3     CORRECT (hosts + DDR on native panes)
+priceScaleId                        "right" on hosts and DDR
+Host autoscaleInfoProvider          applied; visibleRange == [-5,105]
+DDR ignore                          applied (provider result null)
+Values transformed before paint     NO
+Overlay renderer using another Y    ExtremeBands/RsxScaleLines use the
+                                    host series.priceToCoordinate
+ScaleController.chart.priceScale    still Price IChartApi right scale
+                                    (Chapter 4). Did NOT overwrite osc
+                                    visibleRange in this measurement.
+
+Not proven as a Ch3 routing miss. If explicit paneIndex had put
+ChannelSeries on Price, Price visibleRange would not stay 59k–60k
+and Wozduh would not stay [-5,105]. Observed: independent scales.
+
+------------------------------------------------------------------------
+6. WHY THE LOWER HALF LOOKS EMPTY
+------------------------------------------------------------------------
+CSS leftover second-chart rows: NO.
+    data-lwc-panes="1"
+    grid-template-rows: minmax(0, 1fr)  computed 492 px (one track)
+    #osc-wrap and #rsx-wrap rects == #price-chart rect (chrome overlay)
+    empty .lwc-host inside osc/rsx wraps are display:none
+
+Native pane split of that 492 px host (measured getHeight):
+    Price   264 px   stretch 3     ≈ 58%
+    Wozduh  106 px   stretch 1.2   ≈ 23%
+    RSX      88 px   stretch 1     ≈ 19%
+    (set in createSlotChart; Ind does not change native stretch)
+
+Price further keeps bottom 22% for volume (scaleMargins.bottom=0.22).
+Candles therefore do not use the full Price pane.
+
+Oscillator panes are short AND mapped to 110 units, so most of each
+osc pane is empty band chrome (yellow 5–8 / 89–92 near the edges)
+with the live RSI cluster occupying a thin mid band.
+
+Operator discomfort (“need all space”) is layout/stretch, not a
+wrong Y transform.
+
+------------------------------------------------------------------------
+7. CHAPTER CLASSIFICATION
+------------------------------------------------------------------------
+Chapter 3 defect?     NO. Routing and scale ownership match the contract.
+Expected from [-5,105]?  YES for 0-at-bottom and 50-at-center.
+Chapter 4?            YES for usable vertical space:
+                      - IPaneApi.setStretchFactor vs Ind hide/show
+                      - overlay chrome geometry (Auto buttons)
+                      - ScaleController must bind pane.priceScale('right')
+                        not chart.priceScale('right') (same chart, three panes)
+
+Do not “fix” by:
+    dummy series, CSS Y hacks, swapping DDR plots for hosts,
+    shrinking domain ad hoc, or second coordinate transform.
+
+------------------------------------------------------------------------
+8. RECOMMENDED MINIMAL CORRECTION (NOT IMPLEMENTED)
+------------------------------------------------------------------------
+Keep Chapter 3 as routing-only. Do not reopen PANE_DOMAIN.
+
+A. If the operator wants 0 as a visual midline: that is a NEW domain
+   contract (MACD-style), not a bug. RSI chrome is 50-centered by
+   design (Pine 30/50/70). Decision belongs in a later scale-policy
+   chapter, not a silent Ch3 amendment.
+
+B. If the operator wants traces to fill the oscillator panes: give
+   Wozduh/RSX more height (stretch / Ind). Same [-5,105] in a 250 px
+   pane yields ~2.0 px per RSI unit instead of 0.86. That is Chapter 4.
+
+C. If Price lower band looks empty: volume scaleMargins, not osc scale.
+
+D. Document ScaleController pane-target as Chapter 4 acceptance, with
+   an expiry for getChart(ctx, hostId) as already agreed.
+
+------------------------------------------------------------------------
+9. LIMITATIONS OF THIS AUDIT
+------------------------------------------------------------------------
+Headless pane heights depend on 1400×1000 window; ratios (3 : 1.2 : 1)
+are what the operator also gets, absolute px vary with window size.
+DDR options() does not echo the ignore function object; ownership is
+inferred from provider() === null plus host provider() === [-5,105]
+and live visibleRange. That is sufficient.
+
+STOP. No Chapter 4 implementation. No production change.

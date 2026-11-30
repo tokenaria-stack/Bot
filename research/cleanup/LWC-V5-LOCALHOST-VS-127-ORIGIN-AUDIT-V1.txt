@@ -1,0 +1,73 @@
+LWC-V5-LOCALHOST-VS-127-ORIGIN-AUDIT-V1
+Date: 2026-11-30
+READ-ONLY.
+
+Verdict: ONE server process. TWO browser origins (and two browser
+         profiles). Not two bots. Query params do not switch builds.
+
+------------------------------------------------------------------------
+SERVER
+------------------------------------------------------------------------
+    One listener: PID 1144  TCP *:8080 (IPv6 dual-stack).
+    curl HTML sha identical for:
+        http://127.0.0.1:8080/
+        http://localhost:8080/
+        http://[::1]:8080/
+        http://127.0.0.1:8080/?lwc-ch3=1
+        http://localhost:8080/?diag=live-scale
+    Same Content-Length 49645, same Last-Modified, same script ?v=.
+
+------------------------------------------------------------------------
+QUERY PARAMS
+------------------------------------------------------------------------
+    ?lwc-ch3=…  was only a unique document URL in CDP/smoke scripts
+                so the HTML fetch would not reuse a cached document.
+    ?diag=live-scale  unused in product JS (no handler).
+    The app only special-cases ?debug_proj_cont=1.
+
+    They do not load a different frontend from the server.
+
+------------------------------------------------------------------------
+WHY CURSOR USED 127.0.0.1
+------------------------------------------------------------------------
+    Smoke/diagnostic scripts in this chat hardcoded
+        http://127.0.0.1:8080/?…
+    Operator habit is http://localhost:8080/
+
+    Browsers treat those as different origins:
+        storage, cookies, Cache Storage, IndexedDB.
+
+    Cursor’s embedded browser is also a different profile from
+    everyday Chrome.
+
+------------------------------------------------------------------------
+WHAT localhost CAN KEEP THAT 127.0.0.1 DOES NOT
+------------------------------------------------------------------------
+    Cached index.html for the stable URL /  (old script ?v= tags
+        → pre-Chapter-3 JS). curl always sees current HTML; Chrome
+        disk cache on localhost/ may not.
+    localStorage chart_scale_prefs_v3  (manual Y)
+    wozduh_visibility_prefs_live       (channels on, etc.)
+    dashboard_pane_layout
+    Cached style.css?v=4.3.21-scale-gutter
+        (height-fix CSS reused that token; a cached copy can be
+         older than the flex:1 slot rule)
+
+Cursor localhost dump (this profile, not operator Chrome):
+    current Ch3 script URLs, no service worker,
+    scale prefs empty, channels off in visibility prefs.
+
+Operator Chrome + localhost is the unmeasured store.
+
+------------------------------------------------------------------------
+OPERATOR CHECK (do not wipe yet)
+------------------------------------------------------------------------
+    1. Incognito http://localhost:8080/  → if Screen 2, it is
+       origin/profile state, not a second bot.
+    2. DevTools on the bad tab: Network, document + series-factory.js
+       ?v= must be 5.1.0-lwc-v5-ch3. Application → localStorage
+       chart_scale_prefs_v3.
+    3. Hard reload on localhost only after that dump if you want
+       to keep the evidence.
+
+No production change. Stay on this LWC chapter; no REA fork.

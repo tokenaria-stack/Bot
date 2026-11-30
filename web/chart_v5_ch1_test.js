@@ -29,6 +29,10 @@ test('buildLiveState creates one chart and two addPane calls', () => {
   assert.ok(fn.includes('chart.addPane'));
   const adds = fn.split('addPane(true)').length - 1;
   assert.strictEqual(adds, 2);
+  assert.ok(fn.includes("priceScaleOptions('wozduh'"));
+  assert.ok(fn.includes("priceScaleOptions('rsx'"));
+  assert.ok(fn.includes('PriceScaleMode.Normal'));
+  assert.ok(fn.includes('mode: oscMode'));
   assert.ok(!core.includes('function createSlaveChart'));
   assert.ok(!core.includes('function createPriceChart'));
 });

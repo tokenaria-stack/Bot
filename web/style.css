@@ -809,6 +809,15 @@
   flex-direction: column;
 }
 
+/* Primary (and stacked) slots must consume remaining workspace height.
+   Default flex 0 1 auto sized to charts-stack min-height and left a
+   black gap under the chart. Splitter drag still wins with inline
+   flex:none + height. */
+.workspace-grid--stack > .chart-slot {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
 .chart-slot {
   min-width: 0;
   min-height: 120px;
@@ -937,6 +946,15 @@
   gap: 4px;
   width: auto;
   pointer-events: auto;
+}
+
+.charts-stack[data-lwc-panes="1"] .scale-controls {
+  bottom: auto;
+}
+
+.charts-stack[data-lwc-panes="1"] .osc-wrap .chart-legend,
+.charts-stack[data-lwc-panes="1"] .rsx-wrap .chart-legend {
+  z-index: 18;
 }
 
 /* Intermediate panes: no visible time axis (ADR-023) — sit closer to the edge. */

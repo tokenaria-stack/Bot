@@ -114,6 +114,12 @@ test('grid cols derive rows', () => {
   assert.strictEqual(Workspace.cols(), 1);
 });
 
+test('one-column stack slots grow to fill workspace height', () => {
+  const css = read('style.css');
+  assert.ok(css.includes('.workspace-grid--stack > .chart-slot'));
+  assert.ok(css.includes('flex: 1 1 0'));
+});
+
 test('html has workspace grid and add control, one charts-stack id', () => {
   const html = read('index.html');
   assert.ok(html.includes('id="workspace-grid"'));

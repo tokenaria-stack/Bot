@@ -164,13 +164,13 @@ test('paintCandles reseeds even when skipDecoration; updateCandle does not', () 
   assert.ok(!update.includes('RsxScaleLines'));
 });
 
-test('zOrder is bottom; chart-core wires RSX chart only', () => {
+test('zOrder is bottom; chart-core wires RSX native pane', () => {
   const Prim = RsxScaleLines._RsxScaleLinesPrimitive;
   const p = new Prim();
   assert.strictEqual(p.paneViews()[0].zOrder(), 'bottom');
   assert.strictEqual(typeof p.autoscaleInfo, 'undefined');
   const core = fs.readFileSync(path.join(__dirname, 'chart-core.js'), 'utf8');
-  assert.ok(core.includes('RsxScaleLines.attach(chart)'));
+  assert.ok(core.includes('RsxScaleLines.attach(panes.rsx)'));
   assert.ok(core.includes('RsxScaleLines.dispose()'));
   assert.ok(!core.includes('RsxScaleLines.attach(priceChart)'));
   assert.ok(!core.includes('RsxScaleLines.attach(wozduhChart)'));

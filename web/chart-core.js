@@ -333,14 +333,19 @@
     const rsxPane = typeof chart.addPane === 'function' ? chart.addPane(true) : null;
     if (wozPane && typeof wozPane.setStretchFactor === 'function') wozPane.setStretchFactor(1.2);
     if (rsxPane && typeof rsxPane.setStretchFactor === 'function') rsxPane.setStretchFactor(1);
+    const oscMode = (typeof LightweightCharts !== 'undefined')
+      ? LightweightCharts.PriceScaleMode.Normal
+      : 0;
     if (wozPane && typeof wozPane.priceScale === 'function') {
       wozPane.priceScale('right').applyOptions(priceScaleOptions('wozduh', {
         scaleMargins: { top: 0.05, bottom: 0.05 },
+        mode: oscMode,
       }));
     }
     if (rsxPane && typeof rsxPane.priceScale === 'function') {
       rsxPane.priceScale('right').applyOptions(priceScaleOptions('rsx', {
         scaleMargins: { top: 0.05, bottom: 0.05 },
+        mode: oscMode,
       }));
     }
     return {
@@ -1167,6 +1172,9 @@
       if (!rect || rect.width <= 0 || rect.height <= 0) return;
       chart.applyOptions({ width: rect.width, height: rect.height });
       refreshRulerOverlay();
+      if (typeof ScaleController !== 'undefined' && typeof ScaleController.layoutNativeControls === 'function') {
+        ScaleController.layoutNativeControls();
+      }
     });
     ro.observe(host);
     disposers.push(() => ro.disconnect());
@@ -1336,13 +1344,13 @@
       const wozHostId = slotId === PRIMARY ? 'wozduh' : `${slotId}-wozduh`;
       const rsxHostId = slotId === PRIMARY ? 'rsx' : `${slotId}-rsx`;
       ScaleController.register({
-        context: ctx, hostId: priceHostId, chart, host: priceHost, allowLog: true,
+        context: ctx, hostId: priceHostId, chart, pane: panes.price, host: priceHost, allowLog: true,
       });
       ScaleController.register({
-        context: ctx, hostId: wozHostId, chart, host: wozHost, allowLog: false,
+        context: ctx, hostId: wozHostId, chart, pane: panes.wozduh, host: wozHost, allowLog: false,
       });
       ScaleController.register({
-        context: ctx, hostId: rsxHostId, chart, host: rsxHost, allowLog: false,
+        context: ctx, hostId: rsxHostId, chart, pane: panes.rsx, host: rsxHost, allowLog: false,
       });
     }
     const state = {
@@ -1371,21 +1379,21 @@
 
     if (!skipGlobalChrome && typeof WozduhExtremeBands !== 'undefined') {
       WozduhExtremeBands.dispose();
-      WozduhExtremeBands.attach(chart);
+      WozduhExtremeBands.attach(panes.wozduh);
       state._disposers.push(() => {
         if (typeof WozduhExtremeBands !== 'undefined') WozduhExtremeBands.dispose();
       });
     }
     if (!skipGlobalChrome && typeof WozduhCrossovers !== 'undefined') {
       WozduhCrossovers.dispose();
-      WozduhCrossovers.attach(chart);
+      WozduhCrossovers.attach(panes.wozduh);
       state._disposers.push(() => {
         if (typeof WozduhCrossovers !== 'undefined') WozduhCrossovers.dispose();
       });
     }
     if (!skipGlobalChrome && typeof RsxScaleLines !== 'undefined') {
       RsxScaleLines.dispose();
-      RsxScaleLines.attach(chart);
+      RsxScaleLines.attach(panes.rsx);
       state._disposers.push(() => {
         if (typeof RsxScaleLines !== 'undefined') RsxScaleLines.dispose();
       });
@@ -1393,6 +1401,9 @@
 
     bindTimeCamera(slotId);
     bindResize(stack || priceHost, chart, state._disposers);
+    if (typeof ScaleController !== 'undefined' && typeof ScaleController.layoutNativeControls === 'function') {
+      ScaleController.layoutNativeControls();
+    }
     subscribePaneTimeProposals(state, slotId);
     if (!skipGlobalChrome) {
       bindCrosshairController(state);
@@ -1683,14 +1694,15 @@
 
     /** After DDR mount so the overlay host is the last Wozduh series (dots above strokes). */
     remountWozduhCrossovers() {
-      if (!primaryState()?.charts?.wozduh || typeof WozduhCrossovers === 'undefined') return false;
+      const wozPane = primaryState()?.panes?.wozduh;
+      if (!wozPane || typeof WozduhCrossovers === 'undefined') return false;
       const prevUpdating = _liveUpdating;
       _liveUpdating = true;
       let ok = false;
       try {
         if (typeof WozduhCrossovers.dispose === 'function') WozduhCrossovers.dispose();
         ok = typeof WozduhCrossovers.attach === 'function'
-          ? WozduhCrossovers.attach(primaryState().charts.wozduh)
+          ? WozduhCrossovers.attach(wozPane)
           : false;
         if (typeof WozduhCrossovers.refresh === 'function') {
           WozduhCrossovers.refresh(primaryState()._lastRealCandleTime);

@@ -1,0 +1,221 @@
+LWC-V5-POST-CH3-CHART-HEIGHT-AUDIT-V1
+Date: 2026-11-30
+Mode: READ-ONLY. No production edits. No commit.
+Method: headless Chrome CDP, window 1600×1000, live http://127.0.0.1:8080
+        after ChartAdapter primary init.
+
+Verdict: OUTER LAYOUT DEFECT. Proven.
+         First element that does not inherit available height:
+         section.chart-slot (primary).
+         Inner LWC panes fill that short slot correctly.
+         Not a Chapter 3 routing issue. Not oscillator domain.
+         Not native pane stretch.
+
+------------------------------------------------------------------------
+1. PROBLEM (CONFIRMED FROM SCREENSHOT + CDP)
+------------------------------------------------------------------------
+The chart (Price + Wozduh + RSX) occupies the top of the workspace.
+Native pane splitters work. Below the RSX time axis the remainder of
+the workspace is unused black.
+
+This audit treats three heights separately:
+
+    Viewport / workspace     fills the window below the 36 px header
+    Chart slot / LWC host    stops ~halfway
+    Native pane allocation   divides the (short) LWC host — working
+
+------------------------------------------------------------------------
+2. MEASURED RECTANGLES  (innerHeight=913)
+------------------------------------------------------------------------
+Element                         y     h     bottom   notes
+window                          0     913   913
+body / #app-container           0     913   913      100vh flex column
+header#app-chrome               0      36    36      flex 0 0 auto
+main#workspace-main            36     877   913      flex 1 1 0
+#tab-live                      37     876   913      flex 1
+#live-chart-container          37     876   913      flex 1, width 1180
+                                                     (right dock eats ~420)
+#workspace-grid                37     876   913      FILLS workspace
+section.chart-slot             37     513   550      STOPS HERE
+#charts-stack                  61     488   549      min-height 480
+#price-wrap / #price-chart     65     484   549
+#osc-wrap / #rsx-wrap          65     484   549      overlay chrome, same rect
+
+Unused gap (workspace bottom − stack bottom): 364 px
+  workspaceBottom 913
+  stackBottom     549
+  workspaceH      877
+  stackH          488
+
+Black region is INSIDE #workspace-grid, BELOW section.chart-slot.
+Parents of the slot already have the full remaining height.
+
+LWC options(): width 1170, height 484, autoSize false
+Native panes (sum ≈ 454 + time axis):
+    price  262  stretch 3
+    wozduh 105  stretch 1.2
+    rsx     87  stretch 1
+ResizeObserver is bound to #charts-stack (chart-core bindResize).
+It receives 488×1178, not the 876 px workspace-grid height.
+
+------------------------------------------------------------------------
+3. HEIGHT CHAIN — WHERE IT BREAKS
+------------------------------------------------------------------------
+Fills available height (flex-grow ≥ 1, min-height 0):
+
+    html/body 100vh
+    → #app-container flex 1
+    → main#workspace-main flex 1 1 0
+    → #tab-live flex 1
+    → #live-chart-container.pro-chart-root flex 1
+    → #workspace-grid.workspace-grid--stack  h=876  flex 1 1 100%
+         display: flex; flex-direction: column;
+
+First child of that flex column:
+
+    section.chart-slot[data-slot-id=primary]
+        computed flex: 0 1 auto     ← flex-grow 0
+        computed height: 513px
+        min-height: 120px
+        no flex: 1 rule
+
+In a column flex container, flex-grow 0 + height auto = content size.
+Content size of the slot:
+
+    chart-slot-toolbar  (~25 px)
+  + #charts-stack       488 px   (driven by min-height: 480px)
+
+#charts-stack[data-lwc-panes="1"]:
+    min-height: 480px                 (index.html)
+    inline grid-template-rows: minmax(0px, 1fr)
+    computed grid-template-rows: 484px   (resolved from the 480 floor
+                                          because the PARENT is not
+                                          stretching)
+
+So 480 px is acting as the *actual* height, not a minimum under a
+taller parent.
+
+Exact loss of height: section.chart-slot does not grow inside
+#workspace-grid.workspace-grid--stack.
+
+------------------------------------------------------------------------
+4. OWNERSHIP (SOURCE)
+------------------------------------------------------------------------
+web/style.css
+
+    .workspace-grid              798–805  grid; no grid-template-rows: 1fr
+    .workspace-grid--stack       807–810  display:flex; flex-direction:column
+                                          (no stretch of children)
+    .chart-slot                  812–819  min-height 120px; flex column;
+                                          NO flex-grow
+    .chart-slot .charts-stack    821–824  flex 1 1 auto  (only after the
+                                          slot itself has a height)
+
+web/ui/workspace.js
+
+    applyCols() line 60
+        grid.classList.toggle('workspace-grid--stack', cols === 1)
+    wrapPrimary() 215–237
+        wraps #charts-stack in section.chart-slot and appends it to
+        #workspace-grid. Does not set flex or height on the section.
+
+web/index.html 811–815
+
+    .charts-stack[data-lwc-panes="1"] { min-height: 480px; }
+    This is the content-size floor once the slot refuses to grow.
+    It is not a max-height and is not the outer constraint.
+
+web/chart-core.js
+
+    createSlotChart hostSize(stack, …, fallback 720)  1285–1288
+    bindResize(stack || priceHost)                    1163–1172, 1395
+    LWC autoSize: false (createChart)                 307
+    ResizeObserver applies stack contentRect, which is already 488 px.
+    Engine is following the DOM. It is not shrinking the workspace.
+
+LayoutController.forceChartResize (nativePanes branch) also sizes
+from stackEl.clientHeight — same short box.
+
+------------------------------------------------------------------------
+5. A. OUTER LAYOUT
+------------------------------------------------------------------------
+Why halfway?
+    One-column workspace uses flex column (#workspace-grid--stack).
+    The only slot has flex-grow 0, so it sizes to
+    toolbar + charts-stack min-height 480 ≈ 513 px.
+    Grid itself is 876 px. The leftover 364 px is empty (page bg).
+
+Which element?
+    section.chart-slot  (first ancestor of the chart whose height is
+    smaller than its parent).
+
+Who owns it?
+    Workspace CSS (.chart-slot / .workspace-grid--stack in style.css)
+    plus wrapPrimary() in workspace.js. Chapter 1 min-height:480px
+    on the stack becomes the visible chart height only because the
+    slot never stretches.
+
+Not:
+    TimeCamera, DDR, ChannelSeries, [-5,105], native stretch 3:1.2:1.
+
+------------------------------------------------------------------------
+6. B. INNER CHART LAYOUT
+------------------------------------------------------------------------
+LWC fills #price-chart / #charts-stack (484 vs 488). YES.
+Native panes occupy that LWC height by stretch. YES.
+Pane separator drag remains a LWC IPaneApi concern. Working, as stated.
+
+If the slot were 876 − toolbar tall, the same stretch policy would
+divide a ~850 px chart. Do not change stretch to fake a taller chart.
+
+------------------------------------------------------------------------
+7. MINIMAL RECOMMENDED CORRECTION (NOT IMPLEMENTED)
+------------------------------------------------------------------------
+Make the slot consume remaining workspace height in one-column mode.
+
+Smallest honest CSS (single slot, cols=1):
+
+    .workspace-grid--stack > .chart-slot {
+        flex: 1 1 0;
+        min-height: 0;
+    }
+
+That lets .chart-slot .charts-stack { flex: 1 1 auto } fill the slot.
+ResizeObserver on #charts-stack then receives the full remaining
+height and chart.applyOptions follows.
+
+Multi-slot stack (cols=1, N slots): the same flex:1 1 0 shares the
+column equally until workspace splitter writes inline heights
+(workspace.js drag already sets flex:none + height px). Verify that
+path still wins over flex:1.
+
+Do not:
+    raise stretch factors
+    change oscillator domain
+    CSS-position the LWC canvas
+    set a magic pixel height on createChart
+    treat min-height:480px as the outer fix (keep it as a floor only)
+
+Grid (cols>1) uses display:grid without rows:1fr. If that mode also
+clips, add grid-template-rows: minmax(0, 1fr) or flex:1 on .chart-slot
+there too. This probe was cols=1 stack (matches the screenshot).
+
+------------------------------------------------------------------------
+8. REGRESSION / TESTS (WHEN IMPLEMENTING LATER)
+------------------------------------------------------------------------
+    One slot, cols=1: slot.bottom ≈ workspace-grid.bottom (±1–2 px border)
+    LWC options().height ≈ stack.clientHeight
+    Native pane heights still sum to LWC height; stretch 3:1.2:1
+    Pane splitter still drags
+    Two stacked slots: splitter inline heights still apply
+    cols=2/3: no overlap, slots still visible
+    Ind / overlay chrome still overlay, not extra CSS rows
+    Chapter 1–3 tests unchanged (this is workspace CSS, not routing)
+
+Owner chapter: workspace / layout (Chapter 4 family), not Chapter 3.
+
+------------------------------------------------------------------------
+9. GIT
+------------------------------------------------------------------------
+No production files edited. Probe was /tmp only.
+STOP.

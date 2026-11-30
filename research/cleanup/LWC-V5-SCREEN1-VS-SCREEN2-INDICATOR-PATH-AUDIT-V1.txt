@@ -1,0 +1,185 @@
+LWC-V5-SCREEN1-VS-SCREEN2-INDICATOR-PATH-AUDIT-V1
+Date: 2026-11-30
+Mode: READ-ONLY. No production edits. No commit.
+
+Correction: LWC-V5-INDICATOR-SCALE-VISUAL-AUDIT-V1 is NOT sufficient
+proof that Screen 1 is a correct indicator rendering. Operator
+Screen 1 is the defect. Screen 2 is the expected look.
+
+------------------------------------------------------------------------
+1. WHAT THE TWO SCREENS ACTUALLY ARE
+------------------------------------------------------------------------
+Screen 2 (expected):
+    Headless CDP after height fix, default DDR visibility.
+    Channels OFF (woz_vol_rsi_ema5_chan / woz_rsi_close_chan
+    defaultVisible false, series.data length 0).
+    Wozduh/RSX visibleRange measured {-5, 105}.
+    Axis ticks 0 / 40 / 80 / 100. RSI traces occupy most of the pane.
+    ExtremeBands 30/50/70 and 5–8 / 89–92 are separated in Y.
+    No giant channel fills.
+
+Screen 1 (operator, current, wrong):
+    Same app family, full workspace height, native pane splitters.
+    Wozduh: traces + yellow chrome glued into a thin band at the TOP
+    of the pane. Two large blue channel fills drop from that band
+    almost to the pane floor. Right-axis labels 0.00 and -4.00 in
+    the lower Wozduh area.
+    RSX: traces similarly pinned near the top of its pane, 0.00 at
+    the floor.
+
+These are not the same rendering. The previous audit measured the
+Screen 2 configuration and then claimed “no defect.” That claim is
+withdrawn.
+
+------------------------------------------------------------------------
+2. TWO DIFFERENT QUESTIONS (NOW SEPARATED)
+------------------------------------------------------------------------
+Q1. Do the panes have a configured [-5, 105] host provider?
+    Screen 2 CDP: YES (host autoscaleInfoProvider + visibleRange).
+
+Q2. Are Screen 1 pixels the same mapping as Screen 2?
+    NO. Screen 1 Y layout is not “RSI 0–100 filling the pane.”
+
+Q1 does not imply Q2.
+
+------------------------------------------------------------------------
+3. DATA PATH — WHAT IS NOT WRONG
+------------------------------------------------------------------------
+Go math is unchanged (RSI 0–100, MACD+50, Jurik (v14/v20+1)*50).
+Visible line series in the Screen 2 session had raw values ~2–98,
+means ~49, last ~13–43. Those values on [-5, 105] put 50 at mid-pane.
+
+ChannelRenderer still calls priceToCoordinate(upper/mid/lower) on
+the series converter. Zip still drops HISTORY_ABSENT as whitespace.
+This audit does not show poisoned RSI columns on the line series.
+
+Do not “fix” by changing indicator formulas.
+
+------------------------------------------------------------------------
+4. WHERE SCREEN 1 DIVERGES (EVIDENCE)
+------------------------------------------------------------------------
+A. Channel visibility
+
+    Screen 1 shows ChannelSeries fills (blue). Screen 2 did not.
+    woz_vol_rsi_ema5_chan defaultVisible is false in ui_config;
+    operator Style can turn it on. That is a real config fork,
+    not a screenshot artifact.
+
+B. ChannelSeries and LWC 5.3 Auto — leading technical suspect
+
+    ICustomSeriesPaneView.priceValueBuilder (LWC 5.3 docs):
+        “These price values are used by the chart to determine
+         the auto-scaling (to ensure the items are in view).”
+        ChannelSeries returns [lower, upper, mid].
+
+    SeriesOptionsCommon.autoscaleInfoProvider (LWC 5.3 docs):
+        “Set to null to remove a previously set provider and fall
+         back to the built-in autoscaling.”
+
+    DDR ignore is autoscaleInfoProvider: () => null
+    (function that returns null), not the option value null.
+
+    For LineSeries, () => null has meant “this series does not
+    contribute” (frozen ignore). For ICustomSeries it is not
+    proven that a null *result* disables priceValueBuilder Auto.
+    It may mean “no override → built-in Auto from lower/upper/mid.”
+
+    Node tests only assert the option function returns null.
+    They never instantiate LWC 5.3 and read pane visibleRange
+    with a visible ChannelSeries.
+
+C. Channel values can be negative
+
+    Vol channel = SMA24(ema5) ± 1.6185·σ.
+    When σ is large, lower can go below 0. Screen 1’s -4.00 tick
+    is consistent with a lower plot near −4, not with BTC price
+    and not with a 0-centered MACD (MACD is stored +50 and was
+    hidden in the Screen 2 session).
+
+D. If Auto follows the channel instead of the host
+
+    Then visibleRange ≈ { min(channel lower) − pad, max(channel
+    upper) + pad }, e.g. ~−4 … ~70, NOT −5 … 105.
+
+    Geometry of that box:
+        RSI 40–70 sits in the TOP slice of the pane.
+        ExtremeBands 89–92 clip to the top edge (collapse).
+        ExtremeBands 5–8 sit near 0, not as a distant floor.
+        Channel fills from ~70 to ~−4 paint the giant spikes.
+
+    That is Screen 1.
+
+    If the host [-5, 105] still won, 70 would be ~⅓ from the top
+    of the pane, 50 at mid, and Screen 1 would not glue every
+    stroke to the top edge. Screen 1 therefore indicates the
+    host domain is NOT the live Auto range in that session
+    (or priceToCoordinate is not using that range).
+
+E. RSX has no ChannelSeries
+
+    RSX Screen 1 is also top-pinned with 0.00 at the floor.
+    ChannelSeries cannot be the only cause unless:
+        - both osc panes lost host Auto for a shared reason, or
+        - RSX pane is simply short and 0 is the [-5,105] floor
+          tick (weaker evidence than Wozduh).
+    RSX must be re-measured on the operator session:
+        pane.priceScale('right') visible range + last values.
+
+F. Headless follow-up in this audit
+
+    Enabling channels via setSeriesVisible returned true, but
+    series.data stayed empty within ~6 s (async column fetch).
+    Did not reproduce Screen 1 in CDP. Do not treat that as
+    “channels are innocent.” It is an incomplete reproduction.
+
+------------------------------------------------------------------------
+5. COORDINATE OWNERSHIP (UNCHANGED FACTS)
+------------------------------------------------------------------------
+Line series: LWC native Y from the pane right scale.
+ChannelRenderer: series priceToCoordinate, same API, only if the
+    custom series is on the Wozduh pane (Chapter 3 paneIndex).
+ExtremeBands / RsxScaleLines: host.priceToCoordinate(LEVELS).
+
+If the pane Auto range is wrong, ALL of these map “correctly” to
+the wrong box. That is still a display defect.
+
+------------------------------------------------------------------------
+6. FROZEN DOMAIN
+------------------------------------------------------------------------
+Do not change [-5, 105] or Go math in this finding.
+The defect, if confirmed, is: **who actually feeds Wozduh Auto
+when ChannelSeries is visible under LWC 5.3**, not the RSI box.
+
+------------------------------------------------------------------------
+7. MINIMAL NEXT IMPLEMENTATION (NOT DONE)
+------------------------------------------------------------------------
+Authorized later, still not Chapter 4 ScaleController/Ind:
+
+    1. Operator (or CDP) with Screen 1 prefs: dump
+       Wozduh and RSX priceScale visibleRange, Auto flag,
+       channel series.data min/max lower/upper/mid,
+       line series last/min/max, host provider().
+    2. If Wozduh range ≠ [-5, 105] while the host provider still
+       returns that box: ChannelSeries built-in Auto is winning.
+       Fix in ChannelSeries / mount options so ignore is a real
+       LWC 5.3 no-contribute, without primitive autoscaleInfo()
+       on ExtremeBands (that second mechanism stays forbidden).
+    3. Certify: channels ON, visibleRange stays [-5, 105],
+       RSI 50 maps near mid-pane, channel undershoot may still
+       draw near the floor (that is in-domain) but must not
+       retune Auto.
+    4. RSX separately: if its range is already [-5, 105], do
+       not “fix” it with channel code.
+
+Tests required then:
+    Runtime LWC (not option-shape only): visibleRange with
+    visible ChannelSeries. Existing channel_paint_test ignore
+    assertion is insufficient.
+
+------------------------------------------------------------------------
+8. GIT
+------------------------------------------------------------------------
+No production files edited. Previous height CSS and Chapter 3
+routing left as they were.
+
+STOP.

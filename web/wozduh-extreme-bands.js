@@ -192,7 +192,9 @@
 
   function findAttachment(chart) {
     for (let i = 0; i < attachments.length; i++) {
-      if (attachments[i].chart === chart) return attachments[i];
+      const att = attachments[i];
+      if (att.chart === chart) return att;
+      if (att.primitive && att.primitive._chart === chart) return att;
     }
     return null;
   }

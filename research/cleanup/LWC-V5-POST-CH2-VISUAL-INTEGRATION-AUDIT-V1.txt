@@ -1,0 +1,283 @@
+LWC-V5-POST-CH2-VISUAL-INTEGRATION-AUDIT-V1
+Date: 2026-11-30
+Kind: READ-ONLY. No production edits. No Chapter 3/4 implementation.
+Chapter 1 frozen 54939b1. Chapter 2 local PASS, not in this audit’s scope.
+
+GPT correction (user): woz_slow is NOT the primary scale owner.
+Verified against current frozen layout: the scale owners are the
+*invisible private host lines* (WozduhExtremeBands, RsxScaleLines),
+not DDR woz_vol_rsi_ema5 / former woz_slow, and not line_rsx.
+
+------------------------------------------------------------------------
+1. ROOT CAUSE OF EACH OBSERVED PROBLEM
+------------------------------------------------------------------------
+
+A. Indicator lines compressed near zero on the price chart
+    CONFIRMED.
+    DDRFactory.buildPanes hostMap is { chart: getChart(ctx, hostId) }.
+    Chapter 1 getChart voids hostId and returns the single IChartApi.
+    _mountComponent always LwcSeries.add(chart, …) / chart.addSeries —
+    LWC 5 default pane = Price (index 0). Oscillator values (~0–100)
+    share the BTC right scale → a thin strip at the bottom.
+    Extreme Bands / RSX scale hosts / crossovers attach(chart) the same
+    way (buildLiveState). They also land on pane 0.
+
+B. Only one effective price scale for those lines
+    CONFIRMED.
+    Native Wozduh/RSX panes exist and have priceScale('right') options,
+    but they have zero DDR series. All plots share Price pane right
+    scale. Pane-level scales are empty (Chapter 1 investigation: axis
+    column present, no domain from series).
+
+C. Old black indicator panels still visible
+    CONFIRMED as empty native LWC panes + leftover overlay wrappers.
+    Not leftover second createChart engines. Slave hosts
+    #wozduh-chart / #rsx-chart are display:none.
+    The black bands in the stack are the empty native panes (stretch
+    1.2 and 1) with no series. Overlay #osc-wrap / #rsx-wrap sit in
+    the same CSS grid cell (row 1) and stretch with default
+    align-items:stretch — LIKELY extra chrome/black if wrap background
+    is not fully transparent, but the native empty panes alone explain
+    black indicator regions.
+
+D. Ind button does not hide/show indicator lines
+    CONFIRMED.
+    Ind → PaneLayout.setVisible(hostId) → LayoutController.apply.
+    For data-lwc-panes=1, applyStack always layoutShowWrap on osc/rsx
+    and returns without reading state.visible. Even if wraps hid,
+    DDR series remain on the Price pane (series.visible untouched).
+    Settings checkboxes (per-plot) still go through DDRFactory
+    setSeriesVisible — that path is separate from Ind.
+
+E. Unused vertical space below the indicator region
+    CONFIRMED as empty native oscillator panes occupying stretch
+    factors; LIKELY compounded by overlay wraps stretching the full
+    stack height (grid stretch) so chrome is not pinned to pane
+    geometry.
+
+------------------------------------------------------------------------
+2. FILES / FUNCTIONS / DOM
+------------------------------------------------------------------------
+    web/boot.js                 mountDDRLiveCutover hostMap chart-only
+    web/series-factory.js       buildPanes, _mountComponent (no pane)
+    web/lwc-v5-series.js        host.addSeries / addLineSeries
+    web/chart-core.js           getChart shim; getPane unused by DDR;
+                                WozduhExtremeBands.attach(chart);
+                                RsxScaleLines.attach(chart);
+                                ScaleController.register({chart, host})
+    web/ui/pane-layout.js       Ind catalog, setVisible, persist
+    web/ui/layout-controller.js applyStack nativePanes: always show wraps
+    web/index.html              #price-wrap, #osc-wrap, #rsx-wrap;
+                                #price-chart (real LWC); #wozduh-chart
+                                #rsx-chart display:none; Ind #btn-ind-menu
+    ui_config/wozduh_layout.go  hostId wozduh, all DDR ignore
+    ui_config/rsx_layout.go     hostId rsx, line_rsx ignore
+    web/wozduh-extreme-bands.js invisible host, bounded [-5,105]
+    web/rsx-scale-lines.js      invisible host, bounded [-5,105]
+    web/ui/scale-controller.js  chart.priceScale('right') = pane 0
+
+    DOM (intended Ch1):
+        .charts-stack[data-lwc-panes=1]
+          #price-wrap > #price-chart     sole createChart host
+          #osc-wrap chrome overlay       legend + scale Auto
+          #rsx-wrap chrome overlay
+        LWC internal: pane0 Price, pane1 Wozduh, pane2 RSX
+
+------------------------------------------------------------------------
+3. HISTORICAL VS CURRENT OWNERSHIP (GPT WAS WRONG HERE)
+------------------------------------------------------------------------
+    User recollection: main lines became *invisible scale hosts*.
+    Code agrees. GPT’s “woz_slow owns [-5,105]” is obsolete.
+
+    Frozen WOZDUH-PANE-AUTOSCALE-OWNER-1 (1a409e9):
+        Extreme Bands private host    bounded [-5, 105]
+        ALL DDR Wozduh plots          ignore
+        including woz_vol_rsi_ema5    (wire id that replaced woz_slow;
+                                       aqua “Volume RSI EMA5”; default
+                                       visible as a *plot*, not scale)
+
+    Frozen RSX layout (rsx_layout.go + rsx-scale-lines.js):
+        RsxScaleLines private host    bounded [-5, 105]
+        line_rsx, line_rsx_signal     ignore
+        line_rsx is the RSX plot, not the Wozduh scale owner, and not
+        the Auto-domain owner.
+
+    Invisible host options (both):
+        color rgba(0,0,0,0), lineVisible false, lastValueVisible false,
+        priceLineVisible false, HOST_VALUE 50 seed only,
+        autoscaleInfoProvider → { min:-5, max:105 }.
+
+    Do not restore woz_slow / ema5 as scale owner in Chapter 3.
+    Route DDR by hostId; keep ignore on plots; attach the private
+    hosts onto the matching *pane*, not onto Price.
+
+------------------------------------------------------------------------
+4. SERIES → PANE MAPPING (CURRENT vs INTENDED)
+------------------------------------------------------------------------
+    Manifest hostId (unchanged identities):
+
+    wozduh pane (intended):
+        woz_rsi_ad, woz_rsi_hl2, woz_vol_rsi_ema5, woz_vol_rsi_ema12,
+        woz_vol_rsi_ema5_chan*, woz_rsi_hl2_vwema, woz_rsi_close,
+        woz_rsi_close_chan*, woz_rsi_rsi_close, woz_macd_rsi_close, …
+        + WozduhExtremeBands host + WozduhCrossovers
+        CURRENT: all on Price pane.
+
+    rsx pane (intended):
+        line_rsx, line_rsx_signal, ann_rsx_div (markers)
+        + RsxScaleLines host
+        CURRENT: all on Price pane (if mounted).
+
+    price pane (intended):
+        candles, volume histogram (priceScaleId volume)
+        CURRENT: those PLUS every oscillator series.
+
+    Data/math/colors: CONFIRMED unchanged (same component ids, slots,
+    renderOptions). Only destination is wrong.
+
+    ChannelSeries: custom series via LwcSeries.add / addCustomSeries
+    on the chart object → default pane. Chapter 3 must use
+    pane.addCustomSeries (or pane.addSeries) for hostId wozduh.
+    GATE already noted in the migration proposal. UNVERIFIED on v5
+    primitive coordinate space until Ch3 cert (no code change here).
+
+------------------------------------------------------------------------
+5. woz_slow / SCALE OWNERSHIP VERIFICATION
+------------------------------------------------------------------------
+    CONFIRMED: woz_slow is not the live scale owner.
+    Live plot id is woz_vol_rsi_ema5 (ignore). Scale owner is
+    WozduhExtremeBands invisible host.
+    RSX Auto owner is RsxScaleLines invisible host, not line_rsx.
+
+    Independent Price / Wozduh / RSX Y: NOT currently true for
+    rendered DDR (all Price). Native pane scales exist but empty.
+    Last-value labels on oscillator axes: missing (empty panes).
+    Crosshair: paneIndex exists; Y still resolved as candle close /
+    paneChromePrice from hosts attached to the shared chart (Price).
+    ScaleController Auto/Log on wozduh/rsx registers the same IChartApi
+    and empty #wozduh-chart/#rsx-chart hosts; applyOptions hits
+    chart.priceScale('right') = Price. CONFIRMED Chapter 4, not C1/C2.
+
+------------------------------------------------------------------------
+6. IND BUTTON TRACE
+------------------------------------------------------------------------
+    #btn-ind-menu → paneLayout.mountIndMenu → checkboxes per catalog
+    hostId (wozduh, rsx, …) → setVisible → persist → emit →
+    LayoutController.apply.
+
+    Pre-Ch1: hide/show #osc-wrap/#rsx-wrap (whole slave charts).
+
+    Ch1 nativePanes branch:
+        always layoutShowWrap(osc) and layoutShowWrap(rsx) on row 1.
+        state.visible ignored.
+        LWC pane stretch factors never change.
+        DDR series.visible never change.
+
+    Correct ownership (for later implementation, not now):
+        Ind toggles *pane presence* (stretch 0 / hide pane) plus overlay
+        chrome for that hostId. Per-plot visibility stays Settings /
+        DDRFactory. Do not destroy series. Do not recompute math.
+        Do not hide Price candles.
+
+------------------------------------------------------------------------
+7. LEGACY WRAPPER / CSS
+------------------------------------------------------------------------
+    Required chrome: legends, scale Auto buttons, settings menus.
+    Required LWC host: only #price-chart.
+
+    Redundant as chart engines: #wozduh-chart, #rsx-chart (display:none).
+    Still used as ScaleController host hit-test nodes (wrong after Ch1).
+
+    CSS .charts-stack[data-lwc-panes=1]:
+        one grid track; all .chart-wrap on grid-row 1;
+        osc/rsx pointer-events none except legend/controls;
+        slave .lwc-host display none; .pane-splitter display none.
+
+    LayoutController nativePanes still display:flex on osc/rsx wraps
+    in the same cell → full-height overlay (grid stretch).
+    Footer pixel tracks and CSS gutters skipped (good).
+    PaneLayout footerHeights unused for native panes (good for LWC
+    stretch, bad for Ind hide).
+
+    Empty space: native pane 1+2 with no series, not a leftover
+    CSS footer row of the old three-chart grid.
+
+------------------------------------------------------------------------
+8. CHANGES BY CHAPTER (DO NOT IMPLEMENT HERE)
+------------------------------------------------------------------------
+    Chapter 2 (TimeCamera): no layout/DDR work. Keep isolated.
+        Commit separately after review if still uncommitted.
+
+    Chapter 3 — DDR destination only:
+        hostMap { chart, pane: getPane(ctx, hostId) }
+        _mountComponent: pane.addSeries / pane.addCustomSeries
+        Preserve component ids, math, colors, ignore vs host domain.
+        Do not attach Extreme Bands here unless needed for scale
+        labels in the same change — prefer Chapter 4 for overlays,
+        but empty Wozduh pane will still lack [-5,105] until the
+        invisible host is on that pane. That is a sequencing
+        condition: Ch3 without Ch4 = plots on oscillator panes
+        autoscale from ignore-only plots (LWC may fit data 0–100,
+        not the bounded box). FLAG for authorization: either
+        (a) Ch3 routes DDR only, accept Auto-from-visible-plots
+        until Ch4 moves the invisible host, or (b) Ch3 also moves
+        ExtremeBands/RsxScaleLines attach to getPane (minimal
+        overlay move, still not ScaleController). Recommend (b)
+        as a narrow Ch3 addendum so bounded domain follows the
+        plots. Not dummy domains. Not math changes.
+
+    Chapter 4:
+        Remaining overlays if not in 3b; ScaleController
+        pane.priceScale('right'); crosshair Y per pane;
+        last-value labels from real series.
+
+    Layout (with Ch3 or a thin layout chapter, not Ch2):
+        Overlay wraps must track native pane rects, not stretch
+        the full stack.
+        Ind: PaneLayout.visible → pane stretch / visibility, not
+        only CSS wrap.display.
+        Do not delete #osc-wrap/#rsx-wrap (legends/menus).
+        May keep hidden #wozduh-chart/#rsx-chart until ScaleController
+        no longer keys off them.
+
+------------------------------------------------------------------------
+9. TEST / BROWSER PLAN (FOR WHEN AUTHORIZED)
+------------------------------------------------------------------------
+    After Ch3: pane.getSeries() counts — Price = candles+volume only
+        (plus price-only overlays); Wozduh = DDR woz_* + optional
+        bands host; RSX = line_rsx*.
+    Unix/identity of plot ids unchanged (existing DDR tests).
+    woz_vol_rsi_ema5 still ignore; Extreme Bands provider still
+        [-5,105] once on woz pane.
+    Headless: getVisibleRange on pane right scale not BTC range for
+        wozduh series.
+    Ind: uncheck wozduh → pane height 0 or hidden; plots not on Price;
+        re-check restores without remount.
+    Do not use Browser MCP unless the user asks.
+
+------------------------------------------------------------------------
+10. RISKS / UNRESOLVED
+------------------------------------------------------------------------
+    Q1  Authorize Ch3 with overlay hosts (3b) or DDR-only first?
+    Q2  LWC 5 pane.setStretchFactor(0) vs hide vs removePane for Ind.
+    Q3  ChannelSeries pane.addCustomSeries on v5 (proposal GATE).
+    Q4  Overlay wrap positioning vs native pane separators (pixel
+        follow vs CSS).
+    Q5  Extra-slot stacks inherit the same bugs (same adapter).
+
+    Chapter 2 prepend restore is unrelated. Do not reopen it here.
+
+------------------------------------------------------------------------
+FINDING SUMMARY
+    Compressed lines on Price          CONFIRMED  Ch3
+    Single shared Y for those lines    CONFIRMED  Ch3 (+ host Ch3b/4)
+    Black panels                       CONFIRMED  empty native panes
+                                       LIKELY     stretched overlay wraps
+    Ind no-op                          CONFIRMED  layout + series owner
+    Empty space below                  CONFIRMED  empty osc panes
+    woz_slow as scale owner            CONFIRMED FALSE
+    Invisible host as scale owner      CONFIRMED
+    ScaleController pane-local         CONFIRMED broken (Ch4)
+    ChannelSeries on woz pane          UNVERIFIED (v5 runtime)
+
+STOP. No production edits. No Chapter 3 start.

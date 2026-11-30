@@ -1,0 +1,225 @@
+LWC-V5-SCREEN1-LIVE-SCALE-AND-CONTROLS-DIAGNOSTIC-V1
+Date: 2026-11-30
+Mode: READ-ONLY. No production edits. No commit.
+
+Git: branch 2026-07-06-puvo  HEAD d5591a8 (Chapter 2)
+     Chapter 3 routing + height CSS remain uncommitted dirty work.
+     This diagnostic did not modify any production file.
+
+------------------------------------------------------------------------
+0. SESSION LIMITATION (EXPLICIT)
+------------------------------------------------------------------------
+Operator Google Chrome (pid 28674) could not be scripted:
+    osascript Chrome AppleScript hung (no Automation grant).
+    Computer Use screenshot denied (no Screen Recording).
+
+Measurements are from the live app at http://127.0.0.1:8080 in a
+Cursor browser tab on the same server/process, Auto left ON,
+channels toggled through the Woz Settings checkboxes (normal UI
+path: SettingsRenderer → setSeriesVisible → column hydrate).
+
+This is the running application. It is not a pixel-clone of the
+operator’s Screen 1 tab if that tab has different TF window,
+manual Y drag, or stale JS. That gap is stated in §8.
+
+------------------------------------------------------------------------
+1. TEST CONDITIONS
+------------------------------------------------------------------------
+URL: http://127.0.0.1:8080/?diag=live-scale
+Slot: primary  BTCUSDT 15m (toolbar). TF bar 1m selected (same as
+      operator screenshots’ chrome). Auto prefs all true, Log false.
+Do not toggle Auto/Log.
+
+------------------------------------------------------------------------
+2. TEST 1 — CHANNELS OFF  (defaultVisible false, data length 0)
+------------------------------------------------------------------------
+Wozduh pane
+    height 228  stretch 1.2  series 15
+    Auto true  mode 0  margins {0.05, 0.05}
+    visibleRange { from: -5, to: 105 }     pane + host series
+    host provider { minValue: -5, maxValue: 105 }
+    priceToCoordinate(50) = 113.5
+    pane midpoint            114
+    y(0)=206.3  y(100)=20.7
+
+RSX pane
+    height 190  stretch 1  series 3
+    Auto true  mode 0
+    visibleRange { from: -5, to: 105 }
+    host provider { minValue: -5, maxValue: 105 }
+    priceToCoordinate(50) = 94.5
+    pane midpoint            95
+    y(0)=171.8  y(100)=17.2
+
+Visible line min/max (3002 pts)
+    woz_rsi_hl2          5.53 … 92.93   last 51.36
+    woz_vol_rsi_ema5     1.56 … 98.03   last 48.31
+    woz_vol_rsi_ema12    1.81 … 97.78   last 45.40
+    woz_rsi_close        7.81 … 91.93   last 51.43
+    line_rsx             2.06 … 96.92   last 50.61
+    line_rsx_signal      7.24 … 87.11   last 60.51
+
+Channels: vis false, data len 0.
+
+50 maps to the pane midpoint on both oscillators. Domain is the
+frozen box. This is Screen-2 geometry.
+
+------------------------------------------------------------------------
+3. TEST 2 — CHANNELS ON  (UI checkboxes, hydrated)
+------------------------------------------------------------------------
+Enabled via Woz Settings:
+    [x] RSI close channel
+    [x] Volume RSI EMA5 channel
+Waited until series.data() had finite upper+mid+lower.
+
+woz_vol_rsi_ema5_chan   vis true  nVal 3003
+    lower  min -9.132   max 96.806     (78 rows with a negative)
+    mid    min  2.093   max 97.336
+    upper  min  2.677   max 112.490    (above 105)
+
+woz_rsi_close_chan      vis true  nVal 3003  neg 0
+    lower  14.83 … 65.55
+    mid    29.67 … 71.39
+    upper  37.58 … 94.39
+
+Host provider still { minValue: -5, maxValue: 105 }.
+
+AFTER hydration, same session, Auto still on:
+
+Wozduh visibleRange  { from: -5, to: 105 }   UNCHANGED
+RSX    visibleRange  { from: -5, to: 105 }   UNCHANGED
+Wozduh y(50)=113.5 vs mid 114
+ChannelSeries.priceToCoordinate(50)=113.5  (same converter as host)
+RSX y(50)=94.5 vs mid 95
+
+Line min/max unchanged (same history).
+
+Screenshot diag-channels-on.png: RSI traces occupy 0–100 of the
+Wozduh pane; channel fills hug the lines; axis 0/40/80/100; RSX
+the same. This is Screen 2, with channels painted, not Screen 1.
+
+------------------------------------------------------------------------
+4. CHANNELSERIES AUTO CONTRIBUTION — CONCLUSION
+------------------------------------------------------------------------
+CONFIRMED in this session:
+
+    Populated ChannelSeries with lower −9.13 and upper 112.49 did
+    NOT move Wozduh Auto off [-5, 105].
+
+    The host provider still advertised [-5, 105] and the pane
+    visibleRange matched it. RSI 50 stayed at the geometric
+    midpoint. Channel renderer used the same Y as the host.
+
+Therefore the leading hypothesis is NOT reproduced here.
+
+    “visible ChannelSeries priceValueBuilder steals Wozduh Auto
+     despite autoscaleInfoProvider () => null”
+    → NOT supported by this live LWC 5.3 run.
+
+Hypothesis remains possible on a different LWC path (manual scale,
+older bundle, firstValue skip). It is not the defect in the
+measured Auto-on session.
+
+If Auto stays [-5, 105], Screen 1 must be explained by something
+else in that tab: coordinate/session state, not “channels always
+retune Auto.”
+
+------------------------------------------------------------------------
+5. RSX — SEPARATE CONCLUSION
+------------------------------------------------------------------------
+RSX visibleRange [-5, 105] both tests. 50 at midpoint. Line data
+2–97. ChannelSeries is not on RSX. In this session RSX is not a
+broken independent scale. Operator Screen 1 RSX top-pin is
+unexplained by this tab; do not pin it on ChannelSeries.
+
+------------------------------------------------------------------------
+6. SCALE CONTROLS — CONFIRMED DOM FACTS
+------------------------------------------------------------------------
+Intended (index.html, pre-LWC5 three-chart layout):
+
+    #price-wrap .scale-controls  Auto + Log   data-scale-pane=price
+    #osc-wrap   .scale-controls  Auto only    data-scale-pane=wozduh
+    #rsx-wrap   .scale-controls  Auto only    data-scale-pane=rsx
+
+    ScaleController.syncUI / click on [data-action] + data-scale-pane.
+    Log hidden when data-allow-log=false. Four buttons in DOM:
+    Price Auto, Price Log, Wozduh Auto, RSX Auto.
+
+LWC 5.3 overlay (index.html .charts-stack[data-lwc-panes="1"]):
+
+    #price-wrap, #osc-wrap, #rsx-wrap all grid-row 1, SAME rectangle
+    (measured 5,65 1490×1014). Native panes live only in #price-chart.
+    Overlay wraps no longer have distinct vertical slots.
+
+    .scale-controls { position:absolute; right:2px; bottom:22px }
+    [data-bottom-time-axis="0"] bottom: 4px
+    [data-bottom-time-axis="1"] bottom: 22px
+
+Measured button rects (viewport px):
+
+    Price Auto   x=1422.4  y=1057  35.8×18   parent #price-wrap
+    Price Log    x=1462.2  y=1057  30.8×18   parent #price-wrap
+    Wozduh Auto  x=1457.2  y=1039  35.8×18   parent #osc-wrap
+                 (18 px higher: wrap has data-bottom-time-axis="1")
+    RSX Auto     x=1457.2  y=1057  35.8×18   parent #rsx-wrap
+                 SAME y as Price Auto/Log, overlapping Price Auto/Log
+
+Why the screenshot shows three controls:
+    Four exist. RSX Auto sits on the Price Auto+Log cluster.
+    Wozduh Auto sits 18 px above that cluster. Visually:
+    Auto (woz) / Auto+Log (price) / Auto (rsx overlapping).
+
+Owner: overlay chrome CSS + three wrap-local absolute groups.
+Not ScaleController logic. Not missing buttons. Native pane
+layout (Ch1) made the three wraps occupy one box, so bottom-right
+is the same corner for all hosts. Chapter 4 overlay geometry.
+
+data-bottom-time-axis on overlay wraps does not track native pane
+floors (price wrap was "0", osc wrap "1" in this dump) — leftover
+ADR-023 flags on the wrong geometry.
+
+------------------------------------------------------------------------
+7. ROOT CAUSE vs UNRESOLVED
+------------------------------------------------------------------------
+CONFIRMED
+    - Frozen host domain is the live Auto range with channels off
+      AND on (this session).
+    - Channel data can go below 0 and above 105 (vol channel
+      −9.13 … 112.49). That can paint floor/ceiling fills WITHOUT
+      changing visibleRange.
+    - 50 ↔ pane midpoint while Auto [-5,105].
+    - Three-button cluster = three overlay .scale-controls all
+      absolutely pinned to the same full-stack rectangle.
+
+NOT CONFIRMED / UNRESOLVED
+    - Why operator Screen 1 glued traces to the top with 0/−4
+      ticks. This tab did not reproduce that with hydrated
+      channels. Possible: that tab’s visibleRange is not
+      [-5,105] (manual Y), different history window with more
+      extreme fills, or stale JS. Needs a dump FROM that Chrome
+      tab (AppleScript/Screen Recording was blocked).
+    - RSX Screen 1 appearance.
+
+HYPOTHESIS STATUS
+    ChannelSeries Auto-steal: NOT reproduced. Do not implement a
+    ChannelSeries autoscale patch on this evidence.
+
+------------------------------------------------------------------------
+8. FILES INSPECTED (read only)
+------------------------------------------------------------------------
+    web/index.html          scale-controls markup + lwc-panes CSS
+    web/style.css           .scale-controls absolute bottom/right
+    web/ui/scale-controller.js  syncUI, register, applyBinding
+    web/ui/workspace.js     extra-slot controls (not used here)
+    web/channel-series.js   priceValueBuilder (not edited)
+
+------------------------------------------------------------------------
+9. STOP
+------------------------------------------------------------------------
+No fix. No Chapter 4. No domain/Go change.
+If implementation is authorized later, split:
+
+    A. Overlay scale-control geometry (per native pane, not wrap
+       bottom-right) — Chapter 4 chrome.
+    B. Screen 1 Y only if an operator-tab visibleRange dump shows
+       a range other than [-5, 105].

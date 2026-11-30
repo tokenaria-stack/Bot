@@ -69,6 +69,9 @@ const LegendRenderer = (() => {
     });
 
     if (typeof FloatingMenu !== 'undefined') FloatingMenu.bindAll();
+    if (typeof ScaleController !== 'undefined' && typeof ScaleController.layoutNativeControls === 'function') {
+      ScaleController.layoutNativeControls();
+    }
   }
 
   return { mountFromManifest };
