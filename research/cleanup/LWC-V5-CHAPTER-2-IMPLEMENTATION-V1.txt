@@ -1,0 +1,104 @@
+LWC-V5-CHAPTER-2-IMPLEMENTATION-V1
+Date: 2026-11-30
+Baseline: 54939b15edbc3b275dfb4d3c0e4f63d94219c308 (Chapter 1 frozen)
+Status: local certification only. NOT committed. NOT pushed.
+
+Verdict: PASS
+
+------------------------------------------------------------------------
+1. WHAT CHANGED
+------------------------------------------------------------------------
+    web/chart-core.js
+        forceVisibleLogicalRange(context, range):
+            beginPreserveTransaction + commit go through
+            cameraForSlot(context), not the primary TimeCamera singleton.
+            If commit is a no-op, releasePreserveTransaction on that
+            same camera (old code left the primary epoch open on a
+            failed commit).
+        pinLiveTimeView already used cameraForSlot(context). Unchanged.
+
+    web/chart_v5_ch2_test.js          N1–N11 Node contracts
+    web/chart_v5_ch2_browser_smoke.mjs  LWC 5 unix getVisibleRange + C1
+
+    Unchanged (intentionally):
+        captureViewportAnchor, resolveMarketTimePreserve B1/B2/B3,
+        TimeCamera.canonical (logical only), proposeFromPane,
+        applyCommittedCamera still setVisibleLogicalRange only.
+        No setVisibleRange(unix). No DDR / overlays / ScaleController /
+        Stars / MTF unix / Go.
+
+------------------------------------------------------------------------
+2. C1
+------------------------------------------------------------------------
+    Primary restore commits TimeCamera.for(primary/live).
+    Extra-slot restore commits TimeCamera.for(that slot).
+    Restoring slot-2 in headless did not change primary canonical or
+    primary unix visible range.
+
+    GPT/audit hole was real. Do not “fix” it by creating another camera.
+
+    Extra correction vs a naïve test: do not extraCam.bind() in the
+    browser smoke. That would steal ChartAdapter’s applyCommitted hook
+    for the extra slot. Isolation is proven via
+    ChartAdapter.forceVisibleLogicalRange(id) only.
+
+------------------------------------------------------------------------
+3. MODE B (UNCHANGED POLICY)
+------------------------------------------------------------------------
+    Capture both unix edges + fractional offsets (incl. left void).
+    After setData, remap to new logical indices; LWC apply is still
+    setVisibleLogicalRange.
+
+    Left void: unix identity is the captured *candles*, not the empty
+    logical from < 0. Screen geometry keeps logicalOffset (N10).
+
+    One-bar rounding: live 1m prepend smoke drifted from by 60s (one
+    bar), to by 0. Allowed. Logical after = before + 80 added bars
+    (8→88, 68→148).
+
+------------------------------------------------------------------------
+4. TESTS
+------------------------------------------------------------------------
+    node web/chart_v5_ch2_test.js              PASS (N1–N11)
+    node web/chart_v5_ch1_test.js              PASS (applyCommitted
+                                               still logical; no unix
+                                               apply in Chapter 1 path)
+    node web/viewport_preserve_prepend_test.js PASS (existing Mode B)
+    node web/time_camera_test.js               PASS
+
+    Headless Chrome web/chart_v5_ch2_browser_smoke.mjs  PASS
+        paneCount 3
+        synthetic prependMonolith +80, caseId B1
+        unixBefore from 1795827300 to 1795830960
+        unixAfter  from 1795827360 to 1795830960
+        driftFrom 60s, driftTo 0  (1m bar)
+        extra slot-2 forceVisible {3,33}: extraFrom 3,
+        primary canonical and unix unchanged
+
+    Natural hydration did not LEFT-page after a programmatic
+    setVisibleLogicalRange(8,68) (head unchanged). Certification used
+    the production store + adapter restore path (capture → Mode B →
+    applyFullData → forceVisibleLogicalRange) and LWC
+    timeScale.getVisibleRange(), not logical-only asserts.
+
+    Browser MCP was not used (opt-in). Headless CDP only.
+
+------------------------------------------------------------------------
+5. LIMITATIONS
+------------------------------------------------------------------------
+    Oscillator series still on Price pane (Chapter 3).
+    Extra-slot *history hydration* not redesigned (excluded).
+    Smoke synthetic candles for the prepended 80 bars are dummy OHLC=1
+    (headless session only) so the restore path can run without waiting
+    on a server LEFT page.
+    forceVisibleLogicalRange still writes LWC first, then cam.commit
+    which applyCommitted writes again (pre-existing double pin).
+
+------------------------------------------------------------------------
+6. GIT
+------------------------------------------------------------------------
+    Unrelated dirty (hydration, star-stop, mcp-on-request) not mixed in.
+    Do not commit until review.
+
+------------------------------------------------------------------------
+STOP. No Chapter 3.

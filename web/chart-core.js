@@ -1758,17 +1758,21 @@
           chart.timeScale().setVisibleLogicalRange(expected);
         } catch { /* */ }
       });
-      if (typeof TimeCamera !== 'undefined') {
-        if (typeof TimeCamera.beginPreserveTransaction === 'function') {
-          TimeCamera.beginPreserveTransaction();
+      const cam = cameraForSlot(context);
+      if (cam && typeof cam.commit === 'function') {
+        if (typeof cam.beginPreserveTransaction === 'function') {
+          cam.beginPreserveTransaction();
         }
-        TimeCamera.commit({
+        const ok = cam.commit({
           visibleRange: expected,
           sourceHostId: 'system',
           rangeOnly: true,
         }, {
           force: true,
         });
+        if (!ok && typeof cam.releasePreserveTransaction === 'function') {
+          cam.releasePreserveTransaction();
+        }
       }
       return true;
     },

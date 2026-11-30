@@ -1,0 +1,353 @@
+LWC-V5-CHAPTER-2-READINESS-AUDIT-V1
+Date: 2026-11-30
+Kind: READ-ONLY. No production edits. No commit of this file required
+      before review. Chapter 1 frozen at 54939b1 (HEAD = origin).
+
+Chapter 1: one LWC 5.3.0 chart, three native panes, PASS, isolated, pushed.
+Oscillator series remain on Price pane (Chapter 3). Not in this audit.
+
+Final verdict: READY WITH CONDITIONS
+
+------------------------------------------------------------------------
+0. WHAT CHAPTER 2 IS (AND IS NOT)
+------------------------------------------------------------------------
+    Production already captures unix market-time edges before prepend and
+    remaps them onto the post-setData series as a logical range
+    (Mode B: captureViewportAnchor → resolveMarketTimePreserve →
+    ChartAdapter.forceVisibleLogicalRange → timeScale.setVisibleLogicalRange).
+
+    Chapter 2 is therefore not “invent Unix restore from nothing.”
+    It is: certify that this restore is the sole prepend-VIEW path on the
+    new one-timeScale LWC 5 chart; keep logical range as live interaction;
+    do not let LWC 5 auto-shift after setData become a second camera.
+
+    Spike T5 used timeScale.setVisibleRange({ from, to }) in unix seconds.
+    That is an *apply* primitive, not a replacement for TimeCamera.
+    It cannot express left-void (from < 0) or fractional bar offsets that
+    production already preserves. Unix-only apply would regress HISTORY
+    whitespace. Do not replace Mode B with spike unix-only restore.
+
+    Two concepts (must stay separate):
+        Logical range  — live pan/zoom, bar-budget, TimeCamera.canonical,
+                         proposeFromPane, LIVE-EDGE-1.
+        Unix edges     — prepend identity: which candles were on the left
+                         and right of the screen before older bars landed.
+                         Stored only as ViewportAnchor (ms + fractional
+                         logical offsets), not as a competing canonical.
+
+    LWC owns drawing the time scale. TimeCamera owns VIEW policy.
+    ChartAdapter is the only writer of setVisibleLogicalRange.
+
+------------------------------------------------------------------------
+1. CURRENT IMPLEMENTATION MAP
+------------------------------------------------------------------------
+    Files (read, not proposed as a rewrite set):
+
+        web/ui/time-camera.js
+            Per-slot cameras: TimeCamera.for(slotId), destroy, registry.
+            Canonical: { visibleRange logical, barSpacing, rightOffset }.
+            Shadow: intent LIVE|HISTORY, centerTime, visibleBars, pad.
+            Live interaction: proposeFromPane ← subscribeVisibleLogicalRangeChange.
+            Guards: isSyncing, _liveUpdating (via shouldSkip),
+                    openPreserveEpoch (stale pane echoes after prepend).
+            Prepend policy (no LWC write):
+                resolveMarketTimePreserve  B1 both edges / B2 left-only /
+                                           B3 left gone → tip-anchored width.
+            Test/non-live: proposeMarketTimePreserve, proposePreserveViewport
+                (RIGHT-append still uses proposePreserveViewport).
+            LIVE follow: proposeLiveEdgeGuard (logical shift, not unix).
+            TF switch: proposeAfterData (centerTime HISTORY / tip LIVE).
+            Fresh: proposeFreshLive.
+
+        web/chart-core.js
+            bindTimeCamera(slotId) → applyCommittedCamera(state, slotState).
+            applyCommittedCamera: uniqueSlotCharts (one IChartApi post-Ch1)
+                × setVisibleLogicalRange. rangeOnly skips spacing/offset/
+                decoration (LEFT prepend).
+            subscribePaneTimeProposals: one subscription per slot chart.
+            setLiveUpdating / isLiveUpdating.
+            forceVisibleLogicalRange: pin logical; then TimeCamera.commit
+                rangeOnly force. **Bug: commit hits the primary singleton,
+                not cameraForSlot(context).**
+            pinLiveTimeView: re-apply canonical after oscillator setData.
+            getVisibleLogicalRange: charts.price.timeScale() (shim = same
+                chart after Ch1).
+            No timeScale.setVisibleRange in production adapter.
+
+        web/chart-compositor.js
+            _camera() = TimeCamera.for(this._slotId)  — correct.
+            flush prepend F1: applyFullData → observe/bind DataResolve →
+                LEFT: _applyMarketTimeViewportSync
+                RIGHT: _publishPrependViewportFacts
+                → DDR/chrome/nav → _pinSharedTimeView.
+            F2: decoration + pin only; no second setData.
+            captureViewportAnchor(timesSec, logicalRange):
+                floor(from)/floor(to) → unix ms of those bars
+                + logicalOffset / rightLogicalOffset (fraction including
+                  negative left void)
+                + visibleBars.
+            findIndexByTimeMs: binary search unix-sec (ChartDataStore.msToChartSec).
+            _prependCameraPending: scheduler wait after F2.
+
+        web/boot.js
+            LEFT history hydrate mergeIntoStore: clone LWC logical range,
+                captureViewportAnchor(preSnap.times, viewportRange)
+                BEFORE prependMonolith, pass viewportAnchor on compositor
+                intent. Also ViewportManager.capture for focalTimeSec /
+                atLiveEdge (store prune policy, not TimeCamera).
+
+        web/hydration-orchestrator.js
+            Serialize prepend; queue ticks during flight; mode:'prepend'
+            flush with viewportAnchor from merge result.
+
+        web/ui/viewport-manager.js
+            Capture/translate for TF switch and prefetch. Not prepend
+            restore SSOT. Do not fold unix prepend into ViewportManager.
+
+        web/store.js prependHistory / ColumnarStore.prependMonolith
+            Mutates series; does not write LWC.
+
+    Existing tests (keep; Chapter 2 must not break them):
+
+        web/viewport_preserve_prepend_test.js   Mode B + fractional + void
+        web/time_camera_test.js                 proposePreserveViewport
+        web/timestamp_contract_test.js          capture uses chart sec
+        web/wave1_invariant_test.js             compositor publishes via
+                                                TimeCamera, not raw LWC
+        web/chart_v5_ch1_test.js                applyCommitted still
+                                                setVisibleLogicalRange
+                                                (intentionally no unix apply)
+
+    Spike (not production): web/spike/lwc-v5-pane setVisibleRange unix
+        after prepend; drift measured in seconds. Incomplete vs Mode B
+        (no left-void / fractional). Evidence that LWC 5 unix apply works
+        for *on-series* windows only.
+
+------------------------------------------------------------------------
+2. EVENT / CALLBACK ORDERING (LEFT PREPEND)
+------------------------------------------------------------------------
+    1. User pan/zoom → timeScale subscribe → proposeFromPane (if not
+       preserve-epoch / liveUpdating) → TimeCamera.commit →
+       applyCommittedCamera setVisibleLogicalRange.
+    2. History fetch completes → mergeIntoStore:
+         clone getVisibleLogicalRange
+         captureViewportAnchor(pre times, that range)
+         prependMonolith
+    3. Scheduler flush mode prepend F1:
+         setLiveUpdating(true)
+         applyFullData (candles setData — LWC 5 shifts logical indices)
+         resolveMarketTimePreserve against FINAL times
+         forceVisibleLogicalRange (new logical from unix + fractions)
+         DDR/overlays still on Price pane (Ch3)
+         pinLiveTimeView (canonical logical again)
+         setLiveUpdating(false)
+    4. F2: refresh decoration + pin; notify prepend settled.
+    5. Later ticks: proposeLiveEdgeGuard only if intent LIVE.
+
+    User vs programmatic:
+        sourceHostId !== 'system' → markGesture + onUserViewCommit.
+        Prepend restore is sourceHostId 'system' + rangeOnly +
+        beginPreserveTransaction. proposeFromPane returns false while
+        epoch open. Wheel/pointer must releasePreserveTransaction
+        (Boot) before a real pan is accepted.
+
+------------------------------------------------------------------------
+3. RESTORATION CONTRACT (DERIVED — PROPOSED FOR CHAPTER 2)
+------------------------------------------------------------------------
+    1. When unix viewport is captured
+        Immediately before store mutation, from the *cloned* LWC logical
+        range plus the *pre-merge* columnar times. Never after setData.
+        Never from TimeCamera.canonical alone (LWC may differ by a
+        fraction; clone exists because LWC mutates the range object).
+
+    2. What is stored
+        BOTH visible edges as market time (ms), PLUS fractional logical
+        offsets on each edge, PLUS visibleBars width.
+        Not a single center-only anchor for prepend.
+        (TF switch remains centerTime + intent via ViewportManager —
+         out of Chapter 2 except “do not mix.”)
+
+    3. How restore runs after prepend
+        Map captured unix → nearest indices on FINAL times (DataResolve).
+        Add stored fractional offsets (B1). forceVisibleLogicalRange.
+        Then TimeCamera canonical must match that range (slot-local).
+        LWC setVisibleRange(unix) is optional *secondary* apply only if
+        a v5 jump remains after Mode B; it must not drop offsets/void.
+
+    4. Missing timestamps / bar spacing
+        B1: both unix in [dataFirst, dataLast] → exact indices + offsets.
+        B2: left ok, right evicted (RIGHT prune) → left-anchored width;
+            do not snap to tip.
+        B3: left gone → tip-anchored width fallback.
+        Bar spacing is not the restore identity. rangeOnly skips applying
+        spacing during LEFT pin so applyOptions cannot fight the pin.
+        Unchanged barSpacing remains on canonical for later live commits.
+
+    5. User gesture vs programmatic
+        Keep: isSyncing, _liveUpdating, preserve epoch, sourceHostId.
+        Do not subscribe getVisibleRange (unix) as a second proposal path.
+
+    6. Restore must not corrupt logical camera
+        Restore *updates* canonical logical to the remapped range (force).
+        It must not leave canonical at pre-prepend indices (that is the
+        jump). pinLiveTimeView after restore must read the *new*
+        canonical. forceVisibleLogicalRange must commit the slot camera
+        (see condition C1).
+
+    7. Repeated / overlapping history
+        HydrationOrchestrator already serializes; compositor
+        isPrependCameraPending holds scheduler busy until F2 settle.
+        Each prepend recaptures from current LWC range + current times.
+        Nested capture-while-pending is forbidden; do not add a second
+        queue in TimeCamera.
+
+    8. Following live edge
+        If intent LIVE (visibleTo near tip), LIVE-EDGE-1 remains the
+        follow mechanism after ticks. Prepend at live edge still captures
+        unix edges; restore should keep the same candles on screen, then
+        live ticks may shift by at most the 1-bar guard. Do not
+        proposeFreshLive on prepend. viewport === 'preserve' already
+        skips _navigateAfterPaint writes; prepend uses the dedicated
+        LEFT path, not proposeAfterData.
+
+    9. Multi-slot
+        Each slot: own TimeCamera.for, own compositor, own chart.
+        Capture and restore must use that slot’s getVisibleLogicalRange
+        and camera. Primary boot hydrate currently uses 'live' context
+        (alias of primary). Extra-slot history hydrate is a different
+        uncommitted track (MTF-SLOT-HISTORY) — out of Chapter 2 except
+        do not bind extra slots to primary camera (C1).
+
+------------------------------------------------------------------------
+4. RACE / RE-ENTRANCY
+------------------------------------------------------------------------
+    R1  forceVisibleLogicalRange commits TimeCamera (primary) while
+        compositor resolved via TimeCamera.for(slot). Extra slot restore
+        would poison primary canonical. Condition C1.
+
+    R2  pinLiveTimeView after LEFT restore: if C1 fails, pin reapplies
+        stale primary logical onto the slot chart.
+
+    R3  setData auto-shift vs restore: _liveUpdating mutes pane echo;
+        restore must run in the same F1 stack before mute lifts.
+
+    R4  DDR/chrome setData after restore can still fire logical-range
+        callbacks; preserve epoch + liveUpdating must remain until pin.
+        Chapter 3 will move series; Chapter 2 must not depend on empty
+        oscillator panes.
+
+    R5  LWC mutating the range object: boot already clones before capture.
+        Keep that clone.
+
+    R6  Overlapping prepend: orchestrator + prependCameraPending. Do not
+        add unix state that is written from two flushes.
+
+------------------------------------------------------------------------
+5. MULTI-SLOT
+------------------------------------------------------------------------
+    TimeCamera registry and compositor._camera() are already per-slot.
+    Adapter forceVisibleLogicalRange is not. getVisibleLogicalRange uses
+    slotState(context) — OK if context is passed; boot LEFT path uses
+    'live'. Chapter 2 must pass the compositor chartContext through
+    capture and force (already true for compositor; C1 is the hole).
+
+    Independent VIEW: no shared unix global. No MTF unix sync (excluded).
+
+------------------------------------------------------------------------
+6. TEST PLAN (EXECUTABLE)
+------------------------------------------------------------------------
+    Keep existing Node Mode B tests (viewport_preserve_prepend_test.js).
+
+    Add (Chapter 2 implementation, not this audit):
+
+    N1  Pan/zoom: proposeFromPane still commits logical; no unix field
+        required on canonical.
+    N2  HISTORY prepend: capture → +N older bars → remapped from/to
+        = oldFrom+N (within fraction). Same unix left/right candles.
+    N3  Screen identity: documented as logical indices of the same
+        unix times + same offsets. Rounding: nearest bar via
+        findIndexByTimeMs; leftover ms must not round to the next bar
+        (already asserted). Pixel identity is LWC’s; allow ≤1 bar of
+        index rounding, not a jump to another region.
+    N4  Repeated prepend: two +N steps; each recapture; no accumulation
+        of stale offsets.
+    N5  Prepend while LIVE: restore then proposeLiveEdgeGuard still
+        only when slack < 1 bar; no FreshLive.
+    N6  Tick after restore: updateCandle does not rewrite VIEW except
+        LIVE-EDGE-1.
+    N7  Programmatic echo: proposeFromPane ignored during preserve
+        epoch and _liveUpdating.
+    N8  Two cameras: TimeCamera.for('primary') vs for('slot-2') —
+        restore on 2 does not change primary canonical (C1).
+    N9  Bar-budget: MAX_VISIBLE_LOGICAL_BARS clamp still on gesture
+        path; prepend restore must not clamp HISTORY wide zoom to 400
+        (existing preserve-width comment).
+    N10 Left void from < 0: logicalOffset negative survives (existing).
+    N11 chart_v5_ch1: applyCommitted remains logical apply (unix is
+        capture/resolve, not applyCommitted payload) unless a later
+        authorized addendum documents a unix apply *in addition*.
+
+    Browser/headless (optional, same exclusions as Ch1): prepend while
+    viewing mid-history; assert getVisibleRange unix from/to drift
+    within one bar of captured unix. Do not open Browser MCP unless
+    the user asks.
+
+------------------------------------------------------------------------
+7. UNRESOLVED DESIGN DECISIONS (MUST RESOLVE AT AUTHORIZATION)
+------------------------------------------------------------------------
+    D1  Apply primitive after resolve:
+        KEEP (recommended): setVisibleLogicalRange(remapped).
+        OPTIONAL later: also setVisibleRange(unix) if v5 still jumps.
+        FORBIDDEN in Ch2: drop fractional/void and unix-only apply.
+
+    D2  Whether forceVisibleLogicalRange’s TimeCamera.commit should
+        become cameraForSlot(context).commit — YES, in Chapter 2 if
+        that function is touched (C1). Not a new camera.
+
+    D3  Whether TimeCamera.canonical gains unix from/to fields.
+        Recommended: NO. Unix lives on the ephemeral ViewportAnchor
+        for the duration of one prepend. Shadow already has centerTime.
+
+    D4  Extra-slot history hydrate: out of Chapter 2. C1 still required
+        so the hole is closed before that work.
+
+------------------------------------------------------------------------
+8. IMPLEMENTATION SEQUENCE (WHEN AUTHORIZED)
+------------------------------------------------------------------------
+    1. C1: forceVisibleLogicalRange uses cameraForSlot(context).
+    2. Confirm pinLiveTimeView uses the same slot camera (already
+       cameraForSlot).
+    3. Certify LEFT prepend on the single LWC 5 timeScale (N2–N7, N10).
+    4. Do not change captureViewportAnchor / B1–B3 unless a test fails
+       on v5 (then smallest Mode B fix, not a new SSOT).
+    5. Do not add setVisibleRange unless N2 fails on the adapter with
+       Mode B apply.
+    6. Tests. STOP. No Chapter 3.
+
+    Rollback: revert the Chapter 2 commit; Chapter 1 (54939b1) remains.
+
+------------------------------------------------------------------------
+9. EXCLUSIONS (RECONFIRMED)
+------------------------------------------------------------------------
+    DDR pane routing, ChannelSeries, overlay migration, ScaleController,
+    Stars/drawings, MTF unix sync, Go, indicator math, workspace
+    redesign, oscillator dummy domains, Chapter 1.1.
+
+------------------------------------------------------------------------
+10. CONDITIONS FOR READY WITH CONDITIONS
+------------------------------------------------------------------------
+    C1  Slot-safe commit inside forceVisibleLogicalRange (known hole).
+    C2  Unix remains capture identity; logical remains live SSOT and
+        the LWC apply after remap. No second camera.
+    C3  Do not replace Mode B with spike unix-only setVisibleRange.
+    C4  Do not start Chapter 3 in the same change.
+    C5  Do not push Chapter 2 until certified locally (user control).
+
+    If authorization ignores C2/C3, this becomes NOT READY.
+
+------------------------------------------------------------------------
+VERDICT: READY WITH CONDITIONS
+
+Chapter 2 can be authorized as a narrow certify-and-C1 pass on the
+existing Mode B restore against one LWC 5 timeScale — not as a new
+unix TimeCamera.
