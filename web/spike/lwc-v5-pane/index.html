@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>LWC-V5-PANE-SPIKE-V1</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #131722; color: #d1d4dc; font: 13px/1.4 ui-monospace, Menlo, monospace; }
+    #toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #2a2e39; }
+    button { background: #2a2e39; color: #d1d4dc; border: 1px solid #434651; padding: 4px 10px; cursor: pointer; }
+    button:hover { border-color: #2962ff; }
+    #meta { opacity: 0.8; }
+    #chart { height: 720px; width: 100%; }
+    #log { max-height: 280px; overflow: auto; padding: 8px 12px; white-space: pre-wrap; border-top: 1px solid #2a2e39; }
+    .pass { color: #089981; }
+    .fail { color: #f23645; }
+    .warn { color: #ff9800; }
+  </style>
+</head>
+<body>
+  <div id="toolbar">
+    <strong>LWC-V5-PANE-SPIKE-V1</strong>
+    <span id="meta">loading library…</span>
+    <button id="btn-run" type="button">Run T1–T8</button>
+    <button id="btn-prepend" type="button">Prepend 3000 bars</button>
+    <button id="btn-log" type="button">Toggle price Log</button>
+    <button id="btn-fat" type="button">Fat last-value labels</button>
+    <button id="btn-v2" type="button">Run V2.2 / V2.3</button>
+  </div>
+  <div id="chart"></div>
+  <div id="log"></div>
+  <script src="https://unpkg.com/lightweight-charts@5.3.0/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="./spike.js?v=5"></script>
+  <script src="./spike-v2.js?v=1"></script>
+</body>
+</html>

@@ -1,0 +1,666 @@
+{
+  "env": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "chrome": "Chrome/158.0.8127.88",
+    "lwcSpike": "5.3.0",
+    "productionLwc": "4.2.1",
+    "symbol": "BTCUSDT",
+    "tf": "1m"
+  },
+  "v21": {
+    "evidence": "CDP Input.dispatchMouseEvent on DOM-located Wozduh↔RSX separator; not setHeight",
+    "hit": {
+      "x": 480,
+      "y": 633.5,
+      "source": "table-row",
+      "row": {
+        "i": 3,
+        "y": 633,
+        "h": 1,
+        "w": 1200,
+        "x": 0
+      },
+      "plot": [
+        {
+          "i": 0,
+          "y": 75,
+          "h": 398,
+          "w": 1200,
+          "x": 0
+        },
+        {
+          "i": 2,
+          "y": 474,
+          "h": 159,
+          "w": 1200,
+          "x": 0
+        },
+        {
+          "i": 4,
+          "y": 634,
+          "h": 133,
+          "w": 1200,
+          "x": 0
+        }
+      ]
+    },
+    "before": {
+      "price": 398,
+      "woz": 159,
+      "rsx": 133
+    },
+    "afterDrag": {
+      "price": 398,
+      "woz": 239,
+      "rsx": 53
+    },
+    "afterSettle": {
+      "price": 398,
+      "woz": 239,
+      "rsx": 53
+    },
+    "samples": [
+      {
+        "i": 0,
+        "price": 398,
+        "woz": 159,
+        "rsx": 133
+      },
+      {
+        "i": 1,
+        "y": 641.5,
+        "price": 398,
+        "woz": 167,
+        "rsx": 125
+      },
+      {
+        "i": 2,
+        "y": 649.5,
+        "price": 398,
+        "woz": 175,
+        "rsx": 117
+      },
+      {
+        "i": 3,
+        "y": 657.5,
+        "price": 398,
+        "woz": 183,
+        "rsx": 109
+      },
+      {
+        "i": 4,
+        "y": 665.5,
+        "price": 398,
+        "woz": 191,
+        "rsx": 101
+      },
+      {
+        "i": 5,
+        "y": 673.5,
+        "price": 398,
+        "woz": 199,
+        "rsx": 93
+      },
+      {
+        "i": 6,
+        "y": 681.5,
+        "price": 398,
+        "woz": 207,
+        "rsx": 85
+      },
+      {
+        "i": 7,
+        "y": 689.5,
+        "price": 398,
+        "woz": 215,
+        "rsx": 77
+      },
+      {
+        "i": 8,
+        "y": 697.5,
+        "price": 398,
+        "woz": 223,
+        "rsx": 69
+      },
+      {
+        "i": 9,
+        "y": 705.5,
+        "price": 398,
+        "woz": 231,
+        "rsx": 61
+      },
+      {
+        "i": 10,
+        "y": 713.5,
+        "price": 398,
+        "woz": 239,
+        "rsx": 53
+      }
+    ],
+    "dragError": null,
+    "deltas": {
+      "price": 0,
+      "woz": 80,
+      "rsx": -80,
+      "total": 0
+    },
+    "continuous": true,
+    "conserved": true,
+    "stableAfterRelease": true,
+    "jitter": false,
+    "pass": true
+  },
+  "v22": {
+    "cases": [
+      {
+        "id": "short-int",
+        "close": 12,
+        "mode": 0,
+        "unique": [
+          60
+        ],
+        "aligned": true,
+        "widths": [
+          {
+            "table": 0,
+            "row": 0,
+            "width": 60,
+            "height": 398,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 2,
+            "width": 60,
+            "height": 239,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 4,
+            "width": 60,
+            "height": 53,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 5,
+            "width": 60,
+            "height": 28,
+            "cellCount": 3
+          }
+        ],
+        "plotCellWidth": 1140
+      },
+      {
+        "id": "long-int",
+        "close": 123456789,
+        "mode": 0,
+        "unique": [
+          88
+        ],
+        "aligned": true,
+        "widths": [
+          {
+            "table": 0,
+            "row": 0,
+            "width": 88,
+            "height": 398,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 2,
+            "width": 88,
+            "height": 239,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 4,
+            "width": 88,
+            "height": 53,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 5,
+            "width": 88,
+            "height": 28,
+            "cellCount": 3
+          }
+        ],
+        "plotCellWidth": 1112
+      },
+      {
+        "id": "high-precision",
+        "close": 1.23456789,
+        "mode": 0,
+        "unique": [
+          90
+        ],
+        "aligned": true,
+        "widths": [
+          {
+            "table": 0,
+            "row": 0,
+            "width": 90,
+            "height": 398,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 2,
+            "width": 90,
+            "height": 239,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 4,
+            "width": 90,
+            "height": 53,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 5,
+            "width": 90,
+            "height": 28,
+            "cellCount": 3
+          }
+        ],
+        "plotCellWidth": 1110
+      },
+      {
+        "id": "negative",
+        "close": -98765.432,
+        "mode": 0,
+        "unique": [
+          98
+        ],
+        "aligned": true,
+        "widths": [
+          {
+            "table": 0,
+            "row": 0,
+            "width": 98,
+            "height": 398,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 2,
+            "width": 98,
+            "height": 239,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 4,
+            "width": 98,
+            "height": 53,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 5,
+            "width": 98,
+            "height": 28,
+            "cellCount": 3
+          }
+        ],
+        "plotCellWidth": 1102
+      },
+      {
+        "id": "large-positive",
+        "close": 9876543.21,
+        "mode": 0,
+        "unique": [
+          98
+        ],
+        "aligned": true,
+        "widths": [
+          {
+            "table": 0,
+            "row": 0,
+            "width": 98,
+            "height": 398,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 2,
+            "width": 98,
+            "height": 239,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 4,
+            "width": 98,
+            "height": 53,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 5,
+            "width": 98,
+            "height": 28,
+            "cellCount": 3
+          }
+        ],
+        "plotCellWidth": 1102
+      },
+      {
+        "id": "fat-last",
+        "close": 123456.12345678,
+        "mode": 0,
+        "unique": [
+          128
+        ],
+        "aligned": true,
+        "widths": [
+          {
+            "table": 0,
+            "row": 0,
+            "width": 128,
+            "height": 398,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 2,
+            "width": 128,
+            "height": 239,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 4,
+            "width": 128,
+            "height": 53,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 5,
+            "width": 128,
+            "height": 28,
+            "cellCount": 3
+          }
+        ],
+        "plotCellWidth": 1072
+      },
+      {
+        "id": "log-large",
+        "close": 555555.5,
+        "mode": 1,
+        "unique": [
+          86
+        ],
+        "aligned": true,
+        "widths": [
+          {
+            "table": 0,
+            "row": 0,
+            "width": 86,
+            "height": 398,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 2,
+            "width": 86,
+            "height": 239,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 4,
+            "width": 86,
+            "height": 53,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 5,
+            "width": 86,
+            "height": 28,
+            "cellCount": 3
+          }
+        ],
+        "plotCellWidth": 1114
+      },
+      {
+        "id": "auto-restore",
+        "close": 100.12,
+        "mode": 0,
+        "unique": [
+          60
+        ],
+        "aligned": true,
+        "widths": [
+          {
+            "table": 0,
+            "row": 0,
+            "width": 60,
+            "height": 398,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 2,
+            "width": 60,
+            "height": 239,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 4,
+            "width": 60,
+            "height": 53,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 5,
+            "width": 60,
+            "height": 28,
+            "cellCount": 3
+          }
+        ],
+        "plotCellWidth": 1140
+      }
+    ],
+    "uniqueWidthsAcrossCases": [
+      60,
+      88,
+      90,
+      98,
+      128,
+      86
+    ],
+    "expanded": true,
+    "alwaysAligned": true,
+    "evidence": "DOM table cell getBoundingClientRect after setData + rAF; no CSS offsets",
+    "pass": true
+  },
+  "v23": {
+    "evidence": "GET /api/history columnar on same origin as the running dashboard",
+    "blocker": null,
+    "settings": {
+      "length": 14,
+      "div_lookback": 90,
+      "signal_length": 14,
+      "source": "hlc3",
+      "pivot_radius": 6,
+      "min_price_delta_ratio": 0,
+      "min_osc_delta": 0
+    },
+    "initial": {
+      "hydrateMs": 2612.7,
+      "paintMs": 104.2,
+      "bars": 5001,
+      "timesLen": 5001,
+      "added": 5001,
+      "missingWoz": 1,
+      "missingRsx": 1,
+      "hasMore": true,
+      "vis": {
+        "from": 1795942920,
+        "to": 1795966920
+      },
+      "symbol": "BTCUSDT",
+      "tf": "1m"
+    },
+    "prepend": {
+      "ok": true,
+      "fetchPreMs": 894.8,
+      "setDataMs": 118.5,
+      "olderBars": 4000,
+      "totalBars": 9001,
+      "missingWoz": 0,
+      "missingRsx": 0,
+      "before": {
+        "from": 1795942920,
+        "to": 1795966920
+      },
+      "after": {
+        "from": 1795942920,
+        "to": 1795966920
+      },
+      "driftFrom": 0,
+      "driftTo": 0
+    },
+    "malformed": {
+      "status": 400,
+      "ok": false,
+      "body": "tf and exactly one of endTime/endTimeMs or startTime/startTimeMs required\n",
+      "expectFail": true
+    },
+    "pass": true
+  },
+  "v24": {
+    "evidence": "same /api/history BTCUSDT 1m; 5.3.0 one-chart vs isolated 4.2.1 three-chart replica (not full ChartAdapter)",
+    "note": "4.2.1 page is a spike replica of three createChart(); production ChartAdapter was not modified or timed in-process",
+    "lwc53": {
+      "historyRepeats": [
+        {
+          "hydrateMs": 921.9,
+          "paintMs": 153.4,
+          "prependSetMs": 168.5,
+          "fetchPreMs": 913.3,
+          "bars": 5001,
+          "total": 9001
+        },
+        {
+          "hydrateMs": 920.3,
+          "paintMs": 102.5,
+          "prependSetMs": 133.2,
+          "fetchPreMs": 951.8,
+          "bars": 5001,
+          "total": 9001
+        },
+        {
+          "hydrateMs": 2646.1,
+          "paintMs": 100.2,
+          "prependSetMs": 103.6,
+          "fetchPreMs": 880.2,
+          "bars": 5001,
+          "total": 9001
+        }
+      ],
+      "median": {
+        "hydrateMs": 921.9,
+        "paintMs": 102.5,
+        "prependSetMs": 133.2,
+        "zoomMs": 77.30000007152557,
+        "scrollMs": 70.5
+      },
+      "heapUsed": 28433504,
+      "paneResize": "native drag V2.1 (one chart); 4.2.1 replica has no native pane separators"
+    },
+    "lwc421": {
+      "lwc": "4.2.1",
+      "architecture": "three createChart",
+      "repeats": 3,
+      "median": {
+        "initMs": 3.5,
+        "paintMs": 13.799999952316284,
+        "prependMs": 35,
+        "fetchMs": 934,
+        "zoomMs": 47.89999997615814,
+        "scrollMs": 84.29999995231628
+      },
+      "runs": [
+        {
+          "initMs": 13.600000023841858,
+          "paintMs": 13.799999952316284,
+          "prependMs": 39.10000002384186,
+          "fetchMs": 927.7000000476837,
+          "fetchPreMs": 874.7000000476837,
+          "nCandles": 5001,
+          "nPrepend": 4000,
+          "zoom": [
+            25.399999976158142,
+            44,
+            47.89999997615814
+          ],
+          "scroll": [
+            118.60000002384186,
+            102.39999997615814,
+            83
+          ],
+          "mem": 39237302,
+          "createCharts": 3
+        },
+        {
+          "initMs": 3.5,
+          "paintMs": 18.299999952316284,
+          "prependMs": 35,
+          "fetchMs": 2621.899999976158,
+          "fetchPreMs": 875.6999999284744,
+          "nCandles": 5001,
+          "nPrepend": 4000,
+          "zoom": [
+            21.399999976158142,
+            125.5,
+            83.29999995231628
+          ],
+          "scroll": [
+            134.30000007152557,
+            84.29999995231628,
+            82.30000007152557
+          ],
+          "mem": 65235879,
+          "createCharts": 3
+        },
+        {
+          "initMs": 3.200000047683716,
+          "paintMs": 10.200000047683716,
+          "prependMs": 33,
+          "fetchMs": 934,
+          "fetchPreMs": 888.5,
+          "nCandles": 5001,
+          "nPrepend": 4000,
+          "zoom": [
+            21.399999976158142,
+            66.5,
+            88.39999997615814
+          ],
+          "scroll": [
+            87.70000004768372,
+            62.5,
+            74
+          ],
+          "mem": 92939343,
+          "createCharts": 3
+        }
+      ]
+    }
+  },
+  "failed": [],
+  "verdict": "PASS",
+  "v22Expanded": true
+}

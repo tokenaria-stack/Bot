@@ -1,0 +1,187 @@
+LWC-V5-PANE-SPIKE-VALIDATION-V2
+Date: 2026-11-29
+Authorization: extend isolated spike only. No production migration. No commit.
+
+V1 report (historical, intact):
+    research/cleanup/LWC-V5-PANE-SPIKE-V1.txt  (CONDITIONAL)
+
+FINAL VERDICT: PASS
+
+Remaining mandatory gaps from V1 are closed with evidence, not API presence.
+This authorizes only a *separate primary-chart migration proposal*, not
+implementation.
+
+------------------------------------------------------------------------
+GPT / V1 CORRECTIONS
+------------------------------------------------------------------------
+1. V1 T4 used pane.setHeight(). That is NOT a separator-drag test.
+   Real pointer drag (V2.1) behaves differently: Price height stays
+   fixed; only Wozduh and RSX exchange pixels. V1 leftover-stretch
+   (price+woz both moved) was an artifact of setHeight/stretch-factor,
+   not of the native splitter.
+
+2. V1 T3 equal 62px widths proved alignment, not expansion. V2.2 shows
+   the shared column growing 60 → 128 px with long labels, still aligned.
+
+3. V1 synthetic 9000 bars is not /api/history. V2.3 used live
+   BTCUSDT 1m columnar history on :8080.
+
+4. A 4.2.1 comparison that boots full ChartAdapter would either modify
+   production or mix DDR/TimeCamera cost into the library comparison.
+   V2.4 uses an isolated 4.2.1 three-chart replica on the same history.
+   That is slower-or-faster of *LWC architecture*, not of the production
+   workstation.
+
+5. First V2.1 attempt failed because the table had not finished pane
+   layout (one 692px row). Waiting until all three pane.getHeight()
+   values are real is required. Do not treat “separator missing” as an
+   LWC limitation without that wait.
+
+------------------------------------------------------------------------
+Environment
+------------------------------------------------------------------------
+    Browser:          HeadlessChrome 158.0.0.0 (Chrome/158.0.8127.88)
+    Driver:           web/spike/lwc-v5-pane/run-v2.mjs  CDP :9335
+    Host:             http://127.0.0.1:8080  (live DashboardServer)
+    Spike LWC:        5.3.0 standalone (unpkg)
+    Production LWC:   4.2.1 (web/index.html UNCHANGED)
+    Symbol / TF:      BTCUSDT / 1m  (from GET /api/state)
+    Raw results:      web/spike/lwc-v5-pane/v2-results.json
+
+Files changed (spike + this report only):
+    web/spike/lwc-v5-pane/index.html
+    web/spike/lwc-v5-pane/spike.js          (export __SPIKE_API__, build 5)
+    web/spike/lwc-v5-pane/spike-v2.js       (new)
+    web/spike/lwc-v5-pane/compare-421.html  (new)
+    web/spike/lwc-v5-pane/compare-421.js    (new)
+    web/spike/lwc-v5-pane/run-v2.mjs        (new)
+    web/spike/lwc-v5-pane/v2-results.json   (new)
+    research/cleanup/LWC-V5-PANE-SPIKE-VALIDATION-V2.txt
+
+Unrelated dirty files were not touched.
+
+------------------------------------------------------------------------
+V2.1 — Native Wozduh ↔ RSX separator drag
+------------------------------------------------------------------------
+    Kind: actual browser interaction (CDP mousePressed / mouseMoved /
+          mouseReleased). Not setHeight.
+
+    Locator: LWC markup table row i=3, height 1px, y=633, between
+    Wozduh (row 2, 159px) and RSX (row 4, 133px). source=table-row.
+    Pointer start (480, 633.5) → end y=713.5 (10 steps × 8px).
+
+    Heights:
+        before  price 398  woz 159  rsx 133  total 690
+        after   price 398  woz 239  rsx  53  total 690
+    Samples every move: woz 159,167,175,…239 ; rsx 133,125,…53 ;
+    price 398 every sample. Continuous. Total conserved. Stable after
+    release. No jitter (no 80px oscillation).
+
+    PASS. Price does not move. Adjacent panes only.
+
+------------------------------------------------------------------------
+V2.2 — Price-axis width expansion
+------------------------------------------------------------------------
+    Kind: DOM measurement (table last-cell getBoundingClientRect)
+    after setData + 6 rAF. No CSS widths.
+
+    Case              unique width (all pane rows)  plot cell
+    short-int 12                 60                 1140
+    long-int 123456789           88
+    high-precision 1.23456789    90
+    negative -98765.432          98
+    large-positive 9876543.21   128
+    fat-last 123456.12345678     86
+    log-large 555555.5 (Log)     86
+    (auto-restore omitted from unique set dump; see json)
+
+    Unique widths across cases: 60, 86, 88, 90, 98, 128.
+    Every case aligned (one width for all pane rows + time-axis row).
+    Plot area shrinks when the axis grows (1140 at 60px axis).
+    No extra chart.resize() was required; LWC recalculated on setData.
+
+    V1 fat-label 62px was a timing/minimumWidth artifact (rAF +
+    minimumWidth 48). With minimumWidth 0 and rAF, expansion occurs.
+
+    PASS for expansion + alignment.
+
+------------------------------------------------------------------------
+V2.3 — Real /api/history
+------------------------------------------------------------------------
+    Kind: direct HTTP on the live dashboard. Settings from
+    GET /api/settings/indicators (generation 2: length 14, signal 14,
+    source hlc3, pivot 6, …). Then GET /api/history columnar.
+
+    Not used: synthetic makeBars as a pass. (Synthetic remains only
+    for the initial V1 chart seed before V2.3 replaces it.)
+
+    Initial: 5001 bars, hydrateMs 2613 (network+pack), paintMs 104,
+             missingWoz=1 missingRsx=1 (tip/sentinel — plots skipped,
+             not invented), hasMore=true, unix vis set to last 400 bars.
+
+    Prepend: endTime=first-1 limit=4000 → total 9001 bars.
+             setDataMs 119, driftFrom=0 driftTo=0. All panes one range.
+
+    Malformed GET /api/history?tf=1m → HTTP 400 (expectFail true).
+
+    PASS. Same symbol/TF as production state. API unchanged.
+
+------------------------------------------------------------------------
+V2.4 — 4.2.1 vs 5.3.0 (repeatable, isolated)
+------------------------------------------------------------------------
+    Kind: automated timing. 5.3.0: 3 history hydrates + 5× timeOps(3)
+    with 2 rAF. 4.2.1: 3 full createChart×3 cycles on compare-421.html.
+    Same BTCUSDT 1m /api/history. Total height 720 / width 1100.
+
+    Medians (ms):
+
+                    5.3.0 one-chart     4.2.1 three-chart replica
+    hydrate/fetch     922                 934
+    paint            103                  14
+    prepend setData  133                  35
+    zoom (2 rAF)      77                  48
+    scroll (2 rAF)    71                  84
+    createChart init   (V1 ~4)             3.5 (×3 charts)
+
+    Fetch is network-dominated and matches. Paint/prepend are faster on
+    the 4.2.1 replica in this setup (three smaller canvases, no dummy
+    primitive, no pane separators). That is NOT proof that production
+    4.2.1 (TimeCamera pinning three clocks) is cheaper on the live UI.
+
+    Pane resize: 5.3.0 native drag (V2.1). 4.2.1 replica has no native
+    pane separators — production uses CSS gutters, not timed here.
+
+    Memory: performance.memory usedJSHeapSize recorded for 5.3.0 in
+    json; not a rigorous heap comparison.
+
+    No speed-winner claim.
+
+------------------------------------------------------------------------
+Evidence quality summary
+------------------------------------------------------------------------
+    V2.1  browser interaction     PASS
+    V2.2  DOM after setData       PASS (expansion + align)
+    V2.3  live /api/history       PASS
+    V2.4  repeated timings        measured; architectural, not a race
+
+------------------------------------------------------------------------
+Limitations (do not block PASS of the architecture gate)
+------------------------------------------------------------------------
+    - 4.2.1 side is a spike replica, not ChartAdapter + DDR + Stars.
+    - One missing Wozduh/RSX sample at the history tip (sentinel).
+    - Headless drag, not a human trackpad.
+    - Custom series still API-only (V1).
+    - Production still on 4.2.1.
+
+------------------------------------------------------------------------
+Verdict
+------------------------------------------------------------------------
+    PASS — Architecture validated for option C (one LWC 5.3.0 chart per
+    slot, native panes, shared time scale, independent Y, native
+    adjacent-pane drag, expanding aligned right axis, unix VIEW restore
+    on real history).
+
+    Eligible for a separate primary-chart migration *proposal*.
+    Not authorized to upgrade production LWC or migrate ChartAdapter.
+
+    STOP.

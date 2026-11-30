@@ -169,7 +169,10 @@
         ? document.getElementById(cfg.stackId)
         : null;
       if (!stack) continue;
-      stack.style.gridTemplateRows = buildGridTemplateRows(trackStateFor(state, cfg.hostWraps));
+      stack.style.gridTemplateRows = (typeof stack.getAttribute === 'function'
+        && stack.getAttribute('data-lwc-panes') === '1')
+        ? 'minmax(0, 1fr)'
+        : buildGridTemplateRows(trackStateFor(state, cfg.hostWraps));
     }
     scheduleResize();
   }
@@ -445,9 +448,13 @@
     stack.classList.toggle('charts-stack--fullscreen', maximized);
     stack.style.display = 'grid';
     stack.style.gridTemplateColumns = 'minmax(0, 1fr)';
-    stack.style.gridTemplateRows = maximized
-      ? buildGridTemplateRows(state)
-      : buildGridTemplateRows(trackStateFor(state, cfg.hostWraps));
+    const nativePanes = typeof stack.getAttribute === 'function'
+      && stack.getAttribute('data-lwc-panes') === '1';
+    stack.style.gridTemplateRows = nativePanes
+      ? 'minmax(0, 1fr)'
+      : (maximized
+        ? buildGridTemplateRows(state)
+        : buildGridTemplateRows(trackStateFor(state, cfg.hostWraps)));
 
     const priceEl = document.getElementById(cfg.priceId);
     if (priceEl) {
@@ -464,6 +471,16 @@
     }
 
     clearDynamicGutters(stack);
+
+    if (nativePanes) {
+      if (priceEl) layoutShowWrap(priceEl, 1);
+      for (const wrapId of Object.values(cfg.hostWraps)) {
+        const wrap = document.getElementById(wrapId);
+        if (wrap) layoutShowWrap(wrap, 1);
+      }
+      bindFullscreenToggle(context);
+      return;
+    }
 
     if (maximized) {
       const wrap = document.getElementById(wrapIdForHost(cfg, fs));
@@ -504,22 +521,27 @@
     const cfg = STACKS[context];
     if (!cfg || typeof document === 'undefined') return;
 
+    const stackEl = document.getElementById(cfg.stackId);
+    const nativePanes = stackEl && stackEl.getAttribute('data-lwc-panes') === '1';
     const applyHost = (pane, hostDomId) => {
       const host = document.getElementById(hostDomId);
-      if (!host || host.clientWidth <= 0 || host.clientHeight <= 0) return;
+      const box = nativePanes ? stackEl : host;
+      if (!box || box.clientWidth <= 0 || box.clientHeight <= 0) return;
       let chart = null;
       if (typeof ChartAdapter !== 'undefined' && ChartAdapter.getChart) {
-        chart = ChartAdapter.getChart(context === 'live' ? 'live' : context, pane);
+        chart = ChartAdapter.getChart(context === 'live' ? 'live' : context);
       }
       if (chart && typeof chart.applyOptions === 'function') {
-        chart.applyOptions({ width: host.clientWidth, height: host.clientHeight });
+        chart.applyOptions({ width: box.clientWidth, height: box.clientHeight });
       }
     };
 
     applyHost('price', cfg.chartHosts.price);
-    for (const [hostId, domId] of Object.entries(cfg.chartHosts)) {
-      if (hostId === 'price') continue;
-      applyHost(hostId, domId);
+    if (!nativePanes) {
+      for (const [hostId, domId] of Object.entries(cfg.chartHosts)) {
+        if (hostId === 'price') continue;
+        applyHost(hostId, domId);
+      }
     }
   }
 

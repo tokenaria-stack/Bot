@@ -76,9 +76,8 @@ test('D. chart-core: one priceSeries; swap uses painted window; no hydrate', () 
   assert.ok(!/\bcandleSeries\b/.test(core));
   assert.ok(core.includes('priceSeries'));
   assert.ok(core.includes('setPriceStyle'));
-  assert.ok(core.includes('addBarSeries'));
-  assert.ok(core.includes('addLineSeries'));
-  assert.ok(core.includes('addCandlestickSeries'));
+  assert.ok(core.includes('LwcSeries.add') || core.includes('addPriceSeries'));
+  assert.ok(core.includes("'bars'") && core.includes("'line'") && core.includes("'candles'"));
   const swap = core.slice(core.indexOf('setPriceStyle(id)'), core.indexOf('getChart(context'));
   assert.ok(swap.includes('_realCandles'));
   assert.ok(swap.includes('removeSeries'));

@@ -1,0 +1,501 @@
+LWC-V5-PRIMARY-CHART-MIGRATION-PROPOSAL-V1
+Date: 2026-11-29
+Kind: PROPOSAL ONLY. No implementation. No commit.
+
+Sources:
+    TRADINGVIEW-LWC-ARCHITECTURE-COMPARISON-V1
+    LWC-V5-PANE-SPIKE-V1
+    LWC-V5-PANE-SPIKE-VALIDATION-V2          PASS
+    LWC-V5-PRIMARY-MIGRATION-READINESS-AUDIT-V1
+        READY WITH UNRESOLVED DESIGN QUESTIONS
+
+FINAL RECOMMENDATION: READY WITH DESIGN CONDITIONS
+
+Implementation is still not authorized. This document is the proposal
+to approve. Conditions are the chapter gates in §5 and Q5/Q9/Q10 smoke
+tests — not open architecture debates.
+
+------------------------------------------------------------------------
+1. EXECUTIVE RECOMMENDATION
+------------------------------------------------------------------------
+    Migrate the *primary* slot to one LWC 5.3.0 chart with three native
+    panes. Keep TimeCamera as VIEW owner. Keep DDR/Go/Stars math.
+
+    Load 5.3.0 and rewrite ChartAdapter.buildLiveState in ONE chapter.
+    Two LWC globals are forbidden.
+
+    Extra slots are NOT an MTF-sync chapter, but they call the same
+    buildLiveState. After the script tag is 5.3.0 they cannot keep
+    addCandlestickSeries. They must compile against the new adapter
+    (skipGlobalChrome unchanged). Unix cross-slot sync stays excluded.
+
+    Do not CSS-split indicator panes. V2.1 proved native Wozduh↔RSX
+    drag leaves Price height fixed.
+
+------------------------------------------------------------------------
+2. TARGET ARCHITECTURE
+------------------------------------------------------------------------
+    Invariant:
+        A chart slot is one market-time coordinate system. Panes share
+        one time scale and keep independent Y. Slots never share
+        logical indices. Cross-slot unix sync is out of scope.
+
+    Primary slot:
+        1 × createChart(5.3.0) on one stack host
+        pane[0] Price  candles + volume overlay + Stars primitive
+        pane[1] Wozduh DDR lines/channels + extreme bands / crossovers
+        pane[2] RSX    DDR lines + scale lines
+        layout.panes.enableResize = true
+        TimeCamera.for('primary') → one timeScale()
+        DDR hostMap[hostId] = { chart, pane }
+
+    Unchanged:
+        market.Frame, ingress, indicator DAG, research artifacts,
+        Star unix/price, MarketStore, ChartSlot/MarketKey, extra-slot
+        Workspace add/remove/order (behavior freeze; see Q10).
+
+------------------------------------------------------------------------
+3. Q1–Q10 DECISIONS
+------------------------------------------------------------------------
+
+Q1 — DOM structure
+    Decision: A (one LWC parent), wrappers kept as chrome — not B.
+
+    Recommended:
+        Mount the single chart on #charts-stack (or a new full-size
+        #charts-lwc inside it). Keep #price-wrap / #osc-wrap / #rsx-wrap
+        for legends, scale-controls, Ind menus, data-pane-host.
+        Empty or stop using #wozduh-chart and #rsx-chart as LWC hosts.
+        LayoutController MUST stop writing grid-template-rows /
+        gutter drag on the primary stack (otherwise CSS fights LWC).
+
+    Evidence:
+        index.html already has #charts-stack + three .chart-wrap with
+        legends and .scale-controls. V2.1 separators live inside one
+        LWC table. Option B (LWC only in #price-chart, empty footers)
+        still sizes those wraps via CSS grid — two height owners.
+
+    Files: index.html (stack CSS), layout-controller.js (disable
+        in-slot px rows + splitters), chart-core.js buildLiveState,
+        host ids in LIVE_CHART_SELECTORS.
+
+    Alternative B rejected: empty slave hosts still consume grid
+        tracks; resize observer ×3 remains.
+
+    Risk: legend Y vs native pane Y. Mitigate by positioning wrap
+        chrome using IPaneApi.getHeight / getHTMLElement after layout.
+        First implementation may leave legends in document order above
+        the single chart (ugly but correct clocks) then overlay.
+
+    Tests: one canvas-backed chart in the stack; legends still toggle
+        DDR visibility; Auto/Log buttons still exist.
+
+    Finalize before implementation: YES.
+
+Q2 — PaneLayout / order / maximize
+    Decision: Heights → LWC only. Order → swapPanes (chapter 2–4, not
+        CSS reorder). Maximize → DEFER (stretch 1 vs 0 or a later UX
+        chapter). footerHeights stop driving CSS.
+
+    Evidence: pane-layout.js footerHeights are pixel CSS; V2.1 native
+        drag is adjacent-only. LayoutController bindFooterReorder and
+        toggleFullscreen are wrapper dblclick — can stay deferred.
+
+    Keep: visible[] (which oscillators exist), Ind menu, legend mount.
+    Remove: gutter pointer math for woz↔rsx.
+    Defer: maximize, legend drag-reorder (swapPanes can wait if order
+        is already price/woz/rsx).
+
+    Finalize: YES for “no CSS heights”. Maximize deferral is allowed.
+
+Q3 — TimeCamera restoration
+    Decision: Unix visible range is the prepend restore key.
+              Logical range remains the live gesture / bar-budget key.
+
+    Evidence: V2.3 prepend 9001 bars, unix drift 0. Production
+        applyCommittedCamera pins logical onto three clocks (rangeOnly).
+        Logical indices shift when bars are prepended — that is why
+        three-clock pin exists. One timeScale still shifts logical
+        from=N on prepend unless restored. Unix range is stable.
+
+    TimeCamera KEEP: VIEW intent, centerTime, visibleBars budget,
+        echo lock, per-slot camera. ChartAdapter applyCommitted:
+        setVisibleRange(unix) after prepend; setVisibleLogicalRange
+        for user zoom while data length is stable.
+
+    Do not: store logical indices as Star keys; confuse MAX_VISIBLE_BARS
+        (logical wall) with unix viewport.
+
+    Tests: LIVE prepend, HISTORY prepend, empty times, bar-budget wall.
+
+    Finalize before TimeCamera chapter: YES.
+
+Q4 — ChartAdapter boundary
+    Decision: Explicit accessors. No fake three-chart shim.
+
+        getChart(context)           → the one IChartApi
+        getChart(context, pane)     → SAME IChartApi (not a second engine)
+        getPane(context, hostId)    → IPaneApi
+        hostMap: { chart, pane, defaultPriceScaleId }
+
+    Callers that need timeScale / setData on price: getChart.
+    Callers that attach Wozduh/RSX overlays: getPane + series.
+    boot.js getChart('live','rsx') today means “the rsx engine”.
+        After: getPane('live','rsx') for mount; getChart still works
+        for timeScale so ViewportManager.getChart(ctx,'price') keeps
+        compiling.
+
+    Do not keep state.charts.wozduh as a distinct IChartApi.
+
+    Files: chart-core.js getChart, boot.js mountDDRLiveCutover,
+        workspace.js resize, layout-controller.js, star-lens-panel.js.
+
+    Finalize: YES.
+
+Q5 — ChannelSeries
+    Decision: Use pane.addCustomSeries(new ChannelSeries(), opts).
+        Do not assume LineSeries spike covers it.
+
+    Evidence: channel-series.js implements defaultOptions, renderer,
+        isWhitespace, priceValueBuilder, update — LWC custom series
+        pane view. DDR uses chart.addCustomSeries today (v4).
+        v5: pane.addCustomSeries / chart.addCustomSeries still exist
+        (spike probed typeof = function). Renderer uses
+        useMediaCoordinateSpace + priceToCoordinate — public custom
+        series contract.
+
+    Risk: v5 custom-series option bag / plotRow shape. Must mount one
+        real Wozduh channel in chapter 3 *before* declaring DDR done.
+
+    Tests: existing channel_paint / channel_split_fills tests plus
+        live pane.addCustomSeries smoke.
+
+    Finalize before DDR chapter implementation completes: YES (gate).
+    Does not block proposing the chapter.
+
+Q6 — ScaleController
+    Decision: Keep Auto/Log buttons (data-scale-pane). Hit-test X as
+        now (clientX >= right - axisWidth). Map Y → pane via stacked
+        pane.getHeight() (Price, then Wozduh, then RSX).
+        register({ chart, pane, host: stack or pane HTMLElement }).
+        Log remains price-only.
+
+    Evidence: isPointerOnPriceScale uses host rect +
+        priceScaleWidth(chart) — with one chart the right column is
+        shared (V2.2 aligned). Wheel/dblclick on the axis must not
+        apply Wozduh Auto when the pointer is in the Price band.
+
+    Files: scale-controller.js attachManualScaleWatch, chart-core
+        register sites.
+
+    Tests: Auto on RSX does not change price Y; Log only on price;
+        wheel on right axis of each band.
+
+    Finalize: YES (Y→pane map).
+
+Q7 — TimelineDecoration
+    Decision: One attach on the single chart (price pane or chart
+        primitive). Remove ×3 attach. Keep DisplayTimeline math.
+
+    Evidence: timeline-decoration.js attaches a hidden line series
+        per chart so logical whitespace exists on each clock. One
+        clock needs one whitespace series. autoscaleInfoProvider
+        already returns null.
+
+    Tests: future whitespace visible; prepend does not drop
+        decoration; LIVE vs HISTORY; no Y-scale pollution.
+
+    Do not drop until those tests pass in chapter 2–6.
+
+Q8 — CrosshairController
+    Decision: KEEP the controller (hoveredHostId, horz policy).
+        ADAPT ChartAdapter: one subscribeCrosshairMove; use paneIndex
+        when the pointer is on the plot. Wrapper pointerenter remains
+        for legend/chrome hit. Inside the slot, REMOVE peer
+        setCrosshairPosition across three IChartApi.
+
+    Evidence: CrosshairController has no LWC types. V2 T6 paneIndex
+        is live. Native horz is pane-local Y + shared time X — that
+        is the policy we want. Peer sync was three-clock.
+
+    Tests: move Price→Wozduh→RSX; one time; Y local; no second hair
+        on other panes.
+
+    Finalize: YES for “one subscription”; wrapper vs paneIndex hybrid
+        is an adapter detail, not an architecture fork.
+
+Q9 — firstValue() autoscale
+    Decision: Do not change scaleContribution or RSX/Wozduh values.
+        Keep refreshOscillatorPaneChrome seed until 5.3.0 is shown
+        to call autoscaleInfoProvider with empty firstValue.
+        Then delete the seed only if a regression test agrees.
+
+    Evidence: chart-core.js comment: “LWC 4.2.1 skips
+        autoscaleInfoProvider when firstValue() is null.”
+        ScaleContribution bounded/ignore providers. Spike T2 used
+        flattening, not empty firstValue.
+
+    Tests: hydrate RSX bounded [-5,105] from empty series; Wozduh
+        ignore components do not steal autoscale; no tick-path
+        refreshOscillatorPaneChrome (already forbidden).
+
+    Gate inside overlay/history chapters. Not a silent behavior change.
+
+Q10 — Extra-slot HTML
+    Decision: Do not change Workspace extra-slot template or
+        initSlot skipGlobalChrome policy in this proposal’s *product*
+        scope. Shared buildLiveState WILL run on extra slots because
+        the LWC global becomes 5.3.0.
+
+        Compatibility: extra slots get the same one-chart-three-pane
+        constructor (unavoidable). skipGlobalChrome still skips
+        TimelineDecoration / Stars / ruler. No unix MTF sync. No
+        Workspace chapter.
+
+    Evidence: chart-core.js initSlot → buildLiveState({ skipGlobalChrome:true }).
+        workspace.js still emits three lwc-host ids per extra slot.
+
+    Risk: extra slot looks wrong (three empty hosts + one chart) until
+        a later MTF HTML cleanup. Acceptable vs a broken addXSeries.
+
+    Tests: add second slot does not throw; 1h still hydrates (existing
+        MTF-SLOT-HISTORY-HYDRATION). Visual extra-slot pane layout is
+        NOT a primary-cert gate.
+
+    Finalize: YES — extra initSlot function signature unchanged;
+        shared factory may still change under it.
+
+------------------------------------------------------------------------
+4. COMPONENT RESPONSIBILITY MAPPING
+------------------------------------------------------------------------
+    TimeCamera     VIEW (unix restore + logical budget)
+    LWC 5 pane     in-slot geometry + one timeScale
+    Workspace      slot list / grid of slots (not inner panes)
+    DDR            plots → pane series (no math move)
+    Stars          price series primitive
+    ScaleController Auto/Log per pane via Y map
+    CrosshairController hover policy
+    LayoutController slot/workspace only; no inner gutters
+    MarketStore / ChartSlot / MarketKey  unchanged
+
+------------------------------------------------------------------------
+5. STAGED CHAPTERS (MTF excluded)
+------------------------------------------------------------------------
+
+Chapter 1 — LWC 5.3.0 load + primary ChartAdapter
+    Scope: unpkg 5.3.0; buildLiveState one createChart + addPane;
+           volume overlay; native separators; getChart/getPane;
+           stop LayoutController inner gutters on primary.
+    Likely files: web/index.html, web/chart-core.js,
+        web/ui/layout-controller.js (gutter off), maybe CSS stack.
+    Out: TimeCamera internals, DDR _mountComponent, Stars, Go, extra
+        workspace.js template (initSlot still calls buildLiveState).
+    Deps: none.
+    Risks: extra slots inherit v5 constructor (Q10). addXSeries tests.
+    Accept: 1 createChart, 3 panes, candles+volume, native drag
+        (Price height fixed), production 4.2.1 script gone.
+    Rollback: revert chapter commit; 4.2.1 tag.
+    Cert: adapter unit tests + headless drag analogue.
+
+Chapter 2 — TimeCamera single timeScale
+    Scope: applyCommittedCamera one target; one range subscription;
+           unix prepend restore (Q3).
+    Files: chart-core.js applyCommitted*, time-camera.js only if
+           commit payload needs unix fields already present.
+    Out: MTF unix sync, DDR.
+    Accept: LIVE+HISTORY prepend drift 0; no 3-way pin.
+    Rollback: with chapter 1 (coupled).
+
+Chapter 3 — DDR pane routing
+    Scope: hostMap {chart,pane}; pane.addSeries(LineSeries|…);
+           ChannelSeries pane.addCustomSeries GATE.
+    Files: series-factory.js, boot.js mountDDRLiveCutover.
+    Out: Go, manifest hostId strings, plot math.
+    Accept: Wozduh lines + one channel on woz pane; RSX on rsx pane;
+            existing DDR tests green.
+    Rollback: with 1–2.
+
+Chapter 4 — Indicator overlays
+    Scope: WozduhExtremeBands, Crossovers, RsxScaleLines attach(pane);
+           ScaleController Y→pane; Q9 seed kept until test says otherwise.
+    Files: those overlay modules, scale-controller.js, chart-core register.
+    Out: Stars, research.
+    Accept: independent Y; Auto/Log; no firstValue regression.
+
+Chapter 5 — Stars and drawings
+    Scope: attachResearchPrimitive on v5 price series; trendline
+           timeScale from getChart().
+    Files: chart-core.js attach path; trendline_plugin.js only if v5
+           primitive signature requires it (prefer zero change).
+    Out: Star research math, populations, Go.
+    Accept: overlay tracks zoom/scroll/prepend/pane resize.
+
+Chapter 6 — History and VIEW certification
+    Scope: tests only + bugfixes in 1–5. 5000/9000, unix restore,
+           axis expansion with real last-value labels, malformed history.
+    Out: new features.
+    Accept: V2.3 analogue on production adapter.
+
+Chapter 7 — Primary chart certification
+    Scope: production 4.2.1 vs 5.3.0 primary (same symbol/TF),
+           timings §6, manual native drag, no CSS gutter, extra-slot
+           smoke (does not throw).
+    Out: MTF unix, extra-slot HTML beautify.
+    Completion: report + freeze. Then a *separate* MTF proposal.
+
+Loading v5 without chapter 1 adapter = forbidden.
+
+------------------------------------------------------------------------
+6. FILE-LEVEL CHANGE ESTIMATE
+------------------------------------------------------------------------
+    Must change (ch 1–4):
+        web/index.html                  LWC pin 5.3.0
+        web/chart-core.js               buildLiveState, apply, getPane
+        web/series-factory.js           pane.addSeries
+        web/boot.js                     hostMap
+        web/ui/layout-controller.js     disable inner splitters
+        web/ui/scale-controller.js      Y→pane
+        overlay attach files            pane instead of slave chart
+    Maybe:
+        web/ui/timeline-decoration.js   single attach
+        web/trendline_plugin.js         only if v5 break
+        CSS .charts-stack               one LWC host
+    Must NOT:
+        Go packages, research json, forecast/, MarketStore contracts,
+        workspace extra-slot template (Q10), decision/, exchange/
+
+------------------------------------------------------------------------
+7. ACCEPTANCE TESTS (primary)
+------------------------------------------------------------------------
+    A1  window.LightweightCharts.CandlestickSeries is object; no 4.2.1.
+    A2  createChart count = 1 on primary; panes() length = 3.
+    A3  Native Wozduh↔RSX drag: Δprice height = 0; total conserved.
+    A4  No .pane-splitter height owner on primary stack.
+    A5  Unix prepend restore drift 0 at ≥5000 then ≥9000 if hasMore.
+    A6  DDR Wozduh + RSX on correct panes; ChannelSeries paints.
+    A7  Scale Auto RSX ≠ price Y; Log price-only.
+    A8  Crosshair: one time, pane-local Y, paneIndex or hover map.
+    A9  Stars primitive on price; 15m population gate unchanged.
+    A10 Extra slot initSlot does not throw (Q10 smoke).
+    A11 Q9: RSX bounded autoscale from empty → hydrated.
+    A12 No Go / research file diffs in the chapter commits.
+
+------------------------------------------------------------------------
+8. PERFORMANCE CERTIFICATION PLAN
+------------------------------------------------------------------------
+    V2 numbers are reference only (spike vs 4.2.1 replica).
+    Compare live production 4.2.1 (before) vs primary 5.3.0 (after)
+    on BTCUSDT 1m, same window.
+
+    Split: network (/api/history) | JS pack (columnar→LWC) | render
+        (setData + layout). Repeat n≥3; report median.
+
+    Measure: adapter init; DDR hydrate+paint; overlay paint; Star
+        refresh; crosshair move 100 samples; prepend setData+restore;
+        zoom/scroll 2 rAF; native pane drag.
+
+    Do not claim faster. Fail cert only on functional A1–A12 or
+    clear multi-second UI freeze, not on replica-vs-spike paint ms.
+
+------------------------------------------------------------------------
+9. RISKS AND ROLLBACK
+------------------------------------------------------------------------
+    R1 Extra slots inherit one-chart constructor (accepted Q10).
+    R2 ChannelSeries v5 mismatch → chapter 3 gate, no silent skip.
+    R3 firstValue skip gone/changed → keep chrome seed until A11.
+    R4 Legend vs pane Y overlay CSS.
+    R5 LayoutController leftover gutters if Q1 incomplete.
+    R6 Script tag 5.3.0 without adapter = hard break.
+
+    Rollback: git revert the coupled 1–2 commit(s); restore 4.2.1
+    unpkg. No data migration. No Go rollback.
+
+------------------------------------------------------------------------
+10. EXPLICIT EXCLUSIONS
+------------------------------------------------------------------------
+    MTF unix sync; extra-slot HTML beautify; Go/ingress/DAG;
+    research recalculation; Star population rebuild; CSS gutter
+    “fixes”; dual LWC versions; LWC internals; LayoutController
+    maximize; unrelated dirty tree (hydration, star_stop, …).
+
+------------------------------------------------------------------------
+DESIGN CONDITIONS (must hold in implementation chapters)
+------------------------------------------------------------------------
+    C1  Q5 ChannelSeries mounted on a pane before DDR chapter GREEN.
+    C2  Q9 autoscale seed kept until A11 passes on 5.3.0.
+    C3  Q10 extra slot smoke (no throw); no MTF sync work.
+    C4  Q1 no CSS inner heights on primary.
+    C5  Unix prepend restore (Q3) in TimeCamera chapter.
+
+    With those gates, the architecture is READY WITH DESIGN CONDITIONS
+    for an implementation *approval*. This file is not that approval.
+
+------------------------------------------------------------------------
+ADDENDUM-1 (2026-11-29) — design-basis clarifications
+Does not rewrite the body. Does not authorize implementation.
+------------------------------------------------------------------------
+
+    1. Extra-slot lifecycle (Q10 / Chapter 1 smoke — stronger than A10)
+
+        initSlot must not throw is necessary but not sufficient.
+
+        Chapter 1 MUST also show, without MTF unix-sync work:
+            S1  Extra slot initializes (one createChart, no second boot).
+            S2  Extra-slot price history still hydrates (existing
+                MTF-SLOT-HISTORY-HYDRATION contract: no 15m substitute,
+                no second WS).
+            S3  No duplicate createChart for a slot (count = 1 per slot).
+            S4  Add then remove extra slot: primary chart still paints
+                and TimeCamera VIEW is intact.
+            S5  Workspace resize does not throw or unmount primary.
+
+        Visual extra-slot pane layout remains deferred.
+
+    2. getChart API (Q4) — no long-term overload
+
+        Allowed:
+            getChart(context)        → the slot's IChartApi
+            getPane(context, hostId) → IPaneApi
+            hostMap { chart, pane }
+
+        Forbidden as a lasting contract:
+            getChart(context, 'rsx'|'wozduh') meaning "the RSX chart".
+        That name implies a second engine.
+
+        Chapter 1 may keep a short, loudly deprecated shim that returns
+        the *shared* IChartApi so boot.js compiles, with a comment and
+        a test that getChart('live','rsx') === getChart('live','price').
+        Chapter 3 (DDR) MUST call getPane. The shim is removed in the
+        DDR chapter (or the same PR if the diff stays small). It is not
+        a supported API.
+
+    3. ChannelSeries (Q5) — hard gate, restated
+
+        LineSeries + dummy primitive in the spike is not ChannelSeries.
+        DDR chapter is not GREEN until a real production ChannelSeries
+        (renderer, whitespace, priceValueBuilder, split fills) paints
+        on pane.addCustomSeries with live Wozduh channel columns.
+
+    4. Performance — functional freeze bar (restated)
+
+        Do not require 5.3.0 to beat 4.2.1 on isolated ms.
+        Fail certification on a perceptible multi-second UI freeze
+        during normal interaction or history load (network time
+        excluded). Architecture first.
+
+    5. Chapter coupling vs authorization
+
+        Chapter 1 (load 5.3.0 + ChartAdapter) must leave a working
+        viewport: TimeCamera still binds applyCommitted to whatever
+        timeScale exists (one, after ch1). That is a compatibility
+        apply path, not Chapter 2 (unix restore, drop 3-way pin
+        leftovers, restore-key tests).
+
+        Authorization intended:
+            Proposal             accepted as design basis (this addendum)
+            Chapter 1            awaiting explicit implementation approval
+            Chapter 2            not authorized until Chapter 1 cert
+            DDR / overlays / Stars  not authorized
+            MTF / Go / research  forbidden
+
+    STOP. Chapter 1 still requires a separate "implement" message.

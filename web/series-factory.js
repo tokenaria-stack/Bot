@@ -619,10 +619,14 @@ class DDRFactory {
     let series;
     switch (kind) {
       case 'area':
-        series = chart.addAreaSeries(seriesOpts);
+        series = (typeof LwcSeries !== 'undefined' && LwcSeries.add)
+          ? LwcSeries.add(chart, 'area', seriesOpts)
+          : chart.addAreaSeries(seriesOpts);
         break;
       case 'histogram':
-        series = chart.addHistogramSeries(seriesOpts);
+        series = (typeof LwcSeries !== 'undefined' && LwcSeries.add)
+          ? LwcSeries.add(chart, 'histogram', seriesOpts)
+          : chart.addHistogramSeries(seriesOpts);
         break;
       case 'channel': {
         const ChannelCtor = (typeof ChannelSeriesApi !== 'undefined' && ChannelSeriesApi.ChannelSeries)
@@ -656,7 +660,9 @@ class DDRFactory {
       }
       case 'line':
       default:
-        series = chart.addLineSeries(seriesOpts);
+        series = (typeof LwcSeries !== 'undefined' && LwcSeries.add)
+          ? LwcSeries.add(chart, 'line', seriesOpts)
+          : chart.addLineSeries(seriesOpts);
         break;
     }
     // Own scale only — never push margins onto shared right/overlay host (would crush Wozduh).

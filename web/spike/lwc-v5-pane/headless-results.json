@@ -1,0 +1,302 @@
+{
+  "chapter": "LWC-V5-PANE-SPIKE-V1",
+  "runtime": {
+    "requested": "5.3.0",
+    "scriptSrc": "unpkg lightweight-charts@5.3.0 standalone.production.js",
+    "candlestick": "object",
+    "histogram": "object",
+    "line": "object"
+  },
+  "constructors": {
+    "globalKeys": {
+      "createChart": "function",
+      "CandlestickSeries": "object",
+      "HistogramSeries": "object",
+      "LineSeries": "object",
+      "AreaSeries": "object",
+      "BarSeries": "object",
+      "BaselineSeries": "object",
+      "addCustomSeries": "via IChartApi/IPaneApi"
+    },
+    "chartApi": {
+      "addPane": "function",
+      "panes": "function",
+      "timeScale": "function",
+      "addSeries": "function",
+      "addCustomSeries": "function",
+      "subscribeCrosshairMove": "function",
+      "paneAddSeries": "function",
+      "paneAddCustomSeries": "function",
+      "paneSetStretch": "function",
+      "paneGetHeight": "function",
+      "paneSetHeight": "function",
+      "panePriceScale": "function"
+    }
+  },
+  "architecture": {
+    "createChartCalls": 1,
+    "paneCount": 3,
+    "seriesPerPane": {
+      "price": 2,
+      "woz": 2,
+      "rsx": 1
+    },
+    "timeScaleOwner": "chart.timeScale()",
+    "initMs": 4.1,
+    "barCount": 5000
+  },
+  "tests": {
+    "T1": {
+      "pass": true,
+      "detail": "bars=5000 createCount=1 panes=3 series={\"price\":2,\"woz\":2,\"rsx\":1}"
+    },
+    "T2": {
+      "pass": true,
+      "detail": "price/rsx stable; woz flattened to 5 (wozMoved=true)"
+    },
+    "T3": {
+      "pass": true,
+      "detail": "auto unique=62 log unique=62 fat unique=62"
+    },
+    "T4": {
+      "pass": true,
+      "detail": "setHeight RSX 133→193 price 398→368 woz 159→129 totals 690/690"
+    },
+    "T5": {
+      "pass": true,
+      "detail": "bars=9000 driftFrom=0s driftTo=0s prependMs=24.3"
+    },
+    "T6": {
+      "pass": true,
+      "detail": "subscribeCrosshairMove on the single chart; paneIndex field exists in bundle"
+    },
+    "T7": {
+      "pass": true,
+      "detail": "dummy gold dot at last close x=1135.581047381546 y=212.58177537788197"
+    },
+    "T8": {
+      "pass": true,
+      "detail": "createChartCalls=1 panes=3"
+    }
+  },
+  "measurements": {
+    "t2": {
+      "p0": {
+        "top": 462.42018445762824,
+        "bot": 402.771449632706
+      },
+      "p1": {
+        "top": 462.42018445762824,
+        "bot": 402.771449632706
+      },
+      "w0": {
+        "top": 97.29408520758209,
+        "bot": 11.351334025000059
+      },
+      "w1": {
+        "top": 5.07883046237534,
+        "bot": 4.935584768812331
+      },
+      "r0": {
+        "top": 113.10333520791511,
+        "bot": -1.5521809255849845
+      },
+      "r1": {
+        "top": 113.10333520791511,
+        "bot": -1.5521809255849845
+      },
+      "priceStable": true,
+      "rsxStable": true,
+      "wozMoved": true
+    },
+    "t3": {
+      "autoW": {
+        "widths": [
+          {
+            "table": 0,
+            "row": 0,
+            "width": 62,
+            "height": 398,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 2,
+            "width": 62,
+            "height": 159,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 4,
+            "width": 62,
+            "height": 133,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 5,
+            "width": 62,
+            "height": 28,
+            "cellCount": 3
+          }
+        ],
+        "unique": [
+          62
+        ],
+        "aligned": true
+      },
+      "logW": {
+        "widths": [
+          {
+            "table": 0,
+            "row": 0,
+            "width": 62,
+            "height": 398,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 2,
+            "width": 62,
+            "height": 159,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 4,
+            "width": 62,
+            "height": 133,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 5,
+            "width": 62,
+            "height": 28,
+            "cellCount": 3
+          }
+        ],
+        "unique": [
+          62
+        ],
+        "aligned": true
+      },
+      "fatW": {
+        "widths": [
+          {
+            "table": 0,
+            "row": 0,
+            "width": 62,
+            "height": 398,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 2,
+            "width": 62,
+            "height": 159,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 4,
+            "width": 62,
+            "height": 133,
+            "cellCount": 3
+          },
+          {
+            "table": 0,
+            "row": 5,
+            "width": 62,
+            "height": 28,
+            "cellCount": 3
+          }
+        ],
+        "unique": [
+          62
+        ],
+        "aligned": true
+      },
+      "allAligned": true,
+      "note": "LWC 5 chart model uses Math.max across pane axis widths internally"
+    },
+    "t4": {
+      "before": {
+        "hPrice0": 398,
+        "hWoz0": 159,
+        "hRsx0": 133,
+        "total0": 690
+      },
+      "afterSetHeight": {
+        "hPrice1": 368,
+        "hWoz1": 129,
+        "hRsx1": 193,
+        "total1": 690
+      },
+      "rsxGrew": true,
+      "totalStable": true,
+      "cssHeightOwner": "none — #chart is a single host; LWC owns pane heights"
+    },
+    "t5": {
+      "visBefore": {
+        "from": 1795941660,
+        "to": 1795965660
+      },
+      "after": {
+        "from": 1795941660,
+        "to": 1795965660
+      },
+      "driftFrom": 0,
+      "driftTo": 0,
+      "prependMs": 24.3,
+      "barCount": 9000,
+      "singleUnixRange": {
+        "from": 1795941660,
+        "to": 1795965660
+      }
+    },
+    "t6": {
+      "api": "chart.subscribeCrosshairMove",
+      "lastEvent": null,
+      "note": "one handler on one chart; paneIndex is a v5 field; no hover-host sync"
+    },
+    "t7": {
+      "x": 1135.581047381546,
+      "y": 212.58177537788197,
+      "lastClose": 427.86959899111343,
+      "lastTime": 1795965660
+    },
+    "t8": {
+      "createCount": 1,
+      "paneCount": 3
+    },
+    "t6Live": {
+      "time": 1795956900,
+      "paneIndex": 2,
+      "hasPricePoint": true,
+      "point": {
+        "x": 720,
+        "y": 61
+      }
+    },
+    "t4Drag": {
+      "ySep": null,
+      "after": {
+        "hair": {
+          "time": 1795956900,
+          "paneIndex": 2,
+          "hasPricePoint": true,
+          "point": {
+            "x": 720,
+            "y": 61
+          }
+        },
+        "logText": "— T1–T8 —\nPASS T1 — bars=5000 createCount=1 panes=3 series={\"price\":2,\"woz\":2,\"rsx\":1}\nPASS T2 — price/rsx stable; woz flattened to 5 (wozMoved=true)\nPASS T3 — auto unique=62 log unique=62 fat unique=62\nPASS T4 — setHeight RSX 133→193 price 398→368 woz 159→129 totals 690/690\nPASS T5 — bars=9000 driftFrom=0s driftTo=0s prependMs=24.3\nPASS T6 — subscribeCrosshairMove on the single chart; paneIndex field exists in bundle\nPASS T7 — dummy gold dot at last close x=1135.581047381546 y=212.58177537788197\nPASS T8 — createChartCalls=1 panes=3\nVERDICT PASS"
+      }
+    }
+  },
+  "buildOk": true,
+  "verdict": "PASS",
+  "failed": []
+}

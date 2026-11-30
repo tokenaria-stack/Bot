@@ -75,11 +75,17 @@
    * @returns {boolean}
    */
   function attach(chart) {
-    if (!chart || typeof chart.addLineSeries !== 'function') return false;
+    if (!chart) return false;
+    const canAdd = (typeof LwcSeries !== 'undefined' && typeof LwcSeries.add === 'function')
+      || typeof chart.addLineSeries === 'function'
+      || typeof chart.addSeries === 'function';
+    if (!canAdd) return false;
     if (findAttachment(chart)) return true;
     let series;
     try {
-      series = chart.addLineSeries(decorationSeriesOptions());
+      series = (typeof LwcSeries !== 'undefined' && LwcSeries.add)
+        ? LwcSeries.add(chart, 'line', decorationSeriesOptions())
+        : chart.addLineSeries(decorationSeriesOptions());
     } catch {
       return false;
     }

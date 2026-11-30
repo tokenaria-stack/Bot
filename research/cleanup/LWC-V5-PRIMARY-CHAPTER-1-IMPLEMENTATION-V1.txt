@@ -1,0 +1,138 @@
+LWC-V5-PRIMARY-CHAPTER-1-IMPLEMENTATION-V1
+Date: 2026-11-30
+Authorization: Chapter 1 only. No commit.
+
+FINAL VERDICT: PASS
+
+Chapter 1 acceptance criteria were executed (Node source tests + live
+headless smoke on :8080). Deferred DDR/overlay *pane routing* is an
+explicit exclusion, not a failed criterion.
+
+------------------------------------------------------------------------
+Initial Git (before this chapter)
+------------------------------------------------------------------------
+    Already dirty (not touched except index.html which also received
+    this chapter's LWC pin / CSS — see files changed):
+        .cursor/rules/mcp-on-request.mdc
+        research/cleanup/RESEARCH-METRIC-UI-CORRECTION-V1.txt
+        web/api.js                    (hydration — not edited this chapter)
+        web/index.html                (had hydration cache-bust; this
+                                       chapter also changed LWC pin + CSS)
+        web/ui/workspace.js           (hydration — not edited this chapter)
+        many untracked research/forecast/star_stop/spike files
+
+    Did not mix star_stop, hydration JS, or spike into this work except
+    unavoidable overlap on web/index.html (single file).
+
+------------------------------------------------------------------------
+Old vs new construction
+------------------------------------------------------------------------
+    Before: createPriceChart + createSlaveChart ×2 = 3 createChart,
+            3 timeScale, CSS gutters, TimelineDecoration ×3.
+
+    After:  createSlotChart → 1 createChart, addPane(true)×2,
+            panes {price, wozduh, rsx}, stretch 3 / 1.2 / 1,
+            layout.panes.enableResize, bindResize on stack,
+            TimelineDecoration.attach once,
+            applyCommittedCamera → uniqueSlotCharts (one timeScale).
+
+------------------------------------------------------------------------
+Accessors
+------------------------------------------------------------------------
+    getChart(context)           → slot IChartApi
+    getChart(context, hostId)   TEMP shim: same object (void hostId)
+    getPane(context, hostId)    → IPaneApi
+    state.charts.price|wozduh|rsx all alias the same chart (TEMP)
+
+    Shim documented for DDR-chapter removal.
+
+------------------------------------------------------------------------
+TimeCamera
+------------------------------------------------------------------------
+    bindTimeCamera unchanged. applyCommittedCamera applies
+    setVisibleLogicalRange on the one chart. No unix prepend restore
+    (Chapter 2). No MTF sync.
+
+------------------------------------------------------------------------
+Layout
+------------------------------------------------------------------------
+    data-lwc-panes="1" on the slot stack.
+    LayoutController: no CSS gutters / no footer px rows.
+    CSS: one grid track; oscillator wraps overlay chrome;
+         empty slave .lwc-host hidden.
+
+------------------------------------------------------------------------
+Files changed and why
+------------------------------------------------------------------------
+    web/index.html                 5.3.0 pin, lwc-v5-series.js, native-pane CSS
+    web/lwc-v5-series.js           new: v5 addSeries with v4 mock fallback
+    web/chart-core.js              createSlotChart, accessors, one camera apply
+    web/ui/layout-controller.js    skip gutters when data-lwc-panes
+    web/series-factory.js          LwcSeries.add on chart (API, not pane route)
+    web/wozduh-crossovers.js       Lwc 5 addSeries fallback
+    web/wozduh-extreme-bands.js    same
+    web/rsx-scale-lines.js         same
+    web/ui/timeline-decoration.js  same
+    web/chart_v5_ch1_test.js       new
+    web/chart_v5_ch1_browser_smoke.mjs  new
+    web/price_series_style_test.js, wozduh_extreme_bands_test.js,
+        rsx_scale_lines_test.js    source contracts
+    research/cleanup/LWC-V5-PRIMARY-CHAPTER-1-IMPLEMENTATION-V1.txt
+
+    Not changed: Go, research artifacts, workspace.js, api.js,
+        TimeCamera.js, CrosshairController.js, DDR architecture,
+        ChannelSeries class, Stars overlay module.
+
+------------------------------------------------------------------------
+Tests executed (inspected)
+------------------------------------------------------------------------
+    Node PASS:
+        chart_v5_ch1_test.js
+        price_series_style_test.js
+        layout_controller_test.js
+        timeline_decoration_test.js
+        wozduh_crossover_paint_test.js
+        wozduh_extreme_bands_test.js
+        rsx_scale_lines_test.js
+        channel_paint_test.js
+        wozduh_wire_test.js
+        bottom_time_axis_test.js
+        time_camera_test.js
+        chart_slot_key_test.js
+        mtf_workspace_test.js
+        mtf_slot_history_hydration_test.js
+        crosshair_controller_test.js
+        interaction_controller_test.js
+
+    Live headless :8080 PASS (chart_v5_ch1_browser_smoke.mjs):
+        CandlestickSeries object (5.3.0)
+        paneCount=3, getPane three distinct panes
+        getChart('primary') === getChart('primary','rsx')
+        data-lwc-panes=1, CSS splitter count=0
+        Native drag Wozduh↔RSX: dPrice=0, dWoz=+57, dRsx=-57
+        Extra slot: Workspace.add 1h → slot-2, 3 panes, same-chart shim,
+            primary still 3 panes; remove → primary initialized
+
+------------------------------------------------------------------------
+Known limitations (deferred, in-scope exclusions)
+------------------------------------------------------------------------
+    - DDR still mounts via chart.addSeries → default (Price) pane until
+      Chapter 3 pane routing. Oscillator panes exist but may be empty
+      of DDR lines.
+    - Wozduh/RSX overlays attach to the shared chart (Price pane) until
+      Chapter 4.
+    - Extra-slot HTML still has three host divs (slave hosts hidden).
+    - getChart(ctx, 'rsx') shim still exists (documented).
+    - ChannelSeries not pane-certified (Chapter 3 gate).
+    - Unix prepend restore not implemented (Chapter 2).
+    - ScaleController Y→pane not done (Chapter 4).
+    - Overlay chrome Y vs native pane Y is approximate.
+
+------------------------------------------------------------------------
+Exclusions respected
+------------------------------------------------------------------------
+    No Go, research, DAG, Stars rewrite, TimeCamera redesign, MTF unix
+    sync, ChannelSeries rewrite, DDR hostId→pane map, dual LWC globals.
+
+------------------------------------------------------------------------
+STOP. Chapter 2 not started. Not committed.

@@ -1,0 +1,226 @@
+LWC-V5-PANE-SPIKE-V1
+Date: 2026-11-29
+Authorization: isolated spike only. No production migration.
+
+FINAL VERDICT: CONDITIONAL
+
+Architecture promising. One LWC 5.3.0 chart with three native panes, one
+timeScale, unix VIEW restore on prepend, independent Y scales, aligned
+right-axis column, and a dummy series primitive all work in isolation.
+
+Do not start primary-chart migration until the limitations in §9 are
+explicitly accepted or resolved.
+
+------------------------------------------------------------------------
+GPT CORRECTIONS
+------------------------------------------------------------------------
+1. LWC 5 standalone series constructors are objects (series definitions),
+   not functions. Call pane.addSeries(LightweightCharts.CandlestickSeries, opts).
+2. window.LightweightCharts.createChart is read-only. Do not monkey-patch
+   the global to count calls.
+3. ISeriesPrimitive is TypeScript-only; the production bundle has
+   series.attachPrimitive / pane.attachPrimitive, not that identifier.
+4. LWC 5 already Math.max-es left/right axis widths across panes in the
+   chart model. That is the TV analogue. Do not invent CSS offsets.
+5. IPaneApi.setHeight is asynchronous; a same-tick getHeight() is a no-op
+   read. Need rAF (or stretch-factor) before asserting.
+6. Growing RSX via setHeight shrinks BOTH leftover panes (price and Wozduh)
+   when stretch factors share remaining height. That is LWC leftover, not
+   a CSS bug. Document it; do not assume only the adjacent pane moves.
+7. Fat last-value labels did not widen the 62px axis column in this spike.
+   Alignment held; expansion did not. Treat axis-width *policy* as still
+   open.
+8. Live /api/history was not used. Dataset is synthetic 5000 + prepend 4000
+   = 9000 (MAX_VISIBLE_BARS / MAX_STORE_BARS analogues). Same unix VIEW
+   contract; not the same candles as production DDR.
+9. Production 4.2.1 chart was not booted side-by-side. Performance numbers
+   below are spike-only. No superiority claim.
+
+------------------------------------------------------------------------
+1. Runtime verification
+------------------------------------------------------------------------
+    Requested:  unpkg lightweight-charts@5.3.0
+                dist/lightweight-charts.standalone.production.js
+    Bundle:     ~198 600 bytes; contains string "5.3.0"
+    Global:     window.LightweightCharts (frozen createChart)
+    Headless:   Chrome --headless=new, web/spike/lwc-v5-pane/run-headless.mjs
+    Artifact:   web/spike/lwc-v5-pane/headless-results.json
+
+2. Standalone constructor / API availability (probed at runtime)
+
+    createChart                 function
+    CandlestickSeries           object (definition)
+    HistogramSeries             object
+    LineSeries                  object
+    AreaSeries / Bar / Baseline object
+    chart.addPane / panes       function
+    pane.addSeries              function
+    pane.addCustomSeries        function
+    pane.setStretchFactor       function
+    pane.getHeight / setHeight  function
+    pane.priceScale             function
+    series.attachPrimitive      function
+    subscribeCrosshairMove      function (event.paneIndex present)
+
+    Custom series: API present. Spike did not implement a full
+    ICustomSeriesPaneView; candlesticks/histogram/lines were enough for T1.
+
+3. Spike files / isolation boundary
+
+    Created (only):
+        web/spike/lwc-v5-pane/index.html
+        web/spike/lwc-v5-pane/spike.js
+        web/spike/lwc-v5-pane/run-headless.mjs
+        web/spike/lwc-v5-pane/headless-results.json
+        research/cleanup/LWC-V5-PANE-SPIKE-V1.txt
+
+    Production LWC 4.2.1 script in web/index.html: UNCHANGED.
+    ChartAdapter, TimeCamera, DDR, Stars, MTF workspace, CSS gutters,
+    indicator math, research artifacts: not modified by this spike.
+
+    Unrelated dirty tree (hydration, star_stop, …) was not overwritten.
+
+    Isolation:
+        - own URL path /spike/lwc-v5-pane/
+        - own LWC 5.3.0 script tag
+        - no ChartAdapter / TimeCamera / DDR / Stars imports
+        - local unix VIEW restore only
+        - independently removable (delete web/spike/)
+
+4. Architecture implemented
+
+        createChart()  × 1
+            pane[0] Price   stretch 3   Candlestick + Volume overlay (scale id volume)
+            pane[1] Wozduh  stretch 1.2 two LineSeries
+            pane[2] RSX     stretch 1   one LineSeries
+        layout.panes.enableResize = true
+        one chart.timeScale()
+        VIEW: getVisibleRange / setVisibleRange in unix seconds
+        dummy LastCloseDotPrimitive on the candle series
+
+    No CSS pane gutters. No second chart. No TimeCamera module.
+
+------------------------------------------------------------------------
+5. T1–T8 (headless Chrome, 2026-11-29)
+------------------------------------------------------------------------
+    Procedure: node web/spike/lwc-v5-pane/run-headless.mjs
+    Serves web/ with Cache-Control: no-store, loads spike page, runs
+    window.__SPIKE_RUN__ (async rAF), then Input mouse-move for T6.
+
+T1 Series and panes     PASS
+    createChartCalls=1 panes=3 series price=2 woz=2 rsx=1 bars=5000
+    initMs=4.1 (createChart only, not setData)
+
+T2 Independent Y        PASS
+    Flattened Wozduh series to constant 5; price and RSX coordinate
+    windows unchanged; Wozduh window moved.
+    Shared time, not shared price.
+
+T3 Right-axis width     PASS with limitation (see §6)
+    One markup table. Pane rows 0/2/4 and time-axis row 5 all measured
+    62px right cell. Auto, Log, and fat-label cases: unique=[62].
+    No CSS offsets.
+
+T4 Native resize        PASS with documented leftover
+    After rAF, pane.setHeight(RSX):
+        price 398→368  woz 159→129  rsx 133→193  total 690=690
+    RSX grew; total height conserved; price moved as leftover stretch
+    (Wozduh also shrank). No CSS height controller.
+    Headless mouse-drag on the separator was attempted; primary evidence
+    is IPaneApi.setHeight. Manual drag on the spike page still needed
+    for UX sign-off.
+
+T5 Prepend VIEW         PASS
+    5000 → 9000 bars. unix visible range driftFrom=0 driftTo=0.
+    prependMs=24.3. One range for all panes.
+
+T6 Crosshair            PASS
+    One subscribeCrosshairMove. Live event after mouse move:
+        time=1795956900 paneIndex=2 hasPricePoint=true point={x:720,y:61}
+    No hover-host sync inside the slot.
+
+T7 Dummy primitive      PASS
+    Gold dot attached to price series. x/y from timeToCoordinate +
+    priceToCoordinate at last close. Not a Stars migration.
+
+T8 One time-scale owner PASS
+    createChartCalls=1 paneCount=3. Probe charts used the unbound
+    native createChart and were removed; they do not count.
+
+------------------------------------------------------------------------
+6. Axis-width investigation
+------------------------------------------------------------------------
+    TV (comparison report): getPriceAxisMaxWidthByName max-across-panes.
+    LWC 5.3.0 minified model: Math.max(pane axis content, minimumWidth)
+    across panes — same idea.
+
+    Measured: 62px for all pane rows (minimumWidth option 48).
+    Log mode: still 62. Fat 8-decimal last close: still 62 (no rAF
+    growth observed). Labels may clip inside the column.
+
+    Conclusion: native alignment exists and matches the TV *policy*
+    (one column width). Native growth for long labels is NOT proven.
+    Do not reintroduce CSS offsets. A primary-chart chapter must
+    re-measure with real last-value labels (RSX 2-decimal vs price).
+
+------------------------------------------------------------------------
+7. History prepend / VIEW
+------------------------------------------------------------------------
+    Contract: snapshot unix getVisibleRange → setData prepend →
+    setVisibleRange(saved). Drift 0 at 9000 bars.
+
+    Not used: production TimeCamera, logical indices, /api/history.
+    Logical indices were not used as identifiers.
+
+------------------------------------------------------------------------
+8. Performance comparison
+------------------------------------------------------------------------
+    Spike only (no production 4.2.1 boot in this chapter):
+        createChart initMs ≈ 4
+        prepend 4000 bars + restore range ≈ 24 ms
+        9000-bar setData interactive in headless (no freeze observed)
+
+    Cannot claim faster than 4.2.1 three-instance. Need a later
+    side-by-side on the same machine with DDR columns.
+
+------------------------------------------------------------------------
+9. Limitations / unresolved
+------------------------------------------------------------------------
+    - Synthetic oscillators, not DDR Wozduh/RSX columns.
+    - Custom series implemented only as API probe.
+    - Fat labels did not widen the axis; clip vs grow unknown.
+    - setHeight leftover shrinks non-adjacent stretch panes; confirm
+      this is acceptable vs TV adjacent-only resize.
+    - User-drag UX not certified (API resize is).
+    - Extra MTF slots not in this spike (by design).
+    - Production plugins (trendline, TimelineDecoration, ScaleController)
+      not loaded. DDR hostId → pane not written.
+    - Standalone global is sufficient; no bundler required for migration,
+      but ChartAdapter must switch addCandlestickSeries → addSeries(Def).
+
+------------------------------------------------------------------------
+10. Verdict
+------------------------------------------------------------------------
+    CONDITIONAL — Architecture viable as a target (option C). All
+    automated T1–T8 passed on LWC 5.3.0 standalone. Remaining gates
+    before a primary-chart proposal:
+
+        G1  Repeat T3 with real price/RSX last-value labels.
+        G2  Manual separator drag on the spike page (human).
+        G3  Decide leftover-stretch (price+woz both move) vs TV
+            adjacent-only; if we need adjacent-only, that is an LWC
+            limitation to accept or work around *inside* LWC panes,
+            not by restoring CSS gutters.
+        G4  Side-by-side 4.2.1 vs 5.3.0 on the same history window.
+
+    Eligible for a separate primary-chart migration *proposal*, not
+    for implementation, until G1–G4 are closed or explicitly waived.
+
+    STOP. No primary-chart migration in this chapter.
+
+------------------------------------------------------------------------
+Git (not committed, not pushed)
+------------------------------------------------------------------------
+    Spike files untracked under web/spike/ and this report.
+    Production LWC pin unchanged.
+    Do not mix this spike into hydration / star_stop commits.

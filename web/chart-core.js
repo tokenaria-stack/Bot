@@ -181,6 +181,11 @@
       textColor: t.text,
       fontSize: 11,
       attributionLogo: false,
+      panes: {
+        enableResize: true,
+        separatorColor: t.border || '#2a2e39',
+        separatorHoverColor: t.accent || '#2962ff',
+      },
     };
   }
 
@@ -287,56 +292,26 @@
     return opts;
   }
 
-  function createPaneChart(host, width, height, showAxisLabels, hostId = 'price') {
-    return LightweightCharts.createChart(host, {
-      autoSize: false,
-      layout: layoutOptions(),
-      localization: chartLocalizationOptions(),
-      grid: gridOptions(),
-      crosshair: crosshairOptions(),
-      timeScale: unifiedTimeScaleOptions(showAxisLabels),
-      width,
-      height,
-      rightPriceScale: priceScaleOptions(hostId, {
-        mode: LightweightCharts.PriceScaleMode.Normal,
-        scaleMargins: showAxisLabels
-          ? undefined
-          : { top: 0.05, bottom: 0.05 },
-      }),
-    });
-  }
-
-  function createPriceChart(host, width, height) {
+  /**
+   * Chapter 1: one LWC 5 chart + three native panes (Price, Wozduh, RSX).
+   * Replaces createPriceChart + createSlaveChart ×2.
+   */
+  function createSlotChart(host, width, height) {
     const prefs = typeof ScaleController !== 'undefined'
       ? ScaleController.getState('live', 'price')
       : { isAuto: true, isLog: false };
     const mode = (typeof LightweightCharts !== 'undefined' && prefs.isLog)
       ? LightweightCharts.PriceScaleMode.Logarithmic
       : LightweightCharts.PriceScaleMode.Normal;
-    const chart = createPaneChart(host, width, height, true, 'price');
-    chart.applyOptions({
-      rightPriceScale: priceScaleOptions('price', { mode }),
-    });
-    return chart;
-  }
-
-  function createSlaveChart(host, width, height, hostId) {
-    const id = hostId || 'wozduh';
-    return LightweightCharts.createChart(host, {
+    const chart = LightweightCharts.createChart(host, {
       autoSize: false,
       layout: layoutOptions(),
       localization: chartLocalizationOptions(),
-      grid: gridOptions(false),
-      crosshair: {
-        ...crosshairOptions(),
-        // Default peer state; CrosshairController enables horz only while hovered.
-        horzLine: { visible: false, labelVisible: false },
-      },
-      // ADR-023: default no bottom axis; LayoutController → setBottomTimeAxis picks the owner.
-      timeScale: unifiedTimeScaleOptions(false),
+      grid: gridOptions(),
+      crosshair: crosshairOptions(),
+      timeScale: unifiedTimeScaleOptions(true),
       width,
       height,
-      // ADR-021 P1: footer is a full time-input surface; TimeCamera owns canonical sync.
       handleScroll: {
         mouseWheel: true,
         pressedMouseMove: true,
@@ -348,11 +323,30 @@
         axisPressedMouseMove: { price: true, time: false },
         axisDoubleClickReset: { price: true, time: false },
       },
-      rightPriceScale: priceScaleOptions(id, {
-        mode: LightweightCharts.PriceScaleMode.Normal,
-        scaleMargins: { top: 0.05, bottom: 0.05 },
-      }),
+      rightPriceScale: priceScaleOptions('price', { mode }),
     });
+    const pricePane = typeof chart.panes === 'function' ? chart.panes()[0] : null;
+    if (pricePane && typeof pricePane.setStretchFactor === 'function') {
+      pricePane.setStretchFactor(3);
+    }
+    const wozPane = typeof chart.addPane === 'function' ? chart.addPane(true) : null;
+    const rsxPane = typeof chart.addPane === 'function' ? chart.addPane(true) : null;
+    if (wozPane && typeof wozPane.setStretchFactor === 'function') wozPane.setStretchFactor(1.2);
+    if (rsxPane && typeof rsxPane.setStretchFactor === 'function') rsxPane.setStretchFactor(1);
+    if (wozPane && typeof wozPane.priceScale === 'function') {
+      wozPane.priceScale('right').applyOptions(priceScaleOptions('wozduh', {
+        scaleMargins: { top: 0.05, bottom: 0.05 },
+      }));
+    }
+    if (rsxPane && typeof rsxPane.priceScale === 'function') {
+      rsxPane.priceScale('right').applyOptions(priceScaleOptions('rsx', {
+        scaleMargins: { top: 0.05, bottom: 0.05 },
+      }));
+    }
+    return {
+      chart,
+      panes: { price: pricePane, wozduh: wozPane, rsx: rsxPane },
+    };
   }
 
   /**
@@ -361,23 +355,27 @@
    * Bottom axis is the time-label *renderer* only — never the sync owner (ADR-027 polish).
    * @param {string} ownerHostId from PaneLayout.getBottomTimeAxisHostId()
    */
+  function slotChart(state) {
+    if (!state) return null;
+    return state.chart || (state.charts && state.charts.price) || null;
+  }
+
+  function uniqueSlotCharts(state) {
+    const c = slotChart(state);
+    return c ? [c] : [];
+  }
+
   function setBottomTimeAxis(ownerHostId) {
-    if (!primaryState()?.charts) return;
+    const live = primaryState();
+    if (!live) return;
     const owner = String(ownerHostId || 'price').trim() || 'price';
-    primaryState()._bottomTimeAxisHostId = owner;
-    const panes = [
-      { hostId: 'price', chart: primaryState().charts.price },
-      { hostId: 'wozduh', chart: primaryState().charts.wozduh },
-      { hostId: 'rsx', chart: primaryState().charts.rsx },
-    ];
-    for (const { hostId, chart } of panes) {
-      if (!chart || typeof chart.timeScale !== 'function') continue;
-      const show = hostId === owner;
-      try {
-        chart.timeScale().applyOptions(unifiedTimeScaleOptions(show));
-      } catch {
-        /* disposed */
-      }
+    live._bottomTimeAxisHostId = owner;
+    const chart = slotChart(live);
+    if (!chart || typeof chart.timeScale !== 'function') return;
+    try {
+      chart.timeScale().applyOptions(unifiedTimeScaleOptions(true));
+    } catch {
+      /* disposed */
     }
   }
 
@@ -394,8 +392,8 @@
   /** ChartAdapter-only LWC apply of a TimeCamera-committed snapshot. */
   function applyCommittedCamera(state, bag) {
     const live = bag || primaryState();
-    if (!live?.charts || !state) return;
-    const charts = [live.charts.price, live.charts.wozduh, live.charts.rsx].filter(Boolean);
+    if (!live || !state) return;
+    const charts = uniqueSlotCharts(live);
     const applyRange = () => {
       if (!isFiniteLogicalRange(state.visibleRange)) return;
       const range = { from: state.visibleRange.from, to: state.visibleRange.to };
@@ -458,29 +456,23 @@
    * Y-scale gestures do not emit visible-logical-range changes (LWC).
    */
   function subscribePaneTimeProposals(state, slotId) {
-    if (typeof InteractionController === 'undefined' || !state?.charts) return;
+    if (typeof InteractionController === 'undefined') return;
+    const chart = slotChart(state);
+    if (!chart?.timeScale) return;
     const cam = cameraForSlot(slotId);
-    const panes = [
-      { hostId: 'price', chart: state.charts.price },
-      { hostId: 'wozduh', chart: state.charts.wozduh },
-      { hostId: 'rsx', chart: state.charts.rsx },
-    ];
-    panes.forEach(({ hostId, chart }) => {
-      if (!chart?.timeScale) return;
-      chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
-        if (!range || _liveUpdating) return;
-        if (!isFiniteLogicalRange(range)) return;
-        let barSpacing = null;
-        try {
-          const s = chart.timeScale().options()?.barSpacing;
-          if (Number.isFinite(s) && s > 0) barSpacing = s;
-        } catch { /* */ }
-        if (cam && typeof cam.proposeFromPane === 'function') {
-          cam.proposeFromPane(hostId, range, barSpacing);
-          return;
-        }
-        InteractionController.onRangeChanged(hostId, range, barSpacing);
-      });
+    chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+      if (!range || _liveUpdating) return;
+      if (!isFiniteLogicalRange(range)) return;
+      let barSpacing = null;
+      try {
+        const s = chart.timeScale().options()?.barSpacing;
+        if (Number.isFinite(s) && s > 0) barSpacing = s;
+      } catch { /* */ }
+      if (cam && typeof cam.proposeFromPane === 'function') {
+        cam.proposeFromPane('price', range, barSpacing);
+        return;
+      }
+      InteractionController.onRangeChanged('price', range, barSpacing);
     });
   }
 
@@ -527,11 +519,8 @@
   }
 
   function chartForHostId(state, hostId) {
-    if (!state?.charts) return null;
-    if (hostId === 'price') return state.charts.price;
-    if (hostId === 'wozduh') return state.charts.wozduh;
-    if (hostId === 'rsx') return state.charts.rsx;
-    return null;
+    void hostId;
+    return slotChart(state);
   }
 
   function midVisiblePrice(chart) {
@@ -613,24 +602,20 @@
   }
 
   function applyHorzVisibility(state, map) {
-    if (!state?.charts || !map) return;
-    Object.keys(map).forEach((hostId) => {
-      const chart = chartForHostId(state, hostId);
-      if (!chart?.applyOptions) return;
-      const visible = !!map[hostId];
-      try {
-        chart.applyOptions({
-          crosshair: {
-            // Re-assert vert chrome so peer sync cannot wipe Debt #91 label colors.
-            vertLine: vertLineChrome(),
-            horzLine: horzLineChrome({
-              visible,
-              labelVisible: visible,
-            }),
-          },
-        });
-      } catch { /* */ }
-    });
+    const chart = slotChart(state);
+    if (!chart?.applyOptions || !map) return;
+    const visible = Object.keys(map).some((k) => !!map[k]);
+    try {
+      chart.applyOptions({
+        crosshair: {
+          vertLine: vertLineChrome(),
+          horzLine: horzLineChrome({
+            visible,
+            labelVisible: visible,
+          }),
+        },
+      });
+    } catch { /* */ }
     // Horz policy runs after peer sync and may reset LWC crosshair chrome —
     // re-assert bottom-axis time label (renderer only; sync owner stays CrosshairController).
     applyBottomAxisLabel(state);
@@ -646,7 +631,22 @@
    * @param {{ logical: number, time?: *|null }} pos
    */
   function applyPeerCrosshair(state, sourceHostId, pos) {
-    if (!state?.charts || !pos) return;
+    if (!slotChart(state) || !pos) return;
+    /* One chart: native crosshair is already slot-wide. Do not re-enter setCrosshair. */
+    if (uniqueSlotCharts(state).length <= 1) {
+      const logical = Number(pos.logical);
+      if (!Number.isFinite(logical)) {
+        clearPeerCrosshairs(state, sourceHostId);
+        return;
+      }
+      state._peerCrosshair = {
+        sourceHostId,
+        logical,
+        time: pos.time == null ? null : pos.time,
+      };
+      applyBottomAxisLabel(state);
+      return;
+    }
     const logical = Number(pos.logical);
     if (!Number.isFinite(logical)) {
       clearPeerCrosshairs(state, sourceHostId);
@@ -883,13 +883,9 @@
     bindPointerHoverOwnership(state, state._disposers);
 
     // LWC observational only: extract {logical,time?} → InteractionController.
-    const panes = [
-      { hostId: 'price', chart: state.charts.price },
-      { hostId: 'wozduh', chart: state.charts.wozduh },
-      { hostId: 'rsx', chart: state.charts.rsx },
-    ];
-    panes.forEach(({ hostId, chart }) => {
-      if (!chart?.subscribeCrosshairMove) return;
+    const chart = slotChart(state);
+    const paneIds = ['price', 'wozduh', 'rsx'];
+    if (chart?.subscribeCrosshairMove) {
       chart.subscribeCrosshairMove((param) => {
         if (!param) return;
         if (param.point == null) return;
@@ -897,6 +893,8 @@
           return;
         }
         if (typeof InteractionController === 'undefined') return;
+        const idx = Number(param.paneIndex);
+        const hostId = Number.isFinite(idx) && paneIds[idx] ? paneIds[idx] : 'price';
         const pos = extractCrosshairPosition(chart, param);
         if (!pos) return;
         InteractionController.onCrosshairMove(hostId, pos);
@@ -904,7 +902,7 @@
           StarInspection.noteCursor(pos.time);
         }
       });
-    });
+    }
   }
 
   // ─── ADR-025 Ruler (translate + project + tooltip DOM only) ───────────────
@@ -1240,15 +1238,17 @@
     return { ...candle, priceScaleId: 'right' };
   }
 
-  function addPriceSeries(chart, style, priceCfg) {
+  function addPriceSeries(host, style, priceCfg) {
     const opts = priceSeriesOptions(style, priceCfg);
-    if (style === 'bars' && typeof chart.addBarSeries === 'function') {
-      return chart.addBarSeries(opts);
+    const kind = style === 'bars' ? 'bars' : (style === 'line' ? 'line' : 'candles');
+    if (typeof LwcSeries !== 'undefined' && typeof LwcSeries.add === 'function') {
+      return LwcSeries.add(host, kind, opts);
     }
-    if (style === 'line' && typeof chart.addLineSeries === 'function') {
-      return chart.addLineSeries(opts);
-    }
-    return chart.addCandlestickSeries(opts);
+    if (kind === 'bars' && typeof host.addBarSeries === 'function') return host.addBarSeries(opts);
+    if (kind === 'line' && typeof host.addLineSeries === 'function') return host.addLineSeries(opts);
+    if (typeof host.addCandlestickSeries === 'function') return host.addCandlestickSeries(opts);
+    if (typeof host.addSeries === 'function') return host.addSeries(opts);
+    return null;
   }
 
   function applyPriceSeriesData(state, candles) {
@@ -1279,25 +1279,27 @@
     wozHost.innerHTML = '';
     rsxHost.innerHTML = '';
 
-    const root = document.getElementById('live-chart-container');
-    const priceSize = hostSize(priceHost, root?.clientWidth || 800, 280);
-    const wozSize = hostSize(wozHost, root?.clientWidth || 800, 140);
-    const rsxSize = hostSize(rsxHost, root?.clientWidth || 800, 140);
+    const stack = priceHost.closest('.charts-stack');
+    if (stack) stack.setAttribute('data-lwc-panes', '1');
 
-    const priceChart = createPriceChart(priceHost, priceSize.width, priceSize.height);
-    const wozduhChart = createSlaveChart(wozHost, wozSize.width, wozSize.height, 'wozduh');
-    const rsxChart = createSlaveChart(rsxHost, rsxSize.width, rsxSize.height, 'rsx');
+    const sizeRoot = stack || document.getElementById('live-chart-container');
+    const size = hostSize(stack || priceHost, sizeRoot?.clientWidth || 800, sizeRoot?.clientHeight || 720);
 
-    // Bootstrap: price owns axis until LayoutController applies PaneLayout owner.
-    priceChart.timeScale().applyOptions(unifiedTimeScaleOptions(true));
-    wozduhChart.timeScale().applyOptions(unifiedTimeScaleOptions(false));
-    rsxChart.timeScale().applyOptions(unifiedTimeScaleOptions(false));
+    const built = createSlotChart(priceHost, size.width, size.height);
+    const chart = built.chart;
+    const panes = built.panes;
+    chart.timeScale().applyOptions(unifiedTimeScaleOptions(true));
 
     const priceCfg = resolvePricePaneConfig();
     const volumeOpts = priceCfg?.volume || { priceFormat: { type: 'volume' }, priceScaleId: 'volume' };
     const priceStyle = currentPriceStyle();
-    const priceSeries = addPriceSeries(priceChart, priceStyle, priceCfg);
-    const volumeSeries = priceChart.addHistogramSeries(volumeOpts);
+    const priceTarget = panes.price || chart;
+    const priceSeries = addPriceSeries(priceTarget, priceStyle, priceCfg);
+    const volumeSeries = (typeof LwcSeries !== 'undefined' && LwcSeries.add)
+      ? LwcSeries.add(priceTarget, 'histogram', volumeOpts)
+      : (typeof priceTarget.addHistogramSeries === 'function'
+        ? priceTarget.addHistogramSeries(volumeOpts)
+        : chart.addHistogramSeries(volumeOpts));
 
     const priceMargins = priceCfg?.priceScale?.scaleMargins || { top: 0.05, bottom: 0.22 };
     const volumeMargins = priceCfg?.volumeScale?.scaleMargins || { top: 0.82, bottom: 0 };
@@ -1310,15 +1312,23 @@
     const priceMode = (typeof LightweightCharts !== 'undefined' && prefs.isLog)
       ? LightweightCharts.PriceScaleMode.Logarithmic
       : LightweightCharts.PriceScaleMode.Normal;
-    priceChart.priceScale('right').applyOptions({
+    const rightScale = panes.price && typeof panes.price.priceScale === 'function'
+      ? panes.price.priceScale('right')
+      : chart.priceScale('right');
+    rightScale.applyOptions({
       ...priceScaleOptions('price', { mode: priceMode }),
       scaleMargins: priceMargins,
     });
-    priceChart.priceScale('volume').applyOptions({
-      scaleMargins: volumeMargins,
-      autoScale: true,
-      visible: true,
-    });
+    try {
+      const volScale = panes.price && typeof panes.price.priceScale === 'function'
+        ? panes.price.priceScale('volume')
+        : chart.priceScale('volume');
+      volScale.applyOptions({
+        scaleMargins: volumeMargins,
+        autoScale: true,
+        visible: true,
+      });
+    } catch { /* volume scale may not exist until series attached */ }
 
     if (typeof ScaleController !== 'undefined') {
       const ctx = slotId === PRIMARY ? 'live' : slotId;
@@ -1326,30 +1336,21 @@
       const wozHostId = slotId === PRIMARY ? 'wozduh' : `${slotId}-wozduh`;
       const rsxHostId = slotId === PRIMARY ? 'rsx' : `${slotId}-rsx`;
       ScaleController.register({
-        context: ctx,
-        hostId: priceHostId,
-        chart: priceChart,
-        host: priceHost,
-        allowLog: true,
+        context: ctx, hostId: priceHostId, chart, host: priceHost, allowLog: true,
       });
       ScaleController.register({
-        context: ctx,
-        hostId: wozHostId,
-        chart: wozduhChart,
-        host: wozHost,
-        allowLog: false,
+        context: ctx, hostId: wozHostId, chart, host: wozHost, allowLog: false,
       });
       ScaleController.register({
-        context: ctx,
-        hostId: rsxHostId,
-        chart: rsxChart,
-        host: rsxHost,
-        allowLog: false,
+        context: ctx, hostId: rsxHostId, chart, host: rsxHost, allowLog: false,
       });
     }
     const state = {
       slotId,
-      charts: { price: priceChart, wozduh: wozduhChart, rsx: rsxChart },
+      chart,
+      panes,
+      /* TEMP shim (DDR chapter): same IChartApi — not three engines. */
+      charts: { price: chart, wozduh: chart, rsx: chart },
       priceSeries,
       volumeSeries,
       priceStyle,
@@ -1360,12 +1361,9 @@
       _disposers: [],
     };
 
-    // ADR-027: decoration plane on every live pane (TimeCamera logical alignment + ADR-023 axis owner).
     if (!skipGlobalChrome && typeof TimelineDecoration !== 'undefined') {
       TimelineDecoration.dispose();
-      TimelineDecoration.attach(priceChart);
-      TimelineDecoration.attach(wozduhChart);
-      TimelineDecoration.attach(rsxChart);
+      TimelineDecoration.attach(chart);
       state._disposers.push(() => {
         if (typeof TimelineDecoration !== 'undefined') TimelineDecoration.dispose();
       });
@@ -1373,30 +1371,28 @@
 
     if (!skipGlobalChrome && typeof WozduhExtremeBands !== 'undefined') {
       WozduhExtremeBands.dispose();
-      WozduhExtremeBands.attach(wozduhChart);
+      WozduhExtremeBands.attach(chart);
       state._disposers.push(() => {
         if (typeof WozduhExtremeBands !== 'undefined') WozduhExtremeBands.dispose();
       });
     }
     if (!skipGlobalChrome && typeof WozduhCrossovers !== 'undefined') {
       WozduhCrossovers.dispose();
-      WozduhCrossovers.attach(wozduhChart);
+      WozduhCrossovers.attach(chart);
       state._disposers.push(() => {
         if (typeof WozduhCrossovers !== 'undefined') WozduhCrossovers.dispose();
       });
     }
     if (!skipGlobalChrome && typeof RsxScaleLines !== 'undefined') {
       RsxScaleLines.dispose();
-      RsxScaleLines.attach(rsxChart);
+      RsxScaleLines.attach(chart);
       state._disposers.push(() => {
         if (typeof RsxScaleLines !== 'undefined') RsxScaleLines.dispose();
       });
     }
 
     bindTimeCamera(slotId);
-    bindResize(priceHost, priceChart, state._disposers);
-    bindResize(wozHost, wozduhChart, state._disposers);
-    bindResize(rsxHost, rsxChart, state._disposers);
+    bindResize(stack || priceHost, chart, state._disposers);
     subscribePaneTimeProposals(state, slotId);
     if (!skipGlobalChrome) {
       bindCrosshairController(state);
@@ -1586,10 +1582,8 @@
           try { fn(); } catch { /* */ }
         });
       }
-      ['price', 'wozduh', 'rsx'].forEach((pane) => {
-        const chart = state.charts && state.charts[pane];
-        try { chart?.remove?.(); } catch { /* */ }
-      });
+      const chart = slotChart(state);
+      try { chart?.remove?.(); } catch { /* */ }
       delete _slots[id];
       if (typeof TimeCamera !== 'undefined' && typeof TimeCamera.destroy === 'function') {
         TimeCamera.destroy(id);
@@ -1618,13 +1612,14 @@
       if (!primaryState()?.charts?.price) return false;
       const next = normalizePriceStyle(id);
       const chart = primaryState().charts.price;
+      const pricePane = primaryState().panes && primaryState().panes.price;
       if (primaryState().priceStyle === next && primaryState().priceSeries) return true;
       const painted = Array.isArray(primaryState()._realCandles) ? primaryState()._realCandles : [];
       const prev = primaryState().priceSeries;
       if (prev && typeof chart.removeSeries === 'function') {
         try { chart.removeSeries(prev); } catch { /* already detached */ }
       }
-      const series = addPriceSeries(chart, next, resolvePricePaneConfig());
+      const series = addPriceSeries(pricePane || chart, next, resolvePricePaneConfig());
       primaryState().priceSeries = series;
       primaryState().priceStyle = next;
       primaryState()._researchPrimitiveSeries = null;
@@ -1640,13 +1635,14 @@
       if (!state?.charts?.price) return false;
       const next = normalizePriceStyle(id);
       const chart = state.charts.price;
+      const pricePane = state.panes && state.panes.price;
       if (state.priceStyle === next && state.priceSeries) return true;
       const painted = Array.isArray(state._realCandles) ? state._realCandles : [];
       const prev = state.priceSeries;
       if (prev && typeof chart.removeSeries === 'function') {
         try { chart.removeSeries(prev); } catch { /* already detached */ }
       }
-      const series = addPriceSeries(chart, next, resolvePricePaneConfig());
+      const series = addPriceSeries(pricePane || chart, next, resolvePricePaneConfig());
       state.priceSeries = series;
       state.priceStyle = next;
       if (painted.length) applyPriceSeriesData(state, painted);
@@ -1669,12 +1665,20 @@
       return true;
     },
 
-    getChart(context, pane = 'price') {
+    /**
+     * Slot IChartApi. Optional second arg is a TEMP shim (DDR chapter):
+     * getChart(ctx, 'rsx') === getChart(ctx) — not a second engine.
+     */
+    getChart(context, hostId) {
+      void hostId;
+      return slotChart(slotState(context));
+    },
+
+    getPane(context, hostId) {
       const state = slotState(context);
-      if (!state) return null;
-      if (pane === 'wozduh' || pane === 'osc') return state.charts.wozduh;
-      if (pane === 'rsx') return state.charts.rsx;
-      return state.charts.price;
+      if (!state || !state.panes) return null;
+      const id = hostId === 'osc' ? 'wozduh' : (hostId || 'price');
+      return state.panes[id] || null;
     },
 
     /** After DDR mount so the overlay host is the last Wozduh series (dots above strokes). */
@@ -1748,7 +1752,7 @@
       if (!state?.charts) return false;
       if (!isFiniteLogicalRange(range)) return false;
       const expected = { from: range.from, to: range.to };
-      const charts = [state.charts.price, state.charts.wozduh, state.charts.rsx].filter(Boolean);
+      const charts = uniqueSlotCharts(state);
       charts.forEach((chart) => {
         try {
           chart.timeScale().setVisibleLogicalRange(expected);

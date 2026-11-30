@@ -167,12 +167,12 @@ test('paintCandles reseeds even when skipDecoration; updateCandle does not refre
   assert.ok(!update.includes('WozduhExtremeBands.refresh'));
 });
 
-test('zOrder is bottom; chart-core wires Wozduh chart only', () => {
+test('zOrder is bottom; chart-core attaches once on the slot chart (Ch1; pane routing later)', () => {
   const Prim = WozduhExtremeBands._WozduhExtremeBandsPrimitive;
   const p = new Prim();
   assert.strictEqual(p.paneViews()[0].zOrder(), 'bottom');
   const core = fs.readFileSync(path.join(__dirname, 'chart-core.js'), 'utf8');
-  assert.ok(core.includes('WozduhExtremeBands.attach(wozduhChart)'));
+  assert.ok(core.includes('WozduhExtremeBands.attach(chart)'));
   assert.ok(core.includes('WozduhExtremeBands.dispose()'));
   assert.ok(!core.includes('WozduhExtremeBands.attach(priceChart)'));
   assert.ok(!core.includes('WozduhExtremeBands.attach(rsxChart)'));

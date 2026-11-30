@@ -807,6 +807,49 @@
       position: relative;
     }
 
+    /* Chapter 1: one LWC host fills the stack; wrappers overlay as chrome. */
+    .charts-stack[data-lwc-panes="1"] {
+      grid-template-rows: minmax(0, 1fr) !important;
+      position: relative;
+      min-height: 480px;
+    }
+    .charts-stack[data-lwc-panes="1"] > .chart-wrap {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .charts-stack[data-lwc-panes="1"] #price-wrap,
+    .charts-stack[data-lwc-panes="1"] .chart-wrap.chart-wrapper {
+      z-index: 0;
+      min-height: 0;
+      height: 100%;
+    }
+    .charts-stack[data-lwc-panes="1"] #price-chart,
+    .charts-stack[data-lwc-panes="1"] .chart-wrap.chart-wrapper > .lwc-host {
+      height: 100%;
+    }
+    .charts-stack[data-lwc-panes="1"] .osc-wrap,
+    .charts-stack[data-lwc-panes="1"] .rsx-wrap {
+      z-index: 2;
+      height: auto;
+      min-height: 0;
+      overflow: visible;
+      pointer-events: none;
+      background: transparent;
+    }
+    .charts-stack[data-lwc-panes="1"] .osc-wrap .chart-legend,
+    .charts-stack[data-lwc-panes="1"] .rsx-wrap .chart-legend,
+    .charts-stack[data-lwc-panes="1"] .scale-controls,
+    .charts-stack[data-lwc-panes="1"] .indicator-settings-menu {
+      pointer-events: auto;
+    }
+    .charts-stack[data-lwc-panes="1"] .osc-wrap .lwc-host,
+    .charts-stack[data-lwc-panes="1"] .rsx-wrap .lwc-host {
+      display: none;
+    }
+    .charts-stack[data-lwc-panes="1"] .pane-splitter {
+      display: none;
+    }
+
     .pane-label {
       position: absolute;
       top: 6px;
@@ -1383,7 +1426,8 @@
     </div>
   </div>
 
-  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="https://unpkg.com/lightweight-charts@5.3.0/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="/lwc-v5-series.js?v=1.0.0-ch1"></script>
   <script src="/chart-theme.js?v=3.4.1-no-spike-paint"></script>
   <script src="/trendline_plugin.js?v=3.1.0"></script>
   <script src="/config.js?v=3.9.1-price-series-style-1-1" defer></script>
@@ -1393,7 +1437,7 @@
   <script src="/rsx-stroke-color.js?v=1.0-rsx-stroke-1" defer></script>
   <script src="/wozduh-color-prefs.js?v=1.0.0-wozduh-color-1" defer></script>
   <script src="/wozduh-crossover-prefs.js?v=1.0.0-wozduh-crossover-1" defer></script>
-  <script src="/series-factory.js?v=4.17.1-star-line-swatch" defer></script>
+  <script src="/series-factory.js?v=5.0.0-lwc-v5-ch1" defer></script>
   <script src="/hydration-orchestrator.js?v=3.10.1-log-cleanup" defer></script>
   <script src="/time-normalizer.js?v=3.1.0" defer></script>
   <script src="/store.js?v=3.1.1-no-spike-paint" defer></script>
@@ -1414,7 +1458,7 @@
   <script src="/wozduh-extreme-bands.js?v=1.4.0-crosshair-pane-host-1" defer></script>
   <script src="/wozduh-crossovers.js?v=1.0.0-wozduh-crossover-1" defer></script>
   <script src="/rsx-scale-lines.js?v=1.2.2-pane-autoscale-owner-1" defer></script>
-  <script src="/chart-core.js?v=4.32.0-mtf-workspace-1" defer></script>
+  <script src="/chart-core.js?v=5.0.0-lwc-v5-ch1" defer></script>
   <script src="/ui/viewport-manager.js?v=4.5.0-mtf-workspace-1" defer></script>
   <script src="/api.js?v=3.3.0-rsx-vis-1" defer></script>
   <script src="/ws.js?v=4.7.0-mtf-workspace-1" defer></script>
@@ -1431,7 +1475,7 @@
   <script src="/ui/settings-renderer.js?v=4.5.2-wozduh-family-indent-1" defer></script>
   <script src="/ui/toolbar-controller.js?v=4.3.2-one-toolbar" defer></script>
   <script src="/ui/legend-renderer.js?v=4.2.1" defer></script>
-  <script src="/ui/layout-controller.js?v=4.4.0" defer></script>
+  <script src="/ui/layout-controller.js?v=5.0.0-lwc-v5-ch1" defer></script>
   <script src="/ui/pane-layout.js?v=1.4.0" defer></script>
   <script src="/ui/star-research.js?v=1.0.5-wozduh-click-bind" defer></script>
   <script src="/ui/star-population-display.js?v=1.0.1-star-style-menu" defer></script>

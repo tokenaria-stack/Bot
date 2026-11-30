@@ -1,0 +1,101 @@
+LWC-V5-CH1-OSC-SCALE-LABELS-INVESTIGATION-V1
+Date: 2026-11-30
+Kind: READ-ONLY. No production changes.
+
+Symptom: numerical values on the right-hand Wozduh and RSX axes missing
+after Chapter 1.
+
+Verdict: NOT an expected “empty pane has no axis” configuration bug.
+The axis *column* is present. The *numbers* are missing because those
+panes have no series, hence no price domain.
+
+This is a Chapter 1 side-effect of deferred DDR pane routing (Price pane
+currently holds all 20 series). It is not ScaleController hiding the
+oscillator scales. It is not ticksVisible (that was already false on 4.2.1).
+
+Do not start Chapter 2 until a fix is authorized (route series, or a
+documented temporary domain on empty panes).
+
+------------------------------------------------------------------------
+1. Old 4.2.1 (createSlaveChart)
+------------------------------------------------------------------------
+    Each oscillator was its own IChartApi with:
+        rightPriceScale: priceScaleOptions(hostId, {
+          mode: Normal,
+          scaleMargins: { top: 0.05, bottom: 0.05 },
+        })
+    Shared helper priceScaleOptions():
+        autoScale from ScaleController
+        minimumWidth 48
+        alignLabels true
+        ticksVisible false   ← tick *marks*, not the numeric labels
+        borderVisible true
+    DDR mounted line/channel series ON that chart. Autoscale had data.
+    Numeric labels = LWC price-axis marks derived from series range
+    (and last-value labels on series). ticksVisible false was already
+    the production setting; numbers still showed.
+
+------------------------------------------------------------------------
+2. Chapter 1 pane configuration (createSlotChart)
+------------------------------------------------------------------------
+    chart.rightPriceScale = priceScaleOptions('price', { mode })
+    wozPane.priceScale('right').applyOptions(priceScaleOptions('wozduh',
+        { scaleMargins: { 0.05, 0.05 } }))
+    rsxPane.priceScale('right').applyOptions(priceScaleOptions('rsx',
+        { scaleMargins: { 0.05, 0.05 } }))
+
+    Same helper. Scale visibility was not set to false.
+    preserveEmptyPane: addPane(true).
+
+------------------------------------------------------------------------
+3–5. Live inspection (HeadlessChrome, :8080, ChartAdapter.getPane)
+------------------------------------------------------------------------
+    Price pane:  height 262  seriesCount 20  (Candlestick, Histogram,
+                 many Line, Custom channels)  scaleWidth 56  visible true
+                 autoScale true  ticksVisible false  minWidth 48
+
+    Wozduh pane: height 105  seriesCount 0
+                 scaleWidth 56  visible true  autoScale true
+                 ticksVisible false  minWidth 48
+
+    RSX pane:    height 87   seriesCount 0
+                 same scale options as Wozduh
+
+    chart.priceScale('right'): visible true, width 56
+        (this is the default/first pane’s scale)
+
+    All DDR + overlay + decoration series landed on pane 0 because
+    Chapter 1 kept chart.addSeries / attach(chart) (DDR/overlay routing
+    excluded). Empty oscillator panes have a reserved axis strip
+    (56px ≈ minimumWidth) but no autoscale min/max → no numerals.
+
+------------------------------------------------------------------------
+ScaleController
+------------------------------------------------------------------------
+    applyScaleModeToChart uses chart.priceScale('right') only — the
+    default pane. It does not call pane.priceScale on Wozduh/RSX.
+    That is a Chapter 4 issue (Y→pane). It did NOT set oscillator
+    scales to visible:false. Live options show visible:true on those
+    panes.
+
+    Conclusion: ScaleController is not the cause of missing numbers.
+    It also cannot *create* numbers without a series domain.
+
+------------------------------------------------------------------------
+What would restore numbers
+------------------------------------------------------------------------
+    A. Chapter 3: hostId → pane.addSeries so Wozduh/RSX plots (and then
+       Chapter 4 overlays) live on those panes. Autoscale gets a range.
+       Correct long-term fix.
+
+    B. Narrow Chapter 1.1 (if authorized): keep DDR on Price pane for
+       now, but put a non-visible domain holder on Wozduh/RSX
+       (e.g. bounded autoscaleInfoProvider like RSX [-5,105] / Wozduh
+       0–100, or a whitespace series with explicit priceRange).
+       That would draw numerals without moving indicator math.
+       Must not be mistaken for DDR routing.
+
+    Do not CSS-fake labels.
+
+------------------------------------------------------------------------
+STOP. No code. No Chapter 2.

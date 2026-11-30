@@ -1,0 +1,340 @@
+TRADINGVIEW-LWC-ARCHITECTURE-COMPARISON-V1
+Date: 2026-11-29
+Status: READ-ONLY investigation (no source, LWC, MTF, market, or research changes)
+
+VERDICT
+    Our three-LWC-instance stack is a consequence of Lightweight Charts 4.2.1
+    (no public multi-pane API), not an ideal workstation geometry.
+
+    TradingView Desktop (live CDP) is one chart widget with multiple internal
+    panes, a shared time scale, and aligned price-axis widths. It is NOT LWC.
+    Do not treat TV as an LWC implementation.
+
+    LWC 5.0+ now provides native panes, stretch factors, user-resizable
+    separators, and per-pane price scales on ONE createChart(). That is the
+    architecture GPT’s option C describes.
+
+    Recommended target to evaluate (not implement in this chapter):
+        one LWC v5 chart instance per MTF slot
+        Price / Wozduh / RSX as panes of that instance
+        one time scale per slot
+        TimeCamera VIEW per slot
+        Unix time only between slots
+
+    Pause further investment in three-camera pane-resize / time-offset
+    compensation. A later LWC 5 migration would delete most of that surface.
+    A one-file LayoutController sign-fix remains optional tactical debt if
+    we stay on 4.2.1 for weeks.
+
+------------------------------------------------------------------------
+PART A — OUR CURRENT LWC IMPLEMENTATION
+------------------------------------------------------------------------
+
+A1. Exact version
+    web/index.html:
+        https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js
+
+    ChartAdapter comments and docs/ARCHITECTURE.md / DECISIONS.md name
+    “LWC 4.2.1” (autoscaleInfoProvider / firstValue() skip).
+
+    There is no package.json LWC pin; the CDN script tag is SSOT.
+
+A2. Chart creation path
+    ChartAdapter.buildLiveState (web/chart-core.js):
+        createPriceChart(priceHost)     → LightweightCharts.createChart
+        createSlaveChart(wozHost)       → LightweightCharts.createChart
+        createSlaveChart(rsxHost)       → LightweightCharts.createChart
+
+    Three DOM hosts: #price-chart, #wozduh-chart, #rsx-chart.
+    LayoutController CSS grid (#charts-stack) owns outer heights.
+    TimeCamera owns VIEW; ChartAdapter force-applies the same logical
+    range onto every instance after DDR setData.
+
+    Extra MTF slots: ChartAdapter.initSlot → same three createChart calls
+    per slot; skipGlobalChrome skips TimelineDecoration / oscillator chrome
+    (MTF-WORKSPACE-V1 limit).
+
+A3. Instances / scales / cameras (primary slot)
+
+    LWC charts:     3 (price, wozduh, rsx)
+    Time scales:    3 objects; ADR-023 hides labels on non-owner
+    Price scales:   3 right scales + price overlay “volume”
+    TimeCamera:     1 per slot (logical range)
+    Crosshair:      CrosshairController + per-chart syncPosition
+    DDR:            DDRFactory.buildPanes(hostMap) routes hostId → chart
+
+A4. Why three instances originally
+    Confirmed constraints, not folklore:
+
+    1. LWC 4.2.1 has no IChartApi.addPane / IPaneApi.
+       Official multi-pane shipped in LWC 5.0.0.
+       Older LWC even dropped pane separators to shrink the bundle
+       (release notes, pre-v5). Three createChart() was the honest 4.x
+       way to get stacked oscillators.
+
+    2. ADR-019 / LayoutController: CSS grid + .pane-splitter gutters,
+       price track minmax(120px, 1fr), footer px rows. Height lives
+       outside LWC.
+
+    3. ADR-023: one visible bottom time axis by hiding slave timeScale
+       (visible:false) instead of sharing one scale object.
+
+    4. ADR-021: TimeCamera invented because three timeScale() objects
+       do not share state.
+
+    Those ADRs are correct *given 4.2.1*. They are not the TV model.
+
+A5. Features that currently assume a separate chart instance
+
+    - LayoutController / PaneLayout footerHeights + gutters
+    - ScaleController.register({ chart }) per host (Auto/Log)
+    - CrosshairController hoveredHostId from wrapper pointerenter
+    - TimelineDecoration.attach on all three charts (logical whitespace)
+    - WozduhExtremeBands / WozduhCrossovers → wozduh chart only
+    - RsxScaleLines → rsx chart only
+    - DDR hostMap[hostId].chart
+    - StarResearchOverlay / attachResearchPrimitive → priceSeries
+    - Volume histogram overlay scale on the price chart
+    - Extra-slot skipGlobalChrome (chrome is singleton, not per-slot)
+
+    These can move onto LWC v5 panes, but each is a real migration
+    consumer, not a rename.
+
+A6. Does 4.2.1 support multiple panes?
+    No. Grep of the repo: createChart only; no addPane / setStretchFactor.
+
+    LWC 5.0.0 (docs/release-notes): multi-pane, independent scales per pane,
+    flexible sizing. 5.0.8: addPane, get/setStretchFactor, pane.addSeries,
+    layout.panes.separatorColor, user-resizable separators.
+
+    Upgrade is practical but not drop-in:
+        v5 replaced addCandlestickSeries / addLineSeries with
+        chart.addSeries(CandlestickSeries, …) / pane.addSeries(…).
+        IPanePrimitive is a v5 pane drawing socket.
+        Bundle is ESM-first; we load standalone.production.js from unpkg.
+
+    Do not upgrade in this chapter.
+
+A7. Overlays vs one chart / many panes (feasibility)
+
+    Stars / primitives: already series.attachPrimitive on priceSeries.
+        On v5 they stay on the price pane’s series. Good.
+
+    Crosshair: one chart → one native crosshair. Hover-host policy for
+        local Y can become pane-level; TimeCamera still owns time.
+
+    Drawings: trendline_plugin / primitives must target a pane/series.
+        Simpler if there is one time scale.
+
+    History / prepend: still LWC logical indices. One setData on three
+        series of one chart is easier than three cameras. Viewport
+        preserve after prepend remains our job (TimeCamera).
+
+    Indicators: DDR hostId → pane instead of hostId → chart.
+
+------------------------------------------------------------------------
+PART B — TRADINGVIEW LIVE APPLICATION (REA / CDP)
+------------------------------------------------------------------------
+
+Environment (user-launched):
+    /Applications/TradingView.app --remote-debugging-port=9222
+    TradingView/3.5.1  Electron/45.2.1  Chrome/156
+    Page: https://www.tradingview.com/chart/4zEAlDNa/
+    Symbol in AX: BINANCE:ADABTC, 1 month
+
+B0. What this is not
+    TradingView’s engine is proprietary. These bundles are not LWC.
+    Comparison is behavioral / architectural.
+
+B1. Live structure (inspect_web_page + AX)
+    One region: Chart #7b0dXIC73kUA
+    AX Canvas: 1 (“Chart for BINANCE:ADABTC, 1 month”)
+    DOM CANVAS: 12 (layers inside the widget, not 12 charts)
+    AX separators: toolbar chrome (vertical top bar; one horizontal in
+        the right widget bar). NOT study-pane splitters.
+
+    Navigation toolbar: Zoom in/out, scroll left/right, reset chart view
+    — one widget, not three cameras.
+
+    Electron file:// shells remain window/tab/drag-service (ASAR). Chart
+    math is the website.
+
+B2. Loaded bundles (static.tradingview.com, 347 scripts)
+    Inspected / downloaded (SHA in filename):
+
+    main_chart.8cfd88c4a69067f16043.js          141 661 B
+        Page shell: ChartWidgetCollection, workspace grid percents,
+        right widget bar resizerBridge.negotiateWidth.
+        NOT study-pane height.
+
+    chart-widget-gui.44fa7c6f2dd4e9aac06a.js    212 236 B
+        Chart GUI. Confirmed APIs / strings:
+
+        this._chart.paneWidgets()
+        paneWidget.height()
+        paneWidget.containsMainSeries()
+        this._chart.getPriceAxisMaxWidthByName("left"|"right")
+        .chart-markup-table .pane
+        PaneControlsHeight = 28
+        TimeAxisMainPaneMargin = 27  (only main-series pane)
+        Actions: Maximize / Minimize / Collapse / Restore / Move pane
+            up|down / Delete pane
+        separatorSelected on pane-control visibility
+        getResizerDetacher() — fullscreen / widget resize, not OHLC
+
+        Price-scale alignment: one max width applied across panes
+        (getPriceAxisMaxWidthByName). That is the TV analogue of our
+        inconsistent Auto/Log column widths.
+
+    study-pane-views.8b96cd5586c13b45260b.js    108 740 B
+        Study/shape pane *views* (Chart.ShapeMarkPaneView). Drawings
+        on panes, not splitter math.
+
+    lt-pane-views.89f989bcf8fc6135c999.js         5 248 B
+        Line-tool pane views. Not layout.
+
+    The actual pixel drag of adjacent pane heights lives in the chart
+    model / paneWidgets implementation (not fully present as a named
+    file among the four GPT listed). GUI consumption is enough to
+    state the contract:
+
+        N paneWidgets in one chart
+        each has height()
+        main series pane owns time-axis margin
+        price axis width is max-across-panes
+        pane controls sit on the pane, 28px
+
+B3. Time scale
+    One chart widget ⇒ one time axis (TimeAxisMainPaneMargin only on
+    containsMainSeries()). Oscillator panes do not run a second clock.
+
+B4. Indicator → pane
+    Not fully decoded from minified study-pane-views. TV assigns studies
+    to paneWidgets; GUI can move/collapse/delete a pane. DDR hostId is
+    our analogue.
+
+B5. Live pane-resize observation
+    NOT captured. Requires the user to drag a study-pane boundary while
+    observe_web_session / before-after screenshots run.
+
+    Predicted (from GUI, not from a drag):
+        dragging the shared boundary changes two adjacent
+        paneWidget.height() values; time axis stays on the main pane;
+        right-axis max width unchanged; toolbar AX separators unchanged.
+
+    Do not use toolbar separators as evidence of study-pane resize.
+
+------------------------------------------------------------------------
+PART C — ARCHITECTURE COMPARISON
+------------------------------------------------------------------------
+
+A. Current: 3 LWC 4.2.1 instances / slot
+    Time sync:        TimeCamera logical pin; series-length mismatch
+                      looks like time offset; 3 timeScale objects.
+    Indicators:       DDR hostMap → separate charts. Works.
+    Price scales:     3 independent minimumWidth; Auto/Log misalign.
+    Pane resize:      CSS grid; current splitter mutates the wrong
+                      neighbor (footer-below only).
+    MTF cameras:      already 1 TimeCamera / slot; but 3 LWC cameras
+                      inside each slot.
+    Crosshair:        custom peer vert + hover Y.
+    Drawings / Stars: price series primitive. OK.
+    History:          3 setData + force-apply range.
+    Perf/memory:      3 chart engines, 3 canvases, 3 decoration series.
+    Migration:        zero (status quo). Ongoing sync/resize debt.
+
+B. One LWC instance, Price+Wozduh+RSX panes (whole window)
+    Time sync:        native shared time scale. Best for primary.
+    Indicators:       pane.addSeries. DDR hostId → pane index.
+    Price scales:     per-pane; library can share axis column.
+    Pane resize:      native separators + setStretchFactor / setHeight.
+    MTF:              FAILS. One camera for 15m and 1h is wrong.
+    Crosshair:        native. Cross-slot still needs unix time.
+    Drawings/Stars:   one time coordinate. Good.
+    History:          one visible range.
+    Perf:             one engine.
+    Migration:        LWC 5 + rewrite LayoutController/TimeCamera apply
+                      path. Blocks MTF.
+
+C. One LWC instance per MTF slot, panes inside (PREFERRED TARGET)
+    Time sync:        native inside slot; unix time between slots.
+    Indicators:       same as B, scoped to slot.
+    Price scales:     per pane, aligned inside the slot.
+    Pane resize:      LWC separators inside the slot. Workspace
+                      splitters (slot vs slot) stay ours — different
+                      owner than indicator panes (GPT §3).
+    MTF cameras:      TimeCamera per slot → one chart.timeScale().
+    Crosshair:        native in-slot; optional unix-time hair between
+                      slots later (MTF-CHART-SYNCHRONIZATION-V1).
+    Drawings/Stars:   per-slot price pane. Primary-only chrome can
+                      become per-slot instead of skipGlobalChrome.
+    History:          one prepend per slot; still preserve VIEW.
+    Perf:             1 engine × N slots, not 3 × N.
+    Migration:        LWC 5 upgrade chapter + ChartAdapter rewrite
+                      (createPaneChart×3 → createChart + addPane×2)
+                      + DDR hostMap + delete slave timeScale hide
+                      + LayoutController no longer owns oscillator
+                      heights (or becomes a thin stretch-factor
+                      wrapper). High, but it removes a bug class.
+
+------------------------------------------------------------------------
+FEASIBILITY / RISKS
+------------------------------------------------------------------------
+
+LWC 5 upgrade risks
+    - Series factory API break (addXSeries → addSeries(Def, opts)).
+    - Primitive / plugin review (trendline_plugin, Star overlay).
+    - standalone CDN vs ESM; tree-shake vs current unpkg tag.
+    - Volume overlay scale + oscillator bounded [-5,105] autoscale
+      must be re-certified (4.2.1 firstValue() quirks may change).
+    - Do not keep CSS gutters AND LWC separators; one height owner.
+
+What must stay independent of renderer
+    - market.Frame / Runtime / DDR columns
+    - TimeCamera VIEW (centerTime, visibleBars) as unix+barSpacing
+    - research Stars (decision is not on the live wire)
+    - Workspace slot list / MarketKey
+
+What we should stop expanding
+    - Peer timeScale pin as the long-term sync model
+    - LayoutController shared-boundary hacks as the long-term
+      indicator resize model (if C is accepted)
+
+Unknowns
+    - TV internal pane-height formula (need chart model bundle or
+      a recorded drag).
+    - LWC 5 separator UX vs TV (close enough for workstation, not
+      a TV clone).
+    - Whether extra-slot skipGlobalChrome should become real per-slot
+      chrome once there is one chart per slot.
+
+------------------------------------------------------------------------
+RECOMMENDED PATH (investigation only — no implement)
+------------------------------------------------------------------------
+
+1. Accept option C as the target architecture to evaluate.
+2. Do not implement C until LWC 5 upgrade is its own certified chapter.
+3. Do not spend a primary-chart chapter fighting three timeScale()
+   objects if C is approved next.
+4. Optional while still on 4.2.1: LayoutController adjacent-footer
+   sign-fix (tactical, discarded at C).
+5. Next implementable chapters after approval:
+        LWC-V5-PANE-SPIKE-V1  (throwaway or flag: one chart, 3 panes,
+                              DDR hostMap, no MTF, no Stars migration)
+        then PRIMARY-CHART on that spike, then MTF slot = that chart.
+
+------------------------------------------------------------------------
+EVIDENCE INDEX
+------------------------------------------------------------------------
+    LWC pin:           web/index.html unpkg lightweight-charts@4.2.1
+    Create path:       web/chart-core.js createPriceChart / createSlaveChart
+                       / buildLiveState
+    LWC panes API:     https://tradingview.github.io/lightweight-charts/docs/panes
+                       IPaneApi (v5)
+    LWC 5.0.0 notes:   multi-pane support first public
+    CDP:               http://127.0.0.1:9222  target 126518B19F765B2CBB8653BCB9BF0AE7
+    TV bundles:        /tmp/tv-bundles/*.js (session download; not in git)
+
+NOT DONE
+    No code changes, no LWC upgrade, no MTF change, no market/research
+    change, no live study-pane drag capture.

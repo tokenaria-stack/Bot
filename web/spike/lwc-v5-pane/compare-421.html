@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>LWC-4.2.1 three-chart compare (spike only)</title>
+  <style>
+    html, body { margin: 0; background: #131722; color: #d1d4dc; font: 13px/1.4 ui-monospace, Menlo, monospace; }
+    #stack { width: 1100px; height: 720px; display: flex; flex-direction: column; }
+    #p, #w, #r { flex: 1; min-height: 0; }
+    #log { padding: 8px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <div id="stack">
+    <div id="p"></div>
+    <div id="w"></div>
+    <div id="r"></div>
+  </div>
+  <div id="log"></div>
+  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="./compare-421.js?v=1"></script>
+</body>
+</html>
