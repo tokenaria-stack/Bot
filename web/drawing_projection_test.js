@@ -81,6 +81,19 @@ test('single bar cannot interpolate or extrapolate', () => {
   assert.strictEqual(bracketMarketTime(51, [50]), null);
 });
 
+test('future-area placement reuses display timeline time; projection uses future keys', () => {
+  const pt = extractNamedFunction(core, 'logicalPointFromClient');
+  assert.ok(pt.includes('resolveDisplayTimeAtLogical'));
+  assert.ok(pt.includes('logical > lastLogical'));
+  const keys = extractNamedFunction(core, 'projectionKeyTimes');
+  assert.ok(keys.includes('_futureTimes'));
+  assert.ok(keys.includes('buildFutureTimes'));
+  const mt = extractNamedFunction(core, 'marketTimeToX');
+  assert.ok(mt.includes('projectionKeyTimes(state, t)'));
+  const deco = extractNamedFunction(core, 'refreshDecorationFromState');
+  assert.ok(deco.includes('state._futureTimes'));
+});
+
 test('marketTimeToX is the only drawing projector; timeToCoordinate only on keys', () => {
   assert.ok(core.includes('function marketTimeToX'));
   assert.ok(core.includes('function bracketMarketTime'));

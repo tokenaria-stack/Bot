@@ -1098,13 +1098,36 @@
     return times;
   }
 
+  /** Real candle keys plus ADR-027 future whitespace keys (display strip only). */
+  function projectionKeyTimes(state, t) {
+    const real = seriesKeyTimes(state);
+    if (!real) return null;
+    const last = real[real.length - 1];
+    if (!Number.isFinite(t) || t <= last) return real;
+    let future = Array.isArray(state._futureTimes) ? state._futureTimes.slice() : [];
+    const lastFuture = future.length ? Number(future[future.length - 1]) : last;
+    if (!(Number.isFinite(lastFuture) && lastFuture >= t)
+      && typeof DisplayTimeline !== 'undefined'
+      && typeof DisplayTimeline.buildFutureTimes === 'function') {
+      const tf = (typeof window !== 'undefined' && window.currentTf) ? window.currentTf : '1m';
+      const extra = DisplayTimeline.buildFutureTimes({
+        lastTimeSec: last,
+        count: 64,
+        tf,
+      });
+      future = extra;
+    }
+    if (!future.length) return real;
+    return real.concat(future);
+  }
+
   /** Market unix seconds → pixel x on the committed price time scale. Keys only. */
   function marketTimeToX(timeSec) {
     const state = primaryState();
     if (!state?.charts?.price) return null;
     const t = Number(timeSec);
     if (!Number.isFinite(t)) return null;
-    const times = seriesKeyTimes(state);
+    const times = projectionKeyTimes(state, t);
     if (!times) return null;
     const br = bracketMarketTime(t, times);
     if (!br) return null;
@@ -2288,6 +2311,21 @@
       return null;
     }
     if (!Number.isFinite(logical) || price == null || !Number.isFinite(price)) return null;
+    if (typeof RulerMetrics !== 'undefined' && typeof RulerMetrics.toUnixSec === 'function') {
+      const unix = RulerMetrics.toUnixSec(time);
+      time = unix;
+    } else if (time != null) {
+      const n = Number(time);
+      time = Number.isFinite(n) ? Math.floor(n) : null;
+    }
+    const real = primaryState()._realCandles;
+    const lastLogical = Array.isArray(real) && real.length ? real.length - 1 : null;
+    if (lastLogical != null && logical > lastLogical) {
+      const futureTime = resolveDisplayTimeAtLogical(primaryState(), logical);
+      if (futureTime != null) time = futureTime;
+    } else if (time == null) {
+      time = resolveDisplayTimeAtLogical(primaryState(), logical);
+    }
     return { logical, price, time: time == null ? null : time };
   }
 
@@ -2641,11 +2679,13 @@
     if (!state) return;
     const real = state._realCandles;
     if (!Array.isArray(real) || !real.length) {
+      state._futureTimes = [];
       TimelineDecoration.refresh({ times: [] });
       return;
     }
     const lastTimeSec = Number(real[real.length - 1]?.time);
     if (!Number.isFinite(lastTimeSec)) {
+      state._futureTimes = [];
       TimelineDecoration.refresh({ times: [] });
       return;
     }
@@ -2673,6 +2713,7 @@
       tf,
     });
     const times = bars.map((b) => b.time);
+    state._futureTimes = times;
     TimelineDecoration.refresh({ times });
   }
 

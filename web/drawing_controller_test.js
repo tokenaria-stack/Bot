@@ -96,6 +96,17 @@ test('two-click create: armed → placing → finished drawing; disarms', () => 
   assert.ok(!Object.prototype.hasOwnProperty.call(d.anchors[0], 'x'));
 });
 
+test('second click with future unix time commits a real time anchor', () => {
+  DrawingController._resetForTests();
+  DrawingController.arm('primary', DrawingController.TYPE.TRENDLINE);
+  DrawingController.onPointerDown('primary', 'price', { time: 1000, price: 10, logical: 10 });
+  DrawingController.onPointerDown('primary', 'price', { time: 1600, price: 12, logical: 20 });
+  const list = DrawingController.list('primary');
+  assert.strictEqual(list.length, 1);
+  assert.strictEqual(list[0].anchors[1].time, 1600);
+  assert.strictEqual(DrawingController.getToolState('primary').tool, 'idle');
+});
+
 test('placing without time on B does not commit', () => {
   DrawingController._resetForTests();
   DrawingController.arm('primary', DrawingController.TYPE.TRENDLINE);
