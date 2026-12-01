@@ -84,6 +84,15 @@ const ToolbarController = (() => {
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
   }
 
+  function setHideDrawingsActive(hidden) {
+    const btn = document.getElementById('hide-drawings-btn');
+    if (!btn) return;
+    btn.classList.toggle('active', !!hidden);
+    btn.setAttribute('aria-pressed', hidden ? 'true' : 'false');
+    btn.title = hidden ? 'Show all drawings' : 'Hide all drawings';
+    btn.setAttribute('aria-label', btn.title);
+  }
+
   function init() {
     if (typeof SettingsRenderer !== 'undefined') {
       SettingsRenderer.initToolbarToggles('live');
@@ -124,6 +133,18 @@ const ToolbarController = (() => {
           ChartAdapter.toggleFrvp();
         }
       });
+    }
+
+    const hideBtn = document.getElementById('hide-drawings-btn');
+    if (hideBtn) {
+      hideBtn.addEventListener('click', () => {
+        if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.toggleHideDrawings === 'function') {
+          ChartAdapter.toggleHideDrawings();
+        }
+      });
+      if (typeof DrawingController !== 'undefined' && typeof DrawingController.isHidden === 'function') {
+        setHideDrawingsActive(!!DrawingController.isHidden('primary'));
+      }
     }
 
     document.addEventListener('keydown', (e) => {
@@ -176,6 +197,7 @@ const ToolbarController = (() => {
     setTrendlineActive,
     setFibActive,
     setFrvpActive,
+    setHideDrawingsActive,
     getSandboxMode: () => cachedSandboxMode,
   };
 })();

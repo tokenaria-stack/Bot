@@ -1,0 +1,38 @@
+CHAPTER 4 — DRAWING PERSISTENCE IMPLEMENTATION V1
+No commit. No push.
+
+Correction vs prompt
+  There is no existing chart/layout blob that already holds drawings.
+  Workspace does not persist extra ChartSlot ids. PaneLayout stores footer
+  pane membership only. ScaleController / PriceStyle / TF favorites are
+  sibling localStorage-on-commit owners.
+
+  Reused: that same persist-on-mutation pattern (PaneLayout / ScaleController),
+  not a new framework and not a second drawing store. DrawingController remains
+  the owner. Key dashboard_drawings_v1.
+
+Contract
+  { version: 1, slots: { [slotId]: { hidden, drawings[] } } }
+  drawing: { id, type, anchors[{time,price}], visibility, style? }
+  Trendline: anchors + visibility.
+  Fib: anchors + fib style/levels + visibility.
+  FRVP: time anchors (price 0) + profile style + visibility.
+  Not stored: vap, draft, selection, drag, logical, pixels.
+
+Restore
+  ChartAdapter.bindDrawingController → initPersistence after bind.
+  FRVP vap is idle; onFrvpNeedsRefresh refetches Go VAP.
+
+Hide all
+  Per-slot hidden flag (TV hide objects). Left-rail eye button toggles
+  primary. Paint and hit-test skip when hidden. Flag is persisted.
+
+Limitation
+  Extra workspace slots get new ids after reload because Workspace itself
+  does not persist slot identity. Those drawings are saved under slot-N
+  and only reappear if that id is created again. Primary ('primary') is
+  stable. Cross-chart sync remains out of scope.
+
+Tests
+  node web/drawing_persist_test.js
+  node web/drawing_controller_test.js

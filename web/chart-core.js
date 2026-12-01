@@ -1144,6 +1144,10 @@
   }
 
   function drawingVisibleNow(d) {
+    if (typeof DrawingController !== 'undefined' && typeof DrawingController.isHidden === 'function'
+      && DrawingController.isHidden(PRIMARY)) {
+      return false;
+    }
     if (typeof DrawingController === 'undefined' || !DrawingController.isVisibleOnInterval) return true;
     const tf = (typeof window !== 'undefined' && window.currentTf) ? window.currentTf : '1m';
     const style = (typeof ChartAdapter !== 'undefined' && ChartAdapter.getPriceStyle)
@@ -2183,6 +2187,12 @@
       onToolChange: (_slotId, active) => setDrawingCursor(active),
       onFrvpNeedsRefresh: (slotId, drawingId) => refreshFrvpProfile(slotId, drawingId),
     });
+    if (typeof DrawingController.initPersistence === 'function') {
+      DrawingController.initPersistence();
+    }
+    if (typeof ToolbarController !== 'undefined' && typeof ToolbarController.setHideDrawingsActive === 'function') {
+      ToolbarController.setHideDrawingsActive(!!DrawingController.isHidden(PRIMARY));
+    }
     bindDrawingPointerRouting(state, state._disposers);
     state._disposers.push(() => {
       if (typeof DrawingController !== 'undefined') {
@@ -2223,6 +2233,17 @@
     DrawingController.toggle(PRIMARY, DrawingController.TYPE.FIXED_RANGE_VOLUME_PROFILE);
     setDrawingCursor(DrawingController.isArmed(PRIMARY));
     return DrawingController.isArmed(PRIMARY);
+  }
+
+  function toggleHideDrawings() {
+    if (typeof DrawingController === 'undefined' || typeof DrawingController.toggleHidden !== 'function') {
+      return false;
+    }
+    const hidden = DrawingController.toggleHidden(PRIMARY);
+    if (typeof ToolbarController !== 'undefined' && typeof ToolbarController.setHideDrawingsActive === 'function') {
+      ToolbarController.setHideDrawingsActive(hidden);
+    }
+    return hidden;
   }
 
   function resetTrendlineTool() {
@@ -3250,6 +3271,7 @@
     toggleTrendline,
     toggleFib,
     toggleFrvp,
+    toggleHideDrawings,
     resetTrendlineTool,
     setDrawingCursor,
     refreshDrawingOverlay,

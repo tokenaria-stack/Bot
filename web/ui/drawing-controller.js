@@ -326,10 +326,14 @@
   const HOST = 'price';
   const HIT_PX = 8;
   const HANDLE_PX = 10;
+  const PERSIST_VERSION = 1;
+  const LS_KEY = 'dashboard_drawings_v1';
 
   /** @type {Map<string, SlotBag>} */
   const slots = new Map();
   let idSeq = 0;
+  let persistReady = false;
+  let persistStore = null;
 
   /**
    * @typedef {{
@@ -369,6 +373,7 @@
   function emptyBag() {
     return {
       drawings: [],
+      hidden: false,
       tool: TOOL.IDLE,
       armedType: null,
       draft: null,
@@ -377,6 +382,167 @@
       dragOrigin: null,
       dragAnchors: null,
     };
+  }
+
+  function memoryPersistStore() {
+    const map = new Map();
+    return {
+      getItem(key) { return map.has(key) ? map.get(key) : null; },
+      setItem(key, value) { map.set(key, String(value)); },
+      removeItem(key) { map.delete(key); },
+    };
+  }
+
+  function resolvePersistStore(explicit) {
+    if (explicit) return explicit;
+    try {
+      if (typeof globalThis.localStorage !== 'undefined' && globalThis.localStorage) {
+        return globalThis.localStorage;
+      }
+    } catch { /* private mode / node */ }
+    return memoryPersistStore();
+  }
+
+  function persistableAnchor(a) {
+    if (!a || a.time == null || !Number.isFinite(Number(a.time))) return null;
+    const price = Number(a.price);
+    return {
+      time: Math.floor(Number(a.time)),
+      price: Number.isFinite(price) ? price : 0,
+    };
+  }
+
+  function persistableDrawing(d) {
+    if (!d || !isKnownType(d.type)) return null;
+    const a = persistableAnchor(d.anchors && d.anchors[0]);
+    const b = persistableAnchor(d.anchors && d.anchors[1]);
+    if (!a || !b) return null;
+    const out = {
+      id: String(d.id),
+      type: d.type,
+      anchors: [a, b],
+      visibility: cloneVisibility(d.visibility),
+    };
+    if (d.type === TYPE.FIB_RETRACEMENT) out.style = cloneFibStyle(d.style);
+    if (d.type === TYPE.FIXED_RANGE_VOLUME_PROFILE) {
+      out.style = cloneFrvpStyle(d.style);
+      out.anchors = [{ time: a.time, price: 0 }, { time: b.time, price: 0 }];
+    }
+    return out;
+  }
+
+  function drawingFromPersist(rec) {
+    if (!rec || !isKnownType(rec.type)) return null;
+    const a = persistableAnchor(rec.anchors && rec.anchors[0]);
+    const c = persistableAnchor(rec.anchors && rec.anchors[1]);
+    if (!a || !c) return null;
+    const drawing = {
+      id: rec.id ? String(rec.id) : nextId(),
+      type: rec.type,
+      anchors: [a, c],
+      visibility: cloneVisibility(rec.visibility),
+    };
+    if (rec.type === TYPE.FIB_RETRACEMENT) {
+      drawing.style = cloneFibStyle(rec.style || defaultFibStyle());
+    }
+    if (rec.type === TYPE.FIXED_RANGE_VOLUME_PROFILE) {
+      drawing.anchors = [{ time: a.time, price: 0 }, { time: c.time, price: 0 }];
+      drawing.style = cloneFrvpStyle(rec.style || defaultFrvpStyle());
+      drawing.vap = emptyVapState();
+    }
+    return drawing;
+  }
+
+  function bumpIdSeq(id) {
+    const m = /^d(\d+)$/.exec(String(id || ''));
+    if (!m) return;
+    const n = Number(m[1]);
+    if (Number.isFinite(n) && n > idSeq) idSeq = n;
+  }
+
+  function persistNow() {
+    if (!persistReady || !persistStore) return;
+    const out = { version: PERSIST_VERSION, slots: {} };
+    for (const [slotId, b] of slots.entries()) {
+      out.slots[slotId] = {
+        hidden: !!b.hidden,
+        drawings: b.drawings.map(persistableDrawing).filter(Boolean),
+      };
+    }
+    try {
+      persistStore.setItem(LS_KEY, JSON.stringify(out));
+    } catch { /* quota / private */ }
+  }
+
+  function hydrateFromStore() {
+    if (!persistStore) return;
+    let parsed = null;
+    try {
+      const raw = persistStore.getItem(LS_KEY);
+      if (!raw) return;
+      parsed = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (!parsed || typeof parsed !== 'object' || !parsed.slots || typeof parsed.slots !== 'object') return;
+    Object.keys(parsed.slots).forEach((slotId) => {
+      const rec = parsed.slots[slotId];
+      if (!rec || typeof rec !== 'object') return;
+      const b = bag(slotId);
+      const seen = new Set();
+      const next = [];
+      const list = Array.isArray(rec.drawings) ? rec.drawings : [];
+      for (let i = 0; i < list.length; i++) {
+        const d = drawingFromPersist(list[i]);
+        if (!d || seen.has(d.id)) continue;
+        seen.add(d.id);
+        bumpIdSeq(d.id);
+        next.push(d);
+      }
+      b.drawings = next;
+      b.hidden = rec.hidden === true;
+      b.draft = null;
+      b.selectedId = null;
+      b.drag = DRAG.NONE;
+      b.tool = TOOL.IDLE;
+      b.armedType = null;
+    });
+  }
+
+  /**
+   * Same localStorage-on-commit pattern as PaneLayout / ScaleController.
+   * Not a second store. Workspace has no drawing blob today.
+   */
+  function initPersistence(options) {
+    persistStore = resolvePersistStore(options && options.storage);
+    persistReady = true;
+    hydrateFromStore();
+    persistNow();
+    for (const slotId of slots.keys()) {
+      emitRender(slotId);
+      bag(slotId).drawings.forEach((d) => {
+        if (d.type === TYPE.FIXED_RANGE_VOLUME_PROFILE) emitFrvpNeedsRefresh(slotId, d.id);
+      });
+    }
+    return true;
+  }
+
+  function isHidden(slotId) {
+    return !!bag(slotId).hidden;
+  }
+
+  function setHidden(slotId, hidden) {
+    const b = bag(slotId);
+    const next = !!hidden;
+    if (b.hidden === next) return next;
+    b.hidden = next;
+    persistNow();
+    emitRender(slotId);
+    return b.hidden;
+  }
+
+  function toggleHidden(slotId) {
+    return setHidden(slotId, !bag(slotId).hidden);
   }
 
   /** @returns {SlotBag} */
@@ -573,6 +739,7 @@
     const b = bag(slotId);
     b.drawings.push(drawing);
     b.selectedId = drawing.id;
+    persistNow();
     emitSelection(slotId, drawing.id);
     emitRender(slotId);
     if (drawing.type === TYPE.FIXED_RANGE_VOLUME_PROFILE) {
@@ -593,6 +760,7 @@
       b.dragAnchors = null;
       emitSelection(slotId, null);
     }
+    persistNow();
     emitRender(slotId);
     return true;
   }
@@ -606,6 +774,7 @@
     b.dragOrigin = null;
     b.dragAnchors = null;
     if (b.tool === TOOL.PLACING) b.tool = TOOL.ARMED;
+    persistNow();
     emitSelection(slotId, null);
     emitRender(slotId);
   }
@@ -613,6 +782,7 @@
   function destroy(slotId) {
     const id = resolveSlotId(slotId);
     slots.delete(id);
+    persistNow();
     emitRender(id);
   }
 
@@ -811,6 +981,7 @@
     b.drag = DRAG.NONE;
     b.dragOrigin = null;
     b.dragAnchors = null;
+    persistNow();
     emitRender(slotId);
     if (d && d.type === TYPE.FIXED_RANGE_VOLUME_PROFILE) {
       emitFrvpNeedsRefresh(slotId, id);
@@ -866,6 +1037,7 @@
       b.tool = TOOL.IDLE;
       b.armedType = null;
       b.selectedId = drawing.id;
+      persistNow();
       emitToolChange(slotId, false, null);
       emitSelection(slotId, drawing.id);
       emitRender(slotId);
@@ -910,6 +1082,7 @@
       const next = cloneFibStyle({ ...cloneFibStyle(d.style), ...(patch || {}) });
       if (patch && Array.isArray(patch.levels)) next.levels = cloneFibStyle({ levels: patch.levels }).levels;
       d.style = next;
+      persistNow();
       emitRender(slotId);
       return true;
     }
@@ -917,6 +1090,7 @@
       const prev = cloneFrvpStyle(d.style);
       const next = cloneFrvpStyle({ ...prev, ...(patch || {}) });
       d.style = next;
+      persistNow();
       emitRender(slotId);
       const calcChanged = prev.rowSize !== next.rowSize
         || prev.vaPercent !== next.vaPercent
@@ -932,11 +1106,13 @@
     if (!d) return false;
     if (d.type === TYPE.FIB_RETRACEMENT) {
       d.style = defaultFibStyle();
+      persistNow();
       emitRender(slotId);
       return true;
     }
     if (d.type === TYPE.FIXED_RANGE_VOLUME_PROFILE) {
       d.style = defaultFrvpStyle();
+      persistNow();
       emitRender(slotId);
       emitFrvpNeedsRefresh(slotId, drawingId);
       return true;
@@ -952,6 +1128,7 @@
     const d = bag(slotId).drawings.find((x) => x.id === drawingId);
     if (!d) return false;
     d.visibility = cloneVisibility(nextVis);
+    persistNow();
     emitRender(slotId);
     return true;
   }
@@ -995,12 +1172,15 @@
     if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
     d.anchors[0] = { time: Math.floor(a), price: 0 };
     d.anchors[1] = { time: Math.floor(b), price: 0 };
+    persistNow();
     emitRender(slotId);
     emitFrvpNeedsRefresh(slotId, drawingId);
     return true;
   }
 
   function _resetForTests() {
+    persistReady = false;
+    persistStore = null;
     slots.clear();
     idSeq = 0;
     hooks = null;
@@ -1065,6 +1245,12 @@
     normalizeAnchor,
     isFinishedAnchor,
     isFinishedTime,
+    initPersistence,
+    isHidden,
+    setHidden,
+    toggleHidden,
+    LS_KEY,
+    PERSIST_VERSION,
     _resetForTests,
   };
 

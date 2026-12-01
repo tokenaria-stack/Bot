@@ -1126,6 +1126,26 @@ body.star-inspection-docked #tab-live,
   display: block;
 }
 
+.drawing-toolbar-sep {
+  width: 20px;
+  height: 1px;
+  margin: 4px 0;
+  background: rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+}
+
+.hide-drawings-slash {
+  display: none;
+}
+
+#hide-drawings-btn[aria-pressed="true"] .hide-drawings-eye {
+  display: none;
+}
+
+#hide-drawings-btn[aria-pressed="true"] .hide-drawings-slash {
+  display: block;
+}
+
 .fib-settings {
   z-index: 21000;
   min-width: 280px;
