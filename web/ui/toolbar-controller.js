@@ -57,7 +57,17 @@ const ToolbarController = (() => {
   }
 
   function setRulerActive(active) {
-    document.getElementById('ruler-btn')?.classList.toggle('active', !!active);
+    const btn = document.getElementById('ruler-btn');
+    if (!btn) return;
+    btn.classList.toggle('active', !!active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  }
+
+  function setTrendlineActive(active) {
+    const btn = document.getElementById('trendline-btn');
+    if (!btn) return;
+    btn.classList.toggle('active', !!active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
   }
 
   function init() {
@@ -69,9 +79,19 @@ const ToolbarController = (() => {
     if (rulerBtn) {
       rulerBtn.addEventListener('click', () => {
         if (typeof toggleRuler === 'function') toggleRuler();
+        else if (typeof ChartAdapter !== 'undefined' && ChartAdapter.toggleRuler) ChartAdapter.toggleRuler();
       });
     } else {
       console.warn('[ToolbarController] #ruler-btn not found');
+    }
+
+    const trendBtn = document.getElementById('trendline-btn');
+    if (trendBtn) {
+      trendBtn.addEventListener('click', () => {
+        if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.toggleTrendline === 'function') {
+          ChartAdapter.toggleTrendline();
+        }
+      });
     }
 
     document.addEventListener('keydown', (e) => {
@@ -89,9 +109,19 @@ const ToolbarController = (() => {
         }
         return;
       }
-      if (typeof InteractionController !== 'undefined' && InteractionController.onCancel
-        && typeof RulerController !== 'undefined' && RulerController.isActive()) {
-        InteractionController.onCancel();
+      if (typeof InteractionController !== 'undefined' && InteractionController.onCancel) {
+        if ((typeof DrawingController !== 'undefined' && (
+          DrawingController.isArmed('primary')
+          || DrawingController.getSelection('primary')
+          || DrawingController.getToolState('primary').drag
+        )) || (typeof RulerController !== 'undefined' && RulerController.isActive())) {
+          InteractionController.onCancel();
+          return;
+        }
+      }
+      if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.resetTrendlineTool === 'function'
+        && typeof DrawingController !== 'undefined' && DrawingController.isArmed('primary')) {
+        ChartAdapter.resetTrendlineTool();
         return;
       }
       if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.resetRuler === 'function'
@@ -111,6 +141,7 @@ const ToolbarController = (() => {
     setBuffering,
     updateVolume,
     setRulerActive,
+    setTrendlineActive,
     getSandboxMode: () => cachedSandboxMode,
   };
 })();

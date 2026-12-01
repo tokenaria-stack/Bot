@@ -598,6 +598,12 @@
           ChartAdapter.setRulerCursor(active);
         }
       },
+      toggleTrendline: () => (typeof ChartAdapter !== 'undefined' && ChartAdapter.toggleTrendline
+        ? ChartAdapter.toggleTrendline()
+        : undefined),
+      resetTrendlineTool: () => (typeof ChartAdapter !== 'undefined' && ChartAdapter.resetTrendlineTool
+        ? ChartAdapter.resetTrendlineTool()
+        : undefined),
       getRulerChartData: () => null,
       shouldRunLivePoll: () => false,
       pollLatestState: noopAsync,

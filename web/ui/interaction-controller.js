@@ -40,34 +40,68 @@
 
   /**
    * Semantic pointer down. Point: { logical, price, time? } — never MouseEvent / x,y.
+   * Drawing (when armed / hit) takes priority over Ruler.
+   * Optional 3rd arg: hit { drawingId, mode } from ChartAdapter projection.
    * @param {string} hostId
    * @param {{ logical: number, price: number, time?: *|null }} logicalPoint
+   * @param {{ drawingId?: string, mode?: string }|null} [hit]
    */
-  function onPointerDown(hostId, logicalPoint) {
+  function onPointerDown(hostId, logicalPoint, hit) {
+    const slotId = 'primary';
+    if (typeof DrawingController !== 'undefined') {
+      if (DrawingController.isArmed(slotId)
+        || (hit && hit.drawingId)
+        || DrawingController.getSelection(slotId)) {
+        const handled = DrawingController.onPointerDown(slotId, hostId, logicalPoint, hit || null);
+        if (handled) return true;
+      }
+    }
     if (typeof RulerController === 'undefined') return false;
     return !!RulerController.onPointerDown(hostId, logicalPoint);
   }
 
   function onPointerMove(hostId, logicalPoint) {
+    const slotId = 'primary';
+    if (typeof DrawingController !== 'undefined') {
+      if (DrawingController.isArmed(slotId) || DrawingController.getToolState(slotId).drag) {
+        const handled = DrawingController.onPointerMove(slotId, hostId, logicalPoint);
+        if (handled) return true;
+      }
+    }
     if (typeof RulerController === 'undefined') return false;
     return !!RulerController.onPointerMove(hostId, logicalPoint);
   }
 
-  /** pointerUp does not finish the ruler (two-click). Kept as route socket. */
+  /** pointerUp: ends drawing drag; does not finish ruler (two-click). */
   function onPointerUp(hostId) {
+    const slotId = 'primary';
+    if (typeof DrawingController !== 'undefined') {
+      if (DrawingController.endDrag(slotId)) return true;
+    }
     if (typeof RulerController === 'undefined') return false;
     return !!RulerController.onPointerUp(hostId);
   }
 
   function onPointerCancel(_hostId) {
+    const slotId = 'primary';
+    if (typeof DrawingController !== 'undefined' && DrawingController.cancel(slotId)) return true;
     if (typeof RulerController === 'undefined') return false;
     return !!RulerController.cancel();
   }
 
   /** Esc / right-click cancel — semantic only. */
   function onCancel() {
+    const slotId = 'primary';
+    if (typeof DrawingController !== 'undefined' && DrawingController.cancel(slotId)) return true;
     if (typeof RulerController === 'undefined') return false;
     return !!RulerController.cancel();
+  }
+
+  /** Delete / Backspace — drawing selection only. */
+  function onDelete() {
+    const slotId = 'primary';
+    if (typeof DrawingController === 'undefined') return false;
+    return !!DrawingController.deleteSelected(slotId);
   }
 
   function dispose() {
@@ -86,6 +120,7 @@
     onPointerUp,
     onPointerCancel,
     onCancel,
+    onDelete,
     onRangeChanged,
     onCrosshairMove,
     dispose,

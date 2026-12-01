@@ -429,6 +429,7 @@
     }
     applyRange();
     refreshRulerOverlay();
+    refreshDrawingOverlay();
     refreshPeerCrosshair(live);
     refreshDecorationFromState(live);
     applyRange();
@@ -1041,6 +1042,255 @@
     renderRuler(RulerController.getGeometry());
   }
 
+  // ─── Chapter 1 Drawing (Trendline) — project + paint only ─────────────────
+
+  function ensureDrawingDom() {
+    const wrap = document.getElementById('price-wrap');
+    if (!wrap) return null;
+    let layer = document.getElementById('drawing-layer');
+    if (!layer) {
+      layer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      layer.setAttribute('id', 'drawing-layer');
+      layer.setAttribute('class', 'drawing-layer');
+      wrap.appendChild(layer);
+    }
+    return { wrap, layer };
+  }
+
+  function projectAnchorToPx(anchor) {
+    if (!anchor || !primaryState()?.charts?.price || !primaryState()?.priceSeries) return null;
+    const chart = primaryState().charts.price;
+    const series = primaryState().priceSeries;
+    let x = null;
+    let y = null;
+    try {
+      const ts = chart.timeScale();
+      if (anchor.time != null && typeof ts.timeToCoordinate === 'function') {
+        x = ts.timeToCoordinate(anchor.time);
+      } else if (anchor.logical != null && typeof ts.logicalToCoordinate === 'function') {
+        x = ts.logicalToCoordinate(anchor.logical);
+      }
+      y = series.priceToCoordinate(anchor.price);
+    } catch {
+      return null;
+    }
+    if (x == null || y == null || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+    return { x, y };
+  }
+
+  function renderDrawings(model) {
+    const dom = ensureDrawingDom();
+    if (!dom) return;
+    const { wrap, layer } = dom;
+    const w = wrap.clientWidth || 0;
+    const h = wrap.clientHeight || 0;
+    layer.setAttribute('width', String(w));
+    layer.setAttribute('height', String(h));
+    layer.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    while (layer.firstChild) layer.removeChild(layer.firstChild);
+    if (!model) return;
+
+    const ns = 'http://www.w3.org/2000/svg';
+    const stroke = (typeof ChartTheme !== 'undefined' && ChartTheme.trendlineDefault)
+      ? ChartTheme.trendlineDefault
+      : '#089981';
+
+    function appendLine(a, b, selected, preview) {
+      const p1 = projectAnchorToPx(a);
+      const p2 = projectAnchorToPx(b);
+      if (!p1 || !p2) return null;
+      const line = document.createElementNS(ns, 'line');
+      line.setAttribute('x1', String(p1.x));
+      line.setAttribute('y1', String(p1.y));
+      line.setAttribute('x2', String(p2.x));
+      line.setAttribute('y2', String(p2.y));
+      line.setAttribute('stroke', stroke);
+      line.setAttribute('stroke-width', selected ? '2.5' : '2');
+      if (preview) line.setAttribute('stroke-dasharray', '6 4');
+      line.setAttribute('stroke-linecap', 'round');
+      layer.appendChild(line);
+      return { p1, p2 };
+    }
+
+    function appendHandle(p, selected) {
+      if (!p || !selected) return;
+      const c = document.createElementNS(ns, 'circle');
+      c.setAttribute('cx', String(p.x));
+      c.setAttribute('cy', String(p.y));
+      c.setAttribute('r', '5');
+      c.setAttribute('fill', '#fff');
+      c.setAttribute('stroke', stroke);
+      c.setAttribute('stroke-width', '2');
+      layer.appendChild(c);
+    }
+
+    const drawings = Array.isArray(model.drawings) ? model.drawings : [];
+    for (let i = 0; i < drawings.length; i++) {
+      const d = drawings[i];
+      if (!d || d.type !== 'trendline' || !d.anchors || d.anchors.length < 2) continue;
+      const selected = model.selectedId === d.id;
+      const ends = appendLine(d.anchors[0], d.anchors[1], selected, false);
+      if (ends) {
+        appendHandle(ends.p1, selected);
+        appendHandle(ends.p2, selected);
+      }
+    }
+    if (model.draft && model.draft.a && model.draft.b) {
+      appendLine(model.draft.a, model.draft.b, false, true);
+    }
+  }
+
+  function refreshDrawingOverlay() {
+    if (typeof DrawingController === 'undefined') return;
+    const slotId = PRIMARY;
+    renderDrawings(DrawingController.getRenderModel(slotId));
+  }
+
+  function hitTestDrawingAtClient(clientX, clientY) {
+    if (typeof DrawingController === 'undefined') return null;
+    const host = document.getElementById('price-chart');
+    if (!host || !primaryState()?.charts?.price) return null;
+    const rect = host.getBoundingClientRect();
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    const model = DrawingController.getRenderModel(PRIMARY);
+    const drawings = model.drawings || [];
+    let best = null;
+    for (let i = drawings.length - 1; i >= 0; i--) {
+      const d = drawings[i];
+      if (!d || d.type !== 'trendline' || !d.anchors || d.anchors.length < 2) continue;
+      const p1 = projectAnchorToPx(d.anchors[0]);
+      const p2 = projectAnchorToPx(d.anchors[1]);
+      if (!p1 || !p2) continue;
+      const distA = Math.hypot(px - p1.x, py - p1.y);
+      const distB = Math.hypot(px - p2.x, py - p2.y);
+      const distBody = DrawingController.pointToSegmentDistance(px, py, p1.x, p1.y, p2.x, p2.y);
+      const mode = DrawingController.classifyHit(distA, distB, distBody);
+      if (mode) {
+        best = { drawingId: d.id, mode };
+        break;
+      }
+    }
+    return best;
+  }
+
+  function setDrawingCursor(active) {
+    const wrap = document.getElementById('price-wrap');
+    if (wrap) wrap.classList.toggle('drawing-armed', !!active);
+    const host = document.getElementById('price-chart');
+    if (host && active) host.style.cursor = 'crosshair';
+    if (!active && typeof RulerController !== 'undefined' && !RulerController.isActive() && host) {
+      host.style.cursor = '';
+    }
+    if (typeof ToolbarController !== 'undefined' && ToolbarController.setTrendlineActive) {
+      ToolbarController.setTrendlineActive(!!active);
+    }
+  }
+
+  function bindDrawingPointerRouting(state, disposers) {
+    if (typeof InteractionController === 'undefined' || typeof document === 'undefined') return;
+    const wrap = document.getElementById('price-wrap');
+    if (!wrap) return;
+
+    const onDown = (e) => {
+      if (typeof DrawingController === 'undefined') return;
+      const armed = DrawingController.isArmed(PRIMARY);
+      const selected = DrawingController.getSelection(PRIMARY);
+      const hit = (!armed) ? hitTestDrawingAtClient(e.clientX, e.clientY) : null;
+      if (!armed && !hit && !selected) return;
+      if (e.button === 2) {
+        InteractionController.onCancel();
+        e.preventDefault();
+        return;
+      }
+      if (e.button != null && e.button !== 0) return;
+      // Prefer drawing over ruler when drawing owns the gesture.
+      if (typeof RulerController !== 'undefined' && RulerController.isActive() && !armed && !hit) return;
+      const point = logicalPointFromClient('price', e.clientX, e.clientY);
+      if (!point) return;
+      const handled = InteractionController.onPointerDown('price', point, hit);
+      if (!handled) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    const onMove = (e) => {
+      if (typeof DrawingController === 'undefined') return;
+      const st = DrawingController.getToolState(PRIMARY);
+      if (!DrawingController.isArmed(PRIMARY) && !st.drag) return;
+      const point = logicalPointFromClient('price', e.clientX, e.clientY);
+      if (!point) return;
+      InteractionController.onPointerMove('price', point);
+    };
+    const onUp = () => {
+      if (typeof DrawingController === 'undefined') return;
+      InteractionController.onPointerUp('price');
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        if (typeof DrawingController !== 'undefined' && (
+          DrawingController.isArmed(PRIMARY)
+          || DrawingController.getSelection(PRIMARY)
+          || DrawingController.getToolState(PRIMARY).drag
+        )) {
+          InteractionController.onCancel();
+          e.preventDefault();
+        }
+        return;
+      }
+      if ((e.key === 'Delete' || e.key === 'Backspace')
+        && typeof InteractionController.onDelete === 'function') {
+        if (typeof DrawingController !== 'undefined' && DrawingController.getSelection(PRIMARY)) {
+          InteractionController.onDelete();
+          e.preventDefault();
+        }
+      }
+    };
+
+    wrap.addEventListener('pointerdown', onDown, true);
+    wrap.addEventListener('pointermove', onMove);
+    wrap.addEventListener('pointerup', onUp);
+    document.addEventListener('keydown', onKey);
+    disposers.push(() => {
+      wrap.removeEventListener('pointerdown', onDown, true);
+      wrap.removeEventListener('pointermove', onMove);
+      wrap.removeEventListener('pointerup', onUp);
+      document.removeEventListener('keydown', onKey);
+    });
+  }
+
+  function bindDrawingController(state) {
+    if (typeof DrawingController === 'undefined') return;
+    DrawingController.bind({
+      render: (_slotId, model) => renderDrawings(model),
+      onToolChange: (_slotId, active) => setDrawingCursor(active),
+    });
+    bindDrawingPointerRouting(state, state._disposers);
+    state._disposers.push(() => {
+      if (typeof DrawingController !== 'undefined') {
+        DrawingController.unbind();
+      }
+    });
+  }
+
+  function toggleTrendline() {
+    if (typeof DrawingController === 'undefined') return false;
+    // Mutual exclusion with ruler
+    if (typeof RulerController !== 'undefined' && RulerController.isActive()) {
+      RulerController.disarm();
+      setRulerCursor(false);
+    }
+    DrawingController.toggle(PRIMARY, DrawingController.TYPE.TRENDLINE);
+    setDrawingCursor(DrawingController.isArmed(PRIMARY));
+    return DrawingController.isArmed(PRIMARY);
+  }
+
+  function resetTrendlineTool() {
+    if (typeof DrawingController === 'undefined') return false;
+    DrawingController.disarm(PRIMARY);
+    setDrawingCursor(false);
+    return true;
+  }
+
   /**
    * Viewport coords → semantic anchor. time optional (empty/future space OK).
    * @returns {{ logical: number, price: number, time: *|null }|null}
@@ -1153,6 +1403,10 @@
 
   function toggleRuler() {
     if (typeof RulerController === 'undefined') return false;
+    if (typeof DrawingController !== 'undefined' && DrawingController.isArmed(PRIMARY)) {
+      DrawingController.disarm(PRIMARY);
+      setDrawingCursor(false);
+    }
     RulerController.toggle();
     setRulerCursor(RulerController.isActive());
     return RulerController.isActive();
@@ -1172,6 +1426,7 @@
       if (!rect || rect.width <= 0 || rect.height <= 0) return;
       chart.applyOptions({ width: rect.width, height: rect.height });
       refreshRulerOverlay();
+      refreshDrawingOverlay();
       if (typeof ScaleController !== 'undefined' && typeof ScaleController.layoutNativeControls === 'function') {
         ScaleController.layoutNativeControls();
       }
@@ -1408,6 +1663,7 @@
     if (!skipGlobalChrome) {
       bindCrosshairController(state);
       bindRulerController(state);
+      bindDrawingController(state);
     }
     return state;
   }
@@ -1496,6 +1752,7 @@
       RsxScaleLines.refresh(state._lastRealCandleTime);
     }
     refreshRulerOverlay();
+    refreshDrawingOverlay();
     // Research marks follow this setData. They must not move the camera.
     if (typeof StarResearchOverlay !== 'undefined' && typeof StarResearchOverlay.refresh === 'function') {
       StarResearchOverlay.refresh();
@@ -1598,6 +1855,9 @@
       delete _slots[id];
       if (typeof TimeCamera !== 'undefined' && typeof TimeCamera.destroy === 'function') {
         TimeCamera.destroy(id);
+      }
+      if (typeof DrawingController !== 'undefined' && typeof DrawingController.destroy === 'function') {
+        DrawingController.destroy(id);
       }
       return true;
     },
@@ -1726,6 +1986,7 @@
       if (!primaryState()) return;
       refreshDecorationFromState(primaryState());
       refreshRulerOverlay();
+      refreshDrawingOverlay();
     },
 
     /** After DDR setData: RSX chrome host firstValue on the indexed RSX timeline. */
@@ -2041,6 +2302,13 @@
     resetRuler,
     setRulerCursor,
     renderRuler,
+
+    /** Chapter 1 — Drawing owner / Trendline tool. */
+    toggleTrendline,
+    resetTrendlineTool,
+    setDrawingCursor,
+    refreshDrawingOverlay,
+    renderDrawings,
 
     isInitialized(context) {
       return !!slotState(context)?.charts?.price;

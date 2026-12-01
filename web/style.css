@@ -764,6 +764,7 @@
   position: relative;
   z-index: 1;
   border-top: 1px solid var(--border-color);
+  --drawing-toolbar-width: 40px;
 }
 
 /* ── Chart flex cascade (Phase 22.9) ── */
@@ -1063,6 +1064,66 @@
 body.star-inspection-docked #tab-live,
 #tab-live {
   padding-right: calc(var(--tool-dock-width, 40px) + var(--star-inspection-width, 0px));
+  padding-left: var(--drawing-toolbar-width, 40px);
+}
+
+/* Chapter 1 UI follow-up — left drawing rail (TV-style square icons). */
+.drawing-toolbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 40;
+  width: var(--drawing-toolbar-width, 40px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0;
+  gap: 4px;
+  background: #1e222d;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  box-sizing: border-box;
+}
+
+.drawing-tool-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #787b86;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.drawing-tool-btn:hover {
+  color: #d1d4dc;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.drawing-tool-btn:focus-visible {
+  outline: 2px solid rgba(41, 98, 255, 0.7);
+  outline-offset: 1px;
+}
+
+.drawing-tool-btn.active,
+.drawing-tool-btn[aria-pressed="true"] {
+  color: #fff;
+  border-color: rgba(41, 98, 255, 0.45);
+  background: rgba(41, 98, 255, 0.2);
+}
+
+.drawing-tool-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.drawing-tool-btn svg {
+  display: block;
 }
 
 #tool-dock {

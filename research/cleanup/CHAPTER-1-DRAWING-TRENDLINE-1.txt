@@ -1,0 +1,215 @@
+CHAPTER-1-DRAWING-TRENDLINE-1
+Date: 2026-11-30
+Mode: Implementation. No commit/push (separate authorize required).
+Baseline chart family: frozen LWC-V5 (d64e035). Dirty hydration/star work untouched.
+Depends on: CHAPTER-0-TV-COMPARATIVE-AUDIT-1, TV-DESKTOP-REA-MULTICHART-AND-DRAWINGS-V1.
+
+------------------------------------------------------------------------
+1. VERDICT
+------------------------------------------------------------------------
+PASS for Chapter 1 scope.
+
+One Drawing owner (`DrawingController`) owns lifecycle and per-slot state.
+Trendline is the first concrete type (time+price anchors). ChartAdapter
+projects and paints only. RulerController unchanged as measure FSM.
+No Fib, no FRVP, no Go market-data, no second pipeline, no LWC-V5 rewrite.
+
+------------------------------------------------------------------------
+2. SEVEN-QUESTION GATE (answered before coding)
+------------------------------------------------------------------------
+1. Root cause in owning layer?
+   Yes — interactive drawings had no owner. New DrawingController is the
+   owner. Not a UI patch over missing state.
+
+2. No duplicated merge / indicator / project logic?
+   Yes — projection stays in ChartAdapter (same pattern as Ruler).
+
+3. No hidden package-global indicator state?
+   N/A for indicators. Drawings are per-slot bags inside DrawingController.
+
+4. New abstraction has a real consumer in this change?
+   Yes — ChartAdapter paint/hit-test, InteractionController routes,
+   toolbar Trend button, destroySlot cleanup.
+
+5. Extend existing module vs parallel path?
+   Extended IC routes; did not fork a second pointer bus. Did not reuse
+   navigator TrendlinePrimitive (different product — see §5).
+
+6. Live path streaming-safe?
+   N/A (FE presentation). Paint refreshes on camera/setData/resize.
+
+7. Snapshot/Restore for open-bar engines?
+   N/A.
+
+8. Zero look-ahead?
+   N/A.
+
+9. Import DAG?
+   web/ only. No market/decision/Go changes.
+
+10. No unjustified hot-path / second pipeline?
+    One SVG overlay; no new WS.
+
+11. No banned vocabulary?
+    Drawing / Trendline — not Marker/MasterGeneral/etc.
+
+12. Justified new owner?
+    Yes — Chapter 0 approved common Drawing owner; no existing interactive
+    drawing SSOT (navigator primitive is research overlay only).
+
+------------------------------------------------------------------------
+3. OWNERSHIP / CONTRACT
+------------------------------------------------------------------------
+DrawingController (web/ui/drawing-controller.js)
+  - Per-slot registry (primary, slot-N).
+  - Tool FSM: idle | armed | placing (Trendline create).
+  - Selection + drag modes: a | b | body.
+  - CRUD: create / remove / clear / destroy(slot).
+  - Render model for adapter; no pixels, no LWC, no DOM.
+
+Trendline geometry
+  - Explicit type string 'trendline' + two anchors.
+  - Finished SSOT: { time: unixSec, price }.
+  - Logical allowed only while placing as projection aid; cannot finish
+    without time on both anchors.
+
+ChartAdapter
+  - timeToCoordinate / priceToCoordinate projection every refresh.
+  - SVG #drawing-layer paint, hit-test in px → semantic drag mode.
+  - Mutual exclusion with Ruler on tool toggle.
+  - destroySlot → DrawingController.destroy(slotId).
+
+InteractionController
+  - Drawing routes before Ruler when armed / dragging / hit / selected.
+  - onDelete → deleteSelected.
+
+RulerController
+  - Untouched measure owner. Reference FSM only.
+
+Not in scope: disk persistence, cross-slot sync, Fib, FRVP.
+
+------------------------------------------------------------------------
+4. FILES
+------------------------------------------------------------------------
+Added
+  web/ui/drawing-controller.js
+  web/drawing_controller_test.js
+  research/cleanup/CHAPTER-1-DRAWING-TRENDLINE-1.txt
+
+Modified
+  web/ui/interaction-controller.js
+  web/chart-core.js
+  web/ui/toolbar-controller.js
+  web/boot.js
+  web/index.html
+  web/top_toolbar_cleanup_test.js
+
+------------------------------------------------------------------------
+5. CORRECTIONS TO THE AUTHORIZING GPT VERDICT
+------------------------------------------------------------------------
+The authorization was sound. These are precision corrections / additions
+that the Chapter 1 design actually followed:
+
+A) Existing trendline_plugin.js / TrendlinePrimitive is NOT the Drawing
+   Trendline. It is the navigator research breakout overlay (LuxAlgo-style
+   zones). Chapter 1 must not hijack or replace it. Naming and comments
+   keep them separate.
+
+B) "Persist anchors as time+price" means semantic SSOT for camera/TF
+   survival in this chapter — not disk persistence. Session memory only.
+   Disk/layout save is a later policy.
+
+C) Ruler still uses logical+price (ephemeral measure). Drawing finished
+   anchors require time. Do not unify those models; they solve different
+   problems. GPT's Drawing rule was right; applying it to Ruler would be wrong.
+
+D) Mutual exclusion Drawing ↔ Ruler was not listed but is required; shipped.
+
+E) Multi-slot isolation is registry + destroySlot cleanup. Pointer create/
+   edit UI remains primary-host scoped in Ch1 — same limitation as today's
+   Ruler binding (#price-wrap). Secondary slots do not silently share
+   primary drawings.
+
+F) No plugin framework — confirmed. Trendline is a type branch, not a
+   registered plugin API.
+
+G) Stay-armed after successful create (TV-like multi-draw). Toolbar toggle
+   still disarms. GPT did not specify; this is the better interaction default.
+
+------------------------------------------------------------------------
+6. ACCEPTANCE (Chapter 1)
+------------------------------------------------------------------------
+- Two-anchor create (tool armed → placing → commit) ........ unit PASS
+- Select + edit endpoints / move body ..................... unit PASS
+- Delete (Delete/Backspace + API) ......................... unit PASS
+- Zoom/pan/TF: anchors are time+price; adapter reprojects
+  on camera + paintCandles + resize ........................ wired
+- Slot isolation (primary vs slot-2 bags; destroy clears) . unit PASS
+- No stale listeners: disposers on bind + destroySlot ..... wired
+- Existing ruler / slot / toolbar tests ................... PASS
+
+Tests run:
+  node web/drawing_controller_test.js
+  node web/ruler_controller_test.js
+  node web/top_toolbar_cleanup_test.js
+  node web/chart_slot_key_test.js
+
+------------------------------------------------------------------------
+7. KEEP / IMPROVE / BUILD / REJECT (this chapter)
+------------------------------------------------------------------------
+KEEP   RulerController, TimeCamera, MarketStore/WS, TrendlinePrimitive
+       (navigator), LWC-V5 baseline
+BUILD  DrawingController + Trendline + Trend toolbar button + SVG paint
+IMPROVE (later, not this chapter)
+       Disk persist; secondary-slot pointer hosts; Fib geometry
+REJECT Plugin FW; Fib/FRVP now; Go VAP; TimeCamera rewrite; touching
+       dirty hydration
+
+------------------------------------------------------------------------
+8. UI FOLLOW-UP — VERTICAL DRAWING RAIL (certified)
+------------------------------------------------------------------------
+Date: 2026-12-01
+Objective: Move Ruler + Trend out of the top horizontal toolbar into a
+compact left vertical rail (TV-style square icons).
+
+Done
+  - #drawing-toolbar absolute left rail inside #workspace-main (40px),
+    mirroring the existing right #tool-dock geometry pattern.
+  - #tab-live padding-left: var(--drawing-toolbar-width) so chart width
+    resizes correctly (no overlap with price scale / legends).
+  - #trendline-btn and #ruler-btn removed from header .toolbar.
+  - Same button IDs retained → ToolbarController / ChartAdapter behavior
+    unchanged (activation, mutual exclusion, Esc).
+  - Trend icon is a diagonal line segment with endpoint circles (not the
+    prior zigzag / lightning path).
+  - aria-pressed synced with active class.
+  - LayoutController fullscreen ignore list includes the rail.
+
+Runtime verify (http://127.0.0.1:8080, Cursor browser CDP)
+  - railBox: w=40, left=0, visible flex
+  - buttons not in header; both present in #drawing-toolbar
+  - tabPadLeft = 40px
+  - Trend click → trend active, drawing-armed, aria-pressed=true
+  - Ruler click → ruler active / RulerController.isActive, trend cleared
+    (mutual exclusion)
+  - trend SVG contains <line>; zigzag path absent
+
+Tests
+  node web/drawing_controller_test.js     PASS
+  node web/ruler_controller_test.js       PASS
+  node web/top_toolbar_cleanup_test.js    PASS (updated for rail)
+  node web/tool_dock_shell_test.js        PASS
+  node web/chart_slot_key_test.js         PASS
+
+Files touched (follow-up only)
+  web/index.html, web/style.css, web/ui/toolbar-controller.js,
+  web/ui/layout-controller.js, web/top_toolbar_cleanup_test.js,
+  this report.
+
+------------------------------------------------------------------------
+9. STOP LINE
+------------------------------------------------------------------------
+Chapter 1 + UI follow-up complete for review.
+No commit or push until separately authorized.
+Next candidates (each needs its own authorize): Fib geometry on the same
+owner; FRVP research; multi-slot drawing pointer hosts.
