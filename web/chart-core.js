@@ -1124,19 +1124,130 @@
       layer.appendChild(c);
     }
 
+    function dashFor(style) {
+      if (style === 'dashed') return '6 4';
+      if (style === 'dotted') return '2 3';
+      return null;
+    }
+
+    function hexToRgba(hex, alpha) {
+      const h = String(hex || '').replace('#', '');
+      const n = h.length === 3
+        ? h.split('').map((c) => c + c).join('')
+        : h;
+      const r = parseInt(n.slice(0, 2), 16);
+      const g = parseInt(n.slice(2, 4), 16);
+      const b = parseInt(n.slice(4, 6), 16);
+      if (![r, g, b].every(Number.isFinite)) return `rgba(120,123,134,${alpha})`;
+      return `rgba(${r},${g},${b},${alpha})`;
+    }
+
+    function appendFib(d, selected) {
+      const a = d.anchors[0];
+      const b = d.anchors[1];
+      const p1 = projectAnchorToPx(a);
+      const p2 = projectAnchorToPx(b);
+      if (!p1 || !p2) return null;
+      const st = d.style || (typeof DrawingController !== 'undefined' && DrawingController.defaultFibStyle
+        ? DrawingController.defaultFibStyle() : null);
+      if (!st) return { p1, p2 };
+      const xL = Math.min(p1.x, p2.x);
+      const xR = Math.max(p1.x, p2.x);
+      let x0 = st.extendLeft ? 0 : xL;
+      let x1 = st.extendRight ? w : xR;
+      if (x1 < x0 + 2) x1 = x0 + 2;
+      const levels = Array.isArray(st.levels) ? st.levels : [];
+      const vis = levels.filter((lv) => lv.visible !== false && Number.isFinite(Number(lv.coeff)));
+      vis.sort((u, v) => Number(u.coeff) - Number(v.coeff));
+      const yOf = (coeff) => {
+        const price = DrawingController.fibPrice(a.price, b.price, Number(coeff), !!st.reverse);
+        const pt = projectAnchorToPx({ time: a.time, price });
+        return pt ? pt.y : null;
+      };
+      if (st.fillBackground) {
+        for (let i = 0; i < vis.length - 1; i++) {
+          const lo = vis[i];
+          const hi = vis[i + 1];
+          if (!lo.fill && !hi.fill) continue;
+          const yA = yOf(lo.coeff);
+          const yB = yOf(hi.coeff);
+          if (yA == null || yB == null) continue;
+          const rect = document.createElementNS(ns, 'rect');
+          rect.setAttribute('x', String(x0));
+          rect.setAttribute('y', String(Math.min(yA, yB)));
+          rect.setAttribute('width', String(x1 - x0));
+          rect.setAttribute('height', String(Math.max(Math.abs(yB - yA), 1)));
+          rect.setAttribute('fill', hexToRgba(lo.fillColor || lo.color, st.fillOpacity));
+          rect.setAttribute('stroke', 'none');
+          layer.appendChild(rect);
+        }
+      }
+      for (let i = 0; i < vis.length; i++) {
+        const lv = vis[i];
+        const y = yOf(lv.coeff);
+        if (y == null) continue;
+        const line = document.createElementNS(ns, 'line');
+        line.setAttribute('x1', String(x0));
+        line.setAttribute('y1', String(y));
+        line.setAttribute('x2', String(x1));
+        line.setAttribute('y2', String(y));
+        line.setAttribute('stroke', lv.color || '#787b86');
+        line.setAttribute('stroke-width', String(lv.width || 1));
+        const dash = dashFor(lv.style);
+        if (dash) line.setAttribute('stroke-dasharray', dash);
+        layer.appendChild(line);
+        if (st.showCoeffs || st.showPrices) {
+          const price = DrawingController.fibPrice(a.price, b.price, Number(lv.coeff), !!st.reverse);
+          const pct = `${(Number(lv.coeff) * 100).toFixed(1)}%`;
+          const priceTxt = Number.isFinite(price) ? String(Math.round(price * 10000) / 10000) : '';
+          const label = [st.showCoeffs ? pct : null, st.showPrices ? priceTxt : null].filter(Boolean).join('  ');
+          const text = document.createElementNS(ns, 'text');
+          text.setAttribute('x', String(x1 - 4));
+          text.setAttribute('y', String(y - 3));
+          text.setAttribute('fill', lv.color || '#d1d4dc');
+          text.setAttribute('font-size', '10');
+          text.setAttribute('text-anchor', 'end');
+          text.setAttribute('font-family', '-apple-system, BlinkMacSystemFont, sans-serif');
+          text.textContent = label;
+          layer.appendChild(text);
+        }
+      }
+      const trend = document.createElementNS(ns, 'line');
+      trend.setAttribute('x1', String(p1.x));
+      trend.setAttribute('y1', String(p1.y));
+      trend.setAttribute('x2', String(p2.x));
+      trend.setAttribute('y2', String(p2.y));
+      trend.setAttribute('stroke', selected ? '#d1d4dc' : '#787b86');
+      trend.setAttribute('stroke-width', selected ? '1.5' : '1');
+      trend.setAttribute('stroke-dasharray', '4 3');
+      layer.appendChild(trend);
+      return { p1, p2 };
+    }
+
     const drawings = Array.isArray(model.drawings) ? model.drawings : [];
     for (let i = 0; i < drawings.length; i++) {
       const d = drawings[i];
-      if (!d || d.type !== 'trendline' || !d.anchors || d.anchors.length < 2) continue;
+      if (!d || !d.anchors || d.anchors.length < 2) continue;
       const selected = model.selectedId === d.id;
-      const ends = appendLine(d.anchors[0], d.anchors[1], selected, false);
+      let ends = null;
+      if (d.type === 'fib_retracement') ends = appendFib(d, selected);
+      else if (d.type === 'trendline') ends = appendLine(d.anchors[0], d.anchors[1], selected, false);
       if (ends) {
         appendHandle(ends.p1, selected);
         appendHandle(ends.p2, selected);
       }
     }
     if (model.draft && model.draft.a && model.draft.b) {
-      appendLine(model.draft.a, model.draft.b, false, true);
+      const draftType = model.armedType;
+      if (draftType === 'fib_retracement') {
+        appendFib({
+          anchors: [model.draft.a, model.draft.b],
+          style: typeof DrawingController !== 'undefined' && DrawingController.defaultFibStyle
+            ? DrawingController.defaultFibStyle() : null,
+        }, false);
+      } else {
+        appendLine(model.draft.a, model.draft.b, false, true);
+      }
     }
   }
 
@@ -1158,13 +1269,29 @@
     let best = null;
     for (let i = drawings.length - 1; i >= 0; i--) {
       const d = drawings[i];
-      if (!d || d.type !== 'trendline' || !d.anchors || d.anchors.length < 2) continue;
+      if (!d || !d.anchors || d.anchors.length < 2) continue;
       const p1 = projectAnchorToPx(d.anchors[0]);
       const p2 = projectAnchorToPx(d.anchors[1]);
       if (!p1 || !p2) continue;
       const distA = Math.hypot(px - p1.x, py - p1.y);
       const distB = Math.hypot(px - p2.x, py - p2.y);
-      const distBody = DrawingController.pointToSegmentDistance(px, py, p1.x, p1.y, p2.x, p2.y);
+      let distBody = DrawingController.pointToSegmentDistance(px, py, p1.x, p1.y, p2.x, p2.y);
+      if (d.type === 'fib_retracement' && d.style && typeof DrawingController.fibPrice === 'function') {
+        const st = d.style;
+        const vis = (st.levels || []).filter((lv) => lv.visible !== false);
+        const xL = Math.min(p1.x, p2.x);
+        const xR = Math.max(p1.x, p2.x);
+        const x0 = st.extendLeft ? 0 : xL;
+        const x1 = st.extendRight ? (host.clientWidth || xR) : xR;
+        if (px >= x0 - 4 && px <= x1 + 4) {
+          for (let j = 0; j < vis.length; j++) {
+            const price = DrawingController.fibPrice(d.anchors[0].price, d.anchors[1].price, Number(vis[j].coeff), !!st.reverse);
+            const pt = projectAnchorToPx({ time: d.anchors[0].time, price });
+            if (!pt) continue;
+            distBody = Math.min(distBody, Math.abs(py - pt.y));
+          }
+        }
+      }
       const mode = DrawingController.classifyHit(distA, distB, distBody);
       if (mode) {
         best = { drawingId: d.id, mode };
@@ -1172,6 +1299,23 @@
       }
     }
     return best;
+  }
+
+  function applyDrawingHoverCursor(clientX, clientY) {
+    const host = document.getElementById('price-chart');
+    if (!host) return;
+    if (typeof DrawingController !== 'undefined' && DrawingController.isArmed(PRIMARY)) {
+      host.style.cursor = 'crosshair';
+      return;
+    }
+    if (typeof DrawingController !== 'undefined' && DrawingController.getToolState(PRIMARY).drag) {
+      host.style.cursor = 'grabbing';
+      return;
+    }
+    const hit = (typeof DrawingController !== 'undefined')
+      ? hitTestDrawingAtClient(clientX, clientY)
+      : null;
+    host.style.cursor = hit ? 'grab' : '';
   }
 
   function setDrawingCursor(active) {
@@ -1183,8 +1327,130 @@
       host.style.cursor = '';
     }
     if (typeof ToolbarController !== 'undefined' && ToolbarController.setTrendlineActive) {
-      ToolbarController.setTrendlineActive(!!active);
+      const t = typeof DrawingController !== 'undefined' ? DrawingController.getToolState(PRIMARY) : null;
+      ToolbarController.setTrendlineActive(!!active && t && t.armedType === 'trendline');
     }
+    if (typeof ToolbarController !== 'undefined' && ToolbarController.setFibActive) {
+      const t = typeof DrawingController !== 'undefined' ? DrawingController.getToolState(PRIMARY) : null;
+      ToolbarController.setFibActive(!!active && t && t.armedType === 'fib_retracement');
+    }
+  }
+
+  function openFibSettings(slotId, drawingId) {
+    const panel = document.getElementById('fib-settings');
+    if (!panel || typeof DrawingController === 'undefined') return;
+    const d = DrawingController.get(slotId, drawingId);
+    if (!d || d.type !== 'fib_retracement') {
+      panel.hidden = true;
+      return;
+    }
+    panel.hidden = false;
+    panel.dataset.drawingId = drawingId;
+    renderFibSettingsForm(panel, slotId, d);
+  }
+
+  function closeFibSettings() {
+    const panel = document.getElementById('fib-settings');
+    if (panel) {
+      panel.hidden = true;
+      delete panel.dataset.drawingId;
+    }
+  }
+
+  function renderFibSettingsForm(panel, slotId, drawing) {
+    const st = drawing.style || DrawingController.defaultFibStyle();
+    const chk = (id, on) => `<label class="menu-row"><input type="checkbox" data-fib="${id}" ${on ? 'checked' : ''}/> ${id}</label>`;
+    const levelRows = (st.levels || []).map((lv, i) => `
+      <div class="fib-level-row" data-i="${i}">
+        <input type="checkbox" data-k="visible" ${lv.visible ? 'checked' : ''} title="Visible"/>
+        <input type="number" step="0.001" data-k="coeff" value="${lv.coeff}" title="Level"/>
+        <input type="color" data-k="color" value="${/^#[0-9a-fA-F]{6}$/.test(lv.color) ? lv.color : '#787b86'}" title="Color"/>
+        <input type="number" min="1" max="4" data-k="width" value="${lv.width || 1}" title="Width"/>
+        <select data-k="style" title="Style">
+          <option value="solid" ${lv.style === 'solid' ? 'selected' : ''}>solid</option>
+          <option value="dashed" ${lv.style === 'dashed' ? 'selected' : ''}>dash</option>
+          <option value="dotted" ${lv.style === 'dotted' ? 'selected' : ''}>dot</option>
+        </select>
+        <input type="checkbox" data-k="fill" ${lv.fill ? 'checked' : ''} title="Fill below"/>
+        <button type="button" data-remove="${i}" title="Remove">×</button>
+      </div>`).join('');
+    panel.innerHTML = `
+      <div class="indicator-settings-menu__drag-handle">Fibonacci</div>
+      <div class="fib-tabs">
+        <button type="button" class="fib-tab is-on" data-tab="inputs">Inputs</button>
+        <button type="button" class="fib-tab" data-tab="style">Style</button>
+      </div>
+      <div data-pane="inputs">
+        ${chk('reverse', st.reverse)}
+        ${chk('extendLeft', st.extendLeft)}
+        ${chk('extendRight', st.extendRight)}
+        ${chk('showCoeffs', st.showCoeffs)}
+        ${chk('showPrices', st.showPrices)}
+        <div class="setting-row"><label>Levels</label>${levelRows}
+          <button type="button" id="fib-add-level">+ Level</button>
+        </div>
+      </div>
+      <div data-pane="style" hidden>
+        ${chk('fillBackground', st.fillBackground)}
+        <div class="setting-row"><label>Fill opacity</label>
+          <input type="range" min="0" max="1" step="0.01" data-fib="fillOpacity" value="${st.fillOpacity}"/>
+        </div>
+      </div>
+      <div class="fib-actions">
+        <button type="button" id="fib-reset">Reset defaults</button>
+        <button type="button" id="fib-close">Close</button>
+      </div>`;
+
+    const applyPatch = (patch) => {
+      DrawingController.updateStyle(slotId, drawing.id, patch);
+      const next = DrawingController.get(slotId, drawing.id);
+      if (next) renderFibSettingsForm(panel, slotId, next);
+    };
+
+    panel.querySelectorAll('.fib-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.getAttribute('data-tab');
+        panel.querySelectorAll('.fib-tab').forEach((b) => b.classList.toggle('is-on', b === btn));
+        panel.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.getAttribute('data-pane') !== tab; });
+      });
+    });
+    panel.querySelectorAll('[data-fib]').forEach((el) => {
+      el.addEventListener('change', () => {
+        const key = el.getAttribute('data-fib');
+        if (el.type === 'checkbox') applyPatch({ [key]: el.checked });
+        else applyPatch({ [key]: Number(el.value) });
+      });
+    });
+    panel.querySelectorAll('.fib-level-row').forEach((row) => {
+      const i = Number(row.getAttribute('data-i'));
+      row.querySelectorAll('[data-k]').forEach((el) => {
+        el.addEventListener('change', () => {
+          const levels = (DrawingController.get(slotId, drawing.id).style.levels || []).map((l) => ({ ...l }));
+          const k = el.getAttribute('data-k');
+          if (el.type === 'checkbox') levels[i][k] = el.checked;
+          else if (k === 'coeff' || k === 'width') levels[i][k] = Number(el.value);
+          else levels[i][k] = el.value;
+          if (k === 'color') levels[i].fillColor = el.value;
+          applyPatch({ levels });
+        });
+      });
+      const rm = row.querySelector('[data-remove]');
+      if (rm) rm.addEventListener('click', () => {
+        const levels = (DrawingController.get(slotId, drawing.id).style.levels || []).filter((_, idx) => idx !== i);
+        applyPatch({ levels });
+      });
+    });
+    panel.querySelector('#fib-add-level')?.addEventListener('click', () => {
+      const levels = (DrawingController.get(slotId, drawing.id).style.levels || []).map((l) => ({ ...l }));
+      levels.push({ coeff: 1.272, visible: true, color: '#26a69a', width: 1, style: 'solid', fill: false, fillColor: '#26a69a' });
+      applyPatch({ levels });
+    });
+    panel.querySelector('#fib-reset')?.addEventListener('click', () => {
+      DrawingController.resetStyle(slotId, drawing.id);
+      const next = DrawingController.get(slotId, drawing.id);
+      if (next) renderFibSettingsForm(panel, slotId, next);
+    });
+    panel.querySelector('#fib-close')?.addEventListener('click', () => closeFibSettings());
   }
 
   function bindDrawingPointerRouting(state, disposers) {
@@ -1215,6 +1481,7 @@
     };
     const onMove = (e) => {
       if (typeof DrawingController === 'undefined') return;
+      applyDrawingHoverCursor(e.clientX, e.clientY);
       const st = DrawingController.getToolState(PRIMARY);
       if (!DrawingController.isArmed(PRIMARY) && !st.drag) return;
       const point = logicalPointFromClient('price', e.clientX, e.clientY);
@@ -1246,14 +1513,28 @@
       }
     };
 
+    const onDbl = (e) => {
+      if (typeof DrawingController === 'undefined') return;
+      const hit = hitTestDrawingAtClient(e.clientX, e.clientY);
+      if (!hit) return;
+      const d = DrawingController.get(PRIMARY, hit.drawingId);
+      if (!d || d.type !== 'fib_retracement') return;
+      DrawingController.select(PRIMARY, hit.drawingId);
+      if (typeof openFibSettings === 'function') openFibSettings(PRIMARY, hit.drawingId);
+      e.preventDefault();
+      e.stopPropagation();
+    };
+
     wrap.addEventListener('pointerdown', onDown, true);
     wrap.addEventListener('pointermove', onMove);
     wrap.addEventListener('pointerup', onUp);
+    wrap.addEventListener('dblclick', onDbl, true);
     document.addEventListener('keydown', onKey);
     disposers.push(() => {
       wrap.removeEventListener('pointerdown', onDown, true);
       wrap.removeEventListener('pointermove', onMove);
       wrap.removeEventListener('pointerup', onUp);
+      wrap.removeEventListener('dblclick', onDbl, true);
       document.removeEventListener('keydown', onKey);
     });
   }
@@ -1280,6 +1561,17 @@
       setRulerCursor(false);
     }
     DrawingController.toggle(PRIMARY, DrawingController.TYPE.TRENDLINE);
+    setDrawingCursor(DrawingController.isArmed(PRIMARY));
+    return DrawingController.isArmed(PRIMARY);
+  }
+
+  function toggleFib() {
+    if (typeof DrawingController === 'undefined') return false;
+    if (typeof RulerController !== 'undefined' && RulerController.isActive()) {
+      RulerController.disarm();
+      setRulerCursor(false);
+    }
+    DrawingController.toggle(PRIMARY, DrawingController.TYPE.FIB_RETRACEMENT);
     setDrawingCursor(DrawingController.isArmed(PRIMARY));
     return DrawingController.isArmed(PRIMARY);
   }
@@ -2305,10 +2597,13 @@
 
     /** Chapter 1 — Drawing owner / Trendline tool. */
     toggleTrendline,
+    toggleFib,
     resetTrendlineTool,
     setDrawingCursor,
     refreshDrawingOverlay,
     renderDrawings,
+    openFibSettings,
+    closeFibSettings,
 
     isInitialized(context) {
       return !!slotState(context)?.charts?.price;

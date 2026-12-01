@@ -2,7 +2,8 @@
  * DrawingController — Chapter 1 common graphical Drawing owner.
  *
  * Owns lifecycle + state for interactive drawings per chart slot.
- * Trendline is the first (and only) concrete type in this chapter.
+ * Types: Trendline, Fibonacci retracement. Geometry-specific fields live on
+ * the drawing instance (`style`). ChartAdapter projects and paints.
  *
  * Anchors (finished): { time, price } — unix seconds + price.
  * Logical may appear only while placing as a projection aid; it is not SSOT.
@@ -15,7 +16,77 @@
 
   const TYPE = Object.freeze({
     TRENDLINE: 'trendline',
+    FIB_RETRACEMENT: 'fib_retracement',
   });
+
+  /** TV-style default retracement set. Coeffs are 0..1 (and beyond). */
+  const DEFAULT_FIB_LEVELS = Object.freeze([
+    { coeff: 0, visible: true, color: '#787b86', width: 1, style: 'solid', fill: false, fillColor: '#787b86' },
+    { coeff: 0.236, visible: true, color: '#f23645', width: 1, style: 'solid', fill: true, fillColor: '#f23645' },
+    { coeff: 0.382, visible: true, color: '#ff9800', width: 1, style: 'solid', fill: true, fillColor: '#ff9800' },
+    { coeff: 0.5, visible: true, color: '#4caf50', width: 1, style: 'solid', fill: true, fillColor: '#4caf50' },
+    { coeff: 0.618, visible: true, color: '#089981', width: 1, style: 'solid', fill: true, fillColor: '#089981' },
+    { coeff: 0.786, visible: true, color: '#2962ff', width: 1, style: 'solid', fill: true, fillColor: '#2962ff' },
+    { coeff: 1, visible: true, color: '#787b86', width: 1, style: 'solid', fill: false, fillColor: '#787b86' },
+    { coeff: 1.618, visible: false, color: '#e91e63', width: 1, style: 'solid', fill: false, fillColor: '#e91e63' },
+    { coeff: 2.618, visible: false, color: '#9c27b0', width: 1, style: 'solid', fill: false, fillColor: '#9c27b0' },
+  ]);
+
+  function defaultFibStyle() {
+    return {
+      reverse: false,
+      extendLeft: false,
+      extendRight: false,
+      showCoeffs: true,
+      showPrices: true,
+      fillBackground: true,
+      fillOpacity: 0.12,
+      levels: DEFAULT_FIB_LEVELS.map((l) => ({ ...l })),
+    };
+  }
+
+  function cloneStyle(style) {
+    if (!style || typeof style !== 'object') return defaultFibStyle();
+    const levels = Array.isArray(style.levels)
+      ? style.levels.map((l) => ({
+        coeff: Number(l.coeff),
+        visible: l.visible !== false,
+        color: String(l.color || '#787b86'),
+        width: Number.isFinite(Number(l.width)) ? Number(l.width) : 1,
+        style: l.style === 'dashed' || l.style === 'dotted' ? l.style : 'solid',
+        fill: !!l.fill,
+        fillColor: String(l.fillColor || l.color || '#787b86'),
+      })).filter((l) => Number.isFinite(l.coeff))
+      : defaultFibStyle().levels;
+    return {
+      reverse: !!style.reverse,
+      extendLeft: !!style.extendLeft,
+      extendRight: !!style.extendRight,
+      showCoeffs: style.showCoeffs !== false,
+      showPrices: style.showPrices !== false,
+      fillBackground: style.fillBackground !== false,
+      fillOpacity: Number.isFinite(Number(style.fillOpacity))
+        ? Math.max(0, Math.min(1, Number(style.fillOpacity)))
+        : 0.12,
+      levels,
+    };
+  }
+
+  /**
+   * Price at Fib coeff. reverse=false: 0 at A, 1 at B.
+   * Linear in price space; ChartAdapter maps each price through the pane scale (Log-safe).
+   */
+  function fibPrice(priceA, priceB, coeff, reverse) {
+    const a = Number(priceA);
+    const b = Number(priceB);
+    if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(coeff)) return null;
+    const t = reverse ? (1 - coeff) : coeff;
+    return a + (b - a) * t;
+  }
+
+  function isKnownType(type) {
+    return type === TYPE.TRENDLINE || type === TYPE.FIB_RETRACEMENT;
+  }
 
   const TOOL = Object.freeze({
     IDLE: 'idle',
@@ -163,22 +234,23 @@
     hooks = null;
   }
 
-  function list(slotId) {
-    return bag(slotId).drawings.map((d) => ({
-      id: d.id,
-      type: d.type,
-      anchors: [cloneAnchor(d.anchors[0]), cloneAnchor(d.anchors[1])],
-    }));
-  }
-
-  function get(slotId, drawingId) {
-    const d = bag(slotId).drawings.find((x) => x.id === drawingId);
+  function snapshotDrawing(d) {
     if (!d) return null;
-    return {
+    const out = {
       id: d.id,
       type: d.type,
       anchors: [cloneAnchor(d.anchors[0]), cloneAnchor(d.anchors[1])],
     };
+    if (d.type === TYPE.FIB_RETRACEMENT) out.style = cloneStyle(d.style);
+    return out;
+  }
+
+  function list(slotId) {
+    return bag(slotId).drawings.map(snapshotDrawing);
+  }
+
+  function get(slotId, drawingId) {
+    return snapshotDrawing(bag(slotId).drawings.find((x) => x.id === drawingId));
   }
 
   function getToolState(slotId) {
@@ -231,15 +303,18 @@
    * @returns {string|null} id
    */
   function create(slotId, spec) {
-    if (!spec || spec.type !== TYPE.TRENDLINE) return null;
+    if (!spec || !isKnownType(spec.type)) return null;
     const a = normalizeAnchor(spec.anchors && spec.anchors[0], { requireTime: true });
     const c = normalizeAnchor(spec.anchors && spec.anchors[1], { requireTime: true });
     if (!a || !c) return null;
     const drawing = {
       id: nextId(),
-      type: TYPE.TRENDLINE,
+      type: spec.type,
       anchors: [a, c],
     };
+    if (spec.type === TYPE.FIB_RETRACEMENT) {
+      drawing.style = cloneStyle(spec.style || defaultFibStyle());
+    }
     const b = bag(slotId);
     b.drawings.push(drawing);
     b.selectedId = drawing.id;
@@ -284,7 +359,7 @@
   }
 
   function arm(slotId, type) {
-    if (type !== TYPE.TRENDLINE) return false;
+    if (!isKnownType(type)) return false;
     const b = bag(slotId);
     b.tool = TOOL.ARMED;
     b.armedType = type;
@@ -486,16 +561,19 @@
       }
       const drawing = {
         id: nextId(),
-        type: TYPE.TRENDLINE,
+        type: b.armedType || TYPE.TRENDLINE,
         anchors: [
           { time: a.time, price: a.price },
           { time: c.time, price: c.price },
         ],
       };
+      if (drawing.type === TYPE.FIB_RETRACEMENT) drawing.style = defaultFibStyle();
       b.drawings.push(drawing);
       b.draft = null;
-      b.tool = TOOL.ARMED; // stay armed for another (TV-like); toolbar toggles off
+      b.tool = TOOL.IDLE;
+      b.armedType = null;
       b.selectedId = drawing.id;
+      emitToolChange(slotId, false, null);
       emitSelection(slotId, drawing.id);
       emitRender(slotId);
       return true;
@@ -528,6 +606,24 @@
     return endDrag(slotId);
   }
 
+  function updateStyle(slotId, drawingId, patch) {
+    const d = bag(slotId).drawings.find((x) => x.id === drawingId);
+    if (!d || d.type !== TYPE.FIB_RETRACEMENT) return false;
+    const next = cloneStyle({ ...cloneStyle(d.style), ...(patch || {}) });
+    if (patch && Array.isArray(patch.levels)) next.levels = cloneStyle({ levels: patch.levels }).levels;
+    d.style = next;
+    emitRender(slotId);
+    return true;
+  }
+
+  function resetStyle(slotId, drawingId) {
+    const d = bag(slotId).drawings.find((x) => x.id === drawingId);
+    if (!d || d.type !== TYPE.FIB_RETRACEMENT) return false;
+    d.style = defaultFibStyle();
+    emitRender(slotId);
+    return true;
+  }
+
   function _resetForTests() {
     slots.clear();
     idSeq = 0;
@@ -541,6 +637,10 @@
     HOST,
     HIT_PX,
     HANDLE_PX,
+    DEFAULT_FIB_LEVELS,
+    defaultFibStyle,
+    cloneStyle,
+    fibPrice,
     bind,
     unbind,
     resolveSlotId,
@@ -568,6 +668,8 @@
     onPointerDown,
     onPointerMove,
     onPointerUp,
+    updateStyle,
+    resetStyle,
     normalizeAnchor,
     isFinishedAnchor,
     _resetForTests,

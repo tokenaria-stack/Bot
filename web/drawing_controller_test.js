@@ -63,7 +63,7 @@ test('reject create without time (logical-only is not finished SSOT)', () => {
   assert.strictEqual(DrawingController.list('primary').length, 0);
 });
 
-test('two-click create: armed → placing → finished drawing; stays armed', () => {
+test('two-click create: armed → placing → finished drawing; disarms', () => {
   DrawingController._resetForTests();
   const models = [];
   DrawingController.bind({ render: (_s, m) => models.push(m) });
@@ -88,7 +88,8 @@ test('two-click create: armed → placing → finished drawing; stays armed', ()
     true,
   );
   assert.strictEqual(DrawingController.list('primary').length, 1);
-  assert.strictEqual(DrawingController.getToolState('primary').tool, 'armed');
+  assert.strictEqual(DrawingController.getToolState('primary').tool, 'idle');
+  assert.strictEqual(DrawingController.isArmed('primary'), false);
   const d = DrawingController.list('primary')[0];
   assert.strictEqual(d.anchors[0].time, 100);
   assert.strictEqual(d.anchors[1].time, 200);
@@ -228,6 +229,38 @@ test('index loads drawing-controller and trendline button', () => {
   assert.ok(html.includes('drawing-controller.js'));
   assert.ok(html.includes('id="trendline-btn"'));
   assert.ok(html.includes('id="drawing-layer"') || html.includes('drawing-layer'));
+});
+
+test('fib create stores per-instance style; updateStyle does not move anchors', () => {
+  DrawingController._resetForTests();
+  const id = DrawingController.create('primary', {
+    type: DrawingController.TYPE.FIB_RETRACEMENT,
+    anchors: [{ time: 10, price: 100 }, { time: 20, price: 200 }],
+  });
+  const d0 = DrawingController.get('primary', id);
+  assert.strictEqual(d0.type, 'fib_retracement');
+  assert.ok(Array.isArray(d0.style.levels) && d0.style.levels.length >= 7);
+  assert.strictEqual(d0.style.reverse, false);
+  assert.strictEqual(DrawingController.fibPrice(100, 200, 0.5, false), 150);
+  assert.strictEqual(DrawingController.fibPrice(100, 200, 0, true), 200);
+  assert.strictEqual(DrawingController.fibPrice(100, 200, 1, true), 100);
+  assert.strictEqual(DrawingController.updateStyle('primary', id, { reverse: true, extendRight: true }), true);
+  const d1 = DrawingController.get('primary', id);
+  assert.strictEqual(d1.style.reverse, true);
+  assert.strictEqual(d1.style.extendRight, true);
+  assert.strictEqual(d1.anchors[0].price, 100);
+  assert.strictEqual(d1.anchors[1].time, 20);
+  DrawingController.resetStyle('primary', id);
+  assert.strictEqual(DrawingController.get('primary', id).style.reverse, false);
+});
+
+test('fib two-click create uses armed type; trendline still default', () => {
+  DrawingController._resetForTests();
+  DrawingController.arm('primary', DrawingController.TYPE.FIB_RETRACEMENT);
+  DrawingController.onPointerDown('primary', 'price', { time: 1, price: 10 });
+  DrawingController.onPointerDown('primary', 'price', { time: 2, price: 20 });
+  assert.strictEqual(DrawingController.list('primary')[0].type, 'fib_retracement');
+  assert.strictEqual(DrawingController.isArmed('primary'), false);
 });
 
 console.log('drawing_controller_test: ALL PASS');

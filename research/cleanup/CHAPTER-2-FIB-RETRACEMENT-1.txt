@@ -1,0 +1,12 @@
+CHAPTER-2-FIB-RETRACEMENT-1
+Date: 2026-12-01
+Mode: Implementation. No commit/push.
+Frozen: Chapter 1 Drawing (89a342c) + LWC-V5.
+
+Fib is a DrawingController subtype. Two time/price anchors. Per-instance
+style (levels, reverse, extend, labels, fills). ChartAdapter paints via
+priceToCoordinate (Log-safe). Double-click opens Inputs/Style panel.
+Rail: Fib button (three horizontals). Trendline/Ruler unchanged.
+
+Tests: node web/drawing_controller_test.js (+ 2 fib cases).
+Visual: operator. No MCP/browser this chapter.
