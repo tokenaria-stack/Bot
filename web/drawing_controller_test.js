@@ -263,4 +263,173 @@ test('fib two-click create uses armed type; trendline still default', () => {
   assert.strictEqual(DrawingController.isArmed('primary'), false);
 });
 
+test('frvp create / select / move / resize / delete + setVap opaque', () => {
+  DrawingController._resetForTests();
+  const refreshes = [];
+  DrawingController.bind({
+    render: () => {},
+    onFrvpNeedsRefresh: (_s, id) => refreshes.push(id),
+  });
+  const id = DrawingController.create('primary', {
+    type: DrawingController.TYPE.FIXED_RANGE_VOLUME_PROFILE,
+    anchors: [{ time: 100, price: 10 }, { time: 200, price: 20 }],
+  });
+  assert.ok(id);
+  const created = DrawingController.list('primary')[0];
+  assert.strictEqual(created.type, 'fixed_range_volume_profile');
+  assert.strictEqual(created.style.rowSize, 24);
+  assert.strictEqual(created.style.vaPercent, 70);
+  assert.strictEqual(created.anchors[0].price, 0);
+  assert.strictEqual(created.anchors[1].price, 0);
+  assert.ok(refreshes.includes(id));
+
+  assert.strictEqual(DrawingController.updateStyle('primary', id, { rowSize: 12, histOpacity: 0.5 }), true);
+  assert.strictEqual(DrawingController.get('primary', id).style.rowSize, 12);
+  assert.strictEqual(DrawingController.get('primary', id).anchors[0].time, 100);
+
+  const fixture = {
+    contract: 'vap-contract:base-uniform-v1',
+    low: 100, high: 104,
+    binLow: [100, 101, 102, 103],
+    binHigh: [101, 102, 103, 104],
+    volume: [32, 52, 72, 44],
+    pocIndex: 2,
+    pocPrice: 102.5,
+    val: 101,
+    vah: 104,
+    totalVolume: 200,
+    rows: 4,
+  };
+  assert.strictEqual(DrawingController.setVap('primary', id, {
+    status: 'ready', key: 'k1', result: fixture, error: null,
+  }), true);
+  assert.strictEqual(DrawingController.get('primary', id).vap.result.pocIndex, 2);
+
+  DrawingController.beginDrag('primary', id, 'a', { time: 100, price: 999 });
+  DrawingController.applyDrag('primary', { time: 90, price: 1 });
+  DrawingController.endDrag('primary');
+  assert.strictEqual(DrawingController.get('primary', id).anchors[0].time, 90);
+  assert.strictEqual(DrawingController.get('primary', id).anchors[0].price, 0);
+
+  DrawingController.beginDrag('primary', id, 'body', { time: 90, price: 50 });
+  DrawingController.applyDrag('primary', { time: 100, price: 500 });
+  DrawingController.endDrag('primary');
+  assert.strictEqual(DrawingController.get('primary', id).anchors[0].time, 100);
+  assert.strictEqual(DrawingController.get('primary', id).anchors[1].time, 210);
+  assert.strictEqual(DrawingController.get('primary', id).anchors[0].price, 0);
+
+  const range = DrawingController.frvpRangeMs(
+    DrawingController.get('primary', id).anchors,
+    60_000,
+  );
+  assert.strictEqual(range.rangeStartMs, 100_000);
+  assert.strictEqual(range.rangeEndMs, 210_000 + 60_000);
+
+  assert.strictEqual(DrawingController.updateTimes('primary', id, 50, 80), true);
+  assert.strictEqual(DrawingController.get('primary', id).anchors[0].time, 50);
+  assert.strictEqual(DrawingController.get('primary', id).anchors[1].time, 80);
+
+  assert.strictEqual(DrawingController.remove('primary', id), true);
+  assert.strictEqual(DrawingController.list('primary').length, 0);
+});
+
+test('frvp empty profile keeps drawing; style isolation from fib', () => {
+  DrawingController._resetForTests();
+  const fib = DrawingController.create('primary', {
+    type: DrawingController.TYPE.FIB_RETRACEMENT,
+    anchors: [{ time: 1, price: 1 }, { time: 2, price: 2 }],
+  });
+  const frvp = DrawingController.create('primary', {
+    type: DrawingController.TYPE.FIXED_RANGE_VOLUME_PROFILE,
+    anchors: [{ time: 3, price: 3 }, { time: 4, price: 4 }],
+  });
+  DrawingController.updateStyle('primary', frvp, { rowSize: 8, showPOC: false });
+  DrawingController.setVap('primary', frvp, { status: 'empty', key: 'e', result: { totalVolume: 0, pocIndex: -1 }, error: null });
+  assert.strictEqual(DrawingController.get('primary', fib).style.rowSize, undefined);
+  assert.strictEqual(DrawingController.get('primary', frvp).style.rowSize, 8);
+  assert.strictEqual(DrawingController.get('primary', frvp).vap.status, 'empty');
+  assert.strictEqual(DrawingController.get('primary', frvp).anchors.length, 2);
+});
+
+test('frvp two-click create ignores click price; disarms; TV dialog markup', () => {
+  DrawingController._resetForTests();
+  DrawingController.arm('primary', DrawingController.TYPE.FIXED_RANGE_VOLUME_PROFILE);
+  DrawingController.onPointerDown('primary', 'price', { time: 10, price: 1 });
+  DrawingController.onPointerMove('primary', 'price', { time: 15, price: 999 });
+  DrawingController.onPointerDown('primary', 'price', { time: 20, price: 2 });
+  const d = DrawingController.list('primary')[0];
+  assert.strictEqual(d.type, 'fixed_range_volume_profile');
+  assert.strictEqual(d.anchors[0].time, 10);
+  assert.strictEqual(d.anchors[1].time, 20);
+  assert.strictEqual(d.anchors[0].price, 0);
+  assert.strictEqual(d.anchors[1].price, 0);
+  assert.strictEqual(DrawingController.isArmed('primary'), false);
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.ok(html.includes('id="frvp-btn"'));
+  assert.ok(html.includes('id="frvp-settings"'));
+  const core = fs.readFileSync(path.join(__dirname, 'chart-core.js'), 'utf8');
+  assert.ok(core.includes('appendFrvp'));
+  assert.ok(core.includes('refreshFrvpProfile'));
+  assert.ok(core.includes('API.fetchVAP'));
+  assert.ok(core.includes('Point #1'));
+  assert.ok(core.includes('Extend Right'));
+  assert.ok(core.includes('frvp-ok'));
+  assert.ok(core.includes('Loading profile'));
+  assert.ok(!core.includes('allocateUniformOverlap'));
+});
+
+test('interval visibility: classify, bounds, disable, restore, isolation', () => {
+  DrawingController._resetForTests();
+  assert.deepStrictEqual(DrawingController.classifyInterval('15m'), { category: 'minutes', value: 15 });
+  assert.deepStrictEqual(DrawingController.classifyInterval('1s'), { category: 'seconds', value: 1 });
+  assert.deepStrictEqual(DrawingController.classifyInterval('4h'), { category: 'hours', value: 4 });
+  assert.deepStrictEqual(DrawingController.classifyInterval('1d'), { category: 'days', value: 1 });
+  assert.deepStrictEqual(DrawingController.classifyInterval('1w'), { category: 'weeks', value: 1 });
+  assert.deepStrictEqual(DrawingController.classifyInterval('1M'), { category: 'months', value: 1 });
+  assert.deepStrictEqual(DrawingController.classifyInterval('10ticks'), { category: 'ticks', value: 10 });
+  assert.deepStrictEqual(DrawingController.classifyInterval('x', 'range'), { category: 'ranges', value: 1 });
+
+  const all = DrawingController.defaultVisibility();
+  assert.strictEqual(DrawingController.isVisibleOnInterval(all, '15m'), true);
+  assert.strictEqual(DrawingController.isVisibleOnInterval(all, '1h'), true);
+
+  const vis = DrawingController.cloneVisibility(all);
+  vis.minutes.enabled = false;
+  assert.strictEqual(DrawingController.isVisibleOnInterval(vis, '15m'), false);
+  assert.strictEqual(DrawingController.isVisibleOnInterval(vis, '1h'), true);
+
+  vis.minutes.enabled = true;
+  vis.minutes.min = 30;
+  vis.minutes.max = 45;
+  assert.strictEqual(DrawingController.isVisibleOnInterval(vis, '15m'), false);
+  assert.strictEqual(DrawingController.isVisibleOnInterval(vis, '30m'), true);
+  vis.minutes.min = 15;
+  vis.minutes.max = 15;
+  assert.strictEqual(DrawingController.isVisibleOnInterval(vis, '15m'), true);
+  assert.strictEqual(DrawingController.isVisibleOnInterval(vis, '16m'), false);
+
+  const t = DrawingController.create('primary', {
+    type: DrawingController.TYPE.TRENDLINE,
+    anchors: [{ time: 1, price: 1 }, { time: 2, price: 2 }],
+  });
+  const f = DrawingController.create('primary', {
+    type: DrawingController.TYPE.FIB_RETRACEMENT,
+    anchors: [{ time: 1, price: 1 }, { time: 2, price: 2 }],
+  });
+  const p = DrawingController.create('primary', {
+    type: DrawingController.TYPE.FIXED_RANGE_VOLUME_PROFILE,
+    anchors: [{ time: 1, price: 1 }, { time: 2, price: 2 }],
+  });
+  const onlyMin = DrawingController.applyVisibilityPreset(null, '15m', 'current');
+  DrawingController.updateVisibility('primary', t, onlyMin);
+  assert.strictEqual(DrawingController.isVisibleOnInterval(DrawingController.get('primary', t).visibility, '15m'), true);
+  assert.strictEqual(DrawingController.isVisibleOnInterval(DrawingController.get('primary', t).visibility, '1h'), false);
+  assert.strictEqual(DrawingController.isVisibleOnInterval(DrawingController.get('primary', f).visibility, '1h'), true);
+  assert.strictEqual(DrawingController.get('primary', t).anchors[0].time, 1);
+  DrawingController.updateVisibility('primary', p, DrawingController.applyVisibilityPreset(null, '1h', 'current_and_above'));
+  assert.strictEqual(DrawingController.isVisibleOnInterval(DrawingController.get('primary', p).visibility, '15m'), false);
+  assert.strictEqual(DrawingController.isVisibleOnInterval(DrawingController.get('primary', p).visibility, '1h'), true);
+  assert.strictEqual(DrawingController.isVisibleOnInterval(DrawingController.get('primary', p).visibility, '1d'), true);
+});
+
 console.log('drawing_controller_test: ALL PASS');

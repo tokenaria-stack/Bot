@@ -179,6 +179,7 @@ const TimeframeController = (() => {
     }
 
     currentTf = resolved;
+    if (typeof window !== 'undefined') window.currentTf = resolved;
     localStorage.setItem(LS_TF_KEY, resolved);
     historyHasMore = true;
     if (typeof window !== 'undefined') window.historyHasNewer = true;

@@ -1,0 +1,74 @@
+DRAWING PROJECTION STABILITY — IMPLEMENTATION V1
+No commit. No push. Unrelated dirty/untracked work left untouched.
+
+What shipped
+  ChartAdapter market-time projector + overlay refresh only on committed VIEW.
+  Trendline / Fib / FRVP paint and hit-test share one function.
+
+A. marketTimeToX (replaces timeToXRobust)
+
+  web/chart-core.js
+    bracketMarketTime(t, times)
+    seriesKeyTimes(state)  → unix seconds from state._realCandles
+                             (the array passed to the price series)
+    marketTimeToX(t)
+    projectAnchorToPx
+    renderDrawings.timeToX
+    hitTestDrawingAtClient (FRVP)
+
+  Rules implemented
+    exact key     → timeToCoordinate(that key)
+    between keys  → pixel lerp x0+(x1-x0)*(t-t0)/(t1-t0)
+                    timeToCoordainate called only with t0 and t1
+    outside window / NaN / empty → null (no clamp)
+    one bar       → exact only; neighbors not invented
+    t1<=t0        → null (no divide, no extrapolate)
+
+  Corrections vs GPT prompt
+    1. Series keys are _realCandles times, not a second LWC key dump.
+       That list is what setData received. Do not scrape the library.
+    2. If an anchor has time, failed mapping stays null. logical is only
+       for placing previews that have no time yet. Using leftover logical
+       after prepend would recreate Issue B.
+    3. Did not wrap timeToXRobust. The function is gone.
+
+B. Refresh ordering
+
+  paintCandles — no refreshDrawingOverlay (was the uncommitted paint).
+  applyCommittedCamera — still refreshes after setVisibleLogicalRange.
+  pinLiveTimeView — applyCommittedCamera (full/prepend compositor tail).
+  forceVisibleLogicalRange (rangeOnly) — still no overlay; pin follows.
+  refreshLiveDecoration — decoration + ruler only. Overlay on the
+    following pin (F2). Painting here sat between decoration setData and pin.
+  applyDelta first-bar paintCandles — explicit overlay refresh (no camera
+    restore; not the prepend defect).
+  refreshDrawingOverlay — empty/_realCandles missing → clearDrawingLayer.
+  TimeframeController — both pre-handoff overlay refreshes removed.
+
+  Compositor / TimeCamera / LWC-V5 / VAP / DrawingController ownership
+  unchanged.
+
+C. Tests
+
+  node web/drawing_projection_test.js  ALL PASS
+  node web/frvp_drawing_test.js        ALL PASS (timeToXRobust → marketTimeToX)
+  node web/drawing_controller_test.js  ALL PASS
+
+  Invariants covered: exact, interpolate, HTF span not snap, outside null,
+  single-bar no extrapolate, one projector, paint+hit share it, no overlay
+  in paintCandles, pin after skipDecoration prepend, no TF old-data refresh,
+  empty clears layer.
+
+D. Not changed
+  Visibility matrix, Go VAP, FRVP calc, TimeCamera, LWC-V5, DrawingController
+  store. No second drawing store. No commit/push.
+
+Visual
+  Not run (authorization: manual). Confirm HTF left-shift gone and history
+  prepend no longer flickers/clamps.
+
+Known residual
+  Pixel x still depends on LWC timeToCoordinate of real keys. If those key
+  coordinates themselves jump during setData before pin, we no longer paint
+  that frame. First paint is pinLiveTimeView.
+  Off-window drawings vanish until their times are in _realCandles — intended.

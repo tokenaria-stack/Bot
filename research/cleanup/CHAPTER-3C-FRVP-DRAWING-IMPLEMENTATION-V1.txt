@@ -1,0 +1,96 @@
+CHAPTER-3C-FRVP-DRAWING-IMPLEMENTATION-V1
+Date: 2026-12-01
+Mode: FRVP drawing + Go VAP integration + ChartAdapter paint.
+No persistence, sync, developing POC, LTF, or Up/Down.
+No commit/push. Unrelated dirty work preserved.
+
+Contracts:
+  vap-contract:base-uniform-v1 (Ch 3A/3B frozen)
+  DrawingController owner (Ch 1/2 frozen Trendline/Fib)
+
+------------------------------------------------------------------------
+1. INTEGRATION PATH (inspection result)
+------------------------------------------------------------------------
+Existing drawings (Trendline/Fib) are pure client geometry — they never
+call Go. /api/history returns columnar OHLCV for the chart series; using
+it for FRVP would force browser-side binning (forbidden).
+
+Therefore a thin GET /api/vap was added on the existing DashboardServer
+HTTP mux (same transport family as /api/history and research endpoints).
+Not a second WebSocket, MarketStore, or pipeline.
+
+  Browser: API.fetchVAP → DrawingController.setVap (opaque VAPResult)
+  Server:  load continuous-contract + Frame bars → market.ComputeVAP
+  Paint:   ChartAdapter.appendFrvp projects binLow/binHigh / POC/VAH/VAL
+
+------------------------------------------------------------------------
+2. DELIVERED
+------------------------------------------------------------------------
+Go / server
+  server/vap_api.go (+ test) — GET /api/vap
+  mux registration in server/webserver.go
+  market.VAPResult JSON tags for camelCase wire
+
+Drawing
+  TYPE.FIXED_RANGE_VOLUME_PROFILE on DrawingController
+  Two-anchor lifecycle, disarm-on-finish (Ch 2 rule)
+  Move / resize / delete / hit-test (rect body)
+  Per-instance style + setVap cache
+  Left toolbar #frvp-btn; settings #frvp-settings
+
+Rendering
+  Range box always (including empty / loading / error)
+  Histogram from Go volumes; POC / VAH / VAL lines
+  priceToCoordinate via projectAnchorToPx (Normal and Log safe)
+  extendRight for profile lines
+
+Settings
+  rows, linear/log, VA %, visibility, colors, opacity, extension
+  Disclaimer: estimated BaseVolume / uniform allocation — not trade-level
+
+Tests
+  web/drawing_controller_test.js (FRVP lifecycle)
+  web/frvp_drawing_test.js (API/paint wiring)
+  server TestHandleVAP_*
+  market TestComputeVAP_* still green
+
+------------------------------------------------------------------------
+3. RANGE MAPPING (browser → Go)
+------------------------------------------------------------------------
+Anchors store unix seconds (LWC). Request:
+  rangeStartMs = min(tA,tB) * 1000
+  rangeEndMs   = max(tA,tB) * 1000 + intervalMs
+so the right-anchor bar is included under the frozen half-open predicate.
+asOfMs = Date.now() on each refresh (causal closed bars).
+
+Price anchors define the visual range box only. VAP price domain remains
+Go’s min(Low)/max(High) over selected bars — SVG does not rebin.
+
+------------------------------------------------------------------------
+4. GPT CORRECTIONS / HARDENING
+------------------------------------------------------------------------
+A) New /api/vap is justified: no existing drawing→Go path; history is the
+   wrong owner for VAP. Documented so 3D does not invent a second one.
+
+B) Continuous-contract loader (exchange.LoadContinuousContractFromDB) is
+   used instead of raw data.LoadKlines so FRVP inherits the same archive
+   stitch policy as chart history — not a parallel bar universe.
+
+C) Rows capped at 200 on the API (DrawingController also clamps). Prevents
+   accidental huge profiles.
+
+D) Calc-input style changes (rows/binning/vaPercent) trigger refresh;
+   pure paint toggles (colors/visibility) do not.
+
+E) Disclaimer lives in the settings panel (and report). Do not label the
+   histogram as “traded volume at price.”
+
+F) Trendline/Fib code paths untouched aside from shared toolbar cursor
+   wiring and mutual settings close.
+
+------------------------------------------------------------------------
+5. STOP / NEXT
+------------------------------------------------------------------------
+Working FRVP subtype is ready for manual visual review.
+Authorize separately: persistence (Ch 4), cross-slot sync (Ch 5),
+realtime/developing profiles, LTF override.

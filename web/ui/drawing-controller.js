@@ -2,10 +2,13 @@
  * DrawingController — Chapter 1 common graphical Drawing owner.
  *
  * Owns lifecycle + state for interactive drawings per chart slot.
- * Types: Trendline, Fibonacci retracement. Geometry-specific fields live on
- * the drawing instance (`style`). ChartAdapter projects and paints.
+ * Types: Trendline, Fibonacci retracement, Fixed Range Volume Profile.
+ * Geometry / style fields live on the drawing instance. ChartAdapter projects
+ * and paints. FRVP bins come only from Go VAPResult — never invented here.
  *
- * Anchors (finished): { time, price } — unix seconds + price.
+ * Anchors (finished Trend/Fib): { time, price } — unix seconds + price.
+ * FRVP anchors are TIME ONLY. Click price is stored unused and must not
+ * define the profile box. Vertical domain is Go VAPResult.low/high.
  * Logical may appear only while placing as a projection aid; it is not SSOT.
  * Never stores x/y pixels. ChartAdapter projects and paints.
  *
@@ -17,6 +20,7 @@
   const TYPE = Object.freeze({
     TRENDLINE: 'trendline',
     FIB_RETRACEMENT: 'fib_retracement',
+    FIXED_RANGE_VOLUME_PROFILE: 'fixed_range_volume_profile',
   });
 
   /** TV-style default retracement set. Coeffs are 0..1 (and beyond). */
@@ -45,7 +49,41 @@
     };
   }
 
-  function cloneStyle(style) {
+  /** TradingView FRVP-style inputs/style. Calc remains vap-contract:base-uniform-v1. */
+  function defaultFrvpStyle() {
+    return {
+      rowsLayout: 'number_of_rows',
+      rowSize: 24,
+      volume: 'total',
+      vaPercent: 70,
+      extendRight: false,
+      showHistogram: true,
+      histWidthPct: 70,
+      placement: 'left',
+      histColor: '#26a69a',
+      histOpacity: 0.55,
+      vaHistColor: '#81c784',
+      vaHistOpacity: 0.7,
+      boxColor: '#2962ff',
+      boxOpacity: 0.12,
+      showPOC: true,
+      pocColor: '#d1d4dc',
+      pocWidth: 1,
+      pocStyle: 'solid',
+      showVAH: true,
+      vahColor: '#089981',
+      vahWidth: 1,
+      vahStyle: 'solid',
+      showVAL: true,
+      valColor: '#26a69a',
+      valWidth: 1,
+      valStyle: 'solid',
+      drawingVisible: true,
+      binning: 'linear',
+    };
+  }
+
+  function cloneFibStyle(style) {
     if (!style || typeof style !== 'object') return defaultFibStyle();
     const levels = Array.isArray(style.levels)
       ? style.levels.map((l) => ({
@@ -72,6 +110,174 @@
     };
   }
 
+  function clamp01(v, fallback) {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : fallback;
+  }
+
+  function lineStyleName(v, fallback) {
+    if (v === 'dashed' || v === 'dotted' || v === 'solid') return v;
+    return fallback;
+  }
+
+  function cloneFrvpStyle(style) {
+    const d = defaultFrvpStyle();
+    if (!style || typeof style !== 'object') return d;
+    let rowSize = Number(style.rowSize != null ? style.rowSize : style.rows);
+    if (!Number.isFinite(rowSize)) rowSize = d.rowSize;
+    rowSize = Math.max(2, Math.min(200, Math.floor(rowSize)));
+    let va = Number(style.vaPercent);
+    if (!Number.isFinite(va)) va = d.vaPercent;
+    va = Math.max(0.0001, Math.min(100, va));
+    let histWidthPct = Number(style.histWidthPct);
+    if (!Number.isFinite(histWidthPct)) histWidthPct = d.histWidthPct;
+    histWidthPct = Math.max(1, Math.min(100, histWidthPct));
+    return {
+      rowsLayout: 'number_of_rows',
+      rowSize,
+      volume: 'total',
+      vaPercent: va,
+      extendRight: !!style.extendRight,
+      showHistogram: style.showHistogram !== false,
+      histWidthPct,
+      placement: style.placement === 'right' ? 'right' : 'left',
+      histColor: String(style.histColor || d.histColor),
+      histOpacity: clamp01(style.histOpacity, d.histOpacity),
+      vaHistColor: String(style.vaHistColor || d.vaHistColor),
+      vaHistOpacity: clamp01(style.vaHistOpacity, d.vaHistOpacity),
+      boxColor: String(style.boxColor || d.boxColor),
+      boxOpacity: clamp01(style.boxOpacity, d.boxOpacity),
+      showPOC: style.showPOC !== false,
+      pocColor: String(style.pocColor || d.pocColor),
+      pocWidth: Number.isFinite(Number(style.pocWidth)) ? Math.max(1, Number(style.pocWidth)) : d.pocWidth,
+      pocStyle: lineStyleName(style.pocStyle, d.pocStyle),
+      showVAH: style.showVAH !== false,
+      vahColor: String(style.vahColor || d.vahColor),
+      vahWidth: Number.isFinite(Number(style.vahWidth)) ? Math.max(1, Number(style.vahWidth)) : d.vahWidth,
+      vahStyle: lineStyleName(style.vahStyle, d.vahStyle),
+      showVAL: style.showVAL !== false,
+      valColor: String(style.valColor || d.valColor),
+      valWidth: Number.isFinite(Number(style.valWidth)) ? Math.max(1, Number(style.valWidth)) : d.valWidth,
+      valStyle: lineStyleName(style.valStyle, d.valStyle),
+      drawingVisible: style.drawingVisible !== false,
+      binning: 'linear',
+    };
+  }
+
+  /** @deprecated use cloneFibStyle — kept name for Fib call sites */
+  function cloneStyle(style) {
+    return cloneFibStyle(style);
+  }
+
+  const VIS_CATS = Object.freeze(['ticks', 'seconds', 'minutes', 'hours', 'days', 'weeks', 'months', 'ranges']);
+  const VIS_LIMITS = Object.freeze({
+    ticks: null,
+    seconds: { min: 1, max: 59 },
+    minutes: { min: 1, max: 59 },
+    hours: { min: 1, max: 24 },
+    days: { min: 1, max: 366 },
+    weeks: { min: 1, max: 52 },
+    months: { min: 1, max: 12 },
+    ranges: null,
+  });
+
+  function defaultVisibility() {
+    const out = {};
+    for (let i = 0; i < VIS_CATS.length; i++) {
+      const cat = VIS_CATS[i];
+      const lim = VIS_LIMITS[cat];
+      out[cat] = lim
+        ? { enabled: true, min: lim.min, max: lim.max }
+        : { enabled: true };
+    }
+    return out;
+  }
+
+  function cloneVisibility(vis) {
+    const base = defaultVisibility();
+    if (!vis || typeof vis !== 'object') return base;
+    for (let i = 0; i < VIS_CATS.length; i++) {
+      const cat = VIS_CATS[i];
+      const src = vis[cat] || {};
+      const lim = VIS_LIMITS[cat];
+      base[cat].enabled = src.enabled !== false;
+      if (lim) {
+        let min = Number(src.min);
+        let max = Number(src.max);
+        if (!Number.isFinite(min)) min = lim.min;
+        if (!Number.isFinite(max)) max = lim.max;
+        min = Math.max(lim.min, Math.min(lim.max, Math.floor(min)));
+        max = Math.max(lim.min, Math.min(lim.max, Math.floor(max)));
+        if (min > max) {
+          const t = min;
+          min = max;
+          max = t;
+        }
+        base[cat].min = min;
+        base[cat].max = max;
+      }
+    }
+    return base;
+  }
+
+  /**
+   * Classify chart interval using catalog names (1s, 15m, 1h, 1d, 1w, 1M, 10ticks).
+   * Range chart style maps to "ranges".
+   */
+  function classifyInterval(tf, priceStyle) {
+    if (priceStyle === 'range' || /range/i.test(String(tf || ''))) {
+      return { category: 'ranges', value: 1 };
+    }
+    const raw = String(tf || '').trim();
+    const tick = /^(\d+)\s*ticks?$/i.exec(raw);
+    if (tick) return { category: 'ticks', value: Number(tick[1]) };
+    const m = /^(\d+)\s*([smhdwM])$/.exec(raw);
+    if (!m) return { category: 'minutes', value: 1 };
+    const n = Number(m[1]);
+    const u = m[2];
+    if (u === 's') return { category: 'seconds', value: n };
+    if (u === 'm') return { category: 'minutes', value: n };
+    if (u === 'h') return { category: 'hours', value: n };
+    if (u === 'd') return { category: 'days', value: n };
+    if (u === 'w') return { category: 'weeks', value: n };
+    return { category: 'months', value: n };
+  }
+
+  function isVisibleOnInterval(vis, tf, priceStyle) {
+    const cfg = cloneVisibility(vis);
+    const cls = classifyInterval(tf, priceStyle);
+    const spec = cfg[cls.category];
+    if (!spec || !spec.enabled) return false;
+    if (spec.min != null && cls.value < spec.min) return false;
+    if (spec.max != null && cls.value > spec.max) return false;
+    return true;
+  }
+
+  function applyVisibilityPreset(vis, tf, preset, priceStyle) {
+    const next = defaultVisibility();
+    const cls = classifyInterval(tf, priceStyle);
+    const idx = VIS_CATS.indexOf(cls.category);
+    if (preset === 'all' || idx < 0) return next;
+    for (let i = 0; i < VIS_CATS.length; i++) {
+      const cat = VIS_CATS[i];
+      const lim = VIS_LIMITS[cat];
+      if (preset === 'current') {
+        next[cat].enabled = i === idx;
+        if (lim && i === idx) {
+          next[cat].min = cls.value;
+          next[cat].max = cls.value;
+        }
+      } else if (preset === 'current_and_above') {
+        next[cat].enabled = i >= idx;
+        if (lim && i === idx) next[cat].min = Math.min(Math.max(cls.value, lim.min), lim.max);
+      } else if (preset === 'current_and_below') {
+        next[cat].enabled = i <= idx;
+        if (lim && i === idx) next[cat].max = Math.min(Math.max(cls.value, lim.min), lim.max);
+      }
+    }
+    return next;
+  }
+
   /**
    * Price at Fib coeff. reverse=false: 0 at A, 1 at B.
    * Linear in price space; ChartAdapter maps each price through the pane scale (Log-safe).
@@ -85,7 +291,23 @@
   }
 
   function isKnownType(type) {
-    return type === TYPE.TRENDLINE || type === TYPE.FIB_RETRACEMENT;
+    return type === TYPE.TRENDLINE
+      || type === TYPE.FIB_RETRACEMENT
+      || type === TYPE.FIXED_RANGE_VOLUME_PROFILE;
+  }
+
+  function emptyVapState() {
+    return { status: 'idle', key: null, result: null, error: null };
+  }
+
+  function cloneVapState(vap) {
+    if (!vap || typeof vap !== 'object') return emptyVapState();
+    return {
+      status: String(vap.status || 'idle'),
+      key: vap.key == null ? null : String(vap.key),
+      result: vap.result && typeof vap.result === 'object' ? vap.result : null,
+      error: vap.error == null ? null : String(vap.error),
+    };
   }
 
   const TOOL = Object.freeze({
@@ -130,6 +352,7 @@
    *   render: (slotId: string, model: object) => void,
    *   onToolChange?: (slotId: string, active: boolean, type: string|null) => void,
    *   onSelectionChange?: (slotId: string, id: string|null) => void,
+   *   onFrvpNeedsRefresh?: (slotId: string, drawingId: string) => void,
    * }} Hooks
    */
   /** @type {Hooks|null} */
@@ -196,9 +419,21 @@
     return out;
   }
 
-  /** Finished trendline requires time on both anchors. */
+  /** Finished trendline/fib requires time on both anchors. */
   function isFinishedAnchor(a) {
     return !!(a && Number.isFinite(a.price) && a.time != null && Number.isFinite(a.time));
+  }
+
+  /** FRVP is a time interval. Price is not part of finished SSOT. */
+  function isFinishedTime(a) {
+    return !!(a && a.time != null && Number.isFinite(a.time));
+  }
+
+  function timeOnlyAnchor(point) {
+    if (!point || typeof point !== 'object') return null;
+    const t = Number(point.time);
+    if (!Number.isFinite(t)) return null;
+    return { time: Math.floor(t), price: 0 };
   }
 
   function cloneAnchor(a) {
@@ -225,6 +460,12 @@
     }
   }
 
+  function emitFrvpNeedsRefresh(slotId, drawingId) {
+    if (hooks && typeof hooks.onFrvpNeedsRefresh === 'function' && drawingId) {
+      hooks.onFrvpNeedsRefresh(resolveSlotId(slotId), drawingId);
+    }
+  }
+
   function bind(next) {
     hooks = next && typeof next === 'object' ? next : null;
     for (const id of slots.keys()) emitRender(id);
@@ -240,8 +481,13 @@
       id: d.id,
       type: d.type,
       anchors: [cloneAnchor(d.anchors[0]), cloneAnchor(d.anchors[1])],
+      visibility: cloneVisibility(d.visibility),
     };
-    if (d.type === TYPE.FIB_RETRACEMENT) out.style = cloneStyle(d.style);
+    if (d.type === TYPE.FIB_RETRACEMENT) out.style = cloneFibStyle(d.style);
+    if (d.type === TYPE.FIXED_RANGE_VOLUME_PROFILE) {
+      out.style = cloneFrvpStyle(d.style);
+      out.vap = cloneVapState(d.vap);
+    }
     return out;
   }
 
@@ -311,15 +557,27 @@
       id: nextId(),
       type: spec.type,
       anchors: [a, c],
+      visibility: cloneVisibility(spec.visibility),
     };
     if (spec.type === TYPE.FIB_RETRACEMENT) {
-      drawing.style = cloneStyle(spec.style || defaultFibStyle());
+      drawing.style = cloneFibStyle(spec.style || defaultFibStyle());
+    }
+    if (spec.type === TYPE.FIXED_RANGE_VOLUME_PROFILE) {
+      drawing.anchors = [
+        { time: a.time, price: 0 },
+        { time: c.time, price: 0 },
+      ];
+      drawing.style = cloneFrvpStyle(spec.style || defaultFrvpStyle());
+      drawing.vap = emptyVapState();
     }
     const b = bag(slotId);
     b.drawings.push(drawing);
     b.selectedId = drawing.id;
     emitSelection(slotId, drawing.id);
     emitRender(slotId);
+    if (drawing.type === TYPE.FIXED_RANGE_VOLUME_PROFILE) {
+      emitFrvpNeedsRefresh(slotId, drawing.id);
+    }
     return drawing.id;
   }
 
@@ -488,7 +746,14 @@
       /* handled below */
     }
 
+    const frvp = d.type === TYPE.FIXED_RANGE_VOLUME_PROFILE;
     if (b.drag === DRAG.A) {
+      if (frvp) {
+        if (cur.time == null) return false;
+        d.anchors[0] = { time: cur.time, price: 0 };
+        emitRender(slotId);
+        return true;
+      }
       const next = normalizeAnchor({
         time: cur.time != null ? cur.time : b.dragAnchors.a.time,
         price: cur.price,
@@ -500,6 +765,12 @@
       return true;
     }
     if (b.drag === DRAG.B) {
+      if (frvp) {
+        if (cur.time == null) return false;
+        d.anchors[1] = { time: cur.time, price: 0 };
+        emitRender(slotId);
+        return true;
+      }
       const next = normalizeAnchor({
         time: cur.time != null ? cur.time : b.dragAnchors.b.time,
         price: cur.price,
@@ -513,9 +784,16 @@
     if (b.drag === DRAG.BODY) {
       if (cur.time == null || b.dragOrigin.time == null) return false;
       const dTime = cur.time - b.dragOrigin.time;
-      const dPrice = cur.price - b.dragOrigin.price;
       const a0 = b.dragAnchors.a;
       const b0 = b.dragAnchors.b;
+      if (frvp) {
+        if (!isFinishedTime(a0) || !isFinishedTime(b0)) return false;
+        d.anchors[0] = { time: a0.time + dTime, price: 0 };
+        d.anchors[1] = { time: b0.time + dTime, price: 0 };
+        emitRender(slotId);
+        return true;
+      }
+      const dPrice = cur.price - b.dragOrigin.price;
       if (!isFinishedAnchor(a0) || !isFinishedAnchor(b0)) return false;
       d.anchors[0] = { time: a0.time + dTime, price: a0.price + dPrice };
       d.anchors[1] = { time: b0.time + dTime, price: b0.price + dPrice };
@@ -528,10 +806,15 @@
   function endDrag(slotId) {
     const b = bag(slotId);
     if (!b.drag) return false;
+    const id = b.selectedId;
+    const d = id ? b.drawings.find((x) => x.id === id) : null;
     b.drag = DRAG.NONE;
     b.dragOrigin = null;
     b.dragAnchors = null;
     emitRender(slotId);
+    if (d && d.type === TYPE.FIXED_RANGE_VOLUME_PROFILE) {
+      emitFrvpNeedsRefresh(slotId, id);
+    }
     return true;
   }
 
@@ -541,7 +824,8 @@
 
     // Creation path
     if (b.tool === TOOL.ARMED || b.tool === TOOL.PLACING) {
-      const p = normalizeAnchor(point);
+      const frvp = b.armedType === TYPE.FIXED_RANGE_VOLUME_PROFILE;
+      const p = frvp ? timeOnlyAnchor(point) : normalizeAnchor(point);
       if (!p) return false;
       if (b.tool === TOOL.ARMED) {
         b.draft = { a: p, b: p };
@@ -553,8 +837,10 @@
       if (!b.draft) return false;
       const a = b.draft.a;
       const c = p;
-      if (!isFinishedAnchor(a) || !isFinishedAnchor(c)) {
-        // Keep placing; adapter should prefer points with time.
+      const ready = frvp
+        ? (isFinishedTime(a) && isFinishedTime(c))
+        : (isFinishedAnchor(a) && isFinishedAnchor(c));
+      if (!ready) {
         b.draft.b = c;
         emitRender(slotId);
         return true;
@@ -562,12 +848,19 @@
       const drawing = {
         id: nextId(),
         type: b.armedType || TYPE.TRENDLINE,
-        anchors: [
-          { time: a.time, price: a.price },
-          { time: c.time, price: c.price },
-        ],
+        anchors: frvp
+          ? [{ time: a.time, price: 0 }, { time: c.time, price: 0 }]
+          : [
+            { time: a.time, price: a.price },
+            { time: c.time, price: c.price },
+          ],
+        visibility: defaultVisibility(),
       };
       if (drawing.type === TYPE.FIB_RETRACEMENT) drawing.style = defaultFibStyle();
+      if (drawing.type === TYPE.FIXED_RANGE_VOLUME_PROFILE) {
+        drawing.style = defaultFrvpStyle();
+        drawing.vap = emptyVapState();
+      }
       b.drawings.push(drawing);
       b.draft = null;
       b.tool = TOOL.IDLE;
@@ -576,6 +869,9 @@
       emitToolChange(slotId, false, null);
       emitSelection(slotId, drawing.id);
       emitRender(slotId);
+      if (drawing.type === TYPE.FIXED_RANGE_VOLUME_PROFILE) {
+        emitFrvpNeedsRefresh(slotId, drawing.id);
+      }
       return true;
     }
 
@@ -595,7 +891,8 @@
     const b = bag(slotId);
     if (b.drag) return applyDrag(slotId, point);
     if (b.tool !== TOOL.PLACING || !b.draft) return false;
-    const p = normalizeAnchor(point);
+    const frvp = b.armedType === TYPE.FIXED_RANGE_VOLUME_PROFILE;
+    const p = frvp ? timeOnlyAnchor(point) : normalizeAnchor(point);
     if (!p) return false;
     b.draft.b = p;
     emitRender(slotId);
@@ -608,19 +905,98 @@
 
   function updateStyle(slotId, drawingId, patch) {
     const d = bag(slotId).drawings.find((x) => x.id === drawingId);
-    if (!d || d.type !== TYPE.FIB_RETRACEMENT) return false;
-    const next = cloneStyle({ ...cloneStyle(d.style), ...(patch || {}) });
-    if (patch && Array.isArray(patch.levels)) next.levels = cloneStyle({ levels: patch.levels }).levels;
-    d.style = next;
-    emitRender(slotId);
-    return true;
+    if (!d) return false;
+    if (d.type === TYPE.FIB_RETRACEMENT) {
+      const next = cloneFibStyle({ ...cloneFibStyle(d.style), ...(patch || {}) });
+      if (patch && Array.isArray(patch.levels)) next.levels = cloneFibStyle({ levels: patch.levels }).levels;
+      d.style = next;
+      emitRender(slotId);
+      return true;
+    }
+    if (d.type === TYPE.FIXED_RANGE_VOLUME_PROFILE) {
+      const prev = cloneFrvpStyle(d.style);
+      const next = cloneFrvpStyle({ ...prev, ...(patch || {}) });
+      d.style = next;
+      emitRender(slotId);
+      const calcChanged = prev.rowSize !== next.rowSize
+        || prev.vaPercent !== next.vaPercent
+        || prev.extendRight !== next.extendRight;
+      if (calcChanged) emitFrvpNeedsRefresh(slotId, drawingId);
+      return true;
+    }
+    return false;
   }
 
   function resetStyle(slotId, drawingId) {
     const d = bag(slotId).drawings.find((x) => x.id === drawingId);
-    if (!d || d.type !== TYPE.FIB_RETRACEMENT) return false;
-    d.style = defaultFibStyle();
+    if (!d) return false;
+    if (d.type === TYPE.FIB_RETRACEMENT) {
+      d.style = defaultFibStyle();
+      emitRender(slotId);
+      return true;
+    }
+    if (d.type === TYPE.FIXED_RANGE_VOLUME_PROFILE) {
+      d.style = defaultFrvpStyle();
+      emitRender(slotId);
+      emitFrvpNeedsRefresh(slotId, drawingId);
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Attach Go VAPResult (opaque). Browser must not alter bins.
+   * @returns {boolean}
+   */
+  function updateVisibility(slotId, drawingId, nextVis) {
+    const d = bag(slotId).drawings.find((x) => x.id === drawingId);
+    if (!d) return false;
+    d.visibility = cloneVisibility(nextVis);
     emitRender(slotId);
+    return true;
+  }
+
+  function setVap(slotId, drawingId, vapState) {
+    const d = bag(slotId).drawings.find((x) => x.id === drawingId);
+    if (!d || d.type !== TYPE.FIXED_RANGE_VOLUME_PROFILE) return false;
+    d.vap = cloneVapState(vapState);
+    emitRender(slotId);
+    return true;
+  }
+
+  /** Distance from point to axis-aligned rect (0 if inside). */
+  function pointToRectDistance(px, py, x0, y0, x1, y1) {
+    const left = Math.min(x0, x1);
+    const right = Math.max(x0, x1);
+    const top = Math.min(y0, y1);
+    const bottom = Math.max(y0, y1);
+    if (px >= left && px <= right && py >= top && py <= bottom) return 0;
+    const cx = Math.max(left, Math.min(px, right));
+    const cy = Math.max(top, Math.min(py, bottom));
+    return Math.hypot(px - cx, py - cy);
+  }
+
+  /** FRVP time range in ms from anchors (seconds). Right bar included via +intervalMs. */
+  function frvpRangeMs(anchors, intervalMs) {
+    const a = anchors && anchors[0];
+    const b = anchors && anchors[1];
+    if (!isFinishedTime(a) || !isFinishedTime(b)) return null;
+    const t0 = Math.min(a.time, b.time) * 1000;
+    const t1 = Math.max(a.time, b.time) * 1000;
+    const step = Number.isFinite(intervalMs) && intervalMs > 0 ? intervalMs : 60_000;
+    return { rangeStartMs: t0, rangeEndMs: t1 + step };
+  }
+
+  function updateTimes(slotId, drawingId, t1, t2) {
+    const d = bag(slotId).drawings.find((x) => x.id === drawingId);
+    if (!d || d.type !== TYPE.FIXED_RANGE_VOLUME_PROFILE) return false;
+    const a = Number(t1);
+    const b = Number(t2);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
+    d.anchors[0] = { time: Math.floor(a), price: 0 };
+    d.anchors[1] = { time: Math.floor(b), price: 0 };
+    emitRender(slotId);
+    emitFrvpNeedsRefresh(slotId, drawingId);
     return true;
   }
 
@@ -639,7 +1015,10 @@
     HANDLE_PX,
     DEFAULT_FIB_LEVELS,
     defaultFibStyle,
+    defaultFrvpStyle,
     cloneStyle,
+    cloneFibStyle,
+    cloneFrvpStyle,
     fibPrice,
     bind,
     unbind,
@@ -662,6 +1041,8 @@
     deleteSelected,
     classifyHit,
     pointToSegmentDistance,
+    pointToRectDistance,
+    frvpRangeMs,
     beginDrag,
     applyDrag,
     endDrag,
@@ -670,8 +1051,20 @@
     onPointerUp,
     updateStyle,
     resetStyle,
+    setVap,
+    updateVisibility,
+    defaultVisibility,
+    cloneVisibility,
+    classifyInterval,
+    isVisibleOnInterval,
+    applyVisibilityPreset,
+    VIS_CATS,
+    VIS_LIMITS,
+    updateTimes,
+    timeOnlyAnchor,
     normalizeAnchor,
     isFinishedAnchor,
+    isFinishedTime,
     _resetForTests,
   };
 

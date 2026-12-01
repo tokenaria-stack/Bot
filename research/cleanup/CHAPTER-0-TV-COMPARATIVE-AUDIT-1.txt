@@ -1,0 +1,151 @@
+CHAPTER-0-TV-COMPARATIVE-AUDIT-1
+Date: 2026-11-30
+Mode: Comparative engineering audit. No bot implementation. No LWC-V5 edits.
+Baseline bot HEAD (frozen chart family): d64e035.
+Evidence: TV-DESKTOP-REA-MTF-FEASIBILITY-V1, TV-DESKTOP-REA-CDP-ATTACH-V1,
+  TV-DESKTOP-REA-MULTICHART-AND-DRAWINGS-V1 (+ FRVP UI amendment),
+  current bot owners in docs/ARCHITECTURE.md and web/ (TimeCamera,
+  Workspace, ChartAdapter, MarketStore, RulerController, ScaleController).
+
+This report separates three layers on purpose:
+  VERIFIED   — observed in TV runtime and/or present in our code
+  RECOMMENDED — architecture direction from evidence (not shipped)
+  UNKNOWN    — not proven; do not invent
+
+------------------------------------------------------------------------
+1. PURPOSE
+------------------------------------------------------------------------
+Decide what to Keep / Improve / Build / Reject for MTF and drawings,
+using TradingView as a reference architecture — not as a clone target —
+before any Trendline implementation.
+
+------------------------------------------------------------------------
+2. VERIFIED
+------------------------------------------------------------------------
+
+2.1 TradingView — drawings
+  - One persisted drawing model: supportedLineTools (99) → LineTool*
+    with shared points, properties, selection, persistence, synchronizer.
+  - Specialized geometry is subclass-level (Trendline vs Fib levels), not
+    a separate product architecture per tool.
+  - Sync is optional (drawOnAllCharts, isSynchronizable, copy/unlink,
+    getLineToolsState/applyLineToolsState DTO).
+  - measure is ephemeral (onlySelectable); "ruler" is not a registry type.
+  - FRVP shape id fixed_range_volume_profile →
+    LineToolFixedRangeVolumeProfile; UI-create works; study meta
+    shortId VbPFixed; dedicated _dataSource (vbpfixed_); inputs rows /
+    vaVolume / volume Up/Down / bar time bounds; graphics hhists +
+    POC/VAH/VAL lines. Calculation path is study/data-source backed,
+    not "just two anchors".
+
+2.2 TradingView — MTF / sync
+  - Chart widgets live in _chartWidgetCollection; sync axes are separate
+    locks (symbol, interval, dateRange, trackTime, crosshair).
+  - Local viewport: logical bars + barSpacing + rightOffset.
+  - Date-range sync: visibleBarsStrictRange → indexToTimePoint → ms →
+    gotoTimeRange on peers (when dateRange lock on).
+  - Track-time sync: syncScroll → syncTimeWithModel (when combined track
+    lock on and dateRange lock off).
+  - This session: planChartsLimit=1 → multi-widget layout not instantiable.
+
+2.3 Our bot — current owners (code/docs)
+  - TimeCamera: sole VIEW owner (ViewIntent + ViewGeometry); ChartAdapter
+    applies CameraCommit only. Frozen LWC-V5 family; no rewrite justified
+    by this REA.
+  - Workspace / slots: multi-slot UI already exists (add/remove/order);
+    not the same as TV multi-chart sync locks.
+  - MarketStore + one live wire: server-owned history; FE disposable
+    viewport. Do not add a second data pipeline.
+  - RulerController: ephemeral two-click measure; anchors {logical,price};
+    ChartAdapter projects; RulerMetrics formats. Already the right owner
+    for TV-measure analogue.
+  - ScaleController: per-pane Auto/Log. Unrelated to drawing SSOT.
+  - No Drawing owner / LineTool model in the bot yet (fib/drawings still
+    product-later in OPEN_DEBTS).
+
+------------------------------------------------------------------------
+3. RECOMMENDED (architecture direction — not implementation)
+------------------------------------------------------------------------
+
+3.1 Drawing system
+  BUILD one common graphical Drawing owner (lifecycle: create, anchors,
+    select, move, delete, optional persist/sync policy).
+  BUILD Trendline as the first subtype (line geometry only).
+  BUILD Fibonacci as the same owner + level geometry (coeffs/presentation).
+  BUILD FRVP as split ownership:
+      Drawing: range selection, anchors, histogram/POC/VA paint.
+      Go market-data: volume-at-price aggregation we define and certify.
+  KEEP RulerController for measure; do not persist it as a Drawing.
+  KEEP drawing sync as an optional explicit policy — never implicit
+    global mutation across slots.
+  REJECT a generic plugin framework for tools until real requirements
+    force it. Explicit geometry implementations on one model are enough.
+  REJECT three unrelated Trend/Fib/FRVP systems.
+  REJECT putting VAP aggregation in browser JS as a history owner.
+  REJECT cloning VbPFixed server study semantics by assumption — design
+    our inputs (closed bars vs LTF vs trades) in a dedicated FRVP research
+    pass before coding.
+
+3.2 MTF / camera / data
+  KEEP TimeCamera frozen; use TV hybrid sync only as a reference when
+    evaluating future multi-slot time coupling.
+  KEEP one MarketStore / one WS ingress pipeline.
+  IMPROVE (research only, later): if we ever add cross-slot time sync,
+    separate "track time" from "date range" and prefer absolute time at
+    the boundary — do not sync raw logical indices across intervals.
+  REJECT rewriting TimeCamera or splitting the data pipeline because TV
+    has multi-chart locks.
+
+3.3 Suggested build order (after explicit approve per step)
+  1) Drawing owner socket + Trendline subtype (smallest persisted tool)
+  2) Fibonacci geometry on the same owner
+  3) FRVP research (inputs/aggregation cert) then Drawing paint + Go VAP
+  Ruler stays as-is unless a real measure regression appears.
+
+------------------------------------------------------------------------
+4. UNKNOWN
+------------------------------------------------------------------------
+  - Q3: whether TV deduplicates same-symbol history / subscriptions across
+    widgets. Hints only; no Network + multi-widget proof.
+  - Multi-widget lifecycle: create/destroy, lock toggles, pan/zoom across
+    different intervals on getAllLen>1 (blocked by planChartsLimit=1).
+  - Exact VbPFixed aggregation (candle volume distribution vs LTF vs
+    trades; row bucketing; realtime subscribe payload). Live instance
+    showed empty data() before times bound — insufficient for formula.
+  - Whether our Workspace slots should ever grow optional sync locks
+    like TV — product decision, not forced by evidence.
+
+  Q3 and multi-instance remain UNKNOWN by choice for this Chapter 0.
+  They do not block the drawing-model recommendation above.
+
+------------------------------------------------------------------------
+5. KEEP / IMPROVE / BUILD / REJECT (summary table)
+------------------------------------------------------------------------
+Area                         Bucket      Notes
+---------------------------  ----------  --------------------------------
+Common Drawing owner         BUILD       Shared lifecycle; explicit geometries
+Trendline                    BUILD       First subtype (after approve)
+Fibonacci                    BUILD       Same owner; level geometry
+FRVP interaction/paint       BUILD       After VAP research
+FRVP VAP calculation         BUILD       Go market-data; separate cert
+RulerController              KEEP        Ephemeral measure
+Drawing sync                 BUILD later Optional policy socket only
+TimeCamera                   KEEP        Frozen; no rewrite
+MarketStore / WS             KEEP        One pipeline
+ScaleController              KEEP        Pane chrome
+MTF history dedupe (Q3)      UNKNOWN     Further REA if plan allows
+Generic drawing plugin FW    REJECT      Premature
+Logical-index cross-TF sync  REJECT      Classic bug; use time at boundary
+Clone TV VbPFixed blindly    REJECT      Design our semantics
+ASAR / minify dump path      REJECT      CDP TradingViewApi is enough
+
+------------------------------------------------------------------------
+6. STOP LINE
+------------------------------------------------------------------------
+No Trendline code, no Drawing owner code, no TimeCamera changes, and no
+FRVP Go calc in this chapter.
+
+Next requires explicit authorize:
+  (A) Trendline / Drawing owner implementation, or
+  (B) FRVP input/aggregation research chapter, or
+  (C) multi-chart REA on a planChartsLimit≥2 session.

@@ -1,0 +1,96 @@
+CHAPTER-3B-FRVP-VAP-IMPLEMENTATION-V1
+Date: 2026-12-01
+Mode: Implementation of vap-contract:base-uniform-v1 only.
+No FRVP drawing, paint, settings, or realtime. No commit/push.
+
+Contract SSOT: research/cleanup/CHAPTER-3A-FRVP-VAP-CONTRACT-V1.txt
+Code: market/vap.go
+Tests: market/vap_test.go  (go test ./market/ -run TestComputeVAP_)
+
+------------------------------------------------------------------------
+1. DELIVERED
+------------------------------------------------------------------------
+market.ComputeVAP(bars []exchange.Kline, spec VAPSpec) (VAPResult, error)
+
+- Pure function. No Frame mutation. No browser math.
+- BaseVolume only (Kline.Volume). Estimated uniform overlap allocation.
+- Linear and log fixed-row bins. Default rows=24, VA=70%.
+- POC = max volume bin; lowest index on ties.
+- VA expands to richer adjacent neighbor; lower-price side on ties.
+- POCPrice = arithmetic midpoint of the selected bin’s price edges
+  (including log layouts — log used only for edge construction).
+- Empty / zero-total profiles omit markers (POCIndex=-1).
+- Degenerate Low==High collapses to one bin (all volume there).
+
+------------------------------------------------------------------------
+2. DETAILS FROZEN IN 3B
+------------------------------------------------------------------------
+Range predicate
+  Selected iff:
+    (AsOfMs == 0 || CloseTime <= AsOfMs)
+    && OpenTime < RangeEndMs
+    && CloseTime >= RangeStartMs
+  Meaning: closed candle [OpenTime, CloseTime] overlaps half-open wall
+  range [RangeStartMs, RangeEndMs). Duplicate OpenTime → last write wins.
+  Result bars sorted by OpenTime ascending.
+
+Log POC display
+  Always (BinLow[i]+BinHigh[i])/2 in price space. No exp(mid-ln).
+
+Volume conservation
+  After allocation, sum(bin volumes) must VolumeFloatEqual the sum of
+  selected input BaseVolume. Failure returns an error (does not silently
+  drift). Covered by the linear fixture test.
+
+Log prices
+  Reject when globalLow <= 0 or globalHigh <= 0.
+
+------------------------------------------------------------------------
+3. GPT / CONTRACT CORRECTIONS
+------------------------------------------------------------------------
+A) Conservation is enforced as a hard error inside ComputeVAP, not only
+   asserted in tests. That is stricter than “test that sum matches” and
+   keeps a bad allocator from shipping a lying profile.
+
+B) Requested Rows must be >= 2. When the selected domain is a single
+   price, output Rows collapses to 1. Spec.Rows=1 is rejected (invalid
+   request), which avoids ambiguous “user asked for 1 row” vs collapse.
+
+C) AsOfMs == 0 disables the causality filter. Callers that need live
+   closed-as-of semantics must pass a positive as-of timestamp. Documented
+   so Chapter 3C does not assume “0 means now”.
+
+D) GPT’s mid-POC VA tie case must use a VA target strictly above the POC
+   bin volume; otherwise expansion never runs. The cert uses VAPercent=75
+   on a 10/10/100/10/10 profile (target 105) to force the lower-side tie
+   pick. Default 70% remains the product default.
+
+E) No LTF / Up/Down / developing POC — unchanged from 3A. No accidental
+   calcInterval override API.
+
+------------------------------------------------------------------------
+4. TEST MATRIX
+------------------------------------------------------------------------
+  TestComputeVAP_LinearFixture          Chapter 3A hand numbers
+  TestComputeVAP_VolumeConservation     sum bins == 200
+  TestComputeVAP_LogBinConstruction     equal ln widths + arithmetic POC
+  TestComputeVAP_LogRejectsNonPositive  Low=0 rejected
+  TestComputeVAP_POCAndVATieBreak       POC lowest; VA lower-side expand
+  TestComputeVAP_RangeBoundarySelection half-open end, as-of cut
+  TestComputeVAP_DuplicateOpenTimeLastWins
+  TestComputeVAP_HighEqualsLow          zero-range dump into containing bin
+  TestComputeVAP_DegenerateSinglePrice  Rows collapse to 1
+  TestComputeVAP_EmptyAndZeroVolume     POCIndex=-1
+  TestComputeVAP_InvalidSpec            range / rows validation
+
+------------------------------------------------------------------------
+5. INTEGRATION NOTE FOR 3C
+------------------------------------------------------------------------
+Caller loads closed bars (data.LoadKlines / Frame closed snapshot), builds
+VAPSpec from the drawing’s time anchors + chart TF, calls ComputeVAP,
+paints VAPResult. Browser must not rebin.
+
+------------------------------------------------------------------------
+6. STOP
+------------------------------------------------------------------------
+Ready for review. Authorize Chapter 3C (FRVP drawing + paint) separately.

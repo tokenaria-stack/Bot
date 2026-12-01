@@ -1,0 +1,98 @@
+DRAWING-INTERVAL-VISIBILITY-V1
+Date: 2026-12-01
+Shared TradingView-style interval visibility for Trendline, Fib, FRVP.
+No commit/push. VAP v1 frozen. No persistence/sync.
+
+------------------------------------------------------------------------
+1. ROOT CAUSE (not just a missing checkbox)
+------------------------------------------------------------------------
+Drawings are stored per chart SLOT in DrawingController, not per timeframe.
+TF switch does not clear the primary bag. The old "only on create TF"
+behavior had two real causes:
+
+  A) Projection: paint used timeToCoordinate(exact bar time). On another
+     TF those unix times often are not bar keys, LWC returns null, and
+     the drawing is skipped. It looked deleted; it was still in memory.
+
+  B) No interval-visibility model. FRVP had only "Visible on this chart",
+     which is not TV's category/min/max matrix. Trendline/Fib had none.
+
+Fix A: timeToXRobust interpolates via logical index on _realCandles when
+timeToCoordinate misses. Drawings reappear on eligible TFs.
+Fix B: shared visibility object + evaluator + TV Visibility tab.
+
+------------------------------------------------------------------------
+2. DATA MODEL (on every drawing)
+------------------------------------------------------------------------
+visibility: {
+  ticks:   { enabled }
+  seconds: { enabled, min:1, max:59 }
+  minutes: { enabled, min:1, max:59 }
+  hours:   { enabled, min:1, max:24 }
+  days:    { enabled, min:1, max:366 }
+  weeks:   { enabled, min:1, max:52 }
+  months:  { enabled, min:1, max:12 }
+  ranges:  { enabled }
+}
+
+Defaults: all enabled, full ranges (screenshot 2).
+Per-instance. Hidden drawings keep anchors/style/vap/id.
+Hidden drawings are not painted and are not hit-tested.
+
+------------------------------------------------------------------------
+3. MATCHING RULES
+------------------------------------------------------------------------
+classifyInterval(tf, priceStyle) uses catalog tokens:
+  Nticks → ticks; Ns → seconds; Nm → minutes; Nh → hours;
+  Nd → days; Nw → weeks; NM → months;
+  priceStyle==='range' or tf~range → ranges.
+
+Visible iff that category is enabled AND (if the category has min/max)
+value is inside [min, max] inclusive. min>max is swapped on clone.
+
+Presets (same config, Visibility tab — no second store):
+  Current interval only
+  Current interval and above   (coarser TFs)
+  Current interval and below
+  All intervals
+
+TV object-tree context menu is not cloned (no floating drawing toolbar
+yet). Presets live on the Visibility tab instead.
+
+------------------------------------------------------------------------
+4. UI / LIFECYCLE
+------------------------------------------------------------------------
+Shared visPaneHtml + bindVisibilityPane.
+  FRVP Visibility tab replaced the old checkbox.
+  Fibonacci gained a Visibility tab.
+  Trendline double-click opens a Visibility dialog.
+
+TF switch: TimeframeController refreshes the overlay after currentTf
+updates. Paint path already called refreshDrawingOverlay after setData.
+
+------------------------------------------------------------------------
+5. TESTS
+------------------------------------------------------------------------
+drawing_controller_test.js — classify, disable, min=max, isolation,
+  restore, presets across Trend/Fib/FRVP.
+frvp_drawing_test.js — shared pane wiring.
+ALL PASS.
+
+------------------------------------------------------------------------
+6. REMAINING VS TV
+------------------------------------------------------------------------
+- No per-drawing lock/hide from a floating toolbar (report: needs that
+  chrome; presets are on the tab).
+- Range category only applies if a range chart style exists.
+- Visibility is session-lifetime until Chapter 4 persistence.
+- Slider UX is two HTML ranges, not TV's dual-knob widget.
+
+------------------------------------------------------------------------
+7. GPT CORRECTIONS
+------------------------------------------------------------------------
+Do not treat TF-only display as "drawings were keyed by TF". They were
+keyed by slot; projection dropped them. Building a second store would
+have been the wrong fix.
+
+Hours max 24 matches the screenshot even though our catalog tops at 12h.
+1w is weeks, 1d is days, 1M is months — not string-includes("m").

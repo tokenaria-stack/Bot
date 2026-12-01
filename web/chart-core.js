@@ -1057,18 +1057,83 @@
     return { wrap, layer };
   }
 
+  /**
+   * Locate t among sorted series keys. No clamp, no extrapolation.
+   * exact | span {i0,i1,frac} | null (outside / unusable).
+   */
+  function bracketMarketTime(t, times) {
+    if (!Number.isFinite(t) || !Array.isArray(times) || !times.length) return null;
+    const n = times.length;
+    const first = Number(times[0]);
+    const last = Number(times[n - 1]);
+    if (!Number.isFinite(first) || !Number.isFinite(last)) return null;
+    if (t < first || t > last) return null;
+    let lo = 0;
+    let hi = n - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const tm = Number(times[mid]);
+      if (!Number.isFinite(tm)) return null;
+      if (tm === t) return { mode: 'exact', index: mid };
+      if (tm < t) lo = mid + 1;
+      else hi = mid - 1;
+    }
+    if (n === 1) return null;
+    if (hi < 0 || lo >= n) return null;
+    const t0 = Number(times[hi]);
+    const t1 = Number(times[lo]);
+    if (!Number.isFinite(t0) || !Number.isFinite(t1) || !(t1 > t0)) return null;
+    return { mode: 'span', i0: hi, i1: lo, frac: (t - t0) / (t1 - t0) };
+  }
+
+  function seriesKeyTimes(state) {
+    const bars = state && state._realCandles;
+    if (!Array.isArray(bars) || !bars.length) return null;
+    const times = new Array(bars.length);
+    for (let i = 0; i < bars.length; i++) {
+      const tm = Number(bars[i] && bars[i].time);
+      if (!Number.isFinite(tm)) return null;
+      times[i] = tm;
+    }
+    return times;
+  }
+
+  /** Market unix seconds → pixel x on the committed price time scale. Keys only. */
+  function marketTimeToX(timeSec) {
+    const state = primaryState();
+    if (!state?.charts?.price) return null;
+    const t = Number(timeSec);
+    if (!Number.isFinite(t)) return null;
+    const times = seriesKeyTimes(state);
+    if (!times) return null;
+    const br = bracketMarketTime(t, times);
+    if (!br) return null;
+    const ts = state.charts.price.timeScale();
+    if (!ts || typeof ts.timeToCoordinate !== 'function') return null;
+    try {
+      if (br.mode === 'exact') {
+        const x = ts.timeToCoordinate(times[br.index]);
+        return x != null && Number.isFinite(x) ? x : null;
+      }
+      const x0 = ts.timeToCoordinate(times[br.i0]);
+      const x1 = ts.timeToCoordinate(times[br.i1]);
+      if (x0 == null || x1 == null || !Number.isFinite(x0) || !Number.isFinite(x1)) return null;
+      return x0 + (x1 - x0) * br.frac;
+    } catch {
+      return null;
+    }
+  }
+
   function projectAnchorToPx(anchor) {
     if (!anchor || !primaryState()?.charts?.price || !primaryState()?.priceSeries) return null;
-    const chart = primaryState().charts.price;
     const series = primaryState().priceSeries;
     let x = null;
     let y = null;
     try {
-      const ts = chart.timeScale();
-      if (anchor.time != null && typeof ts.timeToCoordinate === 'function') {
-        x = ts.timeToCoordinate(anchor.time);
-      } else if (anchor.logical != null && typeof ts.logicalToCoordinate === 'function') {
-        x = ts.logicalToCoordinate(anchor.logical);
+      if (anchor.time != null) {
+        x = marketTimeToX(anchor.time);
+      } else if (anchor.logical != null) {
+        x = primaryState().charts.price.timeScale().logicalToCoordinate(anchor.logical);
       }
       y = series.priceToCoordinate(anchor.price);
     } catch {
@@ -1076,6 +1141,14 @@
     }
     if (x == null || y == null || !Number.isFinite(x) || !Number.isFinite(y)) return null;
     return { x, y };
+  }
+
+  function drawingVisibleNow(d) {
+    if (typeof DrawingController === 'undefined' || !DrawingController.isVisibleOnInterval) return true;
+    const tf = (typeof window !== 'undefined' && window.currentTf) ? window.currentTf : '1m';
+    const style = (typeof ChartAdapter !== 'undefined' && ChartAdapter.getPriceStyle)
+      ? ChartAdapter.getPriceStyle() : null;
+    return DrawingController.isVisibleOnInterval(d && d.visibility, tf, style);
   }
 
   function renderDrawings(model) {
@@ -1224,13 +1297,152 @@
       return { p1, p2 };
     }
 
+    function priceY(price, timeHint) {
+      const pt = projectAnchorToPx({ time: timeHint, price });
+      return pt ? pt.y : null;
+    }
+
+    function timeToX(time) {
+      return marketTimeToX(time);
+    }
+
+    function appendFrvp(d, selected, preview) {
+      const a = d.anchors[0];
+      const b = d.anchors[1];
+      const tL = Math.min(a.time, b.time);
+      const tR = Math.max(a.time, b.time);
+      const xL = timeToX(tL);
+      const xR = timeToX(tR);
+      if (xL == null || xR == null) return null;
+      const st = d.style || (typeof DrawingController !== 'undefined' && DrawingController.defaultFrvpStyle
+        ? DrawingController.defaultFrvpStyle() : null);
+      if (!st) {
+        const mid = h / 2;
+        return { p1: { x: Math.min(xL, xR), y: mid }, p2: { x: Math.max(xL, xR), y: mid } };
+      }
+
+      const left = Math.min(xL, xR);
+      const right = Math.max(xL, xR);
+      const vap = d.vap && d.vap.result;
+      const status = d.vap && d.vap.status;
+      const hasProfile = !preview
+        && vap
+        && Number(vap.pocIndex) >= 0
+        && Array.isArray(vap.volume)
+        && Number(vap.totalVolume) > 0;
+
+      let yTop = 8;
+      let yBot = h - 8;
+      if (hasProfile) {
+        const yHi = priceY(vap.high, tL);
+        const yLo = priceY(vap.low, tL);
+        if (yHi != null && yLo != null) {
+          yTop = Math.min(yHi, yLo);
+          yBot = Math.max(yHi, yLo);
+        }
+      }
+
+      const boxFill = preview
+        ? hexToRgba('#2962ff', 0.18)
+        : hexToRgba(st.boxColor, st.boxOpacity);
+      const band = document.createElementNS(ns, 'rect');
+      band.setAttribute('x', String(left));
+      band.setAttribute('y', String(yTop));
+      band.setAttribute('width', String(Math.max(right - left, 1)));
+      band.setAttribute('height', String(Math.max(yBot - yTop, 1)));
+      band.setAttribute('fill', boxFill);
+      band.setAttribute('stroke', selected ? '#d1d4dc' : 'none');
+      band.setAttribute('stroke-width', selected ? '1' : '0');
+      layer.appendChild(band);
+
+      if (preview || !hasProfile) {
+        const label = document.createElementNS(ns, 'text');
+        label.setAttribute('x', String(left + 6));
+        label.setAttribute('y', String(yTop + 14));
+        label.setAttribute('fill', '#b2b5be');
+        label.setAttribute('font-size', '11');
+        label.setAttribute('font-family', '-apple-system, BlinkMacSystemFont, sans-serif');
+        if (preview) label.textContent = 'FRVP';
+        else if (status === 'loading') label.textContent = 'Loading profile…';
+        else if (status === 'error') label.textContent = `Profile error: ${d.vap.error || 'request failed'}`;
+        else if (status === 'empty') label.textContent = 'No volume in range';
+        else label.textContent = 'Waiting for profile…';
+        layer.appendChild(label);
+        const midY = (yTop + yBot) / 2;
+        return { p1: { x: left, y: midY }, p2: { x: right, y: midY } };
+      }
+
+      const boxW = Math.max(right - left, 2);
+      const maxFrac = (Number(st.histWidthPct) || 70) / 100;
+      const xLineEnd = st.extendRight ? w : right;
+      const vols = vap.volume;
+      let maxV = 0;
+      for (let i = 0; i < vols.length; i++) {
+        if (vols[i] > maxV) maxV = vols[i];
+      }
+      if (st.showHistogram && maxV > 0) {
+        for (let i = 0; i < vols.length; i++) {
+          const yHi = priceY(vap.binHigh[i], tL);
+          const yLo = priceY(vap.binLow[i], tL);
+          if (yHi == null || yLo == null) continue;
+          const barW = (vols[i] / maxV) * boxW * maxFrac;
+          if (!(barW > 0)) continue;
+          const xBar = st.placement === 'right' ? (right - barW) : left;
+          const inVA = Number.isFinite(vap.val) && Number.isFinite(vap.vah)
+            && vap.binLow[i] >= vap.val - 1e-12
+            && vap.binHigh[i] <= vap.vah + 1e-12;
+          const rect = document.createElementNS(ns, 'rect');
+          rect.setAttribute('x', String(xBar));
+          rect.setAttribute('y', String(Math.min(yHi, yLo)));
+          rect.setAttribute('width', String(barW));
+          rect.setAttribute('height', String(Math.max(Math.abs(yHi - yLo), 1)));
+          rect.setAttribute('fill', hexToRgba(
+            inVA ? st.vaHistColor : st.histColor,
+            inVA ? st.vaHistOpacity : st.histOpacity,
+          ));
+          rect.setAttribute('stroke', 'none');
+          layer.appendChild(rect);
+        }
+      }
+      function hLine(price, color, widthPx, styleName, label) {
+        const y = priceY(price, tL);
+        if (y == null) return;
+        const line = document.createElementNS(ns, 'line');
+        line.setAttribute('x1', String(left));
+        line.setAttribute('y1', String(y));
+        line.setAttribute('x2', String(xLineEnd));
+        line.setAttribute('y2', String(y));
+        line.setAttribute('stroke', color);
+        line.setAttribute('stroke-width', String(widthPx || 1));
+        const dash = dashFor(styleName);
+        if (dash) line.setAttribute('stroke-dasharray', dash);
+        layer.appendChild(line);
+        const text = document.createElementNS(ns, 'text');
+        text.setAttribute('x', String(Math.min(xLineEnd, right) - 4));
+        text.setAttribute('y', String(y - 2));
+        text.setAttribute('fill', color);
+        text.setAttribute('font-size', '10');
+        text.setAttribute('text-anchor', 'end');
+        text.setAttribute('font-family', '-apple-system, BlinkMacSystemFont, sans-serif');
+        text.textContent = label;
+        layer.appendChild(text);
+      }
+      if (st.showVAH) hLine(vap.vah, st.vahColor, st.vahWidth, st.vahStyle, 'VAH');
+      if (st.showVAL) hLine(vap.val, st.valColor, st.valWidth, st.valStyle, 'VAL');
+      if (st.showPOC) hLine(vap.pocPrice, st.pocColor, st.pocWidth, st.pocStyle, 'POC');
+      const midY = (yTop + yBot) / 2;
+      return { p1: { x: left, y: midY }, p2: { x: right, y: midY } };
+    }
+
     const drawings = Array.isArray(model.drawings) ? model.drawings : [];
     for (let i = 0; i < drawings.length; i++) {
       const d = drawings[i];
       if (!d || !d.anchors || d.anchors.length < 2) continue;
+      if (!drawingVisibleNow(d)) continue;
       const selected = model.selectedId === d.id;
       let ends = null;
       if (d.type === 'fib_retracement') ends = appendFib(d, selected);
+      else if (d.type === 'fixed_range_volume_profile') ends = appendFrvp(d, selected, false);
       else if (d.type === 'trendline') ends = appendLine(d.anchors[0], d.anchors[1], selected, false);
       if (ends) {
         appendHandle(ends.p1, selected);
@@ -1245,16 +1457,37 @@
           style: typeof DrawingController !== 'undefined' && DrawingController.defaultFibStyle
             ? DrawingController.defaultFibStyle() : null,
         }, false);
+      } else if (draftType === 'fixed_range_volume_profile') {
+        appendFrvp({
+          anchors: [model.draft.a, model.draft.b],
+          style: typeof DrawingController !== 'undefined' && DrawingController.defaultFrvpStyle
+            ? DrawingController.defaultFrvpStyle() : null,
+          vap: null,
+        }, false, true);
       } else {
         appendLine(model.draft.a, model.draft.b, false, true);
       }
     }
   }
 
+  function clearDrawingLayer() {
+    const wrap = document.getElementById('price-wrap');
+    if (!wrap) return;
+    const layer = document.getElementById('drawing-layer');
+    if (!layer) return;
+    while (layer.firstChild) layer.removeChild(layer.firstChild);
+  }
+
   function refreshDrawingOverlay() {
-    if (typeof DrawingController === 'undefined') return;
-    const slotId = PRIMARY;
-    renderDrawings(DrawingController.getRenderModel(slotId));
+    const state = primaryState();
+    if (typeof DrawingController === 'undefined'
+      || !state?.charts?.price
+      || !Array.isArray(state._realCandles)
+      || !state._realCandles.length) {
+      clearDrawingLayer();
+      return;
+    }
+    renderDrawings(DrawingController.getRenderModel(PRIMARY));
   }
 
   function hitTestDrawingAtClient(clientX, clientY) {
@@ -1270,8 +1503,27 @@
     for (let i = drawings.length - 1; i >= 0; i--) {
       const d = drawings[i];
       if (!d || !d.anchors || d.anchors.length < 2) continue;
-      const p1 = projectAnchorToPx(d.anchors[0]);
-      const p2 = projectAnchorToPx(d.anchors[1]);
+      if (!drawingVisibleNow(d)) continue;
+      let p1 = projectAnchorToPx(d.anchors[0]);
+      let p2 = projectAnchorToPx(d.anchors[1]);
+      if (d.type === 'fixed_range_volume_profile') {
+        if (d.style && d.style.drawingVisible === false) continue;
+        const hostH = host.clientHeight || 0;
+        let x1 = null;
+        let x2 = null;
+        x1 = marketTimeToX(d.anchors[0].time);
+        x2 = marketTimeToX(d.anchors[1].time);
+        if (x1 == null || x2 == null || !Number.isFinite(x1) || !Number.isFinite(x2)) continue;
+        const vap = d.vap && d.vap.result;
+        let yMid = hostH / 2;
+        if (vap && Number.isFinite(vap.low) && Number.isFinite(vap.high) && primaryState().priceSeries) {
+          const yA = primaryState().priceSeries.priceToCoordinate(vap.high);
+          const yB = primaryState().priceSeries.priceToCoordinate(vap.low);
+          if (Number.isFinite(yA) && Number.isFinite(yB)) yMid = (yA + yB) / 2;
+        }
+        p1 = { x: x1, y: yMid };
+        p2 = { x: x2, y: yMid };
+      }
       if (!p1 || !p2) continue;
       const distA = Math.hypot(px - p1.x, py - p1.y);
       const distB = Math.hypot(px - p2.x, py - p2.y);
@@ -1291,6 +1543,9 @@
             distBody = Math.min(distBody, Math.abs(py - pt.y));
           }
         }
+      }
+      if (d.type === 'fixed_range_volume_profile' && typeof DrawingController.pointToRectDistance === 'function') {
+        distBody = DrawingController.pointToRectDistance(px, py, p1.x, p1.y, p2.x, p2.y);
       }
       const mode = DrawingController.classifyHit(distA, distB, distBody);
       if (mode) {
@@ -1334,6 +1589,111 @@
       const t = typeof DrawingController !== 'undefined' ? DrawingController.getToolState(PRIMARY) : null;
       ToolbarController.setFibActive(!!active && t && t.armedType === 'fib_retracement');
     }
+    if (typeof ToolbarController !== 'undefined' && ToolbarController.setFrvpActive) {
+      const t = typeof DrawingController !== 'undefined' ? DrawingController.getToolState(PRIMARY) : null;
+      ToolbarController.setFrvpActive(!!active && t && t.armedType === 'fixed_range_volume_profile');
+    }
+  }
+
+  const _frvpInflight = new Map();
+
+  function frvpRequestKey(drawing, tf, intervalMs) {
+    const range = DrawingController.frvpRangeMs(drawing.anchors, intervalMs);
+    if (!range) return null;
+    const st = drawing.style || DrawingController.defaultFrvpStyle();
+    return [
+      tf,
+      range.rangeStartMs,
+      range.rangeEndMs,
+      st.extendRight ? 'ext' : 'fixed',
+      st.rowSize,
+      st.vaPercent,
+    ].join('|');
+  }
+
+  function refreshFrvpProfile(slotId, drawingId) {
+    if (typeof DrawingController === 'undefined' || typeof API === 'undefined' || !API.fetchVAP) return;
+    const d = DrawingController.get(slotId, drawingId);
+    if (!d || d.type !== 'fixed_range_volume_profile') return;
+    const tf = (typeof window !== 'undefined' && window.currentTf) ? window.currentTf : '1m';
+    const intervalMs = rulerIntervalMs();
+    const key = frvpRequestKey(d, tf, intervalMs);
+    if (!key) return;
+    if (d.vap && d.vap.key === key && (d.vap.status === 'ready' || d.vap.status === 'empty' || d.vap.status === 'loading')) {
+      return;
+    }
+    const range = DrawingController.frvpRangeMs(d.anchors, intervalMs);
+    const asOfMs = Date.now();
+    let rangeEndMs = range.rangeEndMs;
+    if (d.style && d.style.extendRight) rangeEndMs = Math.max(rangeEndMs, asOfMs);
+    DrawingController.setVap(slotId, drawingId, { status: 'loading', key, result: d.vap && d.vap.result, error: null });
+    const seq = `${slotId}:${drawingId}:${key}`;
+    _frvpInflight.set(drawingId, seq);
+    API.fetchVAP({
+      tf,
+      rangeStartMs: range.rangeStartMs,
+      rangeEndMs,
+      asOfMs,
+      rows: d.style.rowSize,
+      binning: 'linear',
+      vaPercent: d.style.vaPercent,
+    }).then((result) => {
+      if (_frvpInflight.get(drawingId) !== seq) return;
+      const empty = !result || !(Number(result.totalVolume) > 0) || Number(result.pocIndex) < 0;
+      DrawingController.setVap(slotId, drawingId, {
+        status: empty ? 'empty' : 'ready',
+        key,
+        result: result || null,
+        error: null,
+      });
+    }).catch((err) => {
+      if (_frvpInflight.get(drawingId) !== seq) return;
+      DrawingController.setVap(slotId, drawingId, {
+        status: 'error',
+        key,
+        result: null,
+        error: err && err.message ? err.message : String(err),
+      });
+    });
+  }
+
+  function openTrendSettings(slotId, drawingId) {
+    const panel = document.getElementById('trend-settings');
+    if (!panel || typeof DrawingController === 'undefined') return;
+    const d = DrawingController.get(slotId, drawingId);
+    if (!d || d.type !== 'trendline') {
+      panel.hidden = true;
+      return;
+    }
+    closeFibSettings();
+    closeFrvpSettings();
+    panel.hidden = false;
+    panel.dataset.drawingId = drawingId;
+    panel.innerHTML = `
+      <div class="tv-dlg-title"><span>Trend Line</span>
+        <button type="button" class="tv-dlg-x" id="trend-x">×</button></div>
+      <div class="fib-tabs">
+        <button type="button" class="fib-tab is-on" data-tab="visibility">Visibility</button>
+      </div>
+      <div data-pane="visibility">${visPaneHtml(d.visibility)}</div>
+      <div class="tv-dlg-footer">
+        <span></span>
+        <div class="tv-dlg-footer-right">
+          <button type="button" id="trend-ok" class="tv-dlg-ok">Ok</button>
+        </div>
+      </div>`;
+    bindVisibilityPane(panel.querySelector('[data-pane="visibility"]'), slotId, drawingId);
+    const close = () => closeTrendSettings();
+    panel.querySelector('#trend-x')?.addEventListener('click', close);
+    panel.querySelector('#trend-ok')?.addEventListener('click', close);
+  }
+
+  function closeTrendSettings() {
+    const panel = document.getElementById('trend-settings');
+    if (panel) {
+      panel.hidden = true;
+      delete panel.dataset.drawingId;
+    }
   }
 
   function openFibSettings(slotId, drawingId) {
@@ -1344,6 +1704,7 @@
       panel.hidden = true;
       return;
     }
+    closeFrvpSettings();
     panel.hidden = false;
     panel.dataset.drawingId = drawingId;
     renderFibSettingsForm(panel, slotId, d);
@@ -1355,6 +1716,263 @@
       panel.hidden = true;
       delete panel.dataset.drawingId;
     }
+  }
+
+  function visPaneHtml(vis) {
+    const v = DrawingController.cloneVisibility(vis);
+    const row = (cat, label, hasRange) => {
+      const spec = v[cat];
+      const lim = DrawingController.VIS_LIMITS[cat];
+      const range = hasRange && lim ? `
+        <input type="number" min="${lim.min}" max="${lim.max}" data-vis-min="${cat}" value="${spec.min}"/>
+        <input type="range" class="vis-slider" min="${lim.min}" max="${lim.max}" data-vis-smin="${cat}" value="${spec.min}"/>
+        <input type="range" class="vis-slider" min="${lim.min}" max="${lim.max}" data-vis-smax="${cat}" value="${spec.max}"/>
+        <input type="number" min="${lim.min}" max="${lim.max}" data-vis-max="${cat}" value="${spec.max}"/>`
+        : '<span class="vis-empty"></span>';
+      return `<div class="vis-row" data-cat="${cat}">
+        <label class="vis-cat"><input type="checkbox" data-vis-on="${cat}" ${spec.enabled ? 'checked' : ''}/> ${label}</label>
+        ${range}
+      </div>`;
+    };
+    return `
+      ${row('ticks', 'Ticks', false)}
+      ${row('seconds', 'Seconds', true)}
+      ${row('minutes', 'Minutes', true)}
+      ${row('hours', 'Hours', true)}
+      ${row('days', 'Days', true)}
+      ${row('weeks', 'Weeks', true)}
+      ${row('months', 'Months', true)}
+      ${row('ranges', 'Ranges', false)}
+      <div class="vis-presets">
+        <button type="button" data-vis-preset="current">Current interval only</button>
+        <button type="button" data-vis-preset="current_and_above">Current interval and above</button>
+        <button type="button" data-vis-preset="current_and_below">Current interval and below</button>
+        <button type="button" data-vis-preset="all">All intervals</button>
+      </div>`;
+  }
+
+  function bindVisibilityPane(root, slotId, drawingId) {
+    const tf = (typeof window !== 'undefined' && window.currentTf) ? window.currentTf : '1m';
+    const style = ChartAdapter.getPriceStyle ? ChartAdapter.getPriceStyle() : null;
+    const read = () => DrawingController.get(slotId, drawingId).visibility;
+    const write = (next) => DrawingController.updateVisibility(slotId, drawingId, next);
+    root.querySelectorAll('[data-vis-on]').forEach((el) => {
+      el.addEventListener('change', () => {
+        const vis = DrawingController.cloneVisibility(read());
+        vis[el.getAttribute('data-vis-on')].enabled = el.checked;
+        write(vis);
+      });
+    });
+    const syncNum = (attr, key) => {
+      root.querySelectorAll(`[${attr}]`).forEach((el) => {
+        el.addEventListener('change', () => {
+          const cat = el.getAttribute(attr);
+          const vis = DrawingController.cloneVisibility(read());
+          vis[cat][key] = Number(el.value);
+          write(vis);
+          const d = DrawingController.get(slotId, drawingId);
+          const pane = root.closest('[data-pane="visibility"]') || root;
+          pane.innerHTML = visPaneHtml(d.visibility);
+          bindVisibilityPane(pane, slotId, drawingId);
+        });
+      });
+    };
+    syncNum('data-vis-min', 'min');
+    syncNum('data-vis-max', 'max');
+    syncNum('data-vis-smin', 'min');
+    syncNum('data-vis-smax', 'max');
+    root.querySelectorAll('[data-vis-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const vis = DrawingController.applyVisibilityPreset(read(), tf, btn.getAttribute('data-vis-preset'), style);
+        write(vis);
+        const pane = root.closest('[data-pane="visibility"]') || root;
+        pane.innerHTML = visPaneHtml(vis);
+        bindVisibilityPane(pane, slotId, drawingId);
+      });
+    });
+  }
+
+  const _frvpDialogSnap = new Map();
+
+  function openFrvpSettings(slotId, drawingId) {
+    const panel = document.getElementById('frvp-settings');
+    if (!panel || typeof DrawingController === 'undefined') return;
+    const d = DrawingController.get(slotId, drawingId);
+    if (!d || d.type !== 'fixed_range_volume_profile') {
+      panel.hidden = true;
+      return;
+    }
+    closeFibSettings();
+    _frvpDialogSnap.set(drawingId, {
+      style: DrawingController.cloneFrvpStyle(d.style),
+      visibility: DrawingController.cloneVisibility(d.visibility),
+      t1: d.anchors[0].time,
+      t2: d.anchors[1].time,
+    });
+    panel.hidden = false;
+    panel.dataset.drawingId = drawingId;
+    renderFrvpSettingsForm(panel, slotId, d);
+  }
+
+  function closeFrvpSettings() {
+    const panel = document.getElementById('frvp-settings');
+    if (panel) {
+      panel.hidden = true;
+      delete panel.dataset.drawingId;
+    }
+  }
+
+  function renderFrvpSettingsForm(panel, slotId, drawing) {
+    const st = drawing.style || DrawingController.defaultFrvpStyle();
+    const hex = (c, fb) => (/^#[0-9a-fA-F]{6}$/.test(c) ? c : fb);
+    const lineSel = (key, cur) => `
+      <select data-frvp="${key}">
+        <option value="solid" ${cur === 'solid' ? 'selected' : ''}>solid</option>
+        <option value="dashed" ${cur === 'dashed' ? 'selected' : ''}>dashed</option>
+        <option value="dotted" ${cur === 'dotted' ? 'selected' : ''}>dotted</option>
+      </select>`;
+    panel.innerHTML = `
+      <div class="tv-dlg-title">
+        <span>FRVP</span>
+        <button type="button" class="tv-dlg-x" id="frvp-x" aria-label="Close">×</button>
+      </div>
+      <div class="fib-tabs tv-dlg-tabs">
+        <button type="button" class="fib-tab is-on" data-tab="inputs">Inputs</button>
+        <button type="button" class="fib-tab" data-tab="style">Style</button>
+        <button type="button" class="fib-tab" data-tab="coordinates">Coordinates</button>
+        <button type="button" class="fib-tab" data-tab="visibility">Visibility</button>
+      </div>
+      <div data-pane="inputs">
+        <div class="setting-row"><label>Rows Layout</label>
+          <select disabled title="Ticks Per Row requires VAP v2">
+            <option selected>Number of Rows</option>
+            <option>Ticks Per Row</option>
+          </select>
+        </div>
+        <div class="setting-row"><label>Row Size</label>
+          <input type="number" min="2" max="200" data-frvp="rowSize" value="${st.rowSize}"/>
+        </div>
+        <div class="setting-row"><label>Volume</label>
+          <select disabled title="Up/Down and Delta require VAP v2">
+            <option selected>Total</option>
+            <option>Up/Down</option>
+            <option>Delta</option>
+          </select>
+        </div>
+        <div class="setting-row"><label>Value Area Volume</label>
+          <input type="number" min="1" max="100" step="1" data-frvp="vaPercent" value="${st.vaPercent}"/>
+        </div>
+        <label class="menu-row"><input type="checkbox" data-frvp="extendRight" ${st.extendRight ? 'checked' : ''}/> Extend Right</label>
+        <p class="frvp-note">Volume is estimated BaseVolume (uniform candle-range allocation). Not trade-level VAP.</p>
+      </div>
+      <div data-pane="style" hidden>
+        <label class="menu-row"><input type="checkbox" data-frvp="showHistogram" ${st.showHistogram ? 'checked' : ''}/> Histogram</label>
+        <div class="setting-row"><label>Width (% of the box)</label>
+          <input type="number" min="1" max="100" data-frvp="histWidthPct" value="${st.histWidthPct}"/>
+        </div>
+        <div class="setting-row"><label>Placement</label>
+          <select data-frvp="placement">
+            <option value="left" ${st.placement === 'left' ? 'selected' : ''}>Left</option>
+            <option value="right" ${st.placement === 'right' ? 'selected' : ''}>Right</option>
+          </select>
+        </div>
+        <div class="setting-row"><label>Volume</label>
+          <input type="color" data-frvp="histColor" value="${hex(st.histColor, '#26a69a')}"/>
+          <input type="range" min="0" max="1" step="0.01" data-frvp="histOpacity" value="${st.histOpacity}"/>
+        </div>
+        <div class="setting-row"><label>Value Area</label>
+          <input type="color" data-frvp="vaHistColor" value="${hex(st.vaHistColor, '#81c784')}"/>
+          <input type="range" min="0" max="1" step="0.01" data-frvp="vaHistOpacity" value="${st.vaHistOpacity}"/>
+        </div>
+        <div class="setting-row"><label>Histogram Box</label>
+          <input type="color" data-frvp="boxColor" value="${hex(st.boxColor, '#2962ff')}"/>
+          <input type="range" min="0" max="1" step="0.01" data-frvp="boxOpacity" value="${st.boxOpacity}"/>
+        </div>
+        <label class="menu-row"><input type="checkbox" data-frvp="showPOC" ${st.showPOC ? 'checked' : ''}/> POC</label>
+        <div class="setting-row"><label>POC</label>
+          <input type="color" data-frvp="pocColor" value="${hex(st.pocColor, '#d1d4dc')}"/>
+          <input type="number" min="1" max="4" data-frvp="pocWidth" value="${st.pocWidth}"/>
+          ${lineSel('pocStyle', st.pocStyle)}
+        </div>
+        <label class="menu-row"><input type="checkbox" data-frvp="showVAH" ${st.showVAH ? 'checked' : ''}/> VAH</label>
+        <div class="setting-row"><label>VAH</label>
+          <input type="color" data-frvp="vahColor" value="${hex(st.vahColor, '#089981')}"/>
+          <input type="number" min="1" max="4" data-frvp="vahWidth" value="${st.vahWidth}"/>
+          ${lineSel('vahStyle', st.vahStyle)}
+        </div>
+        <label class="menu-row"><input type="checkbox" data-frvp="showVAL" ${st.showVAL ? 'checked' : ''}/> VAL</label>
+        <div class="setting-row"><label>VAL</label>
+          <input type="color" data-frvp="valColor" value="${hex(st.valColor, '#26a69a')}"/>
+          <input type="number" min="1" max="4" data-frvp="valWidth" value="${st.valWidth}"/>
+          ${lineSel('valStyle', st.valStyle)}
+        </div>
+      </div>
+      <div data-pane="coordinates" hidden>
+        <div class="setting-row"><label>Point #1 (bar)</label>
+          <input type="number" data-frvp-time="t1" value="${drawing.anchors[0].time}"/>
+        </div>
+        <div class="setting-row"><label>Point #2 (bar)</label>
+          <input type="number" data-frvp-time="t2" value="${drawing.anchors[1].time}"/>
+        </div>
+      </div>
+      <div data-pane="visibility" hidden>
+        ${visPaneHtml(drawing.visibility)}
+      </div>
+      <div class="tv-dlg-footer">
+        <select id="frvp-template" disabled title="Templates require persistence">
+          <option>Template</option>
+        </select>
+        <div class="tv-dlg-footer-right">
+          <button type="button" id="frvp-cancel">Cancel</button>
+          <button type="button" id="frvp-ok" class="tv-dlg-ok">Ok</button>
+        </div>
+      </div>`;
+
+    const applyPatch = (patch) => {
+      DrawingController.updateStyle(slotId, drawing.id, patch);
+    };
+
+    panel.querySelectorAll('.fib-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.getAttribute('data-tab');
+        panel.querySelectorAll('.fib-tab').forEach((b) => b.classList.toggle('is-on', b === btn));
+        panel.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.getAttribute('data-pane') !== tab; });
+      });
+    });
+    panel.querySelectorAll('[data-frvp]').forEach((el) => {
+      const ev = el.type === 'range' || el.type === 'color' ? 'input' : 'change';
+      el.addEventListener(ev, () => {
+        const key = el.getAttribute('data-frvp');
+        if (el.type === 'checkbox') applyPatch({ [key]: el.checked });
+        else if (key === 'placement' || key === 'pocStyle' || key === 'vahStyle' || key === 'valStyle'
+          || key.endsWith('Color')) applyPatch({ [key]: el.value });
+        else applyPatch({ [key]: Number(el.value) });
+      });
+    });
+    bindVisibilityPane(panel.querySelector('[data-pane="visibility"]'), slotId, drawing.id);
+    panel.querySelectorAll('[data-frvp-time]').forEach((el) => {
+      el.addEventListener('change', () => {
+        const t1 = Number(panel.querySelector('[data-frvp-time="t1"]').value);
+        const t2 = Number(panel.querySelector('[data-frvp-time="t2"]').value);
+        DrawingController.updateTimes(slotId, drawing.id, t1, t2);
+      });
+    });
+    const discard = () => {
+      const snap = _frvpDialogSnap.get(drawing.id);
+      if (snap) {
+        DrawingController.updateStyle(slotId, drawing.id, snap.style);
+        if (snap.visibility) DrawingController.updateVisibility(slotId, drawing.id, snap.visibility);
+        DrawingController.updateTimes(slotId, drawing.id, snap.t1, snap.t2);
+        _frvpDialogSnap.delete(drawing.id);
+      }
+      closeFrvpSettings();
+    };
+    panel.querySelector('#frvp-cancel')?.addEventListener('click', discard);
+    panel.querySelector('#frvp-x')?.addEventListener('click', discard);
+    panel.querySelector('#frvp-ok')?.addEventListener('click', () => {
+      _frvpDialogSnap.delete(drawing.id);
+      closeFrvpSettings();
+    });
   }
 
   function renderFibSettingsForm(panel, slotId, drawing) {
@@ -1379,6 +1997,7 @@
       <div class="fib-tabs">
         <button type="button" class="fib-tab is-on" data-tab="inputs">Inputs</button>
         <button type="button" class="fib-tab" data-tab="style">Style</button>
+        <button type="button" class="fib-tab" data-tab="visibility">Visibility</button>
       </div>
       <div data-pane="inputs">
         ${chk('reverse', st.reverse)}
@@ -1395,6 +2014,9 @@
         <div class="setting-row"><label>Fill opacity</label>
           <input type="range" min="0" max="1" step="0.01" data-fib="fillOpacity" value="${st.fillOpacity}"/>
         </div>
+      </div>
+      <div data-pane="visibility" hidden>
+        ${visPaneHtml(drawing.visibility)}
       </div>
       <div class="fib-actions">
         <button type="button" id="fib-reset">Reset defaults</button>
@@ -1414,6 +2036,7 @@
         panel.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.getAttribute('data-pane') !== tab; });
       });
     });
+    bindVisibilityPane(panel.querySelector('[data-pane="visibility"]'), slotId, drawing.id);
     panel.querySelectorAll('[data-fib]').forEach((el) => {
       el.addEventListener('change', () => {
         const key = el.getAttribute('data-fib');
@@ -1518,9 +2141,23 @@
       const hit = hitTestDrawingAtClient(e.clientX, e.clientY);
       if (!hit) return;
       const d = DrawingController.get(PRIMARY, hit.drawingId);
-      if (!d || d.type !== 'fib_retracement') return;
+      if (!d) return;
       DrawingController.select(PRIMARY, hit.drawingId);
-      if (typeof openFibSettings === 'function') openFibSettings(PRIMARY, hit.drawingId);
+      if (d.type === 'fib_retracement') {
+        closeFrvpSettings();
+        closeTrendSettings();
+        openFibSettings(PRIMARY, hit.drawingId);
+      } else if (d.type === 'fixed_range_volume_profile') {
+        closeFibSettings();
+        closeTrendSettings();
+        openFrvpSettings(PRIMARY, hit.drawingId);
+      } else if (d.type === 'trendline') {
+        closeFibSettings();
+        closeFrvpSettings();
+        openTrendSettings(PRIMARY, hit.drawingId);
+      } else {
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
     };
@@ -1544,6 +2181,7 @@
     DrawingController.bind({
       render: (_slotId, model) => renderDrawings(model),
       onToolChange: (_slotId, active) => setDrawingCursor(active),
+      onFrvpNeedsRefresh: (slotId, drawingId) => refreshFrvpProfile(slotId, drawingId),
     });
     bindDrawingPointerRouting(state, state._disposers);
     state._disposers.push(() => {
@@ -1576,10 +2214,22 @@
     return DrawingController.isArmed(PRIMARY);
   }
 
+  function toggleFrvp() {
+    if (typeof DrawingController === 'undefined') return false;
+    if (typeof RulerController !== 'undefined' && RulerController.isActive()) {
+      RulerController.disarm();
+      setRulerCursor(false);
+    }
+    DrawingController.toggle(PRIMARY, DrawingController.TYPE.FIXED_RANGE_VOLUME_PROFILE);
+    setDrawingCursor(DrawingController.isArmed(PRIMARY));
+    return DrawingController.isArmed(PRIMARY);
+  }
+
   function resetTrendlineTool() {
     if (typeof DrawingController === 'undefined') return false;
     DrawingController.disarm(PRIMARY);
     setDrawingCursor(false);
+    closeFrvpSettings();
     return true;
   }
 
@@ -2044,7 +2694,7 @@
       RsxScaleLines.refresh(state._lastRealCandleTime);
     }
     refreshRulerOverlay();
-    refreshDrawingOverlay();
+    // Drawing overlay waits for committed VIEW (pinLiveTimeView / applyCommittedCamera).
     // Research marks follow this setData. They must not move the camera.
     if (typeof StarResearchOverlay !== 'undefined' && typeof StarResearchOverlay.refresh === 'function') {
       StarResearchOverlay.refresh();
@@ -2278,7 +2928,7 @@
       if (!primaryState()) return;
       refreshDecorationFromState(primaryState());
       refreshRulerOverlay();
-      refreshDrawingOverlay();
+      // Overlay waits for pinLiveTimeView (committed VIEW). Do not paint here.
     },
 
     /** After DDR setData: RSX chrome host firstValue on the indexed RSX timeline. */
@@ -2359,6 +3009,7 @@
       if (barCount <= 1) {
         const candles = delta.candle ? [delta.candle] : [];
         paintCandles(state, candles);
+        refreshDrawingOverlay();
         return true;
       }
       updateCandle(state, delta.candle);
@@ -2595,15 +3246,21 @@
     setRulerCursor,
     renderRuler,
 
-    /** Chapter 1 — Drawing owner / Trendline tool. */
+    /** Chapter 1/2/3C — Drawing owner tools. */
     toggleTrendline,
     toggleFib,
+    toggleFrvp,
     resetTrendlineTool,
     setDrawingCursor,
     refreshDrawingOverlay,
     renderDrawings,
     openFibSettings,
     closeFibSettings,
+    openTrendSettings,
+    closeTrendSettings,
+    openFrvpSettings,
+    closeFrvpSettings,
+    refreshFrvpProfile,
 
     isInitialized(context) {
       return !!slotState(context)?.charts?.price;

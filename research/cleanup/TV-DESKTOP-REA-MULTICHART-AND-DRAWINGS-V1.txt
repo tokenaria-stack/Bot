@@ -1,0 +1,328 @@
+TV-DESKTOP-REA-MULTICHART-AND-DRAWINGS-V1
+Date: 2026-11-30
+Mode: Read-only CDP REA session. No minify dump. No bot source edits.
+Baseline bot HEAD: d64e035 (frozen LWC-V5). Dirty hydration/star work left untouched.
+Depends on: TV-DESKTOP-REA-MTF-FEASIBILITY-V1, TV-DESKTOP-REA-CDP-ATTACH-V1.
+Authorized scope: finish MTF Q1–Q3 if multi-layout accessible; map Trendline /
+Fibonacci / FRVP / Ruler + lineToolsSynchronizer; answer one-common-model vs
+divergent lifecycles. No Chapter 0 verdict in this file.
+
+CDP target: 76A5180D594E1FE33FB7BDD56E393533
+Chart: https://www.tradingview.com/chart/4zEAlDNa/  (BINANCE:LTCUSDT, 1W)
+Scratch JSON: /tmp/tv-line-tools.json /tmp/tv-draw-discover.json
+  /tmp/tv-deep.json /tmp/tv-supported-tools.json /tmp/tv-tools-meta2.json
+
+------------------------------------------------------------------------
+1. VERDICT
+------------------------------------------------------------------------
+Two results, deliberately separated.
+
+MTF (Q1–Q3)
+  Architecture of optional per-axis sync is confirmed from runtime source on
+  the live collection. Multi-widget interaction was NOT executable on this
+  account: planChartsLimit = 1. setChartLayoutWithUndo / _checkProFeature
+  demote any multi layout id (e.g. "2h") back to "s". getAllLen stayed 1.
+  Q2 has strong single-process evidence of *how* sync would work; Q3
+  (shared subscriptions / deduped history) remains unproven without a
+  second widget + Network.
+
+DRAWINGS
+  TradingView uses one common drawing-object model for persisted tools:
+  supportedLineTools registry (99 entries) → LineTool* subclasses on the
+  chart model, with shared points / properties / selection / synchronizer
+  DTO. Tool-specific geometry lives in subclasses (e.g. Fib levels).
+  Exception: "measure" is registered with onlySelectable:true and is NOT
+  a LineTool* class name — ephemeral interaction, not a saved drawing.
+  "ruler" is absent from supportedLineTools; the registry tool is measure.
+  FRVP is LineToolFixedRangeVolumeProfile under shape id
+  fixed_range_volume_profile — same LineTool lifecycle as Trendline/Fib,
+  not a separate product object. That does not imply VAP math belongs in
+  browser JS for our bot.
+
+------------------------------------------------------------------------
+2. MTF SECTION
+------------------------------------------------------------------------
+
+2.1 Multi-chart accessibility
+  collection.layout = "s"
+  getAll().length = 1
+  _planChartsLimit() = 1
+  _isChartsLimitApplied("2h") = true
+  _isChartsLimitApplied("s") = false
+  _isLayoutKeptBehindPaywall("2h"|"2v"|"4") = false  (paywall helper ≠ limit)
+  _checkProFeature("2h") returns "s" via charts-limit gate
+  setChartLayoutWithUndo("2h") → false; layout unchanged
+
+  Conclusion: multi-chart layout is plan-gated on this Desktop session.
+  Further Q1–Q3 interaction tests need a higher planChartsLimit (or another
+  account/layout). Do not treat getAllLen=1 as proof TV has only one widget
+  type — the collection API is multi-widget; this plan cannot instantiate it.
+
+2.2 Sync ownership (confirmed, independent axes)
+  Collection methods (arity from prototype scan):
+    symbol / interval locks and handlers
+    _handleDateRangeLockChange / _handleTrackTimeLockChange
+    _syncChartsDateRangesWithActiveChartRange
+    syncScroll / syncCrosshair
+    muteSyncDateRangeEvents
+    _createCombineTrackTimeLock / _getChartWidgetsForIntervalLock
+
+  Live lock values this session:
+    _symbolLock false
+    _intervalLock false
+    _dateRangeLock false
+    _trackTimeLock false
+    _combinedTrackTimeLock false
+    _crosshairLock true
+
+2.3 Q2 — what representation does sync use?
+  Two distinct paths (from function source, not speculation):
+
+  A) Track-time / scroll sync — syncScroll(e, t)
+     Guards: require _combinedTrackTimeLock && NOT _dateRangeLock.
+     Per other widget: mainSeries().syncModel() → syncTimeWithModel(...).
+     Emits "sync_time". This is model/time-cursor coupling, not a shared
+     pixel camera.
+
+  B) Date-range sync — _syncChartsDateRangesWithActiveChartRange
+     Reads active timeScale:
+       logicalRange must be non-null
+       visibleBarsStrictRange() → firstBar / lastBar (logical indices)
+       indexToTimePoint(firstBar/lastBar) → seconds
+       convert to ms (×1000); DWM intervals snap hms to 0
+     Then, if _dateRangeLock: _chartWidgetGotoTimeRange(other, d, u).
+     Emits "sync_date_range" unless muted.
+     Skips non-time-based styles and tick intervals.
+
+  Observed active scale sample (single chart):
+    visibleBarsStrictRange: firstBar=-544 lastBar=398 count=943
+    barSpacing ≈ 1.65 ; rightOffset ≈ 98.5
+    timeScale APIs: logicalRange, visibleBarsStrictRange,
+      indexToTimePoint / timePointToIndex, indexToCoordinate, zoomToBarsRange
+
+  Answer: hybrid. Local zoom/pan is logical-bar + barSpacing/rightOffset.
+  Cross-chart date-range sync publishes absolute time (ms). Track-time sync
+  uses series syncModel. Locks are independent — date-range lock disables
+  the track-time scroll path.
+
+2.4 Q1 / Q3 status
+  Q1 Independent chart state + optional sync:
+    CONFIRMED at API/ownership level. Multi-instance lifecycle still blocked
+    by planChartsLimit=1.
+  Q3 Shared history / subscriptions:
+    UNPROVEN. Hints only (preventFeedBySymbol, intervals service) from
+    CDP-ATTACH-V1. Needs getAllLen>1 + Network.
+
+------------------------------------------------------------------------
+3. DRAWINGS SECTION
+------------------------------------------------------------------------
+
+3.1 Entry point: lineToolsSynchronizer
+  Per chart widget. Methods observed earlier + this session:
+    prepareDTO / getDTO / applyDTO
+    executeSynchronizationInLayoutAction / invalidateViaSync
+    reloadAllLineTools / _createNewLineTool / _restoreLineTool / _removeLineTool
+    hasChanges (WatchedValue)
+    _allLineToolsAndStudyStubs (collection; size observed 3 stubs side)
+  Public Chart API wrappers:
+    getLineToolsState / applyLineToolsState
+    shareLineTools / cloneLineTool / reloadLineToolsFromServer
+    drawOnAllCharts(bool)  → watched value; this session true
+  Widget helpers:
+    copyLineToOtherCharts() — selection lineDataSources filtered by
+      isSynchronizable(), then model.copyToOtherCharts(..., true)
+    unlinkSelectedLine() — model.unlinkLines(selection)
+  DTO shape: { sources, groups, clientId, lineToolsToValidate,
+               groupsToValidate }
+  clientId sample: "4zEAlDNa/7b0dXIC73kUA/FdiwwohffXNI"
+  Sync is optional: draw-on-all flag, sharing modes, unlink, and
+  isSynchronizable() on tools (Trendline/Fib samples → true).
+
+3.2 Common model vs divergent lifecycles (the key question)
+  FINDING: one common persisted model + tool-specific geometry; one
+  notable ephemeral exception.
+
+  Registry: webpack module supportedLineTools (99 keys).
+  Shape id → class name examples:
+    trend_line                  → LineToolTrendLine
+    fib_retracement             → LineToolFibRetracement
+    rectangle / arrow           → LineToolRectangle / LineToolArrow
+    fixed_range_volume_profile  → LineToolFixedRangeVolumeProfile
+    anchored_volume_profile     → LineToolAnchoredVolumeProfile
+    anchored_vwap               → LineToolAnchoredVWAP
+    measure                     → name "measure", onlySelectable: true
+    ruler                       → NOT in registry (null)
+
+  Live chart had 16 shapes already (saved layout): 8 trend_line,
+  5 rectangle, 2 fib_retracement, 1 arrow. Inspected via
+  model.allLineTools() / activeChart().getAllShapes().
+
+  Shared across LineTool* instances:
+    points / normalizedPoints (index + time + price anchors)
+    properties().state() (style + symbol + interval + visibility)
+    priceScale / ownerSource / linkKey
+    selection APIs on chart model
+    isSynchronizable / realignLineTools / lineToolsGroupModel
+
+  Divergent geometry (subclass), same lifecycle:
+    Fib: levelsCount=24, levelN=[coeff, color, visible, label],
+         fibLevelsBasedOnLogScale, extendLines, reverse, showCoeffs/Prices
+    Trendline: extendLeft/Right, stats (price/bars/distance/angle flags)
+    Prototype chains differ after a shared base (minified names ee/I → b/oe/p)
+
+  Measure exception:
+    onlySelectable: true — interaction/selection tool, not LineTool*.
+    createAnchoredShape path warned measure is not an anchored shape;
+    createMultipointShape also refused under API drawing gates this session.
+  Ruler naming:
+    Registry has measure, not ruler. Our bot's RulerController is the right
+    analogue of TV measure, not a separate TV "ruler" object type.
+
+3.3 Priority tools — five dimensions
+
+  A) Trendline (Priority 1) — observed live
+    Behavior: two-anchor line; extend/stats optional; selectable; deletable
+      via removeEntity / removeAllShapes; persisted with symbol+interval.
+    Interaction: multipoint create (UI); anchors editable (linePointBeing*
+      events on model); selection + unlink/copy for sync.
+    Data model: points[{index,time,price}] ×2; properties state; linkKey;
+      toolname LineToolTrendLine; shape name "trend_line".
+    Render/calc: priceScale + timeScale coordinate maps; no market math.
+    Our owner: NEW graphical Drawing owner (web/chart layer). Not market.
+      Not decision. Persistence/sync policy optional later — socket first.
+
+  B) Fibonacci retracement (Priority 1) — observed live
+    Behavior: two anchors + coeff levels; log-scale level option;
+      intervalsVisibilities; show coeffs/prices.
+    Interaction: same LineTool create/select/edit path as Trendline.
+    Data model: normalizedPoints (prices); levels 1..24; fibLevelsBasedOnLogScale.
+      Note: points() empty on one live instance while normalizedPoints and
+      pointsCount=2 — time/index may be unresolved until scale ready.
+    Render/calc: level prices derived from anchors × coeffs; scale-aware.
+    Our owner: same Drawing owner as Trendline (geometry plugin / subtype).
+      Coeff math is presentation, not Go market state.
+
+  C) Fixed Range Volume Profile (Priority 2) — registry + architecture
+    Behavior: not present on this saved chart; API create blocked this
+      session (see 3.5). Registry proves it is a LineTool subclass:
+      LineToolFixedRangeVolumeProfile.
+    Interaction: expected multipoint/range selection like other LineTools
+      (not exercised live).
+    Data model: LineTool identity + range anchors; histogram/VAP fields
+      live on the tool instance (not fully dumped — no live instance).
+    Render vs calc: visual selection = drawing geometry; volume-at-price
+      aggregation = separate computational responsibility.
+    Our owner: SPLIT.
+      Range selection / overlay paint → Drawing owner.
+      VAP histogram facts → Go market-data path (Frame / research cert),
+      never invented in browser JS as a second history owner.
+      Do not assume FRVP "is just another shape" for calculation ownership.
+
+  D) Ruler / Measure (Priority 3)
+    TV: measure tool, onlySelectable, ephemeral.
+    Our bot: web/ui/ruler-controller.js — FSM idle→armed→placing→finished;
+      anchors {logical, price, time?}; two-click; pointerUp does not finish;
+      ChartAdapter projects to pixels; RulerMetrics owns numbers.
+    Alignment: our RulerController already matches TV measure interaction
+      intent (ephemeral measure, not persisted LineTool). Keep that owner.
+      Do not fold measure into the persisted Drawing model.
+
+3.4 Cross-chart drawing sync
+  Optional. Mechanisms:
+    drawOnAllCharts watched value (true here)
+    copyLineToOtherCharts / unlinkSelectedLine
+    shareLineTools / getLineToolsState / applyLineToolsState
+    isSynchronizable() on tools
+    executeSynchronizationInLayoutAction on synchronizer
+  Cannot observe multi-widget replication with planChartsLimit=1.
+  Design implication: our Drawing sync, if any, must be an explicit policy
+  socket — not implicit global mutation.
+
+3.5 API create gate vs UI create path
+  activeChart()._createMultipointShape source checks:
+    ensureDrawingCreationAllowed(..., "API", "chart_drawing_api")
+    ensureDrawingsLimitAllowed(model.drawingsLimit(), ...)
+  createMultipointShape attempts threw Cannot create "…" shape.
+
+  UI path (follow-up same session) WORKS:
+    TradingViewApi.selectLineTool('fixed_range_volume_profile')
+      → selectedLineTool = fixed_range_volume_profile
+      → chartModel._currentTool = LineToolFixedRangeVolumeProfile
+    widgetModel.createLineTool({ pane, point, linetool:
+      'LineToolFixedRangeVolumeProfile' })  // actionSource chart_drawing
+    createLineTool gates on "chart_drawing", not "chart_drawing_api".
+
+3.6 FRVP live instance (UI create) — amendment
+  Scratch: /tmp/tv-frvp-deep.json (created then removeEntity; chart restored
+  to 16 prior shapes).
+
+  Classification upgrade: FRVP is a study-backed LineTool, not pure geometry.
+    metaInfo.shortId = "VbPFixed"
+    metaInfo is_price_study / study package fields present
+    _dataSource turnaroundPrefix = "vbpfixed_"
+    _dataSource methods: start/stop, _onDataUpdate, _onDataUnpacked,
+      _onSeriesCreated, _updateGraphics
+
+  Inputs (defaults observed):
+    rows=24, rowsLayout="Number Of Rows"
+    vaVolume=70, volume="Up/Down"
+    subscribeRealtime=true
+    extendToRight=false
+    first_bar_time / last_bar_time (range bounds; 0 until bound)
+    mapRightBoundaryToBarStartTime=false
+
+  Presentation graphics keys:
+    hhists.histBars2 / histBarsVA (colors, direction, percentWidth, …)
+    horizlines.pocLines / vahLines / valLines
+    polygons
+  Styles: developingPoc, developingVAHigh, developingVALow
+
+  data() was empty on the brief probe (range times not bound / study not
+  filled). That does NOT prove client-side VAP math — the data source and
+  VbPFixed study id point at server/study unpack of profile graphics.
+
+  Implication for our bot (recommendation, not TV clone):
+    Drawing owner: anchors + paint of histogram/POC/VA overlays.
+    Go market-data owner: VAP aggregation semantics we choose and certify.
+    Do not reverse-engineer VbPFixed as the required formula; investigate
+    our candle vs LTF vs trade inputs separately before implementing FRVP.
+
+------------------------------------------------------------------------
+4. KEEP / IMPROVE / BUILD / REJECT (REA track only)
+------------------------------------------------------------------------
+KEEP
+  lineToolsSynchronizer + supportedLineTools as the drawing SSOT map.
+  Independent sync locks + hybrid logical/time date-range path as MTF map.
+  Treat measure as ephemeral; Trend/Fib/FRVP as LineTool* family.
+  Split FRVP calc ownership toward Go market-data for our bot.
+
+IMPROVE (next REA, authorize separately)
+  Re-run MTF Q1–Q3 on an account with planChartsLimit ≥ 2.
+  UI-create FRVP + measure (not chart_drawing_api) then inspect instance
+  methods (POC/VAH/VAL, histogram bins) without broad minify dump.
+  CDP Network on dual widgets for Q3 history dedupe.
+
+BUILD
+  Nothing in the bot. No LWC-V5 baseline edits. No Chapter 0 write yet.
+
+REJECT
+  Designing N unrelated drawing lifecycles for Trend/Fib/FRVP.
+  Putting FRVP volume aggregation in browser JS as history owner.
+  Treating TV "ruler" as a distinct persisted type (use measure).
+  Forcing multi-chart conclusions from a planChartsLimit=1 session.
+  Broad webpack/ASAR dumps.
+
+------------------------------------------------------------------------
+5. RELATION TO CHAPTER 0
+------------------------------------------------------------------------
+This session supplies enough drawing-architecture evidence to avoid a wrong
+Drawing SSOT design, and enough MTF sync-path evidence to describe TV's
+optional locks — but not enough multi-widget interaction evidence to close
+Chapter 0's comparative MTF verdict.
+
+Chapter 0 remains blocked on:
+  (a) multi-chart interaction evidence, or an explicit decision to write
+      Chapter 0 with MTF Q3/multi-instance marked UNKNOWN, and
+  (b) user authorize for the comparative write-up.
+
+No bot implementation from this file.

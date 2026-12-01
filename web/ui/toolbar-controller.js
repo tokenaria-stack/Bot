@@ -77,6 +77,13 @@ const ToolbarController = (() => {
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
   }
 
+  function setFrvpActive(active) {
+    const btn = document.getElementById('frvp-btn');
+    if (!btn) return;
+    btn.classList.toggle('active', !!active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  }
+
   function init() {
     if (typeof SettingsRenderer !== 'undefined') {
       SettingsRenderer.initToolbarToggles('live');
@@ -106,6 +113,15 @@ const ToolbarController = (() => {
       fibBtn.addEventListener('click', () => {
         if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.toggleFib === 'function') {
           ChartAdapter.toggleFib();
+        }
+      });
+    }
+
+    const frvpBtn = document.getElementById('frvp-btn');
+    if (frvpBtn) {
+      frvpBtn.addEventListener('click', () => {
+        if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.toggleFrvp === 'function') {
+          ChartAdapter.toggleFrvp();
         }
       });
     }
@@ -159,6 +175,7 @@ const ToolbarController = (() => {
     setRulerActive,
     setTrendlineActive,
     setFibActive,
+    setFrvpActive,
     getSandboxMode: () => cachedSandboxMode,
   };
 })();

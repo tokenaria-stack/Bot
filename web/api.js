@@ -304,8 +304,45 @@ const API = {
     }
     return resp.json();
   },
+
+  /**
+   * Go-owned FRVP profile. Returns VAPResult camelCase JSON.
+   * Browser must not rebin — consume as opaque geometry input.
+   */
+  async fetchVAP(params = {}) {
+    const {
+      tf,
+      rangeStartMs,
+      rangeEndMs,
+      asOfMs,
+      rows,
+      binning,
+      vaPercent,
+    } = params;
+    const resp = await fetch(API.apiFetchUrl('/api/vap', {
+      tf,
+      rangeStartMs,
+      rangeEndMs,
+      asOfMs,
+      rows,
+      binning,
+      vaPercent,
+    }), { cache: 'no-store' });
+    if (!resp.ok) {
+      const text = await resp.text().catch(() => '');
+      const err = new Error(`vap API: ${resp.status}${text ? ` ${text}` : ''}`);
+      err.status = resp.status;
+      throw err;
+    }
+    const raw = await resp.json();
+    return API.normalizeGoResponse(raw);
+  },
 };
 
 if (typeof window !== 'undefined') {
   window.API = API;
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = API;
 }

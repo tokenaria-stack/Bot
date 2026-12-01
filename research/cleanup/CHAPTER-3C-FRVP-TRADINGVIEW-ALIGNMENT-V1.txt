@@ -1,0 +1,117 @@
+CHAPTER-3C-FRVP-TRADINGVIEW-ALIGNMENT-V1
+Date: 2026-12-01
+Mode: 3C-R1 diagnosis + 3C-R3 time-range FRVP rebuild.
+vap-contract:base-uniform-v1 FROZEN. No VAP v2. No persistence/sync.
+No commit/push.
+
+------------------------------------------------------------------------
+1. 3C-R1 DIAGNOSIS
+------------------------------------------------------------------------
+Running dashboard at http://127.0.0.1:8080:
+
+  GET /api/vap?...  → HTTP 404  body "404 page not found"
+  GET /api/history  → HTTP 400 (endpoint exists; query incomplete)
+
+Cause of screenshot 2 (dashed box, no histogram):
+  1. PROCESS: the running binary does not include GET /api/vap.
+     Source mux has the route; the live process was started before 3C.
+     ChartAdapter.fetchVAP fails; setVap stores status=error or never
+     loads. Paint requires vap.result with totalVolume>0; otherwise only
+     the (wrong) rectangle is drawn. Failures were silent.
+  2. PRODUCT: even with a 200 VAP, geometry was a Trendline rectangle
+     between click prices. Histogram Y used Go High/Low. Box and profile
+     were different objects.
+
+Not empty data, not conservation, not LWC-V5. Restart the bot after this
+change so /api/vap is live. Loading / error / empty labels are now visible
+on the time band.
+
+------------------------------------------------------------------------
+2. CORRECTED INTERACTION MODEL
+------------------------------------------------------------------------
+FRVP is a TIME INTERVAL drawing.
+
+  Arm left-rail FRVP → click bar 1 → drag preview (full-height time
+  overlay) → click bar 2 → disarm.
+  Click Y is discarded (anchors stored as {time, price:0}).
+  Box after VAP: [tLeft, tRight] × [VAPResult.low, VAPResult.high].
+  Handles: left/right of that box (vertical mid). No corner price resize.
+  Body drag: shift both times. Handle drag: that time only.
+  Recalc after range or Row Size / VA / Extend Right changes.
+
+Preview is a temporary shaded time band, not a permanent dashed rectangle.
+
+------------------------------------------------------------------------
+3. IMPLEMENTATION
+------------------------------------------------------------------------
+  market/vap.go          unchanged allocator
+  server/vap_api.go      JSON errors {error, ok:false}
+  web/ui/drawing-controller.js
+    time-only FRVP anchors; time-only drag; updateTimes
+  web/chart-core.js
+    timeToX + High/Low box; histogram inside box; POC/VAH/VAL
+    visible loading/error/empty; four-tab FRVP dialog
+  web/style.css          TV-like dialog chrome
+  web/index.html         cache bump 1.3.0 / 5.5.0
+
+Dialog (TV terminology):
+  Inputs: Rows Layout (Number of Rows live; Ticks Per Row disabled),
+          Row Size, Volume (Total live; Up/Down & Delta disabled),
+          Value Area Volume, Extend Right.
+          One-line BaseVolume allocation note (not a banner).
+  Style:  Histogram, width % of box, Left/Right, volume/VA/box colors,
+          POC/VAH/VAL visibility + color/width/style.
+  Coordinates: Point #1 / #2 bar times (editable unix seconds).
+  Visibility: this-chart Visible only. Interval/multi-chart deferred.
+  Footer: Template (disabled), Cancel (restore snapshot), Ok.
+
+Unsupported calc options are disabled, not faked.
+
+------------------------------------------------------------------------
+4. GPT / DESIGN CORRECTIONS
+------------------------------------------------------------------------
+A) Template cannot save without Chapter 4 persistence. Disabled, not a
+   fake localStorage template store.
+
+B) Histogram VA tint (bars whose bin sits inside VAL–VAH) is a Total-mode
+   visual, not Up/Down volume. Up/Down remains v2.
+
+C) Coordinates show unix seconds (LWC time). TV shows datetime. Good
+   enough until a date picker exists; do not invent a calendar widget.
+
+D) Floating object toolbar / context menu still not cloned (not in prior
+   REA inventory). Double-click settings is the verified path. Extra REA
+   still useful for that toolbar only.
+
+E) Operator must restart the Go process. Code cannot fix a 404 from an
+   old binary.
+
+------------------------------------------------------------------------
+5. UNRESOLVED VS TRADINGVIEW
+------------------------------------------------------------------------
+  - Tick-based rows, LTF <5000-bar pick, Up/Down/Delta, TV VA expansion
+    (stop-if-exceeds, tie above) → VAP v2.
+  - Developing POC/VA.
+  - Template save/load, lock, duplicate, interval visibility.
+  - Histogram numeric labels.
+  - Exact TV default colors/width % (used documented Style fields;
+    defaults chosen to resemble the screenshot, not pixel-copied).
+
+Calc truth remains estimated BaseVolume / uniform overlap.
+
+------------------------------------------------------------------------
+6. TESTS
+------------------------------------------------------------------------
+  go test ./market/ -run TestComputeVAP_
+  go test ./server/ -run TestHandleVAP_
+  node web/drawing_controller_test.js
+  node web/frvp_drawing_test.js
+  node web/top_toolbar_cleanup_test.js
+  ALL PASS.
+
+------------------------------------------------------------------------
+7. STOP
+------------------------------------------------------------------------
+Restart the dashboard binary, then visually: two clicks → profile box on
+bar High/Low, histogram inside, POC line, TV dialog.
+No persistence, sync, or VAP v2 in this chapter.

@@ -1,0 +1,210 @@
+DRAWING TIMEFRAME & HISTORY PROJECTION — ROOT-CAUSE AUDIT V1
+READ-ONLY. No implementation. No commit.
+
+Scope: Trendline, Fibonacci, FRVP. ChartAdapter projection vs
+DrawingController market-time anchors. TV-like attachment.
+
+Verdict (short)
+  GPT is right that both bugs are projection/lifecycle, not visibility.
+  GPT is wrong that timeToXRobust interpolation is the first defect.
+
+  Issue A: LWC timeToCoordinate is trusted first. For timestamps that are
+  not keys of the current series it still returns a finite x — floor /
+  nearest to the previous HTF bar open. Interpolation never runs. Left
+  shift grows with bar duration. Anchors themselves are not rewritten.
+
+  Issue B: overlay is painted inside paintCandles immediately after setData,
+  before compositor restores the logical viewport; times outside the loaded
+  window are clamped to first/last bar. Transient disappear + stretch.
+
+  Storage is already market {time,price} (FRVP time-only). Do not add a
+  second store or a second time system. Fix the mapper and when it is called.
+
+
+1. Projection path (actual)
+
+  SSOT anchors
+    DrawingController.normalizeAnchor / timeOnlyAnchor
+    web/ui/drawing-controller.js
+    Finished: { time: floor(unix seconds), price } — FRVP price unused.
+    logical is placing-only; not identity.
+
+  Paint
+    ChartAdapter.refreshDrawingOverlay → renderDrawings
+    projectAnchorToPx → timeToXRobust(anchor.time)
+    then priceToCoordinate
+    web/chart-core.js
+
+  timeToXRobust (chart-core.js ~1060–1086)
+    1) ts.timeToCoordinate(t) — if finite, RETURN (no interpolation)
+    2) binary search state._realCandles
+    3) t < first → logicalToCoordinate(0)
+       t > last  → logicalToCoordinate(last)
+    4) else lerp logical lo+frac, then logicalToCoordinate
+
+  _realCandles
+    Assigned in paintCandles immediately before applyPriceSeriesData.
+    Same candle list the price series is given (projectPricePoints).
+    Not the DisplayTimeline decoration series (future whitespace only).
+
+  FRVP hit-test (chart-core.js ~1456–1465)
+    Uses RAW ts.timeToCoordinate, not timeToXRobust.
+    Paint uses timeToXRobust. Two maps for one object.
+
+  No pixel cache of finished geometry. Every refresh reprojects.
+  Ruler still uses logicalToCoordinate on ephemeral logicals — not drawings.
+
+
+2. Issue A — higher TF, geometry walks left
+
+  Q1 Anchors preserved?
+    Yes. TF switch does not rewrite DrawingController points.
+    TimeframeController only calls refreshDrawingOverlay + prepareLiveTfHandoff.
+    currentTf change does not mutate drawings.
+
+  Q2 Missing exact bar time on target TF?
+    Yes. A 1m (or 15m) click time is almost never an HTF series key.
+    Example: t = 10:37:00 on 1h series keys {10:00, 11:00}.
+
+  Q3–5 Interpolation vs LWC
+    Interpolation exists but is dead for this case: timeToCoordinate
+    returns a number, so step 2 never runs.
+    Symptom is DISPLACEMENT not disappearance → LWC is snapping, not nulling.
+
+    Mapping used: x of the previous (or nearest) series key, i.e. the HTF
+    bar OPEN that contains t. Pixel position of 10:37 becomes the left
+    of the 10:00 1h candle.
+
+    Displacement upper bound ≈ one target bar width:
+      1m→5m  ≤ ~4 min
+      1m→15m ≤ ~14 min
+      1m→1h  ≤ ~59 min
+      1m→4h  ≤ ~3h59
+    Matches “higher TF, further left” and “whole structure slides left”
+    (both anchors snap independently to their containing HTF opens).
+
+  Q6 Refresh vs data ready
+    TimeframeController (~186–187): refreshDrawingOverlay AFTER currentTf=
+    and BEFORE loadDashboard / setData.
+    prepareLiveTfHandoff keeps OLD tf candles until atomic swap.
+    Frame 1: new visibility matrix + old 15m time scale (possible hide/show).
+    Frame 2: new HTF setData + paintCandles refresh with snapped mapping.
+    Early refresh is a flicker contributor, not the left-shift itself.
+
+  Q7 Both anchors same map?
+    Paint: both through timeToXRobust. Consistent — consistently snapped.
+    Angles change because Δx in pixels changes when both ends jump to
+    bar opens (legitimate if interpolating; wrong if snapping).
+
+  Layer: time mapping (prefer-LWC), not storage.
+  Affects: Trendline, Fib, FRVP (all time-anchored).
+  Price axis: not implicated.
+
+
+3. Issue B — history prepend / trim flicker
+
+  Sequence (LEFT prepend)
+    ChartCompositor._flushPrepend
+      applyFullData({ skipDecoration: true })
+        paintCandles:
+          _realCandles = new longer array
+          priceSeries.setData
+          refreshDrawingOverlay     ← PAINT 1
+            camera still previous logical from/to
+            setData already shifted indices (LWC auto-shift)
+            drawings use TIME→x on a scale whose visible range
+            does not yet match the restored market window
+      _applyMarketTimeViewportSync → forceVisibleLogicalRange
+      _pinSharedTimeView
+      later refreshLiveDecoration → decoration setData + refreshDrawingOverlay
+                                    ← PAINT 2/3
+
+  That is one-frame (or two) geometry on a stale or auto-shifted viewport,
+  then a correct paint. User sees flicker / stretch / vanish.
+
+  Clamp (timeToXRobust steps 3)
+    If a drawing time is not yet in the loaded window, or was trimmed
+    (columnar window / prunedRightCount), mapping pins x to first or last
+    bar instead of hiding. Geometry collapses to the window edge, then
+    jumps back when the chunk that contains the timestamp arrives.
+    Same clamp if timeToCoordinate is null and fallback runs.
+
+  Transient null
+    If timeToCoordinate returns null mid-setData and _realCandles is empty
+    (paintCandles returns early when candles.length===0), overlay is not
+    refreshed that call; previous SVG may linger or a later refresh with
+    empty model wipes it. FRVP hit-test is even more brittle (no fallback).
+
+  Stale logical on anchors
+    If a placing preview still has .logical from the old array, and time
+    is null, projectAnchorToPx falls back to that logical — wrong after
+    prepend. Finished drawings always have time; placing-only.
+
+  Overlapping TF + history
+    Early overlay refresh on TF change overlaps this. Not a second store.
+
+  Layer: refresh ordering + clamp-to-edge mapping.
+  Affects: all three types. FRVP hit-test extra inconsistency.
+
+
+4. TradingView model (existing REA)
+
+  research/cleanup/TV-DESKTOP-REA-MULTICHART-AND-DRAWINGS-V1.txt
+  LineTool points: { index, time, price }. Identity is time+price.
+  index is a current-chart realign (realignLineTools), not the saved key.
+  TV does not keep logical indices across timeframe or history prepend.
+  Screen angle is not invariant; market time/price is.
+
+  Desired mapping when t is between two series keys t_i, t_{i+1}:
+    x = lerp( timeToCoordinate(t_i), timeToCoordinate(t_{i+1}),
+              (t - t_i) / (t_{i+1} - t_i) )
+  using ONLY coordinates of actual series keys, then pixel lerp.
+  Do not use _realCandles array index as a substitute for LWC logical
+  unless proven equal (whitespace is currently future-only, so index
+  often matches, but that is not the contract).
+
+  Times outside the loaded series: omit / clip the drawing (or the
+  off-window segment), never clamp to the first/last bar.
+
+
+5. Invariants vs current code
+
+  1 Timeframe: stored anchors unchanged. PASS.
+  2 History: stored anchors unchanged. PASS.
+  3 Render: one current map market-time → active scale. FAIL
+      a) timeToCoordinate used for non-keys (snap)
+      b) lerp unused / uses array index when used
+      c) clamp outside window
+      d) overlay refresh before camera restore and before new TF data
+      e) FRVP hit-test not on the same function
+
+
+6. Minimal proposed correction (do not implement here)
+
+  A. One projector: marketTimeToX(t)
+     - Locate bracketing keys in the price series times (same array as setData).
+     - x0, x1 = timeToCoordinate(key_i), timeToCoordinate(key_{i+1})
+     - return pixel lerp by time fraction
+     - if t equals a key: timeToCoordinate(key) only
+     - if t is outside loaded keys: return null (caller skips / clips)
+     - never treat a non-key t as a valid timeToCoordinate argument
+     - never logicalToCoordinate(arrayIndex) as the primary path
+     Replace timeToXRobust; do not wrap it with more fallbacks.
+
+  B. Call refreshDrawingOverlay once per committed frame:
+     after setData AND after forceVisibleLogicalRange / pinLiveTimeView
+     on prepend; after first HTF paintCandles on TF switch.
+     Remove TimeframeController refresh that runs on old candles.
+
+  C. FRVP hit-test: same marketTimeToX as paint.
+
+  D. Do not change DrawingController ownership, VAP, TimeCamera, LWC-V5.
+
+  Out of scope if A+B+C land: visibility matrix, FRVP VAP math.
+
+
+Evidence not gathered (constraints)
+  No browser, no LWC source in-repo (no node_modules). Snap-to-previous-key
+  is inferred from: finite x + left shift growing with TF + interpolation
+  gated behind a successful timeToCoordinate. Confirm in debugger:
+  same stored t; x_1m vs x_1h vs lerp(x(t_i), x(t_{i+1}), frac).

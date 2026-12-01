@@ -1,0 +1,246 @@
+CHAPTER-3A-FRVP-VAP-CONTRACT-V1
+Date: 2026-12-01
+Mode: Contract / research only. No FRVP drawing, paint, or production VAP.
+Baseline: origin/2026-07-06-puvo @ b4350d1 (Chapter 2 frozen).
+No commit/push. Unrelated dirty work preserved.
+
+------------------------------------------------------------------------
+1. VERIFIED FACTS (existing code)
+------------------------------------------------------------------------
+Kline shape (exchange.Kline):
+  OpenTime, CloseTime, Open, High, Low, Close, Volume.
+  No TakerBuyBase / quote / trade-count on the live Kline struct.
+
+Kline.Volume semantics (exchange/volume_semantics.go):
+  Native / REST / WS / Vision path:
+    Volume ≡ BaseVolume ≡ Binance total base asset "v"
+    (REST idx 5 / WS "v" / Vision col 5). Unit for BTCUSDT = BTC.
+  Explicitly NOT taker-buy "V", quote "q", or taker-buy quote "Q".
+  TakerBuyBaseVolume is a reserved future semantic; not stored on Kline.
+
+1s / micro path:
+  Volume ≡ MicroTradeBaseVolume ≡ sum of live aggTrade Qty in that second.
+  No historical aggTrade tape. REST 1s kline is not used as history SSOT.
+  Census: "No historical aggTrade tape; 1s census is producer+persistence
+  stats, not REST 1s parity."
+
+Closed vs forming:
+  Forming ticks (Binance k.x == false) bypass Ingress; they are not
+  closed canonical bars. Closed bars enter through the single Ingress
+  merge path. FRVP history math must use closed bars only
+  (close_time <= range end / as-of time).
+
+Available series for a VAP input (practical):
+  SQLite history via data.LoadKlines(symbol, interval, from, to, limit)
+  for native TFs the bot already archives (1m, 3m, 15m, 1h, 4h, …).
+  Frame RAM holds the live TF series. Sparse seconds / 1s exist for the
+  recent micro window only — not a full historical tape for arbitrary
+  FRVP ranges.
+
+TV REA (FRVP):
+  VbPFixed is a study-backed LineTool with inputs rows / vaVolume /
+  volume Up/Down / first_bar_time / last_bar_time. That is TV’s product,
+  not our formula. Do not clone VbPFixed blindly.
+
+------------------------------------------------------------------------
+2. GPT CORRECTIONS / ADDITIONS
+------------------------------------------------------------------------
+A) Up/Down volume (TV default "volume":"Up/Down") is NOT feasible from
+   Kline.Volume alone. We do not persist Binance "V" (taker-buy base) on
+   Kline. Offering Up/Down in FRVP settings without a new data contract
+   would invent a split. Defer Up/Down until an authorized volume-side
+   chapter stores or derives it. Chapter 3A/3B: Total BaseVolume only.
+
+B) "Lower-timeframe aggregation" still needs a per-candle allocation
+   rule. 1m children improve price localization vs a 15m bar, but each
+   1m bar remains an OHLC envelope. LTF is a resolution upgrade of the
+   same approximation class — not trade truth.
+
+C) Trade-level VAP for arbitrary history is not available today. Live
+   1s MicroTradeBaseVolume is recent-window only. Do not promise
+   trade-accurate historical FRVP in Chapter 3.
+
+D) Developing POC / realtime subscribeRealtime (TV styles) are out of
+   3A/3B scope. Closed-range profile first.
+
+E) Log binning: price→bin mapping must use log-price edges if Log rows
+   are selected; volume allocation still uses the candle’s linear
+   [Low,High] overlap with each bin’s linear price interval. Do not
+   allocate in “log-volume” space.
+
+------------------------------------------------------------------------
+3. FEASIBLE AGGREGATION OPTIONS
+------------------------------------------------------------------------
+Option A — Chart-TF closed bars + uniform range allocation
+  Input: closed klines of the drawing’s chart interval (or a fixed
+  calculation TF), overlapping [t0, t1].
+  Per candle: distribute BaseVolume across price bins proportionally to
+  the length of overlap between [Low, High] and each bin. If High==Low,
+  put all volume into the single bin that contains that price.
+  Pros: uses SSOT Volume; works for any archived TF; deterministic;
+  small code; matches “approximation” honesty.
+  Cons: coarse when TF is large vs row count; intra-bar path unknown.
+
+Option B — LTF closed bars (e.g. 1m) + same uniform allocation
+  Input: 1m closed bars in [t0, t1] (when chart TF > 1m).
+  Pros: finer price localization; still BaseVolume SSOT; 1m history exists.
+  Cons: still approximation per 1m bar; heavier for long ranges;
+  requires explicit TF selection policy (always 1m vs chart TF).
+
+Option C — Trade / aggTrade reconstruction
+  Not feasible for historical FRVP with current infrastructure.
+  Reject for Chapter 3. Revisit only if a durable trade archive is built.
+
+Recommendation for Chapter 3B:
+  Ship Option A as the default contract (chart-TF closed bars + uniform
+  overlap allocation). Optionally expose calcTF="1m" as a settings flag
+  later (Option B) without changing the allocator. Do not implement
+  Option C.
+
+------------------------------------------------------------------------
+4. PROPOSED VAP CONTRACT (v1)
+------------------------------------------------------------------------
+Name: vap-contract:base-uniform-v1
+
+Inputs
+  symbol            string
+  calcInterval      string   // v1: same as chart TF of the drawing
+  rangeStartMs      int64    // inclusive bar open domain start (ms)
+  rangeEndMs        int64    // exclusive end, or inclusive close bound
+  asOfMs            int64    // causality: only bars with CloseTime <= asOfMs
+  rows              int      // number of price bins, default 24, min 2
+  rowsLayout        "fixed_rows"  // v1: fixed count over [globalLow, globalHigh]
+  binning           "linear" | "log"  // default linear
+  vaPercent         float64  // default 70; (0,100]
+  volumeField       "base"   // only; BaseVolume
+
+Bar selection
+  Closed canonical bars only from calcInterval.
+  Include bar if CloseTime <= asOfMs and bar intersects [rangeStart, rangeEnd]
+  in open-time/close-time sense (document exact predicate in 3B tests).
+  Skip duplicates by OpenTime (last write wins per Ingress/SQLite law).
+  Ignore forming / incomplete bars.
+
+Price domain
+  globalLow  = min(Low) over selected bars
+  globalHigh = max(High) over selected bars
+  If globalHigh < globalLow: empty profile.
+  If globalHigh == globalLow: single bin covering that price; all volume
+  goes there.
+
+Bin edges (linear)
+  width = (globalHigh - globalLow) / rows
+  bin i = [low + i*width, low + (i+1)*width) for i=0..rows-2
+  last bin = [low + (rows-1)*width, globalHigh]  // inclusive top
+
+Bin edges (log)
+  Require globalLow > 0. Map ln(price); split ln domain into rows equal
+  width; convert edges back with exp. Same last-bin inclusive rule.
+
+Allocation (uniform overlap)
+  For each bar with High > Low:
+    R = High - Low
+    for each bin: overlap = length( [Low,High] ∩ binInterval )
+    add Volume * (overlap / R) to that bin
+  For High == Low: add full Volume to the bin containing Low
+  (if Low == globalHigh, use last bin).
+
+POC
+  Index of max(binVolume). Tie-break: lowest index (lowest price).
+  POC price for display: midpoint of that bin (linear), or mid in log
+  space then exp for log binning — pick one in 3B and freeze; recommend
+  linear midpoint of the bin’s linear edges for both layouts (simple).
+
+Value Area (vaPercent)
+  target = vaPercent/100 * sum(binVolume)
+  Start with POC bin. While cumulative < target, expand by one adjacent
+  bin: choose the neighbor (below or above the current contiguous block)
+  with larger volume; if equal, prefer the lower-price side.
+  VAH = high edge of the highest bin in the VA set
+  VAL = low edge of the lowest bin in the VA set
+  If total volume == 0: POC/VAH/VAL unset / NaN policy = omit markers.
+
+Rounding / determinism
+  Use float64. Do not reorder bars except by OpenTime ascending.
+  Fixture equality: absolute eps 1e-9 relative or 1e-10 abs on volumes
+  (same spirit as VolumeFloatEqual).
+
+Output (renderer-facing, not a DTO farm)
+  struct {
+    Low, High float64
+    Rows int
+    BinLow, BinHigh []float64  // len Rows
+    Volume []float64           // len Rows; BaseVolume units
+    POCIndex int
+    POCPrice, VAH, VAL float64
+    TotalVolume float64
+    VAPercent float64
+    CalcInterval string
+    BarCount int
+  }
+  Empty / error: BarCount==0 or TotalVolume==0 → no histogram; drawing
+  still shows range box only (Chapter 3C).
+
+Non-goals (v1)
+  Up/Down split, session VP, developing POC, tick/trade tape,
+  buy/sell coloring, HD profiles, soft realtime subscribe.
+
+------------------------------------------------------------------------
+5. HAND FIXTURE (uniform overlap, linear, rows=4, va=70)
+------------------------------------------------------------------------
+Four closed 1m bars (times are abstract seconds; units arbitrary):
+
+  #  Open  High   Low  Close  Volume
+  1  100   102    100  101    40
+  2  101   103  100.5  102.5  60
+  3  102.5 104    102  103    80
+  4  103   103.5  101  101.5  20
+
+  globalLow=100, globalHigh=104, rows=4, width=1
+  B0 [100,101)  B1 [101,102)  B2 [102,103)  B3 [103,104]
+
+Uniform overlap allocations:
+  Bar1 R=2:   B0=20, B1=20
+  Bar2 R=2.5: B0=12, B1=24, B2=24
+  Bar3 R=2:   B2=40, B3=40
+  Bar4 R=2.5: B1=8,  B2=8,  B3=4
+
+Bin totals: B0=32, B1=52, B2=72, B3=44  (sum=200)
+POC = B2 (72), POCPrice midpoint = 102.5
+VA target = 140
+  expand: B2 → +B1 (52) = 124 → +B3 (44) = 168 >= 140
+  VA bins {B1,B2,B3}; VAL=101; VAH=104
+
+Contrast — all-volume-at-Close (NOT recommended; shown for honesty):
+  B0=0, B1=60, B2=60, B3=80 → POC=B3. Different profile.
+  Documenting this prevents confusing “at Close” hacks with uniform overlap.
+
+------------------------------------------------------------------------
+6. PROPOSED GO INTEGRATION POINT
+------------------------------------------------------------------------
+Pure function in market/ (factual layer), e.g.:
+
+  market.ComputeVAP(bars []exchange.Kline, spec VAPSpec) (VAPResult, error)
+
+No Frame mutation. No decision import. Caller (future HTTP / research
+cert / Chapter 3C adapter) loads closed bars via data.LoadKlines or
+Frame closed snapshot, then calls ComputeVAP.
+
+Chapter 3B: implement ComputeVAP + fixture cert test only.
+Chapter 3C: DrawingController type + ChartAdapter paint consuming
+VAPResult (browser never reallocates bins).
+
+------------------------------------------------------------------------
+7. UNRESOLVED (explicit; do not block 3B defaults)
+------------------------------------------------------------------------
+- Exact range predicate (open-time vs close-time intersection) — freeze
+  in 3B with one test.
+- Whether calcInterval defaults to chart TF forever or offers 1m override.
+- Log-bin POC display midpoint rule (linear mid vs log mid).
+- Live forming-range updates (subscribeRealtime) — later chapter.
+
+------------------------------------------------------------------------
+8. STOP
+------------------------------------------------------------------------
+No production code changed. No drawing/UI. Ready for review; authorize
+Chapter 3B (ComputeVAP + fixture cert) separately.
