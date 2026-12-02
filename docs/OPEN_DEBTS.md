@@ -104,7 +104,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **Landed `f242383`:** M1 live+hydrate, G1/G3 equal grid + board scroll, G2 rail wheel + 1-col independent row growth.
 
-**NEXT CODE: M4** — extra-slot LEFT prepend: user VIEW on that TimeCamera loads that MarketKey only; pin camera; no resize jump; shared store must not double-fetch. Do not clone HydrationOrchestrator. Do not reopen primary TimeCamera / HISTORY-IDLE-PUMP.
+**M4 extra-slot LEFT prepend ✅** (this commit). User VIEW on an extra TimeCamera fetches that MarketKey only (`Workspace.noteHistoryNav` → `prependMonolith` + compositor `prepend`). Shared store with primary does not double-fetch. Primary HydrationOrchestrator unchanged. No `fitContent`. Cache `workspace.js?v=1.4.0-mtf-m4`.
 
 **Later:** M2 slot parity (Wozduh/RSX/DDR on extras). M3 persist/headers. M5 Star. M6 drawing-sync (Ch5 remains uncommitted). 15m reconnect holes are Frame/heal, not this board.
 

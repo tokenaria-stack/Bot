@@ -1,0 +1,10 @@
+MTF-M4 extra-slot history navigation
+Landed with the M4 commit on 2026-07-06-puvo.
+
+User VIEW on extra TimeCamera → Workspace.noteHistoryNav.
+Fetch that MarketKey (tf/symbol/head). prependMonolith. compositor prepend + viewportAnchor.
+Skip if store is the primary store. Skip if not near left edge.
+Primary HydrationOrchestrator unchanged. No fitContent.
+
+Tests: web/mtf_m4_history_nav_test.js
+Cache: workspace 1.4.0-mtf-m4, chart-core 5.8.2-mtf-m4, boot 5.2.1-mtf-m4

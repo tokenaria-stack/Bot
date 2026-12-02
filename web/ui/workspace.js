@@ -370,6 +370,94 @@ const Workspace = (() => {
     return runtime[slotId];
   }
 
+  function extraApproachingLeft(range) {
+    if (typeof ViewportManager !== 'undefined'
+      && typeof ViewportManager.isWithinLeftEdgePrefetch === 'function') {
+      return ViewportManager.isWithinLeftEdgePrefetch(range, { hardMin: 50, frac: 0.25 });
+    }
+    return !!(range && Number.isFinite(range.from) && Number(range.from) < 50);
+  }
+
+  function resolveRsxSettings() {
+    let rsxSettings = null;
+    if (typeof RsxController !== 'undefined' && typeof RsxController.getSettings === 'function') {
+      rsxSettings = RsxController.getSettings('live');
+      if (typeof coerceRsxSettingsForAPI === 'function') {
+        rsxSettings = coerceRsxSettingsForAPI(rsxSettings);
+      }
+    } else if (typeof defaultRsxSettings === 'function') {
+      rsxSettings = defaultRsxSettings();
+    }
+    return rsxSettings;
+  }
+
+  function noteHistoryNav(slotId, range) {
+    const id = typeof ChartSlot !== 'undefined' ? ChartSlot.resolveId(slotId) : slotId;
+    if (!id || id === PRIMARY) return false;
+    const rt = runtime[id];
+    if (!rt || !rt.store) return false;
+    const primaryStore = runtime[PRIMARY] && runtime[PRIMARY].store;
+    if (primaryStore && rt.store === primaryStore) return false;
+    if (rt.historyHasMore === false) return false;
+    if (rt.navInFlight) return false;
+    if (!extraApproachingLeft(range)) return false;
+    const head = typeof rt.store.firstTimeSec === 'function' ? Number(rt.store.firstTimeSec()) : NaN;
+    if (!Number.isFinite(head) || head <= 0) return false;
+    rt.navInFlight = true;
+    prependExtraHistory(id, rt, range, head).finally(() => {
+      rt.navInFlight = false;
+    });
+    return true;
+  }
+
+  async function prependExtraHistory(slotId, rt, range, head) {
+    if (typeof API === 'undefined' || typeof API.fetchColumnarHistory !== 'function') return;
+    const mk = ChartSlot.marketKey(slotId);
+    if (!mk || !mk.timeframe) return;
+    const limit = typeof HISTORY_CHUNK_LIMIT !== 'undefined' ? HISTORY_CHUNK_LIMIT : 3000;
+    const rsxSettings = resolveRsxSettings();
+    const viewportRange = range && Number.isFinite(range.from) && Number.isFinite(range.to)
+      ? { from: range.from, to: range.to }
+      : null;
+    let viewportAnchor = null;
+    const preSnap = typeof rt.store.snapshot === 'function' ? rt.store.snapshot() : null;
+    if (typeof ChartCompositor !== 'undefined' && ChartCompositor.captureViewportAnchor) {
+      viewportAnchor = ChartCompositor.captureViewportAnchor(preSnap?.times, viewportRange);
+    }
+    try {
+      const columnar = await API.fetchColumnarHistory({
+        tf: mk.timeframe,
+        endTimeSec: head,
+        limit,
+        symbol: mk.symbol,
+        includeForming: true,
+        rsxSettings,
+      });
+      if (!columnar || columnar.noData === true) {
+        rt.historyHasMore = false;
+        return;
+      }
+      if (typeof rt.store.prependMonolith !== 'function') return;
+      const merge = rt.store.prependMonolith(columnar, {});
+      const added = Number(merge && merge.added) || 0;
+      if (added <= 0) {
+        rt.historyHasMore = false;
+        return;
+      }
+      if (rt.scheduler) {
+        rt.scheduler.markDirty({
+          mode: 'prepend',
+          addedBars: added,
+          viewportRange,
+          viewportAnchor,
+          edge: 'left',
+        });
+      }
+    } catch {
+      /* keep historyHasMore; next user pan may retry */
+    }
+  }
+
   async function hydrate(slotId) {
     if (typeof API === 'undefined' || typeof API.fetchColumnarHistory !== 'function') return false;
     const mk = ChartSlot.marketKey(slotId);
@@ -384,15 +472,7 @@ const Workspace = (() => {
     if (rt.compositor) rt.compositor._store = store;
     setLifecycle(slotId, 'loading');
     const limit = typeof HISTORY_CHUNK_LIMIT !== 'undefined' ? HISTORY_CHUNK_LIMIT : 3000;
-    let rsxSettings = null;
-    if (typeof RsxController !== 'undefined' && typeof RsxController.getSettings === 'function') {
-      rsxSettings = RsxController.getSettings('live');
-      if (typeof coerceRsxSettingsForAPI === 'function') {
-        rsxSettings = coerceRsxSettingsForAPI(rsxSettings);
-      }
-    } else if (typeof defaultRsxSettings === 'function') {
-      rsxSettings = defaultRsxSettings();
-    }
+    const rsxSettings = resolveRsxSettings();
     try {
       const columnar = await API.fetchColumnarHistory({
         tf: mk.timeframe,
@@ -710,6 +790,7 @@ const Workspace = (() => {
     move,
     setSlotTimeframe,
     hydrate,
+    noteHistoryNav,
     compositorFor,
     schedulerFor,
     routeTick,

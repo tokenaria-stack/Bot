@@ -456,7 +456,7 @@
       applyCommitted: (state) => applyCommittedCamera(state, slotState(id)),
       shouldSkip: () => _liveUpdating,
       onUserViewCommit: (range) => {
-        if (id === PRIMARY && typeof _onUserViewCommit === 'function') _onUserViewCommit(range);
+        if (typeof _onUserViewCommit === 'function') _onUserViewCommit(range, id);
       },
     });
   }
@@ -3175,7 +3175,7 @@
 
     /**
      * Human VIEW commits only. LWC/paint echoes must not be wired here.
-     * @param {((range: {from:number,to:number}) => void)|null} fn
+     * @param {((range: {from:number,to:number}, slotId?: string) => void)|null} fn
      */
     setUserViewCommit(fn) {
       _onUserViewCommit = typeof fn === 'function' ? fn : null;

@@ -8,6 +8,11 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## MTF-M4 — extra-slot history navigation
+
+- Extra TimeCamera user VIEW near the left edge prepends that slot’s MarketKey only. Shared primary store does not double-fetch. Compositor prepend + viewportAnchor; no `fitContent`.
+- Report `research/cleanup/MTF-M4-HISTORY-NAV-V1.txt`. Primary HydrationOrchestrator unchanged.
+
 ## MTF workspace board — M1 live/hydrate + G1/G3 grid + G2 rail/split (`f242383`)
 
 - Extra charts hydrate their MarketKey (rsxSettings + commitPaired). Live ticks use the WS TF union; primary buffer does not swallow extra TFs.

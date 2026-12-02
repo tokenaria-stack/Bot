@@ -809,7 +809,7 @@ v1 is closed-bar forecast only (no forming-bar probability). Explicitly deferred
 
 **UI MTF workspace (board, `f242383`):** One boot, one WS. `ChartSlot` + `MarketStore` + `Workspace`. Extra TFs join the subscribe union; `handleLiveTick` routes extras to matching stores. Board is CSS Grid with board scroll. 2/3-column rows are equal pixel tracks. 1-column row heights are independent (`oneColRowHeights`); splitter grows/shrinks only the row above. Extra slots mount price-only (`skipGlobalChrome`) until M2. Do not reopen G1/G2/G3 geometry. Do not `fitContent` on extra slots.
 
-Roadmap (contract `research/cleanup/MTF-TARGET-ARCHITECTURE-V1.txt`): M1 + G1/G3 + G2 landed. **NEXT CODE: M4** extra-slot history prepend (left scroll loads that TF only). M2 full slot parity and M3 persist are later. M5 Star / M6 drawing-sync parked (Ch5 stays uncommitted).
+Roadmap (contract `research/cleanup/MTF-TARGET-ARCHITECTURE-V1.txt`): M1 + G1/G3 + G2 landed `f242383`. **M4** extra-slot LEFT prepend: `Workspace.noteHistoryNav` (this commit). M2 full slot parity and M3 persist are later. M5 Star / M6 drawing-sync parked (Ch5 stays uncommitted).
 
 ---
 

@@ -2045,9 +2045,16 @@
 
       attachLiveHistoryScrollArm();
       if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.setUserViewCommit === 'function') {
-        ChartAdapter.setUserViewCommit((range) => {
-          scheduleHistoryLoad(range);
-          maybeReturnToLiveFromHistory(range);
+        ChartAdapter.setUserViewCommit((range, slotId) => {
+          const id = String(slotId || 'primary');
+          if (id === 'primary' || id === 'live') {
+            scheduleHistoryLoad(range);
+            maybeReturnToLiveFromHistory(range);
+            return;
+          }
+          if (typeof Workspace !== 'undefined' && typeof Workspace.noteHistoryNav === 'function') {
+            Workspace.noteHistoryNav(id, range);
+          }
         });
       }
 
