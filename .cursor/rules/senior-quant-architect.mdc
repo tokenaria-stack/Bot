@@ -32,13 +32,40 @@ algorithmic trading systems.
 
 `MEMORY.md` is an index only — not a content SSOT. Prefer `README.md` as the human landing page.
 
-## When user says "save / update memory"
+## Memory maintenance
 
-Triggers (any language / wording): «сохрани в памяти», «обнови память», «update MEMORY»,
-«save to memory», «зафиксируй в MEMORY», «update the docs», and similar.
+The agent owns persistent project memory. The user must not have to remember
+when to type save / accepted / freeze.
+
+**Do it without being asked** after any of: a completed task or implementation;
+an accepted decision or architecture change; a freeze; a defect, limit, or new
+debt; a pause or handoff. Write only the owning SSOTs. Reply with the files
+touched. Do not ask permission to update memory. Do not wait for a keyword.
+
+**save**, **accepted**, and **freeze** remain shorthand (table below). They are
+not prerequisites.
+
+A **standalone** user message that is exactly, or is clearly, one of these words
+is an instruction to update persistent docs in this turn. Do not wait for a
+longer prompt. Do not treat this as a request to rewrite architecture.
+
+| User says | Meaning | Typical writes |
+|-----------|---------|----------------|
+| **save** | Record relevant new project state from this session. | Affected SSOTs only: usually `OPEN_DEBTS.md` and/or `ARCHITECTURE.md`; `MEMORY.md` snapshot line if NEXT or freeze tag changed. |
+| **accepted** | Record the accepted result, rationale, remaining limits. | `DECISIONS.md` (why + Rejected Reason); `OPEN_DEBTS.md` status; `HISTORY.md` one short phase line if a chapter closed in substance. |
+| **freeze** | Mark the named contract/result frozen: boundaries and exclusions. | Same as accepted, plus freeze wording in `ARCHITECTURE.md` / `OPEN_DEBTS.md`. True chapter freeze still requires COMMIT → PUSH → origin match (below). |
+
+Also fire on: «сохрани в памяти», «обнови память», «update MEMORY», «save to memory»,
+«зафиксируй в MEMORY», «update the docs», and clear equivalents.
+
+**Do not fire** on: git «commit»/«push» alone; «save» inside a sentence about source files;
+unrelated «freeze» in market/indicator prose.
 
 **NEVER** recreate a monolithic `MEMORY.md` encyclopedia. **NEVER** dump architecture,
 changelog, debts, or protocol text into `MEMORY.md`.
+
+This trigger **overrides** generic “don't write markdown unless asked”: these words **are**
+the ask. They do not authorize a commit or push.
 
 Route each fact to the owning SSOT (Core 6.x):
 
@@ -54,6 +81,7 @@ Route each fact to the owning SSOT (Core 6.x):
 | Snapshot pointers only (version, NEXT one-liners) | `MEMORY.md` (index — keep short) |
 
 After a memory update: touch only the files that changed; keep one fact in one place (SSOT).
+Reply with a short list of files touched. Do not rewrite unrelated chapters.
 
 ## Frozen-chapter protocol
 

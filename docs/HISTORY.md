@@ -8,6 +8,12 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## MTF workspace board — M1 live/hydrate + G1/G3 grid + G2 rail/split (`f242383`)
+
+- Extra charts hydrate their MarketKey (rsxSettings + commitPaired). Live ticks use the WS TF union; primary buffer does not swallow extra TFs.
+- Equal CSS-grid tracks; board scrolls. 1-column splitter grows only the row above (no pair-sum).
+- Reports under `research/cleanup/MTF-*.txt`. Next: **M4** extra-slot history navigation. M2/M3 not started. Drawing-sync parked.
+
 ## TOOL-DOCK-SHELL-V1 — right rail for the research pane (Oct 2026)
 
 - 40px dock, one Research button. Pane sits left of the dock. Hide does not destroy Lens/Star state.

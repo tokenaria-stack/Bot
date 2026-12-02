@@ -43,8 +43,8 @@ Fix C–G retained. Patch 2 (live-delta throttle) is **not** active. Remaining l
 | `README.md` | Landing: what / build / links |
 | `docs/archive/` | Closed Track B / S5–S6 / acceptance **process** files (not default reading) |
 
-Memory-update routing (user: «сохрани в памяти» / «update MEMORY»): see Role
-`.cursor/rules/senior-quant-architect.mdc` → section **When user says "save / update memory"**.
+Memory-update routing: Role `.cursor/rules/senior-quant-architect.mdc` → **Memory maintenance**.
+Agents write affected SSOTs after meaningful work. **save** / **accepted** / **freeze** are shortcuts.
 
 ---
 
@@ -806,6 +806,10 @@ v1 is closed-bar forecast only (no forming-bar probability). Explicitly deferred
 **Scoring MTF** (when strategies return): walk-forward boundary tracker, zero look-ahead (`GetCandlesStrictlyBefore`), updates only on HTF close boundaries.
 
 **UI MTF** (navigators / overlays): `HTFProvider` + DAG navigator series for chart chrome. Must not silently drive live entry math unless wired through the scoring path.
+
+**UI MTF workspace (board, `f242383`):** One boot, one WS. `ChartSlot` + `MarketStore` + `Workspace`. Extra TFs join the subscribe union; `handleLiveTick` routes extras to matching stores. Board is CSS Grid with board scroll. 2/3-column rows are equal pixel tracks. 1-column row heights are independent (`oneColRowHeights`); splitter grows/shrinks only the row above. Extra slots mount price-only (`skipGlobalChrome`) until M2. Do not reopen G1/G2/G3 geometry. Do not `fitContent` on extra slots.
+
+Roadmap (contract `research/cleanup/MTF-TARGET-ARCHITECTURE-V1.txt`): M1 + G1/G3 + G2 landed. **NEXT CODE: M4** extra-slot history prepend (left scroll loads that TF only). M2 full slot parity and M3 persist are later. M5 Star / M6 drawing-sync parked (Ch5 stays uncommitted).
 
 ---
 
