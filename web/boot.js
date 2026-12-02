@@ -963,6 +963,10 @@
     if (typeof DDRFactory === 'undefined') return;
     window.DDRFactory = new DDRFactory({
       normalizeTime: (raw) => (typeof chartTime === 'function' ? chartTime(raw) : DDRFactory.defaultNormalizeTime(raw)),
+      getColumnarSnapshot: () => (typeof liveColumnarStore !== 'undefined'
+        && liveColumnarStore && typeof liveColumnarStore.snapshot === 'function'
+        ? liveColumnarStore.snapshot()
+        : null),
       fetchPlotColumns: fetchSubscribedPlotColumns,
       onMergePlots: (plots, times) => {
         if (liveColumnarStore && typeof liveColumnarStore.updatePlots === 'function') {

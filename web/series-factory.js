@@ -40,6 +40,8 @@ class DDRFactory {
     this.hydratedData = new Map();
     /** Last boolean written by setSeriesVisible / mount defaultVisible. */
     this._feedVisible = new Map();
+    /** Hidden native-pane plot demand. Pane hide must not drop RAM columns. */
+    this._parkedHostDemand = new Map();
     this.cutoverActive = false;
     this.normalizeTime = typeof options.normalizeTime === 'function'
       ? options.normalizeTime
@@ -127,6 +129,11 @@ class DDRFactory {
       }
     }
     this.cutoverActive = this.seriesMap.size > 0;
+    if (hostMap && typeof hostMap === 'object') {
+      for (const hostId of Object.keys(hostMap)) {
+        this._parkedHostDemand.delete(hostId);
+      }
+    }
   }
 
   async fetchAndHydrateHistory(symbol, tf, options = {}) {
@@ -486,6 +493,12 @@ class DDRFactory {
         if (extra[i]) ids.add(extra[i]);
       }
     }
+    for (const parked of this._parkedHostDemand.values()) {
+      if (!Array.isArray(parked)) continue;
+      for (let i = 0; i < parked.length; i++) {
+        if (parked[i]) ids.add(parked[i]);
+      }
+    }
     return ids;
   }
 
@@ -575,6 +588,41 @@ class DDRFactory {
     return null;
   }
 
+  /**
+   * Drop FE series for one host after the native pane is removed.
+   * Parks still-visible plot demand so hide does not unsubscribe RAM columns.
+   * Keeps _feedVisible. Does not fetch.
+   */
+  releaseHost(hostId) {
+    const want = String(hostId || '').trim();
+    if (!want) return;
+    const drop = [];
+    const parked = [];
+    for (const [id, entry] of this.seriesMap) {
+      if (String(entry && entry.hostId || '') !== want) continue;
+      drop.push(id);
+      if (this.needsLwcData(id)) {
+        if (entry?.kind === 'channel' && entry.plots) {
+          if (entry.plots.upper) parked.push(entry.plots.upper);
+          if (entry.plots.mid) parked.push(entry.plots.mid);
+          if (entry.plots.lower) parked.push(entry.plots.lower);
+        } else if (id) {
+          parked.push(id);
+        }
+      }
+      const chart = entry && entry.chart;
+      const series = DDRFactory._seriesFromEntry(entry);
+      if (chart && series && typeof chart.removeSeries === 'function') {
+        try { chart.removeSeries(series); } catch { /* pane may already be gone */ }
+      }
+    }
+    this._parkedHostDemand.set(want, parked);
+    drop.forEach((id) => {
+      this.seriesMap.delete(id);
+    });
+    this._notifySubscription();
+  }
+
   clear() {
     for (const entry of this.seriesMap.values()) {
       const chart = entry?.chart;
@@ -589,6 +637,7 @@ class DDRFactory {
     this.seriesMap.clear();
     this.hydratedData.clear();
     this._feedVisible.clear();
+    this._parkedHostDemand.clear();
     this.manifest = null;
     this.cutoverActive = false;
   }
@@ -605,7 +654,9 @@ class DDRFactory {
     }
 
     const renderOpts = DDRFactory._parseRenderOpts(component.renderOptions);
-    const feedVisible = renderOpts.defaultVisible !== false;
+    const feedVisible = this._feedVisible.has(component.id)
+      ? this._feedVisible.get(component.id) !== false
+      : renderOpts.defaultVisible !== false;
     this._feedVisible.set(component.id, feedVisible);
     const priceScaleId = DDRFactory.resolvePriceScaleId(component, chartEntry, renderOpts);
     const seriesOpts = {

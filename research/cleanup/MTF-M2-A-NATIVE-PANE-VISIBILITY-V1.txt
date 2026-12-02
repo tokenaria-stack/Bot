@@ -1,0 +1,40 @@
+MTF-M2-A recovery
+Operator accepted. This commit.
+
+Last known-good (user-visible hide): pre LWC-V5 Chapter 1, notably
+PANE-WORKSPACE-MAXIMIZE-1 `51272a9`. LayoutController.applyStack hid
+#osc-wrap / #rsx-wrap (separate LWC hosts). Scale buttons lived in those
+wraps, so they disappeared with the pane. No strip.
+
+Break: `54939b1` native panes. applyStack data-lwc-panes=1 always showed
+every wrap and never changed IPaneApi. Ind/eye still wrote PaneLayout.visible.
+
+Failed M2-A: setStretchFactor(0)+setHeight(0). LWC 5.3 still paints a
+narrow pane + separator. ScaleController.layoutNativeControls treated
+stretch 0 as weight 1, so Price Auto/Log and eyes sat on oscillator bands
+until a click remeasured.
+
+Recovery (not a second visibility system):
+- Hide oscillator: chart.removePane + DDRFactory.releaseHost (keep hydratedData)
+- Show: addPane + moveTo + buildPanes + applyHydratedData (no HTTP refetch)
+- Overlay wrap hide/show as before. #price-wrap stays.
+- layoutNativeControls bands only participating native panes.
+
+Restore bug: compositor hydrateFromColumnar clears DDR RAM for unmounted
+hosts. addPane+buildPanes left empty series. Fix: after remount, hydrate
+from liveColumnarStore.snapshot then applyHydratedData. Wire
+getColumnarSnapshot in boot.
+
+Wozduh-only black pane after RSX restored: every Wozduh DDR plot is
+scaleContribution ignore. Pane Auto is Extreme Bands host. RSX remount
+seeds RsxScaleLines via refreshOscillatorPaneChrome; that helper must not
+refresh Wozduh (WOZDUH-PANE-AUTOSCALE-OWNER-1). Show Wozduh now
+attach+refresh Extreme Bands before DDR, then remount crossovers from
+store events. Cache chart-core 5.9.3-m2a-woz-scale.
+
+Incomplete Wozduh plots (one line + stars): not a missing series
+mount. releaseHost dropped seriesMap so requestedPlotIds shrank to
+RSX + crossover extras. onSubscriptionChange → dropPlotsNotIn deleted
+the other woz_ columns. Checkboxes still showed prefs. Fix: park
+visible-host demand, keep _feedVisible, remount from remaining RAM.
+series-factory 5.2.1-m2a-park.

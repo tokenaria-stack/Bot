@@ -8,6 +8,13 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## MTF-M2-A — primary Ind/eye on native LWC panes (recovery)
+
+- Last known-good user behavior: `51272a9` / pre-`54939b1` — `applyStack` hid `#osc-wrap`/`#rsx-wrap` (whole slave charts). LWC-V5 Ch1 (`54939b1`) ignored `visible[]` on native panes.
+- Stretch-0 attempt left strips and misplaced Auto/Log (layoutNativeControls assumed three bands).
+- Recovery: `removePane` / `addPane`+remount from hydrated DDR; overlay chrome follows `visible[]`; scale bands only for participating panes. Operator accepted.
+- LWC 5.3 dropped `ISeriesApi.setMarkers`. RSX Signals (TV/ZZ/Fractal annotations) paint via `createSeriesMarkers` on `line_rsx`. Not a missing Go calculation.
+
 ## MTF-M4 — extra-slot history navigation
 
 - Extra TimeCamera user VIEW near the left edge prepends that slot’s MarketKey only. Shared primary store does not double-fetch. Compositor prepend + viewportAnchor; no `fitContent`.

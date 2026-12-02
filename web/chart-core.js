@@ -10,8 +10,30 @@
 
   const PRICE_SCALE_MIN = 48;
   const PRIMARY = (typeof ChartSlot !== 'undefined' && ChartSlot.PRIMARY) ? ChartSlot.PRIMARY : 'primary';
+  const NATIVE_PANE_STRETCH = Object.freeze({ price: 3, wozduh: 1.2, rsx: 1 });
   const _slots = Object.create(null);
   let _liveUpdating = false;
+  /** LWC 5: ISeriesApi.setMarkers is gone. Plugin API is createSeriesMarkers. */
+  const _seriesMarkerPlugins = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+
+  function seriesMarkerSink(series) {
+    if (!series) return null;
+    if (typeof series.setMarkers === 'function') return series;
+    if (_seriesMarkerPlugins && _seriesMarkerPlugins.has(series)) {
+      return _seriesMarkerPlugins.get(series);
+    }
+    const L = typeof LightweightCharts !== 'undefined' ? LightweightCharts : null;
+    if (!L || typeof L.createSeriesMarkers !== 'function') return null;
+    let plugin = null;
+    try {
+      plugin = L.createSeriesMarkers(series, []);
+    } catch {
+      return null;
+    }
+    if (!plugin || typeof plugin.setMarkers !== 'function') return null;
+    if (_seriesMarkerPlugins) _seriesMarkerPlugins.set(series, plugin);
+    return plugin;
+  }
 
   function resolveSlotId(context) {
     if (typeof ChartSlot !== 'undefined' && typeof ChartSlot.resolveId === 'function') {
@@ -328,15 +350,19 @@
     const priceOnly = !!(opts && opts.priceOnly);
     const pricePane = typeof chart.panes === 'function' ? chart.panes()[0] : null;
     if (pricePane && typeof pricePane.setStretchFactor === 'function') {
-      pricePane.setStretchFactor(priceOnly ? 1 : 3);
+      pricePane.setStretchFactor(priceOnly ? 1 : NATIVE_PANE_STRETCH.price);
     }
     if (priceOnly) {
       return { chart, panes: { price: pricePane, wozduh: null, rsx: null } };
     }
     const wozPane = typeof chart.addPane === 'function' ? chart.addPane(true) : null;
     const rsxPane = typeof chart.addPane === 'function' ? chart.addPane(true) : null;
-    if (wozPane && typeof wozPane.setStretchFactor === 'function') wozPane.setStretchFactor(1.2);
-    if (rsxPane && typeof rsxPane.setStretchFactor === 'function') rsxPane.setStretchFactor(1);
+    if (wozPane && typeof wozPane.setStretchFactor === 'function') {
+      wozPane.setStretchFactor(NATIVE_PANE_STRETCH.wozduh);
+    }
+    if (rsxPane && typeof rsxPane.setStretchFactor === 'function') {
+      rsxPane.setStretchFactor(NATIVE_PANE_STRETCH.rsx);
+    }
     const oscMode = (typeof LightweightCharts !== 'undefined')
       ? LightweightCharts.PriceScaleMode.Normal
       : 0;
@@ -3042,6 +3068,133 @@
       return state.panes[id] || null;
     },
 
+    /**
+     * M2-A recovery: PaneLayout membership → native pane presence.
+     * Hide = chart.removePane (historical wrap hide). Show = addPane + remount
+     * from already-hydrated DDR data. No refetch. Price host stays mounted.
+     */
+    applyNativePaneMembership(context, layoutState) {
+      const state = slotState(context);
+      if (!state || !state.panes) return false;
+      const chart = slotChart(state);
+      if (!chart) return false;
+      const participates = (typeof LayoutController !== 'undefined'
+        && typeof LayoutController.participatesInStack === 'function')
+        ? (hostId) => LayoutController.participatesInStack(layoutState, hostId)
+        : (hostId) => {
+          if (hostId === 'price') return true;
+          const vis = Array.isArray(layoutState && layoutState.visible) ? layoutState.visible : [];
+          return vis.indexOf(hostId) >= 0;
+        };
+      const factory = (typeof window !== 'undefined') ? window.DDRFactory : null;
+      const ctx = resolveSlotId(context) === PRIMARY ? 'live' : resolveSlotId(context);
+
+      const hideOsc = (hostId) => {
+        const pane = state.panes[hostId];
+        if (!pane) return;
+        if (factory && typeof factory.releaseHost === 'function') factory.releaseHost(hostId);
+        if (hostId === 'wozduh') {
+          if (typeof WozduhExtremeBands !== 'undefined' && WozduhExtremeBands.dispose) {
+            WozduhExtremeBands.dispose();
+          }
+          if (typeof WozduhCrossovers !== 'undefined' && WozduhCrossovers.dispose) {
+            WozduhCrossovers.dispose();
+          }
+        }
+        if (hostId === 'rsx' && typeof RsxScaleLines !== 'undefined' && RsxScaleLines.dispose) {
+          RsxScaleLines.dispose();
+        }
+        if (typeof ScaleController !== 'undefined' && typeof ScaleController.unregister === 'function') {
+          ScaleController.unregister(ctx, hostId);
+        }
+        const idx = typeof pane.paneIndex === 'function' ? Number(pane.paneIndex()) : -1;
+        if (typeof chart.removePane === 'function' && idx >= 0) {
+          try { chart.removePane(idx); } catch { /* already gone */ }
+        } else if (typeof pane.getHTMLElement === 'function') {
+          const el = pane.getHTMLElement();
+          if (el && el.style) el.style.display = 'none';
+        }
+        state.panes[hostId] = null;
+      };
+
+      const showOsc = (hostId) => {
+        if (state.panes[hostId]) return;
+        if (typeof chart.addPane !== 'function') return;
+        const pane = chart.addPane(true);
+        const want = hostId === 'wozduh' ? 1 : (state.panes.wozduh ? 2 : 1);
+        if (pane && typeof pane.moveTo === 'function') {
+          try { pane.moveTo(want); } catch { /* */ }
+        }
+        if (pane && typeof pane.setStretchFactor === 'function') {
+          pane.setStretchFactor(NATIVE_PANE_STRETCH[hostId] || 1);
+        }
+        state.panes[hostId] = pane;
+        const hostEl = typeof document !== 'undefined'
+          ? document.getElementById(hostId === 'wozduh' ? 'wozduh-chart' : 'rsx-chart')
+          : null;
+        if (typeof ScaleController !== 'undefined' && typeof ScaleController.register === 'function') {
+          ScaleController.register({
+            context: ctx, hostId, chart, pane, host: hostEl, allowLog: false,
+          });
+        }
+        // Wozduh DDR plots are scaleContribution ignore. Pane Auto lives on
+        // Extreme Bands. Attach+seed that host before DDR, matching boot.
+        // refreshOscillatorPaneChrome seeds RSX only (frozen).
+        if (hostId === 'wozduh' && typeof WozduhExtremeBands !== 'undefined') {
+          if (typeof WozduhExtremeBands.attach === 'function') WozduhExtremeBands.attach(pane);
+          if (typeof WozduhExtremeBands.refresh === 'function') {
+            WozduhExtremeBands.refresh(state._lastRealCandleTime);
+          }
+        }
+        if (factory && typeof factory.buildPanes === 'function') {
+          factory.buildPanes({
+            [hostId]: { chart, pane, defaultPriceScaleId: 'right' },
+          }, factory.manifest && factory.manifest.panes);
+          const store = (typeof window !== 'undefined') ? window.liveColumnarStore : null;
+          const snap = store && typeof store.snapshot === 'function' ? store.snapshot() : null;
+          if (snap && Array.isArray(snap.times) && snap.plots && typeof factory.hydrateFromColumnar === 'function') {
+            factory.hydrateFromColumnar({
+              times: snap.times,
+              plots: snap.plots,
+              sentinel: snap.sentinel,
+            });
+          }
+          if (typeof factory.applyHydratedData === 'function') factory.applyHydratedData();
+          if (hostId === 'wozduh' && Array.isArray(snap && snap.wozduhCrossovers)
+            && typeof WozduhCrossovers !== 'undefined'
+            && typeof WozduhCrossovers.setEvents === 'function') {
+            ChartAdapter.remountWozduhCrossovers();
+            WozduhCrossovers.setEvents(snap.wozduhCrossovers);
+          } else if (hostId === 'wozduh') {
+            ChartAdapter.remountWozduhCrossovers();
+          }
+        } else if (hostId === 'wozduh') {
+          ChartAdapter.remountWozduhCrossovers();
+        }
+        if (hostId === 'rsx' && typeof RsxScaleLines !== 'undefined' && RsxScaleLines.attach) {
+          RsxScaleLines.attach(pane);
+        }
+        const prevUpdating = _liveUpdating;
+        _liveUpdating = true;
+        try {
+          refreshOscillatorPaneChrome(state);
+          ChartAdapter.pinLiveTimeView(ctx);
+        } finally {
+          _liveUpdating = prevUpdating;
+        }
+      };
+
+      ['wozduh', 'rsx'].forEach((id) => {
+        if (participates(id)) showOsc(id);
+        else hideOsc(id);
+      });
+      if (typeof ScaleController !== 'undefined'
+        && typeof ScaleController.layoutNativeControls === 'function') {
+        ScaleController.layoutNativeControls();
+      }
+      return true;
+    },
+
     /** After DDR mount so the overlay host is the last Wozduh series (dots above strokes). */
     remountWozduhCrossovers() {
       const wozPane = primaryState()?.panes?.wozduh;
@@ -3271,7 +3424,8 @@
       const factory = (typeof window !== 'undefined') ? window.DDRFactory : null;
       if (!factory || typeof factory.getSeries !== 'function') return;
       const series = factory.getSeries('line_rsx');
-      if (!series || typeof series.setMarkers !== 'function') return;
+      const sink = seriesMarkerSink(series);
+      if (!sink) return;
       const mask = Number.isFinite(opts?.visibilityMask) ? opts.visibilityMask : 31;
       const sourceVisible = (typeof window !== 'undefined' && window.Mappers && typeof window.Mappers.rsxAnnotationSourceVisible === 'function')
         ? window.Mappers.rsxAnnotationSourceVisible
@@ -3302,7 +3456,7 @@
       }
       markers.sort((a, b) => a.time - b.time);
       try {
-        series.setMarkers(markers);
+        sink.setMarkers(markers);
       } catch {
         /* series may be detached */
       }
@@ -3334,11 +3488,12 @@
      */
     applyResearchMarkers(markers) {
       const series = primaryState()?.priceSeries;
-      if (!series || typeof series.setMarkers !== 'function') return false;
+      const sink = seriesMarkerSink(series);
+      if (!sink) return false;
       const list = Array.isArray(markers) ? markers.slice() : [];
       list.sort((a, b) => a.time - b.time);
       try {
-        series.setMarkers(list);
+        sink.setMarkers(list);
         return true;
       } catch {
         return false;

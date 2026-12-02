@@ -150,7 +150,11 @@ function installFakeChartsDom() {
         return out;
       },
       addEventListener() {},
-      setAttribute() {},
+      _attrs: Object.create(null),
+      setAttribute(k, v) { this._attrs[k] = String(v); },
+      getAttribute(k) {
+        return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null;
+      },
       insertBefore(child, ref) {
         child.parentNode = node;
         const i = node.children.indexOf(ref);
@@ -243,6 +247,65 @@ test('applyStack restore: price + splitters + visible[] membership, not leftover
     assert.strictEqual(splitters.length, 2);
   } finally {
     dom.restore();
+  }
+});
+
+test('native panes: eye hide collapses overlay chrome and asks ChartAdapter', () => {
+  const prev = global.ChartAdapter;
+  const calls = [];
+  global.ChartAdapter = {
+    applyNativePaneMembership(ctx, state) { calls.push({ ctx, visible: state.visible.slice() }); },
+  };
+  const dom = installFakeChartsDom();
+  try {
+    dom.stack.setAttribute('data-lwc-panes', '1');
+    LayoutController.applyStack('live', {
+      visible: ['wozduh'],
+      order: ['wozduh', 'rsx'],
+      footerHeights: { wozduh: 180, rsx: 220 },
+      fullscreenPaneId: null,
+    });
+    assert.strictEqual(dom.stack.style.gridTemplateRows, 'minmax(0, 1fr)');
+    assert.strictEqual(dom.price.hidden, false);
+    assert.strictEqual(dom.osc.hidden, false);
+    assert.strictEqual(dom.rsx.hidden, true);
+    assert.strictEqual(dom.rsx.style.display, 'none');
+    assert.strictEqual(calls.length, 1);
+    assert.strictEqual(calls[0].ctx, 'live');
+    assert.deepStrictEqual(calls[0].visible, ['wozduh']);
+    const splitters = dom.stack.querySelectorAll('.pane-splitter[data-layout-gutter="1"]');
+    assert.strictEqual(splitters.length, 0);
+  } finally {
+    dom.restore();
+    global.ChartAdapter = prev;
+  }
+});
+
+test('native panes: restore RSX overlay without refetch contract', () => {
+  const prev = global.ChartAdapter;
+  const calls = [];
+  global.ChartAdapter = {
+    applyNativePaneMembership(ctx, state) { calls.push(state.visible.slice()); },
+  };
+  const dom = installFakeChartsDom();
+  try {
+    dom.stack.setAttribute('data-lwc-panes', '1');
+    LayoutController.applyStack('live', {
+      visible: ['wozduh'],
+      order: ['wozduh', 'rsx'],
+      footerHeights: { wozduh: 180, rsx: 220 },
+    });
+    LayoutController.applyStack('live', {
+      visible: ['wozduh', 'rsx'],
+      order: ['wozduh', 'rsx'],
+      footerHeights: { wozduh: 180, rsx: 220 },
+    });
+    assert.strictEqual(dom.rsx.hidden, false);
+    assert.strictEqual(dom.osc.hidden, false);
+    assert.deepStrictEqual(calls[1], ['wozduh', 'rsx']);
+  } finally {
+    dom.restore();
+    global.ChartAdapter = prev;
   }
 });
 

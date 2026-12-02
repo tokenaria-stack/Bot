@@ -320,6 +320,12 @@ test('computeScaleControlTops places each control inside its native pane band', 
   assert.ok(tops[0] < tops[1] && tops[1] < tops[2]);
 });
 
+test('resolvePaneHeights treats stretch 0 as zero height, not a fake band', () => {
+  const h = ScaleController.resolvePaneHeights([400, 0, 0], [3, 0, 1], 500);
+  assert.strictEqual(h[1], 0);
+  assert.ok(h[0] > 0 && h[2] > 0);
+});
+
 test('resolvePaneHeights uses stretch when getHeight is still 0', () => {
   const h = ScaleController.resolvePaneHeights([812, 0, 0], [3, 1.2, 1], 836);
   assert.strictEqual(h.length, 3);

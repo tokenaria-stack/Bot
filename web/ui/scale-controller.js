@@ -292,12 +292,13 @@
     const m = Array.isArray(measured) ? measured.map((h) => Number(h) || 0) : [];
     if (m.length && m.every((h) => h > 1)) return m;
     const s = Array.isArray(stretches) && stretches.length
-      ? stretches.map((v) => (Number(v) > 0 ? Number(v) : 1))
+      ? stretches.map((v) => (Number(v) > 0 ? Number(v) : 0))
       : m.map(() => 1);
     const n = Math.max(m.length, s.length);
     const weights = [];
-    for (let i = 0; i < n; i++) weights.push(s[i] > 0 ? s[i] : 1);
-    const sum = weights.reduce((a, b) => a + b, 0) || 1;
+    for (let i = 0; i < n; i++) weights.push(s[i] > 0 ? s[i] : 0);
+    const sum = weights.reduce((a, b) => a + b, 0);
+    if (!(sum > 0)) return m;
     const h = Number(hostHeight) || 0;
     return weights.map((w) => Math.round(h * w / sum));
   }
@@ -338,17 +339,32 @@
     return 'live';
   }
 
+  function participatingNativeHosts() {
+    const order = ['price', 'wozduh', 'rsx'];
+    const layout = (typeof window !== 'undefined' && window.paneLayout)
+      ? window.paneLayout
+      : (typeof paneLayout !== 'undefined' ? paneLayout : null);
+    if (layout && typeof layout.getState === 'function'
+      && typeof LayoutController !== 'undefined'
+      && typeof LayoutController.participatesInStack === 'function') {
+      const state = layout.getState();
+      return order.filter((id) => LayoutController.participatesInStack(state, id));
+    }
+    return order;
+  }
+
   function layoutNativeControls() {
     if (typeof document === 'undefined') return;
     if (typeof ChartAdapter === 'undefined' || typeof ChartAdapter.getPane !== 'function') return;
-    const order = ['price', 'wozduh', 'rsx'];
+    const DEFAULT_STRETCH = { price: 3, wozduh: 1.2, rsx: 1 };
     document.querySelectorAll('.charts-stack[data-lwc-panes="1"]').forEach((stack) => {
       const ctx = stackChartContext(stack);
+      const order = participatingNativeHosts().filter((id) => !!ChartAdapter.getPane(ctx, id));
+      if (!order.length) return;
       const paneObjs = order.map((id) => ChartAdapter.getPane(ctx, id));
       const measured = paneObjs.map((pane) => (
         pane && typeof pane.getHeight === 'function' ? pane.getHeight() : 0
       ));
-      const DEFAULT_STRETCH = { price: 3, wozduh: 1.2, rsx: 1 };
       const measuredOk = measured.every((h) => h > 1);
       const stretches = order.map((id, i) => {
         if (measuredOk && paneObjs[i] && typeof paneObjs[i].getStretchFactor === 'function') {
@@ -363,9 +379,13 @@
       const sample = stack.querySelector('.scale-controls');
       const controlH = sample && sample.offsetHeight ? sample.offsetHeight : 18;
       const bands = computePaneBands(heights);
-      const byHost = { price: bands[0], wozduh: bands[1], rsx: bands[2] };
       const tops = computeScaleControlTops(heights, { controlHeight: controlH });
-      const scaleTop = { price: tops[0], wozduh: tops[1], rsx: tops[2] };
+      const byHost = {};
+      const scaleTop = {};
+      order.forEach((id, i) => {
+        byHost[id] = bands[i];
+        scaleTop[id] = tops[i];
+      });
       stack.querySelectorAll('.scale-controls').forEach((el) => {
         const key = paneKeyFromScaleAttr(el.getAttribute('data-scale-pane'));
         const top = scaleTop[key];

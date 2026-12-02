@@ -476,10 +476,24 @@
     clearDynamicGutters(stack);
 
     if (nativePanes) {
+      // Price wrap is the single LWC host — never hide it or all panes vanish.
       if (priceEl) layoutShowWrap(priceEl, 1);
-      for (const wrapId of Object.values(cfg.hostWraps)) {
+      for (const [hostId, wrapId] of Object.entries(cfg.hostWraps)) {
         const wrap = document.getElementById(wrapId);
-        if (wrap) layoutShowWrap(wrap, 1);
+        if (!wrap) continue;
+        if (participatesInStack(state, hostId)) layoutShowWrap(wrap, 1);
+        else layoutHideWrap(wrap);
+      }
+      if (typeof ChartAdapter !== 'undefined'
+        && typeof ChartAdapter.applyNativePaneMembership === 'function') {
+        ChartAdapter.applyNativePaneMembership(context === 'live' ? 'live' : context, state);
+      }
+      if (typeof ScaleController !== 'undefined'
+        && typeof ScaleController.layoutNativeControls === 'function') {
+        ScaleController.layoutNativeControls();
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => ScaleController.layoutNativeControls());
+        }
       }
       bindFullscreenToggle(context);
       return;

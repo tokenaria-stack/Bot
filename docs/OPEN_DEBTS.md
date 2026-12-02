@@ -52,7 +52,7 @@ Do **not** change TimeCamera, hydration, RenderScheduler, store/render-window, c
 | ID | What | Why later |
 |----|------|-----------|
 | **HISTORY-ZOOM-OUT-EDGE-1** | Chart vibrates / clips when panning at the loaded-island edge while fully zoomed out. Geometry: visible **5000** + chunk **3000** ×2 > store **9000**. Working-set / zoom-out-wall experiments (including any later store/visible resize) stay here. | Operator will not zoom fully out for strategy work. Do not delay `userNav` fetch. Do not loosen preserve. Do not retune 5000/9000/3000 until this chapter. |
-| **RSX-ANNOTATION-PAINT-1** | Native `setMarkers` still uses `getSeries('line_rsx')`. Hiding the stroke hides arrows. Facts remain `wire.Annotation`. | Operator accepted live look. Chrome-host `setMarkers` is unsafe (historical times + `aboveBar` relative to series value). |
+| **RSX-ANNOTATION-PAINT-1** | Paint host is still `line_rsx` (LWC 5 `createSeriesMarkers` plugin). Hiding the RSX stroke still hides arrows. Facts remain `wire.Annotation`. | Operator accepted live look. Chrome-host markers are unsafe (historical times + `aboveBar` relative to series value). |
 | **WOZDUH-AUTOSCALE-FIRSTVALUE-1** | Extreme Bands host owns `[-5,105]` on paper; LWC 4.2.1 skips null `firstValue()`. Wozduh plots already span ~0–100 so the pane *looks* correct. | Do not copy the RSX post-DDR refresh “to be safe.” Reopen only if Auto collapses when plots are hidden. |
 | **UI-PALETTE-1** | Factory `ui_config` colors vs operator taste. | Explicit ask only. Not FeatureSpec. |
 
@@ -104,7 +104,9 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **Landed `f242383`:** M1 live+hydrate, G1/G3 equal grid + board scroll, G2 rail wheel + 1-col independent row growth.
 
-**M4 extra-slot LEFT prepend ✅** (this commit). User VIEW on an extra TimeCamera fetches that MarketKey only (`Workspace.noteHistoryNav` → `prependMonolith` + compositor `prepend`). Shared store with primary does not double-fetch. Primary HydrationOrchestrator unchanged. No `fitContent`. Cache `workspace.js?v=1.4.0-mtf-m4`.
+**M4 extra-slot LEFT prepend ✅** (`9dfd93f`). User VIEW on an extra TimeCamera fetches that MarketKey only (`Workspace.noteHistoryNav` → `prependMonolith` + compositor `prepend`). Shared store with primary does not double-fetch. Primary HydrationOrchestrator unchanged. No `fitContent`. Cache `workspace.js?v=1.4.0-mtf-m4`.
+
+**M2-A ✅ accepted** (this commit). Hide = `removePane`. Show remounts DDR from store; Wozduh Extreme Bands seeded; pane hide parks plot demand. LWC 5 RSX Signals use `createSeriesMarkers`. Extra slots still `skipGlobalChrome`. Next: **M2-B**.
 
 **Later:** M2 slot parity (Wozduh/RSX/DDR on extras). M3 persist/headers. M5 Star. M6 drawing-sync (Ch5 remains uncommitted). 15m reconnect holes are Frame/heal, not this board.
 
