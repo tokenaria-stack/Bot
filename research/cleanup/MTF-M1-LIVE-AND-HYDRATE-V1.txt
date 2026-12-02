@@ -1,0 +1,78 @@
+MTF-M1-LIVE-AND-HYDRATE V1
+Implemented. Not committed. Chapter 5 drawing-sync remains parked.
+
+Verdict
+  Extra-TF live ticks now reach Workspace.routeTick. History hydrate
+  still uses rsxSettings + commitPaired. Go does not need a second
+  Frame pipeline: NativeBinance boot already owns 15m and 1h; WS
+  extraTFs only union analytical demand onto those frames.
+
+GPT prompt corrections
+  1. Do not spawn Frames on subscribe. Missing d.frames[tf] means
+     that TF was never booted (not native). M1 documents this and
+     leaves it; creating Frames from a WS message would be a second
+     pipeline.
+  2. Same-key extra slots share one ColumnarStore. routeTick appends
+     once per store and never re-appends the primary store (primary
+     ingest stays on pushLiveTickDelta). GPT’s “route extra ticks”
+     without this would double-apply 15m onto a shared store.
+  3. Primary tick buffer must return false for other TFs. Returning
+     true used to swallow extra ticks during monolith load.
+  4. FE MarketKey stays {symbol, timeframe} as a projection onto
+     BINANCE FUTURES_PERP. No second identity struct.
+
+Changes
+  web/boot.js
+    handleLiveTick: subscription union, not currentTf equality.
+    Primary path (buffer / orchestrator / pushLiveTickDelta) unchanged
+    for currentTf. Workspace.routeTick always after, including while
+    primary is buffering.
+    bufferLiveTick: extra TF → false (do not absorb).
+  web/ui/workspace.js
+    hydrate: rsxSettings + commitPaired (already dirty); lifecycle
+    loading / waiting-live / error; first extra tick → ready.
+    setSlotTimeframe rebinds runtime.store after keepSource rekey.
+    routeTick: skip primary; one appendTick per store; paint all
+    extra slots that share it.
+  server/webserver.go
+    Comment only: extra TF demand requires an existing boot Frame.
+  Tests
+    web/mtf_m1_live_hydrate_test.js
+    server/mtf_subscribe_demand_test.go
+    existing mtf_slot / mtf_workspace / chart_slot_key / wozduh demand
+
+Acceptance
+  PASS  1h tick is not dropped because primary is 15m (handleLiveTick).
+  PASS  Same-key extras share one store; append once; independent
+        schedulers / cameras (TimeCamera.for already per slot).
+  PASS  Destroying one same-key slot leaves MarketStore intact.
+  PASS  uniqueTfs union → WS tfs; remove last extra TF drops it from
+        subscribe (server test: 1h demand returns to 0).
+  PASS  NativeBinanceIDs contains 15m and 1h; extra subscribe sets
+        Wozduh demand on the 1h Frame.
+  PASS  Hydrate requires rsxSettings; commitPaired.
+  PASS  One WebSocket.
+  DATA  Per-slot lifecycle states exist (dataset.slotLifecycle).
+        M3 still owns chrome.
+  NOT RUN  Live 15m+1h against a running bot (no MCP, no server boot
+        in this chapter). Join/gap vs REST is the same appendTick
+        law as primary; extra slots still lack left-prepend (M4).
+
+Out of scope (held)
+  DDR / TimelineDecoration / workspace UI / Star / drawing sync /
+  fitContent resize / multi-venue.
+
+Remaining blockers (next chapter is M2, not more M1)
+  Extra slot still skipGlobalChrome / no DDR paint (intentional M1).
+  Extra history prepend is primary-only (M4).
+  Slot ids still restart at 2 (M3).
+  Uncommitted Ch5 drawing-sync still in the tree; do not merge.
+  Live handoff of extra TF vs REST not exercised on a running process.
+
+Tests run
+  node web/mtf_m1_live_hydrate_test.js
+  node web/mtf_slot_history_hydration_test.js
+  node web/mtf_workspace_test.js
+  node web/chart_slot_key_test.js
+  go test ./server -run TestNativeBootIncludesPrimaryAndHour|TestSubscribeExtraTFTouchesExistingFrame|TestWozduhDemand_WSUnionDisconnectAndTFChange
+  All listed: pass.

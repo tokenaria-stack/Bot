@@ -296,7 +296,7 @@
    * Chapter 1: one LWC 5 chart + three native panes (Price, Wozduh, RSX).
    * Replaces createPriceChart + createSlaveChart ×2.
    */
-  function createSlotChart(host, width, height) {
+  function createSlotChart(host, width, height, opts) {
     const prefs = typeof ScaleController !== 'undefined'
       ? ScaleController.getState('live', 'price')
       : { isAuto: true, isLog: false };
@@ -325,9 +325,13 @@
       },
       rightPriceScale: priceScaleOptions('price', { mode }),
     });
+    const priceOnly = !!(opts && opts.priceOnly);
     const pricePane = typeof chart.panes === 'function' ? chart.panes()[0] : null;
     if (pricePane && typeof pricePane.setStretchFactor === 'function') {
-      pricePane.setStretchFactor(3);
+      pricePane.setStretchFactor(priceOnly ? 1 : 3);
+    }
+    if (priceOnly) {
+      return { chart, panes: { price: pricePane, wozduh: null, rsx: null } };
     }
     const wozPane = typeof chart.addPane === 'function' ? chart.addPane(true) : null;
     const rsxPane = typeof chart.addPane === 'function' ? chart.addPane(true) : null;
@@ -1044,13 +1048,29 @@
 
   // ─── Chapter 1 Drawing (Trendline) — project + paint only ─────────────────
 
-  function ensureDrawingDom() {
-    const wrap = document.getElementById('price-wrap');
+  let _drawState = null;
+
+  function drawState() {
+    return _drawState || primaryState();
+  }
+
+  function priceWrapForState(state) {
+    if (!state) return null;
+    const id = state.slotId || PRIMARY;
+    if (id === PRIMARY) return document.getElementById('price-wrap');
+    const host = document.getElementById('price-chart-' + id);
+    return host && host.closest ? host.closest('.chart-wrap') : null;
+  }
+
+  function ensureDrawingDom(state) {
+    const wrap = priceWrapForState(state || drawState());
     if (!wrap) return null;
-    let layer = document.getElementById('drawing-layer');
+    const id = (state && state.slotId) || PRIMARY;
+    const layerId = id === PRIMARY ? 'drawing-layer' : ('drawing-layer-' + id);
+    let layer = wrap.querySelector('#' + layerId) || document.getElementById(layerId);
     if (!layer) {
       layer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      layer.setAttribute('id', 'drawing-layer');
+      layer.setAttribute('id', layerId);
       layer.setAttribute('class', 'drawing-layer');
       wrap.appendChild(layer);
     }
@@ -1109,7 +1129,9 @@
     if (!(Number.isFinite(lastFuture) && lastFuture >= t)
       && typeof DisplayTimeline !== 'undefined'
       && typeof DisplayTimeline.buildFutureTimes === 'function') {
-      const tf = (typeof window !== 'undefined' && window.currentTf) ? window.currentTf : '1m';
+      const tf = (state.slotId && typeof ChartSlot !== 'undefined' && ChartSlot.timeframe)
+        ? (ChartSlot.timeframe(state.slotId) || '1m')
+        : ((typeof window !== 'undefined' && window.currentTf) ? window.currentTf : '1m');
       const extra = DisplayTimeline.buildFutureTimes({
         lastTimeSec: last,
         count: 64,
@@ -1123,7 +1145,7 @@
 
   /** Market unix seconds → pixel x on the committed price time scale. Keys only. */
   function marketTimeToX(timeSec) {
-    const state = primaryState();
+    const state = drawState();
     if (!state?.charts?.price) return null;
     const t = Number(timeSec);
     if (!Number.isFinite(t)) return null;
@@ -1148,15 +1170,16 @@
   }
 
   function projectAnchorToPx(anchor) {
-    if (!anchor || !primaryState()?.charts?.price || !primaryState()?.priceSeries) return null;
-    const series = primaryState().priceSeries;
+    const state = drawState();
+    if (!anchor || !state?.charts?.price || !state?.priceSeries) return null;
+    const series = state.priceSeries;
     let x = null;
     let y = null;
     try {
       if (anchor.time != null) {
         x = marketTimeToX(anchor.time);
       } else if (anchor.logical != null) {
-        x = primaryState().charts.price.timeScale().logicalToCoordinate(anchor.logical);
+        x = state.charts.price.timeScale().logicalToCoordinate(anchor.logical);
       }
       y = series.priceToCoordinate(anchor.price);
     } catch {
@@ -1166,21 +1189,29 @@
     return { x, y };
   }
 
-  function drawingVisibleNow(d) {
+  function drawingVisibleNow(d, slotId) {
+    const sid = slotId || PRIMARY;
     if (typeof DrawingController !== 'undefined' && typeof DrawingController.isHidden === 'function'
-      && DrawingController.isHidden(PRIMARY)) {
+      && DrawingController.isHidden(sid)) {
       return false;
     }
     if (typeof DrawingController === 'undefined' || !DrawingController.isVisibleOnInterval) return true;
-    const tf = (typeof window !== 'undefined' && window.currentTf) ? window.currentTf : '1m';
+    const tf = (typeof ChartSlot !== 'undefined' && typeof ChartSlot.timeframe === 'function' && ChartSlot.timeframe(sid))
+      ? ChartSlot.timeframe(sid)
+      : ((typeof window !== 'undefined' && window.currentTf) ? window.currentTf : '1m');
     const style = (typeof ChartAdapter !== 'undefined' && ChartAdapter.getPriceStyle)
       ? ChartAdapter.getPriceStyle() : null;
     return DrawingController.isVisibleOnInterval(d && d.visibility, tf, style);
   }
 
-  function renderDrawings(model) {
-    const dom = ensureDrawingDom();
-    if (!dom) return;
+  function renderDrawings(model, state) {
+    const prev = _drawState;
+    _drawState = state || primaryState();
+    const dom = ensureDrawingDom(_drawState);
+    if (!dom) {
+      _drawState = prev;
+      return;
+    }
     const { wrap, layer } = dom;
     const w = wrap.clientWidth || 0;
     const h = wrap.clientHeight || 0;
@@ -1188,7 +1219,10 @@
     layer.setAttribute('height', String(h));
     layer.setAttribute('viewBox', `0 0 ${w} ${h}`);
     while (layer.firstChild) layer.removeChild(layer.firstChild);
-    if (!model) return;
+    if (!model) {
+      _drawState = prev;
+      return;
+    }
 
     const ns = 'http://www.w3.org/2000/svg';
     const stroke = (typeof ChartTheme !== 'undefined' && ChartTheme.trendlineDefault)
@@ -1462,10 +1496,11 @@
     }
 
     const drawings = Array.isArray(model.drawings) ? model.drawings : [];
+    const visSlot = (_drawState && _drawState.slotId) || PRIMARY;
     for (let i = 0; i < drawings.length; i++) {
       const d = drawings[i];
       if (!d || !d.anchors || d.anchors.length < 2) continue;
-      if (!drawingVisibleNow(d)) continue;
+      if (!drawingVisibleNow(d, visSlot)) continue;
       const selected = model.selectedId === d.id;
       let ends = null;
       if (d.type === 'fib_retracement') ends = appendFib(d, selected);
@@ -1495,26 +1530,34 @@
         appendLine(model.draft.a, model.draft.b, false, true);
       }
     }
+    _drawState = prev;
   }
 
-  function clearDrawingLayer() {
-    const wrap = document.getElementById('price-wrap');
-    if (!wrap) return;
-    const layer = document.getElementById('drawing-layer');
-    if (!layer) return;
-    while (layer.firstChild) layer.removeChild(layer.firstChild);
+  function clearDrawingLayer(state) {
+    const dom = ensureDrawingDom(state || primaryState());
+    if (!dom) return;
+    while (dom.layer.firstChild) dom.layer.removeChild(dom.layer.firstChild);
+  }
+
+  function paintSlotDrawings(state) {
+    if (!state?.charts?.price) return;
+    if (typeof DrawingController === 'undefined'
+      || !Array.isArray(state._realCandles)
+      || !state._realCandles.length) {
+      clearDrawingLayer(state);
+      return;
+    }
+    const id = state.slotId || PRIMARY;
+    renderDrawings(DrawingController.getRenderModel(id), state);
   }
 
   function refreshDrawingOverlay() {
-    const state = primaryState();
-    if (typeof DrawingController === 'undefined'
-      || !state?.charts?.price
-      || !Array.isArray(state._realCandles)
-      || !state._realCandles.length) {
-      clearDrawingLayer();
+    const ids = Object.keys(_slots);
+    if (!ids.length) {
+      clearDrawingLayer(primaryState());
       return;
     }
-    renderDrawings(DrawingController.getRenderModel(PRIMARY));
+    ids.forEach((id) => paintSlotDrawings(_slots[id]));
   }
 
   function hitTestDrawingAtClient(clientX, clientY) {
@@ -1530,7 +1573,7 @@
     for (let i = drawings.length - 1; i >= 0; i--) {
       const d = drawings[i];
       if (!d || !d.anchors || d.anchors.length < 2) continue;
-      if (!drawingVisibleNow(d)) continue;
+      if (!drawingVisibleNow(d, PRIMARY)) continue;
       let p1 = projectAnchorToPx(d.anchors[0]);
       let p2 = projectAnchorToPx(d.anchors[1]);
       if (d.type === 'fixed_range_volume_profile') {
@@ -2206,7 +2249,7 @@
   function bindDrawingController(state) {
     if (typeof DrawingController === 'undefined') return;
     DrawingController.bind({
-      render: (_slotId, model) => renderDrawings(model),
+      render: () => refreshDrawingOverlay(),
       onToolChange: (_slotId, active) => setDrawingCursor(active),
       onFrvpNeedsRefresh: (slotId, drawingId) => refreshFrvpProfile(slotId, drawingId),
     });
@@ -2215,6 +2258,9 @@
     }
     if (typeof ToolbarController !== 'undefined' && typeof ToolbarController.setHideDrawingsActive === 'function') {
       ToolbarController.setHideDrawingsActive(!!DrawingController.isHidden(PRIMARY));
+    }
+    if (typeof ToolbarController !== 'undefined' && typeof ToolbarController.setDrawOnAllChartsActive === 'function') {
+      ToolbarController.setDrawOnAllChartsActive(!!DrawingController.isDrawOnAllCharts());
     }
     bindDrawingPointerRouting(state, state._disposers);
     state._disposers.push(() => {
@@ -2256,6 +2302,18 @@
     DrawingController.toggle(PRIMARY, DrawingController.TYPE.FIXED_RANGE_VOLUME_PROFILE);
     setDrawingCursor(DrawingController.isArmed(PRIMARY));
     return DrawingController.isArmed(PRIMARY);
+  }
+
+  function toggleDrawOnAllCharts() {
+    if (typeof DrawingController === 'undefined' || typeof DrawingController.toggleDrawOnAllCharts !== 'function') {
+      return false;
+    }
+    const on = DrawingController.toggleDrawOnAllCharts();
+    if (typeof ToolbarController !== 'undefined' && typeof ToolbarController.setDrawOnAllChartsActive === 'function') {
+      ToolbarController.setDrawOnAllChartsActive(on);
+    }
+    refreshDrawingOverlay();
+    return on;
   }
 
   function toggleHideDrawings() {
@@ -2535,21 +2593,28 @@
     const slotId = resolveSlotId(opts && opts.slotId);
     const skipGlobalChrome = !!(opts && opts.skipGlobalChrome);
     const priceHost = document.getElementById(sel.chartContainer || 'price-chart');
-    const wozHost = document.getElementById(sel.oscContainer || 'wozduh-chart');
-    const rsxHost = document.getElementById(sel.rsxContainer || 'rsx-chart');
-    if (!priceHost || !wozHost || !rsxHost) return null;
+    const wozHost = skipGlobalChrome ? null : document.getElementById(sel.oscContainer || 'wozduh-chart');
+    const rsxHost = skipGlobalChrome ? null : document.getElementById(sel.rsxContainer || 'rsx-chart');
+    if (!priceHost) return null;
+    if (!skipGlobalChrome && (!wozHost || !rsxHost)) return null;
 
     priceHost.innerHTML = '';
-    wozHost.innerHTML = '';
-    rsxHost.innerHTML = '';
+    if (wozHost) wozHost.innerHTML = '';
+    if (rsxHost) rsxHost.innerHTML = '';
 
     const stack = priceHost.closest('.charts-stack');
-    if (stack) stack.setAttribute('data-lwc-panes', '1');
+    if (stack && !skipGlobalChrome) stack.setAttribute('data-lwc-panes', '1');
 
-    const sizeRoot = stack || document.getElementById('live-chart-container');
-    const size = hostSize(stack || priceHost, sizeRoot?.clientWidth || 800, sizeRoot?.clientHeight || 720);
+    const sizeRoot = stack || priceHost;
+    if (skipGlobalChrome) {
+      if (!sizeRoot || sizeRoot.clientWidth <= 0 || sizeRoot.clientHeight <= 0) return null;
+    }
+    const size = skipGlobalChrome
+      ? { width: sizeRoot.clientWidth, height: sizeRoot.clientHeight }
+      : hostSize(stack || priceHost, sizeRoot?.clientWidth || 800, sizeRoot?.clientHeight || 720);
+    if (size.width <= 0 || size.height <= 0) return null;
 
-    const built = createSlotChart(priceHost, size.width, size.height);
+    const built = createSlotChart(priceHost, size.width, size.height, { priceOnly: skipGlobalChrome });
     const chart = built.chart;
     const panes = built.panes;
     chart.timeScale().applyOptions(unifiedTimeScaleOptions(true));
@@ -2602,12 +2667,16 @@
       ScaleController.register({
         context: ctx, hostId: priceHostId, chart, pane: panes.price, host: priceHost, allowLog: true,
       });
-      ScaleController.register({
-        context: ctx, hostId: wozHostId, chart, pane: panes.wozduh, host: wozHost, allowLog: false,
-      });
-      ScaleController.register({
-        context: ctx, hostId: rsxHostId, chart, pane: panes.rsx, host: rsxHost, allowLog: false,
-      });
+      if (!skipGlobalChrome && wozHost) {
+        ScaleController.register({
+          context: ctx, hostId: wozHostId, chart, pane: panes.wozduh, host: wozHost, allowLog: false,
+        });
+      }
+      if (!skipGlobalChrome && rsxHost) {
+        ScaleController.register({
+          context: ctx, hostId: rsxHostId, chart, pane: panes.rsx, host: rsxHost, allowLog: false,
+        });
+      }
     }
     const state = {
       slotId,
@@ -2836,11 +2905,28 @@
       if (typeof LightweightCharts === 'undefined') return false;
       const id = resolveSlotId(slotId);
       if (id === PRIMARY) return ChartAdapter.initLiveCharts(selectors);
-      if (_slots[id]?.charts?.price) return true;
+      if (_slots[id]?.charts?.price) {
+        ChartAdapter.resizeSlot(id);
+        return true;
+      }
       const state = buildLiveState(selectors, { slotId: id, skipGlobalChrome: true });
       if (!state) return false;
       state.slotId = id;
       _slots[id] = state;
+      return true;
+    },
+
+    resizeSlot(slotId) {
+      const id = resolveSlotId(slotId);
+      const state = slotState(id);
+      const chart = slotChart(state);
+      if (!chart || typeof chart.applyOptions !== 'function') return false;
+      const hostId = id === PRIMARY ? 'price-chart' : ('price-chart-' + id);
+      const host = typeof document !== 'undefined' ? document.getElementById(hostId) : null;
+      const stack = host && host.closest ? host.closest('.charts-stack') : null;
+      const box = stack || host;
+      if (!box || box.clientWidth <= 0 || box.clientHeight <= 0) return false;
+      chart.applyOptions({ width: box.clientWidth, height: box.clientHeight });
       return true;
     },
 
@@ -3103,17 +3189,22 @@
     },
 
     setVisibleLogicalRange(context, range, options = {}) {
-      if (!slotState(context) || !isFiniteLogicalRange(range)) return;
-      // Debt #80: 0×0 host → LWC NaN scale (blank chart). Caller must use fresh camera.
-      const host = typeof document !== 'undefined'
-        ? document.getElementById('price-chart')
-        : null;
-      if (host && (host.clientWidth <= 0 || host.clientHeight <= 0)) return;
-      if (typeof TimeCamera === 'undefined') {
-        applyCommittedCamera({ visibleRange: range, barSpacing: null, rightOffset: null });
+      const state = slotState(context);
+      if (!state || !isFiniteLogicalRange(range)) return;
+      // Debt #80: 0×0 host → LWC NaN scale. Gate on THIS slot, not primary #price-chart.
+      const id = resolveSlotId(context);
+      const hostId = id === PRIMARY ? 'price-chart' : ('price-chart-' + id);
+      const host = typeof document !== 'undefined' ? document.getElementById(hostId) : null;
+      const stack = host && host.closest ? host.closest('.charts-stack') : null;
+      const box = stack || host;
+      if (box && (box.clientWidth <= 0 || box.clientHeight <= 0)) return;
+      const bag = { visibleRange: range, barSpacing: null, rightOffset: null };
+      const cam = cameraForSlot(id);
+      if (!cam || typeof cam.commit !== 'function') {
+        applyCommittedCamera(bag, state);
         return;
       }
-      TimeCamera.commit({
+      cam.commit({
         visibleRange: range,
         sourceHostId: 'system',
       });
@@ -3313,6 +3404,7 @@
     toggleFib,
     toggleFrvp,
     toggleHideDrawings,
+    toggleDrawOnAllCharts,
     resetTrendlineTool,
     setDrawingCursor,
     refreshDrawingOverlay,

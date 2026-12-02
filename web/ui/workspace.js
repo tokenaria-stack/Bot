@@ -11,7 +11,12 @@ const Workspace = (() => {
   let order = [PRIMARY];
   let cols = 1;
   let seq = 2;
-  let drag = null;
+  const GRID_GAP_PX = 4;
+  const MIN_CELL_HEIGHT = 360;
+  const PREFERRED_CELL_HEIGHT = 420;
+  let resizeRaf = 0;
+  let oneColRowHeights = null;
+  let splitDrag = null;
 
   function tfCatalog() {
     if (typeof LIVE_CHART_TFS !== 'undefined' && Array.isArray(LIVE_CHART_TFS) && LIVE_CHART_TFS.length) {
@@ -52,83 +57,201 @@ const Workspace = (() => {
     return typeof document !== 'undefined' ? document.getElementById('workspace-grid') : null;
   }
 
+  function visibleRowTarget(columnCount) {
+    const c = Math.max(1, Math.floor(Number(columnCount) || 1));
+    if (c === 1) return 3;
+    if (c === 2) return 2;
+    return 0;
+  }
+
+  function computeGeometry(opts) {
+    const c = Math.max(1, Math.min(3, Math.floor(Number(opts && opts.columns != null ? opts.columns : cols) || 1)));
+    const n = Math.max(1, Math.floor(Number(opts && opts.slotCount != null ? opts.slotCount : order.length) || 1));
+    const r = Math.ceil(n / c);
+    const gap = GRID_GAP_PX;
+    const vw = Number(opts && opts.boardWidth);
+    const vh = Number(opts && opts.boardHeight);
+    const target = visibleRowTarget(c);
+    let rowH = PREFERRED_CELL_HEIGHT;
+    if (target > 0 && Number.isFinite(vh) && vh > 0) {
+      const fillRows = Math.min(r, target);
+      const inner = vh - gap * Math.max(0, fillRows - 1);
+      rowH = Math.floor(inner / Math.max(1, fillRows));
+    }
+    if (!Number.isFinite(rowH) || rowH < MIN_CELL_HEIGHT) rowH = MIN_CELL_HEIGHT;
+    const cellW = (Number.isFinite(vw) && vw > 0)
+      ? Math.floor((vw - gap * Math.max(0, c - 1)) / c)
+      : 0;
+    const boardH = r * rowH + gap * Math.max(0, r - 1);
+    return {
+      columns: c,
+      rows: r,
+      cellWidth: cellW,
+      cellHeight: rowH,
+      boardHeight: boardH,
+      gap,
+      visibleRowTarget: target,
+    };
+  }
+
+  function clearSlotInlineGeometry(host) {
+    if (!host || !host.style) return;
+    host.style.height = '';
+    host.style.minHeight = '';
+    host.style.flex = '';
+    host.style.maxHeight = '';
+  }
+
   function applyLayout() {
     const grid = gridEl();
     if (!grid) return;
-    grid.style.gridTemplateColumns = `repeat(${Math.max(1, cols)}, minmax(0, 1fr))`;
-    grid.dataset.cols = String(cols);
-    grid.classList.toggle('workspace-grid--stack', cols === 1);
-    order.forEach((id) => {
-      const host = grid.querySelector(`[data-slot-id="${id}"]`);
-      if (host) grid.appendChild(host);
-    });
-    syncSplitters();
-    resizeAll();
-  }
-
-  function resizeAll() {
-    order.forEach((id) => {
-      const st = typeof ChartAdapter !== 'undefined' ? ChartAdapter.getChart(id, 'price') : null;
-      try { st?.timeScale?.()?.fitContent?.(); } catch { /* */ }
-      ['price', 'wozduh', 'rsx'].forEach((pane) => {
-        const chart = typeof ChartAdapter !== 'undefined' ? ChartAdapter.getChart(id, pane) : null;
-        try { chart?.resize?.(); } catch { /* */ }
+    grid.classList.remove('workspace-grid--stack');
+    grid.querySelectorAll('.workspace-splitter').forEach((el) => el.remove());
+    const present = Array.from(grid.children)
+      .filter((el) => el.classList && el.classList.contains('chart-slot'))
+      .map((el) => el.getAttribute('data-slot-id'));
+    const orderChanged = present.length !== order.length
+      || present.some((id, i) => id !== order[i]);
+    if (orderChanged) {
+      order.forEach((id) => {
+        const host = grid.querySelector(`[data-slot-id="${id}"]`);
+        if (host) grid.appendChild(host);
       });
+    }
+    Array.from(grid.querySelectorAll('.chart-slot')).forEach(clearSlotInlineGeometry);
+    const geo = computeGeometry({
+      slotCount: order.length,
+      columns: cols,
+      boardWidth: grid.clientWidth,
+      boardHeight: grid.clientHeight,
     });
-    window.dispatchEvent(new Event('resize'));
+    grid.dataset.cols = String(geo.columns);
+    grid.dataset.rows = String(geo.rows);
+    grid.dataset.cellHeight = String(geo.cellHeight);
+    grid.style.display = 'grid';
+    grid.style.position = 'relative';
+    grid.style.gridTemplateColumns = `repeat(${geo.columns}, minmax(0, 1fr))`;
+    const custom = (geo.columns === 1
+      && Array.isArray(oneColRowHeights)
+      && oneColRowHeights.length === geo.rows);
+    if (custom) {
+      grid.style.gridTemplateRows = oneColRowHeights.map((h) => Math.max(MIN_CELL_HEIGHT, h) + 'px').join(' ');
+    } else {
+      if (geo.columns === 1) oneColRowHeights = null;
+      grid.style.gridTemplateRows = `repeat(${geo.rows}, ${geo.cellHeight}px)`;
+    }
+    grid.style.gridAutoRows = `${geo.cellHeight}px`;
+    grid.style.gap = `${geo.gap}px`;
+    grid.style.alignContent = 'start';
+    grid.style.justifyItems = 'stretch';
+    grid.style.alignItems = 'stretch';
+    syncRowSplitters(geo);
+    scheduleResizeAll();
   }
 
-  function syncSplitters() {
+  function currentOneColHeights(geo) {
+    if (Array.isArray(oneColRowHeights) && oneColRowHeights.length === geo.rows) {
+      return oneColRowHeights.slice();
+    }
+    return Array(geo.rows).fill(geo.cellHeight);
+  }
+
+  function syncRowSplitters(geo) {
     const grid = gridEl();
     if (!grid) return;
     grid.querySelectorAll('.workspace-splitter').forEach((el) => el.remove());
-    if (cols !== 1 || order.length < 2) return;
-    for (let i = 0; i < order.length - 1; i++) {
-      const after = grid.querySelector(`[data-slot-id="${order[i]}"]`);
-      if (!after) continue;
+    if (geo.columns !== 1 || geo.rows < 2) return;
+    const heights = currentOneColHeights(geo);
+    let y = 0;
+    for (let i = 0; i < heights.length - 1; i++) {
+      y += heights[i];
       const bar = document.createElement('div');
       bar.className = 'workspace-splitter';
       bar.setAttribute('role', 'separator');
-      bar.addEventListener('pointerdown', (ev) => beginSplit(ev, i));
-      after.after(bar);
+      bar.dataset.splitIndex = String(i);
+      bar.style.top = (y + geo.gap / 2 - 3) + 'px';
+      bar.addEventListener('pointerdown', (ev) => beginRowSplit(ev, i));
+      grid.appendChild(bar);
+      y += geo.gap;
     }
   }
 
-  function beginSplit(ev, index) {
+  function beginRowSplit(ev, index) {
     ev.preventDefault();
     const grid = gridEl();
-    const a = grid && grid.querySelector(`[data-slot-id="${order[index]}"]`);
-    const b = grid && grid.querySelector(`[data-slot-id="${order[index + 1]}"]`);
-    if (!a || !b) return;
-    drag = {
+    if (!grid) return;
+    const geo = computeGeometry({
+      slotCount: order.length,
+      columns: cols,
+      boardWidth: grid.clientWidth,
+      boardHeight: grid.clientHeight,
+    });
+    const heights = currentOneColHeights(geo);
+    splitDrag = {
       index,
       startY: ev.clientY,
-      a0: a.getBoundingClientRect().height,
-      b0: b.getBoundingClientRect().height,
-      a,
-      b,
+      a0: heights[index],
     };
-    a.style.minHeight = '120px';
-    b.style.minHeight = '120px';
     const move = (e) => {
-      if (!drag) return;
-      const dy = e.clientY - drag.startY;
-      const min = 120;
-      let ah = Math.max(min, drag.a0 + dy);
-      let bh = Math.max(min, drag.b0 - dy);
-      drag.a.style.flex = 'none';
-      drag.b.style.flex = 'none';
-      drag.a.style.height = ah + 'px';
-      drag.b.style.height = bh + 'px';
-      resizeAll();
+      if (!splitDrag) return;
+      const dy = e.clientY - splitDrag.startY;
+      const next = currentOneColHeights(geo);
+      next[splitDrag.index] = Math.round(Math.max(MIN_CELL_HEIGHT, splitDrag.a0 + dy));
+      oneColRowHeights = next;
+      applyLayout();
     };
     const up = () => {
-      drag = null;
+      splitDrag = null;
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+  }
+
+  function splitAdjacentRows(index, deltaPx, geoOpts) {
+    const geo = computeGeometry(geoOpts || {
+      slotCount: order.length,
+      columns: 1,
+    });
+    if (geo.columns !== 1 || geo.rows < 2) return null;
+    const i = Math.max(0, Math.min(geo.rows - 2, Math.floor(Number(index) || 0)));
+    const heights = currentOneColHeights(geo);
+    const below = heights[i + 1];
+    heights[i] = Math.round(Math.max(MIN_CELL_HEIGHT, heights[i] + Number(deltaPx || 0)));
+    heights[i + 1] = below;
+    oneColRowHeights = heights;
+    return heights.slice();
+  }
+
+  function onRailWheel(ev) {
+    const grid = gridEl();
+    if (!grid) return;
+    const dy = ev.deltaY;
+    if (!dy) return;
+    grid.scrollTop += dy;
+    ev.preventDefault();
+  }
+
+  function scheduleResizeAll() {
+    if (resizeRaf) return;
+    const run = () => {
+      resizeRaf = 0;
+      resizeAll();
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      resizeRaf = requestAnimationFrame(run);
+    } else {
+      run();
+    }
+  }
+
+  function resizeAll() {
+    order.forEach((id) => {
+      if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.resizeSlot === 'function') {
+        ChartAdapter.resizeSlot(id);
+      }
+    });
   }
 
   function hostSelectors(slotId) {
@@ -141,8 +264,6 @@ const Workspace = (() => {
     }
     return {
       chartContainer: 'price-chart-' + slotId,
-      oscContainer: 'wozduh-chart-' + slotId,
-      rsxContainer: 'rsx-chart-' + slotId,
     };
   }
 
@@ -160,8 +281,6 @@ const Workspace = (() => {
         <option value="bars">Bars</option>
         <option value="line">Line</option>
       </select>
-      <button type="button" class="chart-slot-btn" data-slot-auto title="Auto scale">Auto</button>
-      <button type="button" class="chart-slot-btn" data-slot-log title="Log scale">Log</button>
       <button type="button" class="chart-slot-btn" data-slot-up title="Move up">↑</button>
       <button type="button" class="chart-slot-btn" data-slot-down title="Move down">↓</button>
       <button type="button" class="chart-slot-btn" data-slot-remove title="Remove chart">×</button>
@@ -186,12 +305,6 @@ const Workspace = (() => {
           <button type="button" class="scale-btn scale-btn--log" data-action="log">Log</button>
         </div>
       </div>
-      <div class="chart-wrap osc-wrap" data-pane-host="wozduh">
-        <div class="lwc-host" id="wozduh-chart-${slotId}"></div>
-      </div>
-      <div class="chart-wrap rsx-wrap" data-pane-host="rsx">
-        <div class="lwc-host" id="rsx-chart-${slotId}"></div>
-      </div>
     `;
     section.appendChild(bar);
     section.appendChild(stack);
@@ -206,16 +319,6 @@ const Workspace = (() => {
     section.querySelector('[data-slot-style]').addEventListener('change', (e) => {
       if (typeof ChartAdapter !== 'undefined' && ChartAdapter.setPriceStyleFor) {
         ChartAdapter.setPriceStyleFor(slotId, e.target.value);
-      }
-    });
-    section.querySelector('[data-slot-auto]').addEventListener('click', () => {
-      if (typeof ScaleController !== 'undefined') {
-        ScaleController.toggleAuto(slotId, slotId === PRIMARY ? 'price' : `${slotId}-price`);
-      }
-    });
-    section.querySelector('[data-slot-log]').addEventListener('click', () => {
-      if (typeof ScaleController !== 'undefined') {
-        ScaleController.toggleLog(slotId, slotId === PRIMARY ? 'price' : `${slotId}-price`);
       }
     });
     section.querySelector('[data-slot-up]').addEventListener('click', () => move(slotId, -1));
@@ -279,22 +382,78 @@ const Workspace = (() => {
     const rt = runtime[slotId] || mountRuntime(slotId, store);
     rt.store = store;
     if (rt.compositor) rt.compositor._store = store;
+    setLifecycle(slotId, 'loading');
     const limit = typeof HISTORY_CHUNK_LIMIT !== 'undefined' ? HISTORY_CHUNK_LIMIT : 3000;
-    const columnar = await API.fetchColumnarHistory({
-      tf: mk.timeframe,
-      endTimeSec: Math.floor(Date.now() / 1000),
-      limit,
-      symbol: mk.symbol,
-      includeForming: true,
-    });
-    if (!columnar) return false;
-    if (typeof store.applyProjection === 'function') {
-      store.applyProjection(columnar, { windowMode: 'live' });
-    } else if (typeof store.replaceMonolith === 'function') {
-      store.replaceMonolith(columnar, { windowMode: 'live' });
+    let rsxSettings = null;
+    if (typeof RsxController !== 'undefined' && typeof RsxController.getSettings === 'function') {
+      rsxSettings = RsxController.getSettings('live');
+      if (typeof coerceRsxSettingsForAPI === 'function') {
+        rsxSettings = coerceRsxSettingsForAPI(rsxSettings);
+      }
+    } else if (typeof defaultRsxSettings === 'function') {
+      rsxSettings = defaultRsxSettings();
     }
-    rt.scheduler.markDirty({ mode: 'full', viewport: 'fresh' });
-    return true;
+    try {
+      const columnar = await API.fetchColumnarHistory({
+        tf: mk.timeframe,
+        endTimeSec: Math.floor(Date.now() / 1000),
+        limit,
+        symbol: mk.symbol,
+        includeForming: true,
+        rsxSettings,
+      });
+      if (!columnar || columnar.noData === true) {
+        setLifecycle(slotId, 'error');
+        return false;
+      }
+      if (typeof store.replaceMonolith === 'function') {
+        store.replaceMonolith(columnar, { commitPaired: true, windowMode: 'live' });
+      } else if (typeof store.applyProjection === 'function') {
+        store.applyProjection(columnar, { commitPaired: true, windowMode: 'live' });
+      }
+      rt.scheduler.markDirty({ mode: 'full', viewport: 'fresh' });
+      setLifecycle(slotId, 'waiting-live');
+      return true;
+    } catch {
+      setLifecycle(slotId, 'error');
+      return false;
+    }
+  }
+
+  function slotStackEl(slotId) {
+    if (slotId === PRIMARY) {
+      return typeof document !== 'undefined' ? document.getElementById('charts-stack') : null;
+    }
+    return typeof document !== 'undefined'
+      ? document.querySelector(`[data-charts-stack="${slotId}"]`)
+      : null;
+  }
+
+  function waitFrame() {
+    return new Promise((resolve) => {
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => resolve());
+      else setTimeout(resolve, 16);
+    });
+  }
+
+  async function waitSlotLayout(slotId, frames) {
+    const n = frames || 24;
+    for (let i = 0; i < n; i++) {
+      const el = slotStackEl(slotId);
+      if (el && el.clientWidth > 0 && el.clientHeight > 0) return true;
+      await waitFrame();
+    }
+    const el = slotStackEl(slotId);
+    return !!(el && el.clientWidth > 0 && el.clientHeight > 0);
+  }
+
+  function proposeSlotFreshLive(slotId) {
+    if (typeof TimeCamera === 'undefined' || typeof TimeCamera.for !== 'function') return;
+    const cam = TimeCamera.for(slotId);
+    if (!cam || typeof cam.proposeFreshLive !== 'function') return;
+    const store = runtime[slotId] && runtime[slotId].store;
+    const n = store && typeof store.barCount === 'function' ? Number(store.barCount()) : 0;
+    cam.proposeFreshLive({ tipLogical: n > 0 ? n - 1 : undefined });
   }
 
   async function add(opts) {
@@ -308,14 +467,36 @@ const Workspace = (() => {
       grid.appendChild(buildSlotDom(id, tf));
     }
     order.push(id);
+    if (cols === 1 && Array.isArray(oneColRowHeights) && oneColRowHeights.length === order.length - 1) {
+      const g = gridEl();
+      const geo = computeGeometry({
+        slotCount: order.length,
+        columns: 1,
+        boardWidth: g ? g.clientWidth : 0,
+        boardHeight: g ? g.clientHeight : 0,
+      });
+      oneColRowHeights = oneColRowHeights.concat([geo.cellHeight]);
+    }
     TimeCamera.for(id);
     const store = MarketStore.get('BTCUSDT', tf);
     mountRuntime(id, store);
+    applyLayout();
+    if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.resizeSlot === 'function') {
+      ChartAdapter.resizeSlot(PRIMARY);
+    }
+    await waitSlotLayout(id);
     if (typeof ChartAdapter !== 'undefined') {
-      ChartAdapter.initSlot(id, hostSelectors(id));
+      let mounted = ChartAdapter.initSlot(id, hostSelectors(id));
+      if (!mounted) {
+        await waitSlotLayout(id);
+        ChartAdapter.initSlot(id, hostSelectors(id));
+      }
     }
     await hydrate(id);
-    applyLayout();
+    if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.resizeSlot === 'function') {
+      ChartAdapter.resizeSlot(id);
+    }
+    proposeSlotFreshLive(id);
     if (typeof window.subscribeWorkspaceTfs === 'function') window.subscribeWorkspaceTfs();
     return id;
   }
@@ -327,6 +508,9 @@ const Workspace = (() => {
     const idx = order.indexOf(id);
     if (idx < 0) return false;
     order.splice(idx, 1);
+    if (Array.isArray(oneColRowHeights) && oneColRowHeights.length === order.length + 1) {
+      oneColRowHeights.splice(idx, 1);
+    }
     if (typeof ChartAdapter !== 'undefined') ChartAdapter.destroySlot(id);
     ChartSlot.destroy(id);
     delete runtime[id];
@@ -359,13 +543,38 @@ const Workspace = (() => {
       return ChartSlot.timeframe(PRIMARY);
     }
     ChartSlot.setTimeframe(id, tf);
+    const mk = ChartSlot.marketKey(id);
+    const store = MarketStore.get(mk.symbol, mk.timeframe);
+    const rt = runtime[id] || mountRuntime(id, store);
+    rt.store = store;
+    if (rt.compositor) rt.compositor._store = store;
+    await waitSlotLayout(id);
+    if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.resizeSlot === 'function') {
+      ChartAdapter.resizeSlot(id);
+    }
     await hydrate(id);
+    if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.resizeSlot === 'function') {
+      ChartAdapter.resizeSlot(id);
+    }
+    proposeSlotFreshLive(id);
     if (typeof window.subscribeWorkspaceTfs === 'function') window.subscribeWorkspaceTfs();
     return ChartSlot.timeframe(id);
   }
 
   function setCols(n) {
     const next = Math.max(1, Math.min(3, Math.floor(Number(n) || 1)));
+    if (cols === 1 && next !== 1) {
+      const grid = gridEl();
+      const geo = computeGeometry({
+        slotCount: order.length,
+        columns: 1,
+        boardWidth: grid ? grid.clientWidth : 0,
+        boardHeight: grid ? grid.clientHeight : 0,
+      });
+      if (!oneColRowHeights || oneColRowHeights.length !== geo.rows) {
+        oneColRowHeights = currentOneColHeights(geo);
+      }
+    }
     cols = next;
     applyLayout();
     return cols;
@@ -379,22 +588,64 @@ const Workspace = (() => {
     return Array.from(new Set(timeframes().filter(Boolean)));
   }
 
+  function setLifecycle(slotId, state) {
+    const rt = runtime[slotId];
+    if (rt) rt.lifecycle = state;
+    const host = gridEl() && gridEl().querySelector(`[data-slot-id="${slotId}"]`);
+    if (host) host.dataset.slotLifecycle = state;
+  }
+
+  function lifecycle(slotId) {
+    const rt = runtime[slotId];
+    return (rt && rt.lifecycle) || '';
+  }
+
+  function markRecovering(slotId) {
+    const rt = runtime[slotId];
+    if (!rt) return;
+    if (rt.lifecycle === 'ready' || rt.lifecycle === 'waiting-live' || rt.lifecycle === 'error') {
+      setLifecycle(slotId, 'recovering');
+    }
+  }
+
+  function paintExtraDelta(rt, slotId, tick, delta) {
+    if (rt.scheduler) {
+      rt.scheduler.markDirty({
+        mode: 'delta',
+        tick,
+        delta,
+      });
+    }
+    if (rt.lifecycle === 'waiting-live' || rt.lifecycle === 'recovering') {
+      setLifecycle(slotId, 'ready');
+    }
+  }
+
   function routeTick(tick) {
     const tf = String(tick && tick.timeframe || '');
     if (!tf) return;
+    const primaryStore = runtime[PRIMARY] && runtime[PRIMARY].store;
+    const appended = new Set();
     order.forEach((id) => {
-      if (ChartSlot.timeframe(id) !== tf) return;
       if (id === PRIMARY) return;
+      if (ChartSlot.timeframe(id) !== tf) return;
       const rt = runtime[id];
       if (!rt || !rt.store || typeof rt.store.appendTick !== 'function') return;
-      const result = rt.store.appendTick(tick);
-      if (result && result.candle && rt.scheduler) {
-        rt.scheduler.markDirty({
-          mode: 'delta',
-          tick,
-          delta: { candle: result.candle, barCount: rt.store.barCount && rt.store.barCount() },
-        });
+      if (primaryStore && rt.store === primaryStore) {
+        paintExtraDelta(rt, id, tick);
+        return;
       }
+      if (appended.has(rt.store)) {
+        paintExtraDelta(rt, id, tick);
+        return;
+      }
+      appended.add(rt.store);
+      const result = rt.store.appendTick(tick);
+      if (!result || !result.candle) return;
+      paintExtraDelta(rt, id, tick, {
+        candle: result.candle,
+        barCount: rt.store.barCount && rt.store.barCount(),
+      });
     });
   }
 
@@ -404,6 +655,15 @@ const Workspace = (() => {
     document.querySelectorAll('[data-workspace-cols]').forEach((btn) => {
       btn.addEventListener('click', () => setCols(btn.getAttribute('data-workspace-cols')));
     });
+    const rail = typeof document !== 'undefined' ? document.getElementById('drawing-toolbar') : null;
+    if (rail && !rail.dataset.workspaceRailScroll) {
+      rail.dataset.workspaceRailScroll = '1';
+      rail.addEventListener('wheel', onRailWheel, { passive: false });
+    }
+    if (typeof window !== 'undefined' && !window.__workspaceGridResizeBound) {
+      window.__workspaceGridResizeBound = true;
+      window.addEventListener('resize', () => applyLayout());
+    }
   }
 
   function adoptPrimary(store, compositor, scheduler) {
@@ -412,18 +672,38 @@ const Workspace = (() => {
     applyLayout();
   }
 
+  function _installRuntimeForTests(slotId, store, scheduler) {
+    runtime[slotId] = {
+      compositor: {},
+      scheduler: scheduler || { markDirty() {} },
+      store,
+      lifecycle: 'waiting-live',
+    };
+    if (order.indexOf(slotId) < 0) order.push(slotId);
+  }
+
   function _resetForTests() {
     Object.keys(runtime).forEach((k) => { delete runtime[k]; });
     order = [PRIMARY];
     cols = 1;
     seq = 2;
+    resizeRaf = 0;
+    oneColRowHeights = null;
+    splitDrag = null;
   }
 
   return {
     MAX_SLOTS,
+    MIN_CELL_HEIGHT,
+    PREFERRED_CELL_HEIGHT,
+    GRID_GAP_PX,
     slots,
     rows,
     cols: () => cols,
+    visibleRowTarget,
+    computeGeometry,
+    splitAdjacentRows,
+    oneColRowHeights: () => (oneColRowHeights ? oneColRowHeights.slice() : null),
     setCols,
     add,
     remove,
@@ -434,10 +714,12 @@ const Workspace = (() => {
     schedulerFor,
     routeTick,
     uniqueTfs,
+    lifecycle,
     adoptPrimary,
     bindChrome,
     applyLayout,
     wrapPrimary,
+    _installRuntimeForTests,
     _resetForTests,
   };
 })();

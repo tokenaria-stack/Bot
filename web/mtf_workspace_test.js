@@ -114,10 +114,14 @@ test('grid cols derive rows', () => {
   assert.strictEqual(Workspace.cols(), 1);
 });
 
-test('one-column stack slots grow to fill workspace height', () => {
+test('board is a CSS grid scroller, not a flex stack', () => {
   const css = read('style.css');
-  assert.ok(css.includes('.workspace-grid--stack > .chart-slot'));
-  assert.ok(css.includes('flex: 1 1 0'));
+  assert.ok(!css.includes('.workspace-grid--stack'));
+  assert.ok(css.includes('overflow-y: auto'));
+  const ws = read('ui/workspace.js');
+  assert.ok(ws.includes('gridTemplateRows'));
+  assert.ok(ws.includes("classList.remove('workspace-grid--stack')"));
+  assert.ok(ws.includes('function beginRowSplit'));
 });
 
 test('html has workspace grid and add control, one charts-stack id', () => {

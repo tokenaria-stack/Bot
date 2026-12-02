@@ -1,0 +1,35 @@
+MTF-SLOT-HISTORY-HYDRATION-V1
+Date: 2026-10-03
+
+VERDICT
+    GREEN after argument-mismatch fix
+
+ROOT CAUSE
+    Not a 15m vs 1h response-schema mismatch.
+    Slot-2 never issued /api/history.
+
+    Workspace.hydrate called API.fetchColumnarHistory({
+        tf, endTimeSec, limit, symbol, includeForming
+    })
+    without rsxSettings.
+
+    fetchColumnarHistory line 200 (old) did:
+        rsxSettings.length
+    when rsxSettings was undefined.
+
+    Primary 15m works because boot always passes
+        rsxSettings: resolveLiveRsxSettings().
+
+    1h HTTP was not compared: the client threw before fetch.
+
+FIX
+    1. hydrate passes rsxSettings from RsxController / defaultRsxSettings
+       (same query fields as primary; same MarketKey BTCUSDT / 1h).
+    2. fetchColumnarHistory validates rsxSettings and payload.times
+       before .length; throws MarketKey + timeframe + missing field.
+    3. Extra-slot accept uses replaceMonolith({ commitPaired: true })
+       like loadDashboard.
+    4. Mini-toolbar Auto/Log removed; scale buttons stay on the price pane.
+
+NOT DONE
+    No 15m fallback, no fabricated bars, no second WS, no research change.

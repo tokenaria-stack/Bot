@@ -1,0 +1,153 @@
+MTF WORKSPACE — GRID GEOMETRY REVIEW V1
+READ-ONLY. No implementation.
+
+Verdict
+  Mounting is good enough that candles appear. Geometry is not a
+  professional board. There is no single owner of cell size. CSS grid,
+  flex stack, primary min-height 480, splitter inline heights, and
+  LWC applyOptions pixel sizes all fight. Repeated 1/2/3 is not
+  idempotent because each pass measures the last canvas and writes it
+  back into the cell.
+
+  15m “holes”: agree with the user. Not an MTF layout bug. Same class
+  as post-disconnect ingest. Do not fill in the compositor.
+
+------------------------------------------------------------------------
+1. Root causes (layout)
+
+A. No explicit rows
+  applyLayout only sets grid-template-columns.
+  Rows are auto. Height = content of that row.
+  Primary cell content: three native panes + #charts-stack min-height
+  480px. Extra cell: price-only, min-height 120px.
+  A 3-column row that contains primary is tall. A last row with one
+  extra chart is short. Screenshot 22:06:39 is this.
+
+B. Column 1 is a different layout engine
+  cols===1 toggles workspace-grid--stack (flex column, flex: 1 1 0)
+  so every slot SHAREs the viewport and shrinks. cols 2/3 is CSS grid
+  with overflow:hidden. Switching 1↔2↔3 is not the same geometry
+  family. Splitters exist only in stack mode.
+
+C. Splitter drag leaves inline height / flex:none
+  beginSplit writes style.height and flex=none. setCols(2) never
+  clears them. Stale pixel heights survive into the grid.
+
+D. LWC size drives the cell (the 10–20 click drift)
+  resizeAll → ChartAdapter.resizeSlot → applyOptions(width,height)
+  from clientWidth/Height. createChart autoSize:false paints a
+  canvas of those pixels. That canvas becomes min-content of the
+  grid cell. Next click measures a slightly different box (padding,
+  scrollbar, RO contentRect vs clientWidth). Geometry walks.
+  When it “almost aligns”, primary’s 480px + panes no longer fit:
+  RSX clipped — “indicators disappear beyond the edges”.
+
+E. Board cannot overflow the screen
+  .workspace-grid { overflow: hidden }
+  .workspace-main { overflow: hidden }
+  Extra rows are clipped, not scrolled. Later slots look “smaller”
+  because they are squeezed into leftover viewport, not because
+  hydrate used a smaller store.
+
+F. Many sizers, no owner
+  Workspace.applyLayout, CSS flex vs grid, #charts-stack min-height,
+  slot min-height 120, splitter inline, ResizeObserver, resizeSlot,
+  LayoutController.forceChartResize('live') only.
+  ChartAdapter must consume a cell size, never define the grid.
+
+------------------------------------------------------------------------
+2. 15m holes (separate, not this grid chapter)
+
+  User: gaps on 15m look like missing 1-minute candles; same after
+  internet drop this morning, before MTF was in play.
+
+  Honest split:
+    Layout holes = empty widget / black panel (geometry).
+    Candle holes = time scale with missing unix times in the 15m
+    series (market data / heal).
+
+  Do not invent 15m bars in web/. If Frame 15m accepted 1m OpenTimes
+  or skipped closed 15m bars after reconnect, that is ingress /
+  Timeline Reconcile / store interval — Go ownership.
+  Screenshot 00:33 time labels 00:05 / 00:22 on a 15m pane are
+  evidence the painted times are not a clean 900s step. Certify
+  store.timesSec() delta on primary 15m after a heal; do not paper
+  over in LWC.
+
+------------------------------------------------------------------------
+3. Geometry contract (proposed)
+
+  Owner: Workspace. One function: layoutBoard(order, cols).
+  Inputs: slot count, column count, board client width, MIN_CELL.
+  Outputs: rows, cellW, cellH, board content height.
+
+  1. cols is explicit (1, 2, 3). Later: independent rows control
+     (MCC Width × Height) can wait; derived rows is enough now.
+  2. rows = ceil(n / cols).
+  3. Every cell same width; every row same height.
+  4. cellW = (boardWidth - gaps) / cols; cellH = max(MIN_CELL,
+     chosen row height). Default: use a fixed MIN_CELL (e.g. 280)
+     so the board GROWS vertically instead of shrinking to fit.
+  5. New slot takes the next cell. Same cellW×cellH as the first.
+  6. Last row: empty cells stay empty. Do not stretch the last chart.
+  7. CSS: grid-template-columns: repeat(cols, 1fr);
+          grid-template-rows: repeat(rows, CELL_H px);
+          grid auto-flow row. No flex stack mode for the board.
+  8. workspace-grid overflow-y: auto (the board). Toolbar and left
+     drawing rail stay fixed. Wheel over the rail scrolls the board;
+     wheel over a chart stays TimeCamera zoom.
+  9. setCols(n) twice with the same n and same slot count yields
+     identical computed styles (idempotent). Clear splitter inline
+     styles on every layout pass. Do not call resizeAll until the
+     grid has those template rows.
+ 10. ChartAdapter.resizeSlot reads the slot’s .charts-stack box and
+     applyOptions to THAT. LWC host width/height 100%; overflow
+     hidden on the slot so the canvas cannot enlarge the cell.
+ 11. No fitContent. No TimeCamera writes from layout.
+ 12. Primary three panes live entirely inside the primary cell.
+     Extra slots remain price-only until M2.
+
+  TV analogue: equal default split; drag later; double-click reset.
+  MCC analogue: board may exceed the window; columns × rows.
+  Our addition: rail-wheel scrolls the board.
+
+------------------------------------------------------------------------
+4. Ownership
+
+  RETAIN     Workspace as geometry owner (must actually compute cells)
+  RETAIN     ChartAdapter.resizeSlot as consumer of cell box
+  RETAIN     TimeCamera as VIEW owner
+  RETIRE     workspace-grid--stack as the 1-column board engine
+  RETIRE     leftover splitter inline height across layout changes
+  RETIRE     overflow:hidden as the way to “fit eight charts”
+  DO NOT     LayoutController STACKS.live sizing extra cells
+  DO NOT     fill 15m gaps in the compositor
+
+------------------------------------------------------------------------
+5. Implementation sequence (next chapter, not this review)
+
+  G0  Contract approval.
+  G1  CSS grid only: explicit columns AND equal row tracks;
+      MIN_CELL; board overflow-y auto; clear inline splitter
+      styles; idempotent setCols. Stop LWC from driving cell size
+      (host 100%, slot overflow hidden).
+  G2  Left-rail wheel → board.scrollBy. Chart wheel unchanged.
+  G3  Optional: user row-split drag that writes grid-template-rows,
+      double-click restore equal tracks (TV). Not required for G1.
+  G4  Separate: 15m hole audit in Go Frame/heal (not Workspace).
+
+Acceptance (G1–G2)
+  - 7 charts, 3 columns: 3 rows, equal cells; last row one cell,
+    two empty. No tiny last chart.
+  - +Chart does not shrink older cells.
+  - Pressing 2 twenty times: same geometry as the first press.
+  - Board taller than the window: rail wheel moves charts; toolbar
+    and rail stay put.
+  - Resize window: cells recompute from board width; no fitContent
+    jump; primary RSX stays inside the primary cell.
+
+------------------------------------------------------------------------
+6. Out of scope
+
+  M2 indicators on extras, M4 prepend, Star, sync, Ch5 drawings.
+  Do not mix G4 (15m holes) into the grid CSS chapter.

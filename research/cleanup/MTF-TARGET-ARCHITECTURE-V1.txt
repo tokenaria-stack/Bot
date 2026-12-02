@@ -1,0 +1,373 @@
+MTF TARGET ARCHITECTURE V1
+READ-ONLY design. No implementation. No commit.
+
+Purpose
+  Replace the accidental “extra slot = reduced primary clone” product
+  with a first-class multi-chart terminal. TradingView-quality chart
+  interaction. MultiCoinCharts-quality workspace composition. Our Go
+  engines, one ingress, Star later.
+
+UX references (do not mix)
+  TradingView (REA + memory; no live multi-chart subscription):
+    panes, scales, drawings, crosshair, independent sync locks.
+    Unobserved multi-widget internals stay UNKNOWN.
+  MultiCoinCharts (https://www.multicoincharts.com/):
+    grid (independent width × height), chart organizer
+    (add/reorder without reload), global TF default + per-chart
+    override, per-chart indicator chrome, local board profiles.
+    MCC embeds TradingView widgets — evidence for BOARD UX only,
+    not for our MarketStore, WS, or Frame demand.
+
+  MCC source (2026-12-01, live site; GitHub JosiahLeas/josiahleas.github.io
+  is now 404 / not a cloneable public tree):
+    Loads s3.tradingview.com/tv.js. Each cell is CSS `.box` wrapping
+    an iframe/widget. Board chrome in css/main.css: independent
+    `.box-size` width×height, `#charts` grid, per-cell
+    `.chart-control-bar` (name, search, timeframe, indicators,
+    favorites, fullscreen, close), drag-reorder, flash on add.
+    emocoin.js is only a TradingView study-id list. Copypasta /
+    homepage JS is obfuscated — do not decompile tv.js or treat
+    MCC as a data-engine blueprint. Study this at M3, not M1.
+
+User correction (binding)
+  Star projection / chart-to-chart Star compare / stacked-TF Star
+  population views are STEP 2+. First: every slot is a complete chart
+  with correct data. Then Star. Then optional sync (including drawings).
+
+------------------------------------------------------------------------
+1. Verdict
+
+  Do not keep extending MTF-WORKSPACE-V1 as the final architecture.
+  It was an honest prototype: independent OHLC + camera, singleton
+  chrome left on primary so 1h plots would not paint onto 15m.
+
+  The prototype is not the product. Design the product, then keep
+  the identities that already match it.
+
+  Principle (non-negotiable):
+    Every chart is independently complete.
+    The Workspace coordinates charts. It is not a second market engine.
+
+------------------------------------------------------------------------
+2. What we already invented (recover, do not reinvent)
+
+  CHART-SLOT-KEY-V1 (d80e167)
+    SlotID primary. live = alias, not a second chart.
+    MarketKey in FE = symbol + timeframe (Go MarketKey is richer:
+    venue+instrument+contract+tf — FE must not invent a second DAG).
+    MarketStore can hold many stores. ChartAdapter slot registry.
+    TimeCamera.for(id). No second boot/WS.
+
+  MTF-WORKSPACE-V1 (f6e2eb0)
+    Workspace owns order/cols/lifecycle. Extra slot = ChartAdapter
+    + compositor + TimeCamera + DOM stack. Same MarketKey shares
+    one ColumnarStore. One WS, tfs union.
+    Explicitly reduced: no extra DDR, TimelineDecoration, Wozduh/RSX
+    chrome, PaneLayout, persist. That reduction is why the UI feels
+    crude and charts “fail to load” as full terminals.
+
+  MTF-SLOT-HISTORY-HYDRATION-V1
+    Extra hydrate must pass rsxSettings; replaceMonolith commitPaired.
+    Fix is still dirty (api.js / workspace.js), not origin.
+
+  MTF-FOUNDATION-BASELINE-V1
+    Live extra-TF ticks die in handleLiveTick (currentTf gate).
+    DDRFactory / TimelineDecoration.refresh are global.
+
+  TV REA (MTF-FEASIBILITY + MULTICHART)
+    Confirmed conceptually: separate locks for symbol, interval,
+    dateRange, trackTime, crosshair. Date-range uses absolute time,
+    not copied logical indices. Track-time ≠ date-range.
+    UNKNOWN (planChartsLimit=1): live multi-widget replication,
+    shared history/subscription internals. Do not invent those.
+
+  Drawings (Ch1–4, origin)
+    Market-time anchors. Per-slot bags. Persist dashboard_drawings_v1.
+    Uncommitted Ch5 drawOnAllCharts: PARK. Not MTF foundation.
+
+  Star (handoff / frozen research)
+    15m event (VWEMA HL2 × orange vol-RSI EMA5 midline). Identity is
+    market+time, not ordinal. Causal HTF: HTF bar visible iff
+    close_time <= event close. Dataset is BTCUSDT futures — not ETH.
+    MTF-WORKSPACE: Stars primary-only. Do not start Star-MTF now.
+
+------------------------------------------------------------------------
+3. Three layers (owners, not frameworks)
+
+  L1 Market truth     Exchange → Go Frame/Runtime → MarketStore[MarketKey]
+                      One WS. Closed bars immutable. Forming bars Snapshot.
+                      HTF causal. Browser does not recompute RSX/Wozduh.
+
+  L2 Chart slot       SlotID = presentation identity.
+                      Binds one MarketKey. Owns camera, LWC chart, panes,
+                      DDR presentation instance, decoration, scales,
+                      drawings, local chrome.
+
+  L3 Workspace        Layout, add/remove/reorder, persist, later sync
+                      policies. Never computes indicators.
+
+  Two 1h BTC slots share L1 store; they do not share L2 camera or series.
+
+------------------------------------------------------------------------
+4. Product requirements (user-facing)
+
+  Layout
+    Professional multi-chart: 1, 2h, 2v, 4 (2×2 is the acceptance
+    layout). Add/remove/reorder. Headers stay readable. Panes resize
+    without jumping. No second Auto/Log in a mini-toolbar.
+
+  Per-chart chrome (TV-like placement)
+    Symbol, timeframe, candle style on THAT chart’s header.
+    Auto/Log only on the native scale of that pane.
+    Ind / pane membership per slot (or a slot-scoped Ind), not one
+    global menu mutating primary PaneLayout while extra hosts sit empty.
+
+  Every slot is a full chart
+    Candles, volume, Wozduh, RSX, DDR channels, TimelineDecoration,
+    legends, scales, TimeCamera, history prepend, live join,
+    ruler, drawings (create/edit on that slot), future whitespace.
+
+  Data
+    History + live for every active MarketKey. No gap/duplicate join.
+    Change symbol/TF: new key, new history, live handoff; do not steal
+    another slot’s store (keepSource already exists).
+
+  Persist
+    Slot IDs stable across reload. Restore layout, symbol, TF, cols,
+    per-slot settings. Extra slot-2 after reload is the same chart.
+
+  Sync and Star — later (M5+)
+    Optional independent policies: symbol, interval, date range
+    (absolute time), track time, crosshair. Not one chain icon.
+    Star: same-instrument projection by market time; stacked TFs for
+    population compare; selection identity = market+event time.
+    Frozen Star math unchanged. Not this foundation chapter.
+
+------------------------------------------------------------------------
+5. Data contracts
+
+  MarketKey (authoritative: Go)
+    Venue + Instrument + Contract + Timeframe
+    (forecast.MarketKey). BTCUSDT spot ≠ BTCUSDT FUTURES_PERP.
+    FE { symbol, timeframe } is a projection onto the current
+    session’s venue+contract (today: BINANCE + FUTURES_PERP).
+    Never treat the two-string FE pair as globally unique.
+    SameFamily (same venue+instrument+contract, different TF) is
+    the only legal HTF/LTF relationship.
+
+  MarketStore (browser)
+    Keyed delivery/cache of Go facts. Not a second calculation
+    engine. Not closed-bar authority. Two slots on the same
+    MarketKey share one store; they do not share cameras/series.
+
+  Demand
+    Active set = union of slot MarketKeys.
+    One WS subscribe with tfs[] (+ slots/facts as today).
+    Go must actually run Frame/indicator demand for every TF in that
+    union (UNKNOWN today — certify in M1).
+
+  History
+    GET /api/history (columnar) per MarketKey. rsxSettings required
+    (hydration V1). replaceMonolith commitPaired into that store.
+
+  Live
+    Tick { timeframe, … } → only stores whose key.tf matches.
+    handleLiveTick MUST NOT drop non-primary TF before Workspace.routeTick.
+    Primary currentTf still owns boot buffer/orchestrator.
+    Extra slots: appendTick on their store + compositor delta.
+
+  Join
+    Same laws as primary: closed bars via ingress; forming isolated;
+    no look-ahead.
+
+  Identical MarketKey, two slots
+    One store, two cameras, two DDR presentation maps.
+
+------------------------------------------------------------------------
+6. Per-slot presentation contract
+
+  ChartAdapter._slots[slotId] already exists. Extra slots use
+  skipGlobalChrome because chrome objects are singletons. Target:
+  no skip-as-product. Each slot gets its own presentation owners.
+
+  Required per slot
+    LWC chart + native panes (price, wozduh, rsx) — already DOM
+    TimeCamera.for(slotId) — RETAIN
+    ColumnarStore via MarketStore — RETAIN
+    ChartCompositor(slotId) — RETAIN concept; stop early-return on DDR
+    TimelineDecoration attached to THAT chart; refresh(times) only
+      that attachment (today refresh writes the SAME times to ALL
+      attachments — why extra skip attach)
+    DDRFactory INSTANCE (or slot-keyed seriesMap) bound to that
+      chart’s panes + that store’s snapshot. window.DDRFactory remains
+      primary until cutover; do not share one seriesMap across TFs.
+      Two 1h slots: one Go DDR fact stream, two presentation maps.
+      Never duplicate indicator math in the browser.
+    ScaleController already has slot-2-price hostIds — keep, stop
+      duplicating Auto/Log on slot mini-toolbar (hydration V1 started this)
+    PaneLayout: either per-slot instance or slot-scoped state
+    Drawing overlay + pointer routing on that slot’s price wrap
+    DisplayTimeline math is pure (RETAIN); inputs are that slot’s
+      lastTime + visible range + tf
+
+  History navigation
+    Extra slot must use the same compositor prepend/trim path as
+    primary for ITS store, not only full replace + viewport:'fresh'.
+
+  Resize
+    Never fitContent() on workspace layout (workspace.js ~72). Pin
+    TimeCamera only.
+
+------------------------------------------------------------------------
+7. Workspace persist
+
+  New blob (e.g. dashboard_workspace_v1), same localStorage-on-commit
+  pattern as PaneLayout. Contents: version, cols, order[], slots:
+  { id, symbol, timeframe, priceStyle }. Slot ids assigned once and
+  reused. seq must survive reload.
+
+  Drawing persist already keys by slotId — useless until ids are
+  stable (known Ch4 limitation).
+
+------------------------------------------------------------------------
+8. Sync policies (M6 — not now)
+
+  Confirmed TV shape: independent locks.
+  Date-range: visible bounds → unix range → peer gotoTime (not logical).
+  Track-time: different path.
+  Crosshair: optional.
+  Drawings: market-time anchors already; copy/unlink later.
+  Unconfirmed TV internals: do not copy.
+
+------------------------------------------------------------------------
+9. Star (M5 — not now)
+
+  Later product: stacked TFs, same BTC population, market-time
+  markers, shared selection, optional navigate-to-event.
+  Laws already frozen: causal HTF, 15m event identity, BTC dataset
+  isolation. Live Wozduh ≠ selected Star frozen context.
+
+------------------------------------------------------------------------
+10. Classify existing code
+
+  RETAIN
+    ChartSlot identity, live alias          web/ui/chart-slot.js
+    MarketStore + rekey keepSource          web/ui/market-store.js
+    One WS + tfs union                      web/ws.js
+    TimeCamera.for / destroy                web/ui/time-camera.js
+    DisplayTimeline (pure)                  web/ui/display-timeline.js
+    Compositor-per-slot class               web/chart-compositor.js
+    ChartAdapter._slots registry            web/chart-core.js
+    Jeweler DAG / Go indicators             market/, indicators/
+    DrawingController market-time model     web/ui/drawing-controller.js
+    ScaleController slot hostIds            web/ui/scale-controller.js
+
+  REFACTOR
+    handleLiveTick TF gate                  web/boot.js
+    TimelineDecoration.refresh per chart    web/ui/timeline-decoration.js
+    ChartCompositor._applyDdrPlots
+      primary-only return                   web/chart-compositor.js
+    Workspace.hydrate + extra TF change     web/ui/workspace.js
+    ChartAdapter skipGlobalChrome           web/chart-core.js
+    PaneLayout / Ind / legends to slot      web/ui/pane-layout.js, boot.js
+    DDRFactory: one instance per slot or
+      seriesMap keyed by slotId             web/series-factory.js, boot.js
+    Extra history prepend path              workspace + compositor
+    workspace.resizeAll fitContent          web/ui/workspace.js
+    Land dirty hydration (api.js) on origin when M1 ships
+
+  REBUILD (UI / product, not math)
+    Workspace chrome: layout picker, per-chart headers, no crude
+    +Chart until parity exists              web/ui/workspace.js, index.html,
+                                            style.css
+    Extra slot DOM stack to match primary
+    pane membership (legends, volume label)
+
+  RETIRE (as product behavior)
+    “Extra slot = price-only shell”
+    Mini-toolbar Auto/Log duplicates
+    Treating MTF-WORKSPACE-V1 freeze as done
+    Uncommitted Ch5 drawing-sync as MTF work (PARK, do not merge)
+
+  DO NOT TOUCH
+    Star detector, Schema 3, Relative Matrix, outcomes, Wozduh/RSX
+    formulas, LWC-V5 native panes law, TimeCamera policy core,
+    drawing projection marketTimeToX (except later slot-state, already
+    sketched uncommitted)
+
+------------------------------------------------------------------------
+11. Roadmap (dependency order)
+
+  M0  Approve this contract. Park Ch5. No more sync/Star chapters.
+
+  M1  Market data + live routing
+      - handleLiveTick: subscribed TFs; primary buffer only currentTf;
+        Workspace.routeTick extras
+      - Prove Go Frame demand for extra TFs
+      - Land dirty MTF-SLOT-HISTORY-HYDRATION-V1 (rsxSettings +
+        commitPaired) — do not assume origin already has it
+      - keepSource already
+      ACCEPT:
+        1. BTC 15m primary + BTC 1h extra both history+live.
+        2. A 1h tick is not dropped because primary is 15m.
+        3. Neither store overwrites the other.
+        4. Two slots, same MarketKey: one store, two chart states.
+        5. Change/remove one of those slots; the other keeps live.
+      OUT OF SCOPE: DDR/decoration parity, workspace UI rewrite,
+      Star, drawing sync.
+
+  M2  Full slot parity
+      - Per-slot DDR presentation + TimelineDecoration.refresh(chart)
+      - Mount Wozduh/RSX on extra hosts from THAT store
+      - Per-slot Ind/PaneLayout or equivalent
+      - Drawings/ruler on extra price wrap (local, not sync)
+      - Kill skipGlobalChrome as the extra-slot definition
+      ACCEPT: a 1h extra chart matches a 1h primary chart for
+      candles, Wozduh, RSX, decoration, scales (cameras independent).
+
+  M3  Workspace persist + UI (MCC board, TV chart chrome)
+      - Independent cols × rows (MCC Width/Height), organizer
+        add/reorder without reload, global TF default + per-slot
+        override, local board profile
+      - Stable ids, save/restore, per-chart symbol+TF header
+      - Auto/Log only on native scale
+      - Per-slot loading/error chrome
+      ACCEPT: reload restores two charts; headers not crude.
+
+  M4  Navigation
+      - Extra prepend/trim; camera pin; no resize jump
+      ACCEPT: scroll-left on extra 1h loads 1h history only.
+
+  M5  Star (user: second step)
+      - Same-instrument market-time markers; stacked TF compare
+      ACCEPT: BTC 15m+1h show the same event times; ETH blank.
+
+  M6  Optional sync + drawings
+      - Separate locks; then drawing sync on certified slots
+      ACCEPT: date-range uses unix, not logical copy.
+
+  M7  Certify 2×2 + matrix (same/diff symbol×TF, add/remove, TF
+      change, reload, prepend, four-chart usability). Cap 8 is not
+      a performance promise.
+
+------------------------------------------------------------------------
+12. Failure / performance
+
+  Extra slot hydrate fail: show error on THAT header, do not blank
+  primary. Subscribe union shrinks on remove. No second WS on retry.
+  2×2 is the perf bar; 8 is a hard cap, not a guarantee.
+
+  Per-slot state (required product, land UI in M3; data paths in M1
+  must already distinguish these):
+    loading history | waiting live | ready | recovering | error+retry
+  One failed slot must not poison Workspace or sibling stores.
+
+------------------------------------------------------------------------
+13. First implementation chapter (after approval)
+
+  Not “fix old MTF”. Not Star. Not drawing sync.
+  Chapter name: MTF-M1-LIVE-AND-HYDRATE
+  Scope: M1 only. Smallest honest path to two live full-OHLC charts
+  on two TFs. Parity (M2) is the following chapter.
+
+  Uncommitted drawing-sync remains in the working tree, untouched.

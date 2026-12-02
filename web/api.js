@@ -187,12 +187,48 @@ const API = {
     return { warmingUp: false, data };
   },
 
+  _columnarMarketKey(symbol, tf) {
+    return String(symbol || '') + '/' + String(tf || '');
+  },
+
+  _requireRsxSettings(rsxSettings, symbol, tf) {
+    const key = API._columnarMarketKey(symbol, tf);
+    if (!rsxSettings || typeof rsxSettings !== 'object') {
+      throw new Error(`columnar history missing rsxSettings (MarketKey ${key}, timeframe ${tf || ''})`);
+    }
+    const need = [
+      'length', 'signal_length', 'source', 'pivot_radius',
+      'div_lookback', 'min_price_delta_ratio', 'min_osc_delta',
+    ];
+    for (let i = 0; i < need.length; i++) {
+      const field = need[i];
+      if (rsxSettings[field] == null) {
+        throw new Error(`columnar history missing rsxSettings.${field} (MarketKey ${key}, timeframe ${tf || ''})`);
+      }
+    }
+  },
+
+  _requireColumnarPayload(data, symbol, tf) {
+    const key = API._columnarMarketKey(symbol, tf);
+    if (!data || typeof data !== 'object') {
+      throw new Error(`columnar history missing payload (MarketKey ${key}, timeframe ${tf || ''})`);
+    }
+    if (!Object.prototype.hasOwnProperty.call(data, 'times')) {
+      throw new Error(`columnar history missing field times (MarketKey ${key}, timeframe ${tf || ''})`);
+    }
+    if (!Array.isArray(data.times)) {
+      throw new Error(`columnar history field times is not an array (MarketKey ${key}, timeframe ${tf || ''})`);
+    }
+    return data;
+  },
+
   async fetchColumnarHistory({ tf, endTimeSec, startTimeSec, parentResumeAfterSec, includeForming, limit = 3000, slots, rsxSettings, symbol, signal }) {
     const hasEnd = Number.isFinite(Number(endTimeSec)) && Number(endTimeSec) > 0;
     const hasStart = Number.isFinite(Number(startTimeSec)) && Number(startTimeSec) > 0;
     if (hasEnd === hasStart) {
       throw new Error('columnar history requires exactly one of endTimeSec or startTimeSec');
     }
+    API._requireRsxSettings(rsxSettings, symbol, tf);
     const params = new URLSearchParams({
       tf,
       limit: String(limit),
@@ -236,7 +272,7 @@ const API = {
       err.code = code;
       throw err;
     }
-    return data;
+    return API._requireColumnarPayload(data, symbol, tf);
   },
 
   async fetchLiveHistory({ tf, endTimeSec, limit, rsxSettings, slots, symbol }) {
@@ -342,7 +378,6 @@ const API = {
 if (typeof window !== 'undefined') {
   window.API = API;
 }
-
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = API;
 }

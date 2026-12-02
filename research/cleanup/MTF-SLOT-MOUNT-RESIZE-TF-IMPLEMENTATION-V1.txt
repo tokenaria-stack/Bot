@@ -1,0 +1,43 @@
+MTF WORKSPACE — OPERATIONAL CORRECTION P0–P2
+Implemented. Not committed. P3/M4, M2, Ch5 parked.
+
+Causes addressed
+  1. createChart at 0×0 with 800×720 fallback, then fitContent on collapse.
+  2. applyLayout appendChild of every slot (including primary) on each +Chart.
+  3. Extra LWC created with unused Wozduh/RSX native panes + 480px min-height
+     on every data-lwc-panes stack → clip/overlap.
+  4. setVisibleLogicalRange gated on primary #price-chart and TimeCamera.commit
+     (primary camera), so extra TF hydrate could not apply VIEW.
+
+GPT correction applied
+  Extra price-only is not only missing DOM wrappers. createSlotChart was
+  still addPane(woz)+addPane(rsx) on extras. Those panes steal height even
+  with empty hosts. Extra charts now use priceOnly (one pane).
+
+  wrapPrimary still reparents #charts-stack once (required to put primary
+  in a slot). After that, applyLayout does not move hosts unless order
+  actually changes. First wrap is followed by resizeSlot(primary).
+
+Files
+  web/ui/workspace.js     lifecycle, no fitContent, order-only reparent,
+                          price-only extra DOM, waitSlotLayout, proposeFreshLive
+  web/chart-core.js       priceOnly createChart, refuse 0×0 extra init,
+                          resizeSlot, slot-scoped setVisibleLogicalRange
+  web/index.html          min-height 480 only #charts-stack; cache bump
+  web/style.css           extra stacks min-height 0
+  web/mtf_slot_mount_resize_tf_test.js
+
+Not done (by contract)
+  Extra history prepend (P3). Extra Wozduh/RSX/DDR (M2). Persist/UI (M3).
+  Star, sync, drawing-sync.
+
+Tests (pass)
+  node web/mtf_slot_mount_resize_tf_test.js
+  node web/mtf_m1_live_hydrate_test.js
+  node web/mtf_slot_history_hydration_test.js
+  node web/mtf_workspace_test.js
+  node web/chart_slot_key_test.js
+
+Unresolved
+  Live UI not exercised (no MCP). Hard-reload to pick cache bump.
+  Extra charts still one HISTORY_CHUNK_LIMIT window until M4.

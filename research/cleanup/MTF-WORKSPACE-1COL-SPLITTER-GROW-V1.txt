@@ -1,0 +1,11 @@
+1-COLUMN SPLITTER GROWTH
+Small policy fix. Not committed.
+
+Was: pair-sum (row i + i+1 constant) → ~20% cap, neighbor shrinks.
+Now: drag changes only the row above the handle. Rows below unchanged.
+Board scrollHeight grows. Min = MIN_CELL_HEIGHT. No max.
+
+2/3 columns still equal tracks.
+
+Files: web/ui/workspace.js, web/mtf_g2_rail_split_test.js, index cache 1.3.1-mtf-g2-grow
+Tests: mtf_g2_rail_split_test.js, mtf_grid_geometry_test.js

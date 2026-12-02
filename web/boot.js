@@ -149,8 +149,10 @@
     if (tickBufferEpoch !== window.projectionEpoch) {
       return true; // destroy stale-epoch tick
     }
+    // Primary buffer owns only the primary TF. Extra-TF ticks must not be
+    // absorbed here — Workspace.routeTick delivers them to matching stores.
     if (tickTf && wantTf && tickTf !== wantTf) {
-      return true;
+      return false;
     }
     if (typeof appendLiveTickBuffer === 'function') {
       appendLiveTickBuffer(pendingLiveTicks, tick, LIVE_TICK_BUFFER_MAX, wantTf);
@@ -1690,21 +1692,36 @@
     }
   }
 
+  function subscribedLiveTfs() {
+    if (typeof WS !== 'undefined' && Array.isArray(WS._subscribedTfs) && WS._subscribedTfs.length) {
+      return WS._subscribedTfs;
+    }
+    const want = String(window.currentTf || '');
+    return want ? [want] : [];
+  }
+
   function handleLiveTick(d) {
-    // Core 4.2 Bouncer: case-sensitive TF assert ("1m" ≠ "1M") before buffer / queueTick / store.
-    const wantTf = String(window.currentTf || '');
+    // Core 4.2 Bouncer: case-sensitive TF assert ("1m" ≠ "1M").
+    // Gate is the WS subscription union, not primary currentTf alone.
     const gotTf = String(d?.timeframe || '');
-    if (!d || !gotTf || !wantTf || gotTf !== wantTf) return;
-    const epoch = window.projectionEpoch;
-    // Shot 10B: absorb ticks during monolith load (never write store until flush).
-    if (bufferLiveTick(d)) return;
-    if (!isCurrentEpoch(epoch)) return;
-    if (liveHydrationOrchestrator?.queueTick(d)) return;
-    if (!isCurrentEpoch(epoch)) return;
-    if (!ChartAdapter.isInitialized('live')) return;
-    if (typeof chartTime === 'function' && chartTime(d.time) == null) return;
-    if (!isCurrentEpoch(epoch)) return;
-    pushLiveTickDelta(d);
+    if (!d || !gotTf) return;
+    const union = subscribedLiveTfs();
+    if (union.indexOf(gotTf) < 0) return;
+    const wantTf = String(window.currentTf || '');
+    if (gotTf === wantTf) {
+      const epoch = window.projectionEpoch;
+      // Shot 10B: absorb primary ticks during monolith load (never write store until flush).
+      if (!bufferLiveTick(d)) {
+        if (isCurrentEpoch(epoch)
+            && !liveHydrationOrchestrator?.queueTick(d)
+            && isCurrentEpoch(epoch)
+            && ChartAdapter.isInitialized('live')
+            && !(typeof chartTime === 'function' && chartTime(d.time) == null)
+            && isCurrentEpoch(epoch)) {
+          pushLiveTickDelta(d);
+        }
+      }
+    }
     if (typeof Workspace !== 'undefined' && typeof Workspace.routeTick === 'function') {
       Workspace.routeTick(d);
     }

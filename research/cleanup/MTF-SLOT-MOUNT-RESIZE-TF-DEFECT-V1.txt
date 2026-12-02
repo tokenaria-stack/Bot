@@ -1,0 +1,116 @@
+MTF — SLOT MOUNT / RESIZE / TIMEFRAME DEFECT
+READ-ONLY. No implementation. M1 data path is not live-operational.
+
+Symptoms match three (plus history) independent defects.
+
+------------------------------------------------------------------------
+1. Blank charts after +Chart; layout 2/3 or primary 15m restores
+
+Cause A — resizeAll calls fitContent() on every slot
+  web/ui/workspace.js resizeAll
+  LWC 0×0 / collapsing host + fitContent → NaN visible range (chart-core
+  Debt #80). Primary TF click runs full loadDashboard + proposeFreshLive
+  after the host has size again. Layout 2/3 changes cell geometry, then
+  ResizeObserver applyOptions recovers. +Chart does not.
+
+Cause B — initSlot before layout
+  Workspace.add: DOM insert → initSlot → hydrate → applyLayout.
+  Extra host is often 0×0. createChart({ autoSize:false, width, height })
+  uses hostSize fallback 800×720 then the slot shrinks. Canvas and CSS
+  disagree. bindResize ignores width/height <= 0, so it never heals
+  until a later non-zero RO (layout 2/3).
+
+Cause C — applyLayout reparents every slot every time
+  grid.appendChild(host) for primary + extras. Moving the LWC canvas
+  node blanks WebGL until a real size applyOptions. Layout buttons also
+  reparent, but then cells are large enough to recover.
+
+Cause D — LayoutController only knows #charts-stack / context 'live'
+  web/ui/layout-controller.js STACKS.live. forceChartResize never
+  sizes extra slots. window resize from resizeAll does not hit it.
+
+Cause E — extra stacks inherit min-height: 480px
+  index.html .charts-stack[data-lwc-panes="1"] { min-height: 480px }
+  Extra slots set data-lwc-panes="1" in buildLiveState. Four stacked
+  480px stacks overflow. Slot overflow:hidden clips primary RSX.
+  Volume 149.10 K is HTML legend, not candles — confirms LWC blank,
+  not missing REST.
+
+Data is often already in MarketStore. This is size/lifecycle, not M1 routing.
+
+------------------------------------------------------------------------
+2. Extra TF selector does not paint that slot
+
+  setSlotTimeframe extra path (workspace.js) is correctly NOT
+  TimeframeController / currentTf. Hydrate + subscribe is right.
+
+  It does not resize the extra chart after hydrate.
+  viewport:'fresh' → TimeCamera.for(slot).proposeFreshLive.
+  ChartAdapter.setVisibleLogicalRange still gates on #price-chart
+  (primary) 0×0 — extra camera apply can be skipped while primary
+  is collapsed.
+  Extra compositor paints via ChartAdapter.applyFullData(slotId) —
+  if the canvas is NaN/0, setData is invisible. Primary 15m works
+  because it uses the boot hydrate + primary host size.
+
+------------------------------------------------------------------------
+3. Overlap / clipped RSX in 2×2
+
+  Extra slot DOM still includes empty wozduh + rsx wraps (M2 chrome).
+  Combined with 480px min-height on every data-lwc-panes stack, slot
+  flex 1 1 0, overflow hidden: pane bottoms paint over the slot below.
+  LayoutController pane tracks only apply to primary #charts-stack.
+  Extra Auto/Log are slot-local ScaleController hosts; they do not
+  own extra pane stretch. fitContent on resize fights TimeCamera.
+
+------------------------------------------------------------------------
+4. Extra charts stuck at one history chunk (~3000, user: ~6000)
+
+  Extra hydrate: one GET /api/history limit HISTORY_CHUNK_LIMIT (3000).
+  MAX_STORE_BARS is 9000; MAX_VISIBLE_BARS 5000. User “6000” is the
+  first chunk / visible window, not full archive.
+
+  Primary left-scroll: TimeCamera onUserViewCommit → scheduleHistoryLoad
+  (boot.js). bindTimeCamera wires onUserViewCommit ONLY for PRIMARY.
+  Extra slots have no ViewportManager prepend. Touching the main chart
+  loads more into the primary store only.
+
+  This is M4 (navigation), not M2. Do not wait for Star. It is a
+  first-class extra-slot data path once the canvas is visible.
+
+------------------------------------------------------------------------
+Minimal ordered fix (ops, not M2)
+
+  P0  Appear
+      - Remove fitContent from resizeAll. Size via applyOptions from
+        that slot’s .charts-stack box after rAF (same as
+        LayoutController.forceChartResize, but per slotId).
+      - add(): append DOM → applyLayout → rAF → initSlot → hydrate →
+        size again. Never initChart at 0×0.
+      - applyLayout: only reorder if order actually changed; do not
+        appendChild primary every +Chart.
+      - CSS: min-height 480px only on #charts-stack, not extra
+        [data-charts-stack]. Extra slot stacks min-height 0.
+
+  P1  Extra TF
+      - After extra hydrate, force slot resize then proposeFreshLive
+        on TimeCamera.for(id). Gate 0×0 on price-chart-{slotId}, not
+        primary #price-chart.
+      - Keep TimeframeController off extra selects (already true).
+
+  P2  Clip / overlap
+      - Extra slots: hide empty osc/rsx wraps until M2 (price-only
+        host). Primary keeps three native panes; their stretch must
+        stay inside the primary slot (LayoutController live stack).
+      - Do not use fitContent to “fix” clip.
+
+  P3  History (user addendum; M4 contract, needed to use extra charts)
+      - Bind extra TimeCamera user VIEW to a slot-scoped prepend using
+        that slot’s MarketStore + compositor, same HISTORY_CHUNK_LIMIT
+        law as primary. Do not write extra prepends into liveColumnarStore.
+
+Out of scope this patch: DDR/Wozduh/RSX on extras (M2), MCC grid (M3),
+Star (M5), drawing sync (parked).
+
+Honest M1: code-level live routing passed; live UI acceptance failed
+until P0–P1. P3 is the 6000-bar complaint.

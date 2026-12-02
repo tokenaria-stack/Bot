@@ -1,0 +1,42 @@
+MTF WORKSPACE — DETERMINISTIC GRID GEOMETRY G1+G3
+Implemented. Not committed. G2 rail-wheel not done. 15m holes not this chapter.
+
+GPT prompt correction
+  If row height were always viewport / visible-target, a single 1-column
+  chart would be only 1/3 of the screen. That is not a professional board.
+
+  Implemented: fillRows = min(totalRows, visibleTarget).
+  1 chart / 1 col → one row using the full board height.
+  4 charts / 1 col → each row = viewport/3; the fourth scrolls.
+  Same idea for 2 columns (target 2).
+
+Geometry
+  Workspace.computeGeometry({ slotCount, columns, boardWidth, boardHeight })
+  cols 1: visible target 3. cols 2: target 2. cols 3: PREFERRED 420px.
+  MIN_CELL_HEIGHT 360 (primary three panes). Never shrink below min.
+  CSS Grid only. grid-template-rows: repeat(rows, cellHeight px).
+  align-content: start (last row not stretched).
+  workspace-grid overflow-y: auto. Flex stack and splitters retired.
+  Slot overflow hidden; LWC host 100%. resizeSlot after rAF.
+  Stale inline height/flex cleared every layout.
+  Window resize → applyLayout (idempotent compute).
+
+Files
+  web/ui/workspace.js
+  web/style.css
+  web/index.html (cache v=1.2.0-mtf-g1g3; drop 480px floor)
+  web/mtf_grid_geometry_test.js
+  web/mtf_workspace_test.js
+  web/mtf_slot_mount_resize_tf_test.js
+
+Tests pass
+  mtf_grid_geometry_test.js
+  mtf_workspace_test.js
+  mtf_slot_mount_resize_tf_test.js
+  mtf_m1_live_hydrate_test.js
+
+Unresolved
+  G2 rail-wheel. Live UI not MCP-checked. Hard-reload cache.
+  15m reconnect gaps still a separate Go task.
+  MIN 360 is a floor, not a certified pane metric; adjust if primary
+  RSX is still tight.

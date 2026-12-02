@@ -1524,6 +1524,8 @@ func (d *DashboardServer) recomputeAnalyticalDemand(tfID string) {
 	woz, rsx := d.snapshotClientDemand(tfID)
 	frame := d.frames[tfID]
 	if frame == nil {
+		// Extra TFs must already exist from NativeBinance boot (main.go).
+		// M1 does not spawn a second Frame pipeline on subscribe.
 		return
 	}
 	frame.SetWozduhDemand(woz)

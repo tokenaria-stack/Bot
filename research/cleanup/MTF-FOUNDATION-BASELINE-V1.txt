@@ -1,0 +1,171 @@
+MTF FOUNDATION BASELINE V1
+Read-only. No implementation. Chapter 5 drawing-sync is uncommitted and not part of this foundation.
+
+Verdict
+  Extra ChartSlots exist. They are not full charts.
+  MTF-WORKSPACE-V1 (f6e2eb0) froze a honest reduced extra slot:
+  independent OHLC + camera + store key, no DDR/Wozduh/RSX chrome,
+  no TimelineDecoration, no workspace persist, no symbol picker.
+  That is still the architecture. Do not treat +Chart as MTF-complete.
+
+  Agree with stopping drawing sync until each slot is independently
+  correct. Rename next milestone: MTF Foundation Completion.
+  Drawing synchronization becomes a later stage on that foundation.
+
+------------------------------------------------------------------------
+0. Uncommitted Chapter 5 (keep separate)
+
+  Files (not committed, mixed with other dirty work):
+    web/chart-core.js (also has slot paint _drawState)
+    web/ui/drawing-controller.js (sourceSlot, drawOnAllCharts)
+    web/ui/toolbar-controller.js (sync-drawings-btn)
+    web/index.html (chain button + cache busters)
+    web/drawing_persist_test.js / drawing_projection_test.js
+    research/cleanup/CHAPTER-5-DRAWING-SYNC-IMPLEMENTATION-V1.txt
+
+  What it does: paint primary drawing list on same-symbol extra slots;
+  chain toggle; hide still per-slot; create/edit still primary.
+
+  What it is not: MTF, per-object unlink, extra-slot interaction,
+  TimelineDecoration attach, indicator parity.
+
+  Decision: leave uncommitted. Do not fold into MTF stages. Later:
+  keep as a parked feature, disable, or discard after Stage 0 review
+  with the user. Do not reset/stash (unrelated dirty tree).
+
+------------------------------------------------------------------------
+1. Classification (current code, not old rumours)
+
+  ChartSlot lifecycle
+    WORKING  ChartSlot.ensure/destroy; live→primary; MarketKey {symbol,tf}
+             web/ui/chart-slot.js
+    WORKING  Workspace add/remove/reorder/cols; compositor+adapter per extra
+             web/ui/workspace.js  (frozen MTF-WORKSPACE-V1)
+    DEFECT   Extra slot ids are seq starting at 2 every session
+    MISSING  Workspace persist (order, ids, TF, cols) across reload
+    MISSING  Symbol change UI (extra slots hardcoded BTCUSDT)
+
+  Data ownership / ingress
+    WORKING  One WS (web/ws.js). Subscribe tfs union: primary + Workspace.uniqueTfs
+    WORKING  MarketStore keyed symbol/tf; rekey keepSource so extra TF change
+             does not steal primary store  web/ui/market-store.js
+    WORKING  Server routeTick matches any subscribed TF  server/webserver.go
+    DEFECT   boot.handleLiveTick drops ticks whose TF !== window.currentTf
+             BEFORE Workspace.routeTick. Extra-TF live path is dead.
+             web/boot.js ~1693–1710
+    UNKNOWN  Whether Go Frame/Runtime for extra TFs is fully demanded
+             (slots/facts on subscribe vs extra TF only) — not re-proven here
+
+  History hydration
+    WORKING  (fixed, still uncommitted in api.js/workspace.js)
+             Extra hydrate now passes rsxSettings; replaceMonolith commitPaired
+             research/cleanup/MTF-SLOT-HISTORY-HYDRATION-V1.txt
+             That fix lives in dirty web/api.js + web/ui/workspace.js — not
+             in origin. Origin extra hydrate may still throw without rsxSettings.
+    MISSING  Extra-slot left-prepend / history scroll (primary boot path only)
+    UNKNOWN  Duplicate/gap races on extra TF REST vs live once ticks work
+
+  Chart parity (extra vs primary)
+    WORKING  Extra price OHLC host, independent setData via slot compositor
+    WORKING  Extra TimeCamera.for(id)  (MTF-WORKSPACE-V1)
+    DEFECT   workspace.resizeAll calls timeScale.fitContent() — can fight
+             TimeCamera / shift panes  web/ui/workspace.js ~72
+    MISSING  TimelineDecoration on extra (skipGlobalChrome; singleton attach
+             would clobber primary)  web/chart-core.js buildLiveState
+    MISSING  WozduhExtremeBands / WozduhCrossovers / RsxScaleLines on extra
+             (same singleton chrome)
+    MISSING  DDR plots on extra — compositor _applyDdrPlots returns unless
+             primary  web/chart-compositor.js ~703
+             Intentional in MTF-WORKSPACE-V1: sharing DDRFactory would
+             paint 1h onto primary series. Needs per-slot DDR, not a share.
+    MISSING  Extra PaneLayout / Ind / legends / drawing interaction
+    DEFECT   Extra Wozduh/RSX lwc-hosts exist but plot series are not mounted
+
+  Time / viewport
+    WORKING  Independent TimeCamera per slot id
+    MISSING  Per-slot DisplayTimeline/decoration (global singleton)
+    MISSING  TV-style optional locks (symbol, interval, dateRange, trackTime,
+             crosshair) — research only  TV-DESKTOP-REA-MTF-FEASIBILITY-V1
+    UNKNOWN  Extra-slot history prepend camera restore (primary compositor
+             path exists; extra hydrate is full replace + viewport:'fresh')
+
+  Symbol / TF / reload
+    WORKING  Extra TF combobox → ChartSlot.setTimeframe + hydrate + resubscribe
+    WORKING  Primary TF still TimeframeController / currentTf
+    MISSING  Reload restores extra slots
+    MISSING  Extra symbol selection
+
+------------------------------------------------------------------------
+2. Previously fixed vs current
+
+  Previously fixed (CHART-SLOT-KEY / MTF-WORKSPACE)
+    One ChartSlot primary, not a second boot or WS
+    MarketStore keepSource on extra TF change
+    Extra compositor must not hydrate window.DDRFactory
+
+  Previously fixed locally, not on origin
+    Extra hydrate rsxSettings (MTF-SLOT-HISTORY-HYDRATION-V1) — dirty tree
+
+  Still current
+    Extra charts are price-OHLC shells
+    Live extra-TF ticks dropped in handleLiveTick
+    fitContent on workspace resize
+    No workspace identity persist
+    Singletons: TimelineDecoration, DDRFactory, oscillator chrome
+
+------------------------------------------------------------------------
+3. Prioritized completion plan (not Chapter 5)
+
+  F0 Containment
+    Do not commit drawing-sync. Do not add more sync.
+    Optionally park Ch5 files as a named patch later; do not mix with MTF.
+
+  F1 Extra-TF live ticks  (acceptance: 15m primary + 1h extra both update)
+    handleLiveTick: accept any WS._subscribedTfs; primary buffer/orchestrator
+    only for currentTf; Workspace.routeTick for matching extra slots.
+    Files: web/boot.js, existing Workspace.routeTick
+
+  F2 Land hydration fix on origin if still dirty
+    api.js rsxSettings/payload guards + workspace hydrate.
+    Acceptance: extra slot /api/history succeeds; no .length throw.
+
+  F3 Per-slot presentation sockets (no second math)
+    Per-slot TimelineDecoration (or non-singleton attach)
+    Per-slot DDRFactory / series map keyed by MarketKey
+    Per-slot Wozduh/RSX plot cutover from that store's snapshot
+    Remove extra-slot fitContent; pin TimeCamera only
+    Acceptance: extra 1h shows Wozduh+RSX+whitespace matching a primary
+    1h chart, without mutating primary 15m series.
+
+  F4 Extra-slot history navigation
+    Same prepend/trim compositor path as primary for that store.
+    Acceptance: scroll-left on extra 1h prepends 1h bars only.
+
+  F5 Workspace identity
+    Persist order, slot ids, symbol, tf, cols. Restore on boot.
+    Acceptance: reload keeps two charts, same TFs, no new slot-2 meaning
+    a different chart.
+
+  F6 Optional nav sync (after F3–F5)
+    Separate locks: symbol / interval / date range / track time / crosshair.
+    Not one chain button.
+
+  F7 Certify compact matrix (same/different symbol×TF, add/remove,
+     TF change, reload, prepend). Then drawings sync.
+
+  Do not reproduce every TV lock first. Make every slot a real chart first.
+
+------------------------------------------------------------------------
+4. Key paths
+
+  web/ui/chart-slot.js
+  web/ui/workspace.js
+  web/ui/market-store.js
+  web/boot.js  handleLiveTick, subscribeWorkspaceTfs
+  web/ws.js
+  web/chart-core.js  skipGlobalChrome, initSlot
+  web/chart-compositor.js  _applyDdrPlots
+  research/cleanup/MTF-WORKSPACE-V1.txt
+  research/cleanup/MTF-SLOT-HISTORY-HYDRATION-V1.txt
+  research/cleanup/TV-DESKTOP-REA-MTF-FEASIBILITY-V1.txt
+  Uncommitted drawing-sync: CHAPTER-5-DRAWING-SYNC-IMPLEMENTATION-V1.txt
