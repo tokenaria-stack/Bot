@@ -359,7 +359,9 @@
     const DEFAULT_STRETCH = { price: 3, wozduh: 1.2, rsx: 1 };
     document.querySelectorAll('.charts-stack[data-lwc-panes="1"]').forEach((stack) => {
       const ctx = stackChartContext(stack);
-      const order = participatingNativeHosts().filter((id) => !!ChartAdapter.getPane(ctx, id));
+      const extra = ctx && ctx !== 'live' && ctx !== 'primary';
+      const order = (extra ? ['price', 'wozduh', 'rsx'] : participatingNativeHosts())
+        .filter((id) => !!ChartAdapter.getPane(ctx, id));
       if (!order.length) return;
       const paneObjs = order.map((id) => ChartAdapter.getPane(ctx, id));
       const measured = paneObjs.map((pane) => (

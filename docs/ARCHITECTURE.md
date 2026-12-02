@@ -807,9 +807,9 @@ v1 is closed-bar forecast only (no forming-bar probability). Explicitly deferred
 
 **UI MTF** (navigators / overlays): `HTFProvider` + DAG navigator series for chart chrome. Must not silently drive live entry math unless wired through the scoring path.
 
-**UI MTF workspace (board, `f242383`):** One boot, one WS. `ChartSlot` + `MarketStore` + `Workspace`. Extra TFs join the subscribe union; `handleLiveTick` routes extras to matching stores. Board is CSS Grid with board scroll. 2/3-column rows are equal pixel tracks. 1-column row heights are independent (`oneColRowHeights`); splitter grows/shrinks only the row above. Extra slots mount price-only (`skipGlobalChrome`) until M2. Do not reopen G1/G2/G3 geometry. Do not `fitContent` on extra slots.
+**UI MTF workspace (board, `f242383`):** One boot, one WS. `ChartSlot` + `MarketStore` + `Workspace`. Extra TFs join the subscribe union; `handleLiveTick` routes extras to matching stores. Board is CSS Grid with board scroll. 2/3-column rows are equal pixel tracks. 1-column row heights are independent (`oneColRowHeights`); splitter grows/shrinks only the row above. Extra slots mount Price+Wozduh+RSX native panes (M2-B). Per-slot DDRFactory + chrome `disposeHost` + union `requestedPlotIds` (M2-C). Per-slot Ind / PaneLayout / Wozduh vis prefs / RSX marker mask (M2-D). Shared MarketKey does not share presentation. Do not reopen G1/G2/G3 geometry. Do not `fitContent` on extra slots.
 
-Roadmap (contract `research/cleanup/MTF-TARGET-ARCHITECTURE-V1.txt`): M1 + G1/G3 + G2 `f242383`. **M4** `9dfd93f`. **M2-A** accepted (this commit): hide=`removePane`; show remounts DDR; Wozduh hide parks plot demand; LWC 5 RSX Signals via `createSeriesMarkers`. M2-B later. M5 Star / M6 drawing-sync parked.
+Roadmap (contract `research/cleanup/MTF-TARGET-ARCHITECTURE-V1.txt`): M1 + G1/G3 + G2 `f242383`. **M4** `9dfd93f`. **M2-A** `f8c4f0a`. **M2-B/C/D** working tree. **Step 1** visibility-only viewport intent (compositor). Next **Step 2** TF replacement. M2-E blocked. M5 Star / M6 drawing-sync parked.
 
 ---
 

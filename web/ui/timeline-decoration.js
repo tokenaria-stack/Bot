@@ -102,8 +102,10 @@
   function refresh(payload) {
     if (!attachments.length) return false;
     const data = normalizeWhitespace(payload);
+    const host = payload && payload.chart;
     let ok = false;
     for (let i = 0; i < attachments.length; i++) {
+      if (host && attachments[i].chart !== host) continue;
       const series = attachments[i].series;
       if (!series || typeof series.setData !== 'function') continue;
       try {
@@ -129,6 +131,26 @@
       } catch { /* */ }
     }
     return true;
+  }
+
+  function disposeHost(chart) {
+    if (!chart || !attachments.length) return false;
+    const keep = [];
+    let removed = false;
+    for (let i = 0; i < attachments.length; i++) {
+      if (attachments[i].chart === chart) {
+        try {
+          if (attachments[i].series && typeof attachments[i].series.remove === 'function') {
+            attachments[i].series.remove();
+          }
+        } catch { /* */ }
+        removed = true;
+      } else {
+        keep.push(attachments[i]);
+      }
+    }
+    attachments = keep;
+    return removed;
   }
 
   /**
@@ -168,6 +190,7 @@
     attach,
     refresh,
     dispose,
+    disposeHost,
     applyCrosshairTime,
     // Test seams only (not for product callers).
     _resetForTests,

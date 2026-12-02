@@ -264,6 +264,8 @@ const Workspace = (() => {
     }
     return {
       chartContainer: 'price-chart-' + slotId,
+      oscContainer: 'wozduh-chart-' + slotId,
+      rsxContainer: 'rsx-chart-' + slotId,
     };
   }
 
@@ -281,6 +283,10 @@ const Workspace = (() => {
         <option value="bars">Bars</option>
         <option value="line">Line</option>
       </select>
+      <div class="ind-menu-wrap">
+        <button type="button" class="chart-slot-btn" data-slot-ind title="Indicators">Ind</button>
+        <div class="indicator-settings-menu indicator-settings-menu--floating" data-slot-ind-menu data-float-direction="down" hidden></div>
+      </div>
       <button type="button" class="chart-slot-btn" data-slot-up title="Move up">↑</button>
       <button type="button" class="chart-slot-btn" data-slot-down title="Move down">↓</button>
       <button type="button" class="chart-slot-btn" data-slot-remove title="Remove chart">×</button>
@@ -303,6 +309,31 @@ const Workspace = (() => {
         <div class="scale-controls" data-scale-context="${slotId}" data-scale-pane="${slotId}-price" data-allow-log="true">
           <button type="button" class="scale-btn scale-btn--auto" data-action="auto">Auto</button>
           <button type="button" class="scale-btn scale-btn--log" data-action="log">Log</button>
+        </div>
+      </div>
+      <div class="chart-wrap osc-wrap" data-pane-host="wozduh">
+        <div class="chart-legend" data-pane="wozduh" data-context="${slotId}"></div>
+        <div class="lwc-host" id="wozduh-chart-${slotId}"></div>
+        <div class="scale-controls" data-scale-context="${slotId}" data-scale-pane="${slotId}-wozduh" data-allow-log="false">
+          <button type="button" class="scale-btn scale-btn--auto" data-action="auto">Auto</button>
+        </div>
+        <div class="indicator-settings-menu indicator-settings-menu--floating wozduh-settings-menu" data-float-direction="down" hidden></div>
+      </div>
+      <div class="chart-wrap rsx-wrap" data-pane-host="rsx">
+        <div class="chart-legend" data-pane="rsx" data-context="${slotId}"></div>
+        <div class="lwc-host" id="rsx-chart-${slotId}"></div>
+        <div class="scale-controls" data-scale-context="${slotId}" data-scale-pane="${slotId}-rsx" data-allow-log="false">
+          <button type="button" class="scale-btn scale-btn--auto" data-action="auto">Auto</button>
+        </div>
+        <div class="indicator-settings-menu indicator-settings-menu--floating" data-float-direction="up" hidden>
+          <div class="setting-row setting-row--stack">
+            <label>RSX Signals</label>
+            <label class="menu-row"><input type="checkbox" class="slot-rsx-vis-chk" data-vis-key="show_tv_div" checked /> TV Divergence</label>
+            <label class="menu-row"><input type="checkbox" class="slot-rsx-vis-chk" data-vis-key="show_tv_pivot" checked /> TV Pivots</label>
+            <label class="menu-row"><input type="checkbox" class="slot-rsx-vis-chk" data-vis-key="show_zz_div" checked /> ZigZag Divergence</label>
+            <label class="menu-row"><input type="checkbox" class="slot-rsx-vis-chk" data-vis-key="show_fractal_div" checked /> Fractal Divergence</label>
+            <label class="menu-row"><input type="checkbox" class="slot-rsx-vis-chk" data-vis-key="show_fractal_pivot" checked /> Fractal Pivots</label>
+          </div>
         </div>
       </div>
     `;
@@ -349,6 +380,102 @@ const Workspace = (() => {
     section.appendChild(bar);
     section.appendChild(stack);
     grid.appendChild(section);
+  }
+
+  function copyLiveRsxVis() {
+    if (typeof RsxController !== 'undefined' && typeof RsxController.getSettings === 'function') {
+      const s = RsxController.getSettings('live');
+      return s && typeof s === 'object' ? Object.assign({}, s) : {};
+    }
+    return {};
+  }
+
+  function applyExtraOverlayChrome(slotId, layoutState) {
+    const stack = typeof document !== 'undefined'
+      ? document.querySelector(`[data-charts-stack="${slotId}"]`)
+      : null;
+    if (!stack || typeof LayoutController === 'undefined'
+      || typeof LayoutController.participatesInStack !== 'function') return;
+    ['wozduh', 'rsx'].forEach((hostId) => {
+      const wrap = stack.querySelector(`[data-pane-host="${hostId}"]`);
+      if (!wrap) return;
+      const on = LayoutController.participatesInStack(layoutState, hostId);
+      wrap.style.display = on ? '' : 'none';
+      wrap.style.visibility = on ? '' : 'hidden';
+    });
+  }
+
+  function bindSlotRsxVis(section, slotId) {
+    const rt = runtime[slotId];
+    if (!rt) return;
+    if (!rt.rsxVisibility) rt.rsxVisibility = copyLiveRsxVis();
+    section.querySelectorAll('.slot-rsx-vis-chk').forEach((el) => {
+      const key = el.getAttribute('data-vis-key');
+      if (key && Object.prototype.hasOwnProperty.call(rt.rsxVisibility, key)) {
+        el.checked = !!rt.rsxVisibility[key];
+      }
+      el.addEventListener('change', () => {
+        const r = runtime[slotId];
+        if (!r) return;
+        r.rsxVisibility = r.rsxVisibility || copyLiveRsxVis();
+        r.rsxVisibility[key] = el.checked;
+        if (r.compositor && typeof r.compositor.invalidateAnnotationPaintTarget === 'function') {
+          r.compositor.invalidateAnnotationPaintTarget();
+        }
+        if (r.scheduler && typeof r.scheduler.markDirty === 'function') {
+          r.scheduler.markDirty({ mode: 'indicators' });
+        }
+      });
+    });
+  }
+
+  function mountSlotPaneChrome(slotId) {
+    if (slotId === PRIMARY) return;
+    if (typeof PaneLayout === 'undefined' || typeof PaneLayout.create !== 'function') return;
+    const section = typeof document !== 'undefined'
+      ? document.querySelector(`[data-slot-id="${slotId}"]`)
+      : null;
+    if (!section) return;
+    const layout = PaneLayout.create({ lsKey: 'dashboard_pane_layout_' + slotId });
+    const manifest = (typeof window !== 'undefined' && window.DDRFactory)
+      ? window.DDRFactory.manifest
+      : null;
+    layout.init({ manifest: manifest || { panes: { wozduh: [], rsx: [] } } });
+    layout.mountIndMenu({
+      button: section.querySelector('[data-slot-ind]'),
+      menu: section.querySelector('[data-slot-ind-menu]'),
+    });
+    layout.subscribe((state) => {
+      if (typeof ChartAdapter !== 'undefined' && ChartAdapter.applyNativePaneMembership) {
+        ChartAdapter.applyNativePaneMembership(slotId, state);
+      }
+      applyExtraOverlayChrome(slotId, state);
+    });
+    if (!runtime[slotId]) runtime[slotId] = {};
+    runtime[slotId].paneLayout = layout;
+    if (typeof ChartAdapter !== 'undefined' && ChartAdapter.applyNativePaneMembership) {
+      ChartAdapter.applyNativePaneMembership(slotId, layout.getState());
+    }
+    applyExtraOverlayChrome(slotId, layout.getState());
+    bindSlotRsxVis(section, slotId);
+    if (typeof SettingsRenderer !== 'undefined' && SettingsRenderer.mountSlotFromManifest) {
+      SettingsRenderer.mountSlotFromManifest(slotId);
+    }
+    if (typeof LegendRenderer !== 'undefined' && LegendRenderer.mountFromManifest) {
+      LegendRenderer.mountFromManifest(manifest);
+    }
+  }
+
+  function paneLayoutFor(slotId) {
+    const id = typeof ChartSlot !== 'undefined' ? ChartSlot.resolveId(slotId) : slotId;
+    if (!id || id === PRIMARY) return (typeof window !== 'undefined') ? window.paneLayout : null;
+    return (runtime[id] && runtime[id].paneLayout) || null;
+  }
+
+  function rsxVisibilityFor(slotId) {
+    const id = typeof ChartSlot !== 'undefined' ? ChartSlot.resolveId(slotId) : slotId;
+    if (runtime[id] && runtime[id].rsxVisibility) return runtime[id].rsxVisibility;
+    return copyLiveRsxVis();
   }
 
   function compositorFor(slotId) {
@@ -474,6 +601,11 @@ const Workspace = (() => {
     const limit = typeof HISTORY_CHUNK_LIMIT !== 'undefined' ? HISTORY_CHUNK_LIMIT : 3000;
     const rsxSettings = resolveRsxSettings();
     try {
+      const slots = (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.ddrFactory === 'function'
+        && ChartAdapter.ddrFactory(slotId)
+        && typeof ChartAdapter.ddrFactory(slotId).requestedPlotIds === 'function')
+        ? ChartAdapter.ddrFactory(slotId).requestedPlotIds()
+        : null;
       const columnar = await API.fetchColumnarHistory({
         tf: mk.timeframe,
         endTimeSec: Math.floor(Date.now() / 1000),
@@ -481,6 +613,7 @@ const Workspace = (() => {
         symbol: mk.symbol,
         includeForming: true,
         rsxSettings,
+        ...(Array.isArray(slots) && slots.length ? { slots } : {}),
       });
       if (!columnar || columnar.noData === true) {
         setLifecycle(slotId, 'error');
@@ -573,6 +706,7 @@ const Workspace = (() => {
       }
     }
     await hydrate(id);
+    mountSlotPaneChrome(id);
     if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.resizeSlot === 'function') {
       ChartAdapter.resizeSlot(id);
     }
@@ -793,6 +927,8 @@ const Workspace = (() => {
     noteHistoryNav,
     compositorFor,
     schedulerFor,
+    paneLayoutFor,
+    rsxVisibilityFor,
     routeTick,
     uniqueTfs,
     lifecycle,

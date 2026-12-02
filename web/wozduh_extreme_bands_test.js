@@ -162,7 +162,7 @@ test('paintCandles reseeds even when skipDecoration; updateCandle does not refre
   const core = fs.readFileSync(path.join(__dirname, 'chart-core.js'), 'utf8');
   const paint = core.slice(core.indexOf('function paintCandles'), core.indexOf('function isOlderThanPaintedTip'));
   const update = core.slice(core.indexOf('function updateCandle'), core.indexOf('const ChartAdapter'));
-  assert.ok(paint.includes('WozduhExtremeBands.refresh(state._lastRealCandleTime)'));
+  assert.ok(/WozduhExtremeBands\.refresh\(state\._lastRealCandleTime/.test(paint));
   assert.ok(paint.indexOf('skipDecoration') < paint.indexOf('WozduhExtremeBands.refresh'));
   assert.ok(!update.includes('WozduhExtremeBands.refresh'));
 });

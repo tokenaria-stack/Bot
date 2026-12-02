@@ -34,8 +34,10 @@ test('ChartAdapter hides native panes via removePane, not stretch-0 strips', () 
   assert.ok(fn.includes('releaseHost'));
   assert.ok(fn.includes('applyHydratedData'));
   assert.ok(fn.includes('hydrateFromColumnar'));
-  assert.ok(fn.includes('liveColumnarStore'));
+  assert.ok(fn.includes('storeForSlot') || fn.includes('marketStoreForSlot') || fn.includes('liveColumnarStore'));
   assert.ok(fn.includes('snapshot()'));
+  assert.ok(fn.includes('disposeHost'));
+  assert.ok(fn.includes('ddrFactoryFor'));
   assert.ok(fn.includes('WozduhExtremeBands.refresh'));
   assert.ok(fn.includes('wozduhCrossovers'));
   const wozAttach = fn.indexOf('WozduhExtremeBands.attach');
@@ -52,7 +54,7 @@ test('ChartAdapter hides native panes via removePane, not stretch-0 strips', () 
 test('eye still goes through PaneLayout.toggle, not LegendRenderer host visibility as primary', () => {
   const legend = read('ui/legend-renderer.js');
   const bind = legend.slice(legend.indexOf('function bindEye'), legend.indexOf('function bindGear'));
-  assert.ok(bind.includes('paneLayout.toggle'));
+  assert.ok(bind.includes('layout.toggle'));
   const layout = read('ui/layout-controller.js');
   assert.ok(layout.includes('applyNativePaneMembership'));
 });
@@ -204,11 +206,10 @@ test('DDRFactory.releaseHost drops series for one host and keeps hydrated data',
   assert.strictEqual(f.hydratedData.get('line_rsx').length, 1);
 });
 
-test('skipGlobalChrome extra-slot mount is unchanged', () => {
+test('M2-B extra slots no longer skipGlobalChrome', () => {
   const core = read('chart-core.js');
-  const fn = core.slice(core.indexOf('function buildLiveState'), core.indexOf('initLiveCharts'));
-  assert.ok(fn.includes('skipGlobalChrome'));
-  assert.ok(fn.includes('priceOnly: skipGlobalChrome'));
+  const init = core.slice(core.indexOf('initSlot(slotId, selectors)'), core.indexOf('resizeSlot(slotId)'));
+  assert.ok(!init.includes('skipGlobalChrome'));
 });
 
 console.log('m2_a_native_pane_visibility_test ok');

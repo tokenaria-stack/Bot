@@ -175,7 +175,7 @@ const RsxController = (() => {
       wsSubscribeTf(window.currentTf);
     }
     if (typeof liveRenderScheduler !== 'undefined' && liveRenderScheduler) {
-      liveRenderScheduler.markDirty({ mode: 'full' });
+      liveRenderScheduler.markDirty({ mode: 'indicators' });
     }
   }
 

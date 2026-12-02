@@ -1,0 +1,19 @@
+MTF-M2-B extra native stack
+Working tree. Not committed.
+
+Extra slots were M1 priceOnly / skipGlobalChrome.
+
+M2-B:
+- Extra DOM: Price + Wozduh + RSX overlay wraps (legends + scale, empty osc hosts).
+- initSlot builds three native LWC panes.
+- Per-slot DDRFactory reads that slot MarketStore. No onSubscriptionChange
+  (must not dropPlotsNotIn the shared store).
+- Compositor _applyDdrPlots uses ChartAdapter.ddrFactory(slotId).
+- TimelineDecoration.refresh({ times, chart }) is per chart.
+- Extreme Bands / Crossovers / RSX scale-lines refresh scoped to that pane.
+- Extra stacks always show all three panes. Ind/maximize stay M2-D/E.
+
+GPT split DDR into M2-C. Empty osc panes would fail “complete plots.”
+Per-slot presentation factory is required in B. Per-slot Ind menus are not.
+
+No fitContent. No second WS. No browser indicator math.

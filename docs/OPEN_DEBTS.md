@@ -106,9 +106,11 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **M4 extra-slot LEFT prepend ✅** (`9dfd93f`). User VIEW on an extra TimeCamera fetches that MarketKey only (`Workspace.noteHistoryNav` → `prependMonolith` + compositor `prepend`). Shared store with primary does not double-fetch. Primary HydrationOrchestrator unchanged. No `fitContent`. Cache `workspace.js?v=1.4.0-mtf-m4`.
 
-**M2-A ✅ accepted** (this commit). Hide = `removePane`. Show remounts DDR from store; Wozduh Extreme Bands seeded; pane hide parks plot demand. LWC 5 RSX Signals use `createSeriesMarkers`. Extra slots still `skipGlobalChrome`. Next: **M2-B**.
+**M2-A ✅ frozen `f8c4f0a`.** Hide = `removePane`. Show remounts DDR from store; Wozduh plot demand parked; LWC 5 RSX Signals via `createSeriesMarkers`.
 
-**Later:** M2 slot parity (Wozduh/RSX/DDR on extras). M3 persist/headers. M5 Star. M6 drawing-sync (Ch5 remains uncommitted). 15m reconnect holes are Frame/heal, not this board.
+**M2-B/C/D + Step 1 (this commit).** Extra full native stack (B). Slot DDR/chrome ownership (C). Independent Ind/vis (D). **Step 1 accepted:** visibility-only paint is compositor `mode: 'indicators'`; unspecified `viewport` on full is preserve, not FreshLive. Next: **Step 2** TF replace / stale DDR series. M2-E/F blocked.
+
+**Later:** M2-E/F, M3 persist/headers. M5 Star. M6 drawing-sync (Ch5 remains uncommitted). 15m reconnect holes are Frame/heal, not this board. RSX length stays live-global. Crossover overlay prefs stay global.
 
 **NEXT order (do not start inside this freeze):**
 

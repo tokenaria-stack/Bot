@@ -185,7 +185,7 @@ async function run() {
     assert.ok(core.includes('WozduhCrossovers.attach'));
     assert.ok(core.includes('remountWozduhCrossovers'));
     const remount = core.slice(
-      core.indexOf('remountWozduhCrossovers()'),
+      core.indexOf('remountWozduhCrossovers('),
       core.indexOf('applyFullData'),
     );
     assert.ok(remount.includes('_liveUpdating = true'));

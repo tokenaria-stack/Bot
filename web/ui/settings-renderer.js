@@ -54,9 +54,11 @@ const SettingsRenderer = (() => {
     return title || component.id;
   }
 
-  function loadPrefsMap() {
+  function loadPrefsMap(explicitKey) {
     try {
-      const raw = localStorage.getItem(PREFS_LIVE_KEY) || localStorage.getItem(PREFS_LEGACY_KEY);
+      const key = explicitKey || PREFS_LIVE_KEY;
+      const raw = localStorage.getItem(key)
+        || (key === PREFS_LIVE_KEY ? localStorage.getItem(PREFS_LEGACY_KEY) : null);
       if (!raw) return {};
       const prefs = JSON.parse(raw);
       return prefs && typeof prefs === 'object' ? prefs : {};
@@ -129,9 +131,9 @@ const SettingsRenderer = (() => {
     return next;
   }
 
-  function savePrefsMap(prefs) {
+  function savePrefsMap(prefs, explicitKey) {
     try {
-      localStorage.setItem(PREFS_LIVE_KEY, JSON.stringify(prefs));
+      localStorage.setItem(explicitKey || PREFS_LIVE_KEY, JSON.stringify(prefs));
     } catch {
       /* quota / private mode */
     }
@@ -191,9 +193,9 @@ const SettingsRenderer = (() => {
     return out;
   }
 
-  function loadMuteSnap() {
+  function loadMuteSnap(explicitKey) {
     try {
-      const raw = localStorage.getItem(MUTE_SNAP_KEY);
+      const raw = localStorage.getItem(explicitKey || MUTE_SNAP_KEY);
       if (!raw) return {};
       const parsed = JSON.parse(raw);
       return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
@@ -202,7 +204,7 @@ const SettingsRenderer = (() => {
     }
   }
 
-  function saveMuteSnap(map) {
+  function saveMuteSnap(map, explicitKey) {
     try {
       const sparse = {};
       if (map && typeof map === 'object') {
@@ -215,8 +217,9 @@ const SettingsRenderer = (() => {
           if (Object.keys(cleaned).length) sparse[familyId] = cleaned;
         }
       }
-      if (!Object.keys(sparse).length) localStorage.removeItem(MUTE_SNAP_KEY);
-      else localStorage.setItem(MUTE_SNAP_KEY, JSON.stringify(sparse));
+      const key = explicitKey || MUTE_SNAP_KEY;
+      if (!Object.keys(sparse).length) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify(sparse));
     } catch {
       /* quota / private mode */
     }
@@ -232,8 +235,8 @@ const SettingsRenderer = (() => {
     return false;
   }
 
-  function applyFamilyVisibility(components, prefs, memberIds) {
-    const factory = ddrFactory();
+  function applyFamilyVisibility(components, prefs, memberIds, factoryOverride) {
+    const factory = factoryOverride || ddrFactory();
     if (!factory?.cutoverActive || typeof factory.setSeriesVisible !== 'function') return;
     const want = new Set(memberIds);
     if (typeof factory.beginVisibilityBatch === 'function') factory.beginVisibilityBatch();
@@ -247,34 +250,37 @@ const SettingsRenderer = (() => {
     }
   }
 
-  function toggleFamilyEye(channelId, components, prefs) {
+  function toggleFamilyEye(channelId, components, prefs, menu) {
     const ids = familyMemberIds(channelId);
     if (!ids.length) return prefs;
+    const prefsKey = (menu && menu._prefsKey) || PREFS_LIVE_KEY;
+    const muteKey = (menu && menu._muteKey) || MUTE_SNAP_KEY;
+    const factory = (menu && menu._ddrFactory) || ddrFactory();
     const byId = new Map(components.map((c) => [c.id, c]));
     const members = ids.map((id) => byId.get(id)).filter(Boolean);
     const next = { ...prefs };
     if (familyHasVisibleMember(channelId, members, next)) {
-      const snap = loadMuteSnap();
+      const snap = loadMuteSnap(muteKey);
       const row = {};
       for (const c of members) row[c.id] = isChecked(next, c);
       snap[channelId] = row;
-      saveMuteSnap(snap);
+      saveMuteSnap(snap, muteKey);
       for (const c of members) next[c.id] = false;
     } else {
-      const snap = loadMuteSnap();
+      const snap = loadMuteSnap(muteKey);
       const row = snap[channelId];
       if (row && typeof row === 'object') {
         for (const c of members) {
           next[c.id] = typeof row[c.id] === 'boolean' ? row[c.id] : defaultVisibleFor(c);
         }
         delete snap[channelId];
-        saveMuteSnap(snap);
+        saveMuteSnap(snap, muteKey);
       } else {
         for (const c of members) next[c.id] = defaultVisibleFor(c);
       }
     }
-    savePrefsMap(next);
-    applyFamilyVisibility(components, next, ids);
+    savePrefsMap(next, prefsKey);
+    applyFamilyVisibility(components, next, ids, factory);
     return next;
   }
 
@@ -350,8 +356,8 @@ const SettingsRenderer = (() => {
     }
   }
 
-  function paintColor(component, field, hex) {
-    const factory = ddrFactory();
+  function paintColor(component, field, hex, factoryOverride) {
+    const factory = factoryOverride || ddrFactory();
     if (!factory || typeof factory.setWozduhColor !== 'function') return;
     factory.setWozduhColor(component.id, field, hex);
   }
@@ -361,14 +367,16 @@ const SettingsRenderer = (() => {
 
   function bindVisibilityCheckbox(input, component) {
     input.addEventListener('change', () => {
-      const map = loadPrefsMap();
+      const menu = input.closest && input.closest('.indicator-settings-menu');
+      const key = (menu && menu._prefsKey) || PREFS_LIVE_KEY;
+      const map = loadPrefsMap(key);
       map[component.id] = input.checked;
-      savePrefsMap(map);
-      const factory = ddrFactory();
+      savePrefsMap(map, key);
+      const factory = (menu && menu._ddrFactory) || ddrFactory();
       if (factory?.cutoverActive && typeof factory.setSeriesVisible === 'function') {
         factory.setSeriesVisible(component.id, input.checked);
       }
-      syncMenuVisibility(lastMenu, lastComponents, map);
+      syncMenuVisibility(menu || lastMenu, lastComponents, map);
     });
   }
 
@@ -403,7 +411,8 @@ const SettingsRenderer = (() => {
     row.appendChild(vis);
     row.appendChild(colorInput(component, 'color', `${name} color`));
     row.appendChild(defaultButton('Default', `Default ${name} color`, () => {
-      const factory = ddrFactory();
+      const menu = row.closest && row.closest('.indicator-settings-menu');
+      const factory = (menu && menu._ddrFactory) || ddrFactory();
       if (factory && typeof factory.resetWozduhColor === 'function') {
         factory.resetWozduhColor(component.id, 'color');
       }
@@ -436,7 +445,7 @@ const SettingsRenderer = (() => {
     eye.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      const next = toggleFamilyEye(component.id, components, loadPrefsMap());
+      const next = toggleFamilyEye(component.id, components, loadPrefsMap(menu && menu._prefsKey), menu);
       syncMenuVisibility(menu, components, next);
     });
     header.appendChild(eye);
@@ -456,7 +465,7 @@ const SettingsRenderer = (() => {
     header.appendChild(gear);
 
     header.appendChild(defaultButton('Default', `Default ${name} colors`, () => {
-      const factory = ddrFactory();
+      const factory = (menu && menu._ddrFactory) || ddrFactory();
       if (factory && typeof factory.resetWozduhComponentColors === 'function') {
         factory.resetWozduhComponentColors(component.id);
       }
@@ -527,7 +536,8 @@ const SettingsRenderer = (() => {
     input.title = accessibleName;
     input.setAttribute?.('aria-label', accessibleName);
     input.addEventListener('input', () => {
-      paintColor(component, field, input.value);
+      const menu = input.closest && input.closest('.indicator-settings-menu');
+      paintColor(component, field, input.value, menu && menu._ddrFactory);
     });
     return input;
   }
@@ -689,8 +699,8 @@ const SettingsRenderer = (() => {
     }
   }
 
-  function applyVisibility(components, prefs) {
-    const factory = (typeof window !== 'undefined') ? window.DDRFactory : null;
+  function applyVisibility(components, prefs, factoryOverride) {
+    const factory = factoryOverride || ((typeof window !== 'undefined') ? window.DDRFactory : null);
     if (!factory?.cutoverActive || typeof factory.setSeriesVisible !== 'function') return;
     if (typeof factory.beginVisibilityBatch === 'function') factory.beginVisibilityBatch();
     try {
@@ -726,10 +736,12 @@ const SettingsRenderer = (() => {
       appendLineRow(parent, c, prefs);
     }
 
-    appendCrossoverSection(menu);
+    if (!menu._ddrFactory || menu._ddrFactory === (typeof window !== 'undefined' ? window.DDRFactory : null)) {
+      appendCrossoverSection(menu);
+    }
 
     const allBtn = defaultButton('Default all colors', 'Default all Wozduh colors', () => {
-      const factory = ddrFactory();
+      const factory = (menu && menu._ddrFactory) || ddrFactory();
       if (factory && typeof factory.resetAllWozduhColors === 'function') {
         factory.resetAllWozduhColors();
       }
@@ -768,6 +780,31 @@ const SettingsRenderer = (() => {
     applyVisibility(components, prefs);
   }
 
+  function mountSlotFromManifest(slotId) {
+    const factory = (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.ddrFactory === 'function')
+      ? ChartAdapter.ddrFactory(slotId)
+      : null;
+    const manifest = (factory && factory.manifest)
+      || ((typeof window !== 'undefined') ? window.DDRFactory?.manifest : null);
+    const components = collectConfigurable(manifest);
+    if (!components.length || !slotId) return;
+    const prefsKey = `${PREFS_LIVE_KEY}_${slotId}`;
+    const muteKey = `${MUTE_SNAP_KEY}_${slotId}`;
+    let prefs = migrateLegacyPrefs(loadPrefsMap(prefsKey), components);
+    savePrefsMap(prefs, prefsKey);
+    const root = typeof document !== 'undefined'
+      ? document.querySelector(`[data-slot-id="${slotId}"]`)
+      : null;
+    if (!root) return;
+    root.querySelectorAll('.wozduh-settings-menu').forEach((menu) => {
+      menu._ddrFactory = factory;
+      menu._prefsKey = prefsKey;
+      menu._muteKey = muteKey;
+      rebuildMenu(menu, components, prefs);
+    });
+    if (factory) applyVisibility(components, prefs, factory);
+  }
+
   /** Legacy bridge: prefs object may still use Falcon keys — migrate then apply by id. */
   function applyWozduhPrefs(_context, prefs) {
     const manifest = (typeof window !== 'undefined') ? window.DDRFactory?.manifest : null;
@@ -804,6 +841,7 @@ const SettingsRenderer = (() => {
     refreshFromManifest,
     setToggleVisible,
     mountFromManifest,
+    mountSlotFromManifest,
     collectConfigurable,
     migrateLegacyPrefs,
     rebuildMenu,

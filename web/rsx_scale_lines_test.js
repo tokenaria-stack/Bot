@@ -157,7 +157,7 @@ test('paintCandles reseeds even when skipDecoration; updateCandle does not', () 
   const core = fs.readFileSync(path.join(__dirname, 'chart-core.js'), 'utf8');
   const paint = core.slice(core.indexOf('function paintCandles'), core.indexOf('function isOlderThanPaintedTip'));
   const update = core.slice(core.indexOf('function updateCandle'), core.indexOf('const ChartAdapter'));
-  assert.ok(paint.includes('RsxScaleLines.refresh(state._lastRealCandleTime)'));
+  assert.ok(/RsxScaleLines\.refresh\(state\._lastRealCandleTime/.test(paint));
   assert.ok(paint.indexOf('skipDecoration') < paint.indexOf('RsxScaleLines.refresh'));
   assert.ok(core.includes('refreshOscillatorPaneChrome'));
   assert.ok(!update.includes('RsxScaleLines.refresh'));

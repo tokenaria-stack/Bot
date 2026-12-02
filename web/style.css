@@ -832,6 +832,31 @@
   min-height: 0;
 }
 
+.chart-slot .charts-stack[data-lwc-panes="1"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.chart-slot .charts-stack[data-lwc-panes="1"] > .chart-wrap {
+  grid-row: 1;
+  grid-column: 1;
+  min-height: 0;
+}
+.chart-slot .charts-stack[data-lwc-panes="1"] > .osc-wrap,
+.chart-slot .charts-stack[data-lwc-panes="1"] > .rsx-wrap {
+  pointer-events: none;
+  background: transparent;
+}
+.chart-slot .charts-stack[data-lwc-panes="1"] > .osc-wrap .lwc-host,
+.chart-slot .charts-stack[data-lwc-panes="1"] > .rsx-wrap .lwc-host {
+  visibility: hidden;
+  pointer-events: none;
+}
+.chart-slot .charts-stack[data-lwc-panes="1"] .scale-controls,
+.chart-slot .charts-stack[data-lwc-panes="1"] .chart-legend {
+  pointer-events: auto;
+}
+
 .chart-slot .lwc-host {
   width: 100%;
   height: 100%;

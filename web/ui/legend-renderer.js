@@ -16,13 +16,25 @@ const LegendRenderer = (() => {
     return `${paneId}-settings-toggle`;
   }
 
+  function paneLayoutFor(legendEl) {
+    const ctx = String(legendEl && legendEl.dataset && legendEl.dataset.context || 'live');
+    if (ctx === 'live' || ctx === 'primary' || !ctx) {
+      return (typeof window !== 'undefined') ? window.paneLayout : null;
+    }
+    if (typeof Workspace !== 'undefined' && typeof Workspace.paneLayoutFor === 'function') {
+      return Workspace.paneLayoutFor(ctx);
+    }
+    return (typeof window !== 'undefined') ? window.paneLayout : null;
+  }
+
   function bindEye(btn, legendEl) {
     btn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
       const paneId = String(legendEl.dataset.pane || btn.getAttribute('data-target') || '').trim();
-      if (paneId && window.paneLayout && typeof window.paneLayout.toggle === 'function') {
-        window.paneLayout.toggle(paneId);
+      const layout = paneLayoutFor(legendEl);
+      if (paneId && layout && typeof layout.toggle === 'function') {
+        layout.toggle(paneId);
         return;
       }
       // Fallback if PaneLayout not ready: host-only hide (does not collapse flex/grid).
@@ -52,7 +64,7 @@ const LegendRenderer = (() => {
   }
 
   function mountFromManifest(_manifest) {
-    document.querySelectorAll('.chart-legend[data-context="live"]').forEach((legendEl) => {
+    document.querySelectorAll('.chart-legend[data-pane][data-context]').forEach((legendEl) => {
       const paneId = String(legendEl.dataset.pane || '').trim();
       if (paneId !== 'wozduh' && paneId !== 'rsx') return;
 

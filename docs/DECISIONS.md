@@ -7,6 +7,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## MTF Step 1 — visibility-only viewport intent (Dec 2026)
+
+**Context:** Extra (and primary) RSX Signals used `markDirty({ mode: 'full' })` with no viewport. Compositor treated unspecified viewport as FreshLive, replacing candles and stretching 1-col charts.
+
+**Decision:** Visibility-only paint is compositor `mode: 'indicators'`. Unspecified `viewport` on `full` is preserve. `viewport: 'fresh'` stays for TF hydrate. Operator accepted: Signals no longer move the camera.
+
+**Rejected:** Patching only the extra Signals checkbox — **Reason:** the same bug returns from any other vis-only `full` paint. Primary RSX vis used the same `full` path.
+
+**Consequences:** Step 2 (TF replace / stale DDR) is next. M2-E stays blocked.
+
+---
+
 ## LEGACY-CHART-TOGGLE-CLEANUP-V1 — dead presentation only (Sep 2026)
 
 **Context:** The four-checkbox strip was already gone. A spike marker painter and boot fib/toggle shims still sat on a path with no live caller.

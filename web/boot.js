@@ -980,7 +980,11 @@
       },
       onSubscriptionChange: (ids) => {
         if (liveColumnarStore && typeof liveColumnarStore.dropPlotsNotIn === 'function') {
-          liveColumnarStore.dropPlotsNotIn(ids);
+          const keep = (typeof ChartAdapter !== 'undefined'
+            && typeof ChartAdapter.unionRequestedPlotIdsForStore === 'function')
+            ? ChartAdapter.unionRequestedPlotIdsForStore(liveColumnarStore)
+            : ids;
+          liveColumnarStore.dropPlotsNotIn(Array.isArray(keep) && keep.length ? keep : ids);
         }
         wsSubscribeTf(window.currentTf);
       },

@@ -42,9 +42,9 @@ test('add waits for layout then initSlot then hydrate', () => {
   assert.ok(!fn.includes('fitContent'));
 });
 
-test('extra slot DOM is price-only', () => {
-  assert.ok(!workspace.includes('wozduh-chart-${slotId}'));
-  assert.ok(!workspace.includes('rsx-chart-${slotId}'));
+test('extra slot DOM mounts price Wozduh and RSX overlay hosts', () => {
+  assert.ok(workspace.includes('wozduh-chart-${slotId}'));
+  assert.ok(workspace.includes('rsx-chart-${slotId}'));
   assert.ok(workspace.includes('price-chart-${slotId}'));
 });
 
@@ -63,10 +63,10 @@ test('createChart extra path refuses zero host and skips 800x720 fallback', () =
   const fn = core.slice(start, core.indexOf('function applyPriceSeriesData') > start
     ? core.indexOf('ChartAdapter =')
     : core.length);
-  const skip = fn.includes('skipGlobalChrome');
-  assert.ok(skip);
+  assert.ok(fn.includes('extra && (!sizeRoot'));
   assert.ok(fn.includes('sizeRoot.clientWidth <= 0'));
-  assert.ok(fn.includes('priceOnly: skipGlobalChrome'));
+  assert.ok(fn.includes('priceOnly: false'));
+  assert.ok(!fn.includes('skipGlobalChrome'));
 });
 
 test('setVisibleLogicalRange uses slot host and TimeCamera.for', () => {

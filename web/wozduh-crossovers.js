@@ -225,7 +225,14 @@
     return true;
   }
 
-  function refresh(realTipTime) {
+  function attachmentMatches(att, host) {
+    if (!host) return true;
+    if (att.chart === host) return true;
+    if (att.primitive && att.primitive._chart === host) return true;
+    return false;
+  }
+
+  function refresh(realTipTime, host) {
     if (!attachments.length) return false;
     let time = realTipTime;
     if (time != null && typeof time === 'object' && Object.prototype.hasOwnProperty.call(time, 'time')) {
@@ -237,6 +244,7 @@
     const point = { time, value: HOST_VALUE };
     let ok = false;
     for (let i = 0; i < attachments.length; i++) {
+      if (!attachmentMatches(attachments[i], host)) continue;
       const series = attachments[i].series;
       if (!series || typeof series.setData !== 'function') continue;
       try {
@@ -247,9 +255,10 @@
     return ok;
   }
 
-  function setEvents(events) {
+  function setEvents(events, host) {
     const list = Array.isArray(events) ? events : [];
     for (let i = 0; i < attachments.length; i++) {
+      if (!attachmentMatches(attachments[i], host)) continue;
       const p = attachments[i].primitive;
       if (p && typeof p.setEvents === 'function') p.setEvents(list);
     }
@@ -299,21 +308,40 @@
     }
   }
 
+  function detachOne(att) {
+    const series = att && att.series;
+    const primitive = att && att.primitive;
+    try {
+      if (series && typeof series.detachPrimitive === 'function' && primitive) {
+        series.detachPrimitive(primitive);
+      }
+    } catch { /* */ }
+    try {
+      if (series && typeof series.remove === 'function') series.remove();
+    } catch { /* */ }
+  }
+
+  function disposeHost(host) {
+    if (!host || !attachments.length) return false;
+    const keep = [];
+    let removed = false;
+    for (let i = 0; i < attachments.length; i++) {
+      if (attachmentMatches(attachments[i], host)) {
+        detachOne(attachments[i]);
+        removed = true;
+      } else {
+        keep.push(attachments[i]);
+      }
+    }
+    attachments = keep;
+    return removed;
+  }
+
   function dispose() {
     if (!attachments.length) return false;
     const prev = attachments;
     attachments = [];
-    for (let i = 0; i < prev.length; i++) {
-      const { series, primitive } = prev[i];
-      try {
-        if (series && typeof series.detachPrimitive === 'function' && primitive) {
-          series.detachPrimitive(primitive);
-        }
-      } catch { /* */ }
-      try {
-        if (series && typeof series.remove === 'function') series.remove();
-      } catch { /* */ }
-    }
+    for (let i = 0; i < prev.length; i++) detachOne(prev[i]);
     return true;
   }
 
@@ -328,6 +356,7 @@
     canonicalOpenSec,
     requestPaint,
     dispose,
+    disposeHost,
     HOST_VALUE,
     pathStar4,
     pathCircle,

@@ -345,8 +345,9 @@ class ChartCompositor {
         if (ok === false) continue;
         applied.push(delta);
         const tick = ticks[i] ?? (i === chain.length - 1 ? fallbackTick : null);
-        if (tick?.plots && typeof window !== 'undefined' && window.DDRFactory?.cutoverActive) {
-          window.DDRFactory.updateTick(tick.time, tick.plots);
+        const factory = this._ddrFactory();
+        if (tick?.plots && factory?.cutoverActive && typeof factory.updateTick === 'function') {
+          factory.updateTick(tick.time, tick.plots);
         }
       }
       // Tip may advance on new bars — observe without cloning OHLC/plots/annotations.
@@ -587,10 +588,11 @@ class ChartCompositor {
       this._bindDataResolve(times);
 
       // ADR-014: preserve = no navigation write after paint.
-      if (viewport === 'preserve') return;
+      // Unspecified viewport is preserve: visibility-only full paints must not FreshLive.
+      // Callers that mean LIVE init / TF replace must pass viewport: 'fresh'.
+      if (viewport === 'preserve' || viewport == null) return;
 
       if (viewport === 'fresh'
-        || viewport == null
         || !(anchor && (historyTfRestore || liveTfRestore || anchor.centerTimeMs != null))) {
         if (historyTfRestore) return;
         const cam = this._camera();
@@ -625,10 +627,6 @@ class ChartCompositor {
       && ViewportManager.hostHasLayout
       && !ViewportManager.hostHasLayout(this.chartContext())
       && ViewportManager.whenHostHasLayout) {
-      if (!historyTfRestore && !liveTfRestore) {
-        const cam = this._camera();
-        if (cam && typeof cam.proposeFreshLive === "function") cam.proposeFreshLive({});
-      }
       ViewportManager.whenHostHasLayout(this.chartContext(), runPropose);
       return;
     }
@@ -700,30 +698,46 @@ class ChartCompositor {
       && range.to > range.from;
   }
 
+  _ddrFactory() {
+    if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.ddrFactory === 'function') {
+      return ChartAdapter.ddrFactory(this.chartContext());
+    }
+    if (typeof window !== 'undefined') return window.DDRFactory;
+    return null;
+  }
+
   _applyDdrPlots(snapshot) {
-    const id = this.chartContext();
-    if (id && id !== 'primary' && id !== 'live') return;
-    if (typeof window === 'undefined' || !window.DDRFactory?.cutoverActive) return;
-    window.DDRFactory.hydrateFromColumnar({
+    const factory = this._ddrFactory();
+    if (!factory || !factory.cutoverActive) return;
+    factory.hydrateFromColumnar({
       times: snapshot.times,
       plots: snapshot.plots,
       sentinel: typeof DDRFactory !== 'undefined' ? DDRFactory.HISTORY_ABSENT : undefined,
     });
-    window.DDRFactory.applyHydratedData();
+    factory.applyHydratedData();
     this._applyWozduhCrossovers();
   }
 
   _applyWozduhCrossovers() {
-    const id = this.chartContext();
-    if (id && id !== 'primary' && id !== 'live') return;
     if (typeof WozduhCrossovers === 'undefined' || typeof WozduhCrossovers.setEvents !== 'function') return;
     const events = (typeof this._store?.wozduhCrossovers === 'function')
       ? this._store.wozduhCrossovers()
       : [];
-    WozduhCrossovers.setEvents(events);
+    const pane = (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.getPane === 'function')
+      ? ChartAdapter.getPane(this.chartContext(), 'wozduh')
+      : null;
+    WozduhCrossovers.setEvents(events, pane);
   }
 
   _visibilityMask() {
+    const slotId = this.chartContext();
+    if (slotId && slotId !== 'primary' && slotId !== 'live'
+      && typeof Workspace !== 'undefined' && typeof Workspace.rsxVisibilityFor === 'function') {
+      const slotSettings = Workspace.rsxVisibilityFor(slotId);
+      if (slotSettings && typeof rsxVisibilityMask === 'function') {
+        return rsxVisibilityMask(slotSettings);
+      }
+    }
     if (typeof rsxVisibilityMask === 'function' && typeof RsxController !== 'undefined') {
       return rsxVisibilityMask(RsxController.getSettings('live'));
     }
@@ -731,10 +745,9 @@ class ChartCompositor {
   }
 
   _markerSeries() {
-    if (typeof window === 'undefined' || typeof window.DDRFactory?.getSeries !== 'function') {
-      return null;
-    }
-    return window.DDRFactory.getSeries('line_rsx') || null;
+    const factory = this._ddrFactory();
+    if (!factory || typeof factory.getSeries !== 'function') return null;
+    return factory.getSeries('line_rsx') || null;
   }
 
   invalidateAnnotationPaintTarget() {
@@ -767,7 +780,11 @@ class ChartCompositor {
       return;
     }
     const visibilityMask = this._visibilityMask();
-    ChartAdapter.applyLiveAnnotationLayer(storeData, { visibilityMask });
+    ChartAdapter.applyLiveAnnotationLayer(storeData, {
+      visibilityMask,
+      context: this.chartContext(),
+      factory: this._ddrFactory(),
+    });
     this._rememberAnnotationPaint();
   }
 

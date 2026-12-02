@@ -2614,33 +2614,131 @@
     state.priceSeries.update(pt);
   }
 
+  function marketStoreForSlot(slotId) {
+    if (typeof ChartSlot === 'undefined' || typeof ChartSlot.marketKey !== 'function') return null;
+    if (typeof MarketStore === 'undefined' || typeof MarketStore.get !== 'function') return null;
+    const mk = ChartSlot.marketKey(slotId);
+    if (!mk || !mk.symbol || !mk.timeframe) return null;
+    return MarketStore.get(mk.symbol, mk.timeframe);
+  }
+
+  function mountSlotDdrFactory(state) {
+    if (!state || !state.panes) return null;
+    const slotId = resolveSlotId(state.slotId);
+    if (slotId === PRIMARY) return (typeof window !== 'undefined') ? window.DDRFactory : null;
+    if (typeof DDRFactory === 'undefined') return null;
+    const chart = slotChart(state);
+    if (!chart || !state.panes.wozduh || !state.panes.rsx) return null;
+    const factory = new DDRFactory({
+      normalizeTime: (typeof window !== 'undefined' && window.DDRFactory)
+        ? window.DDRFactory.normalizeTime
+        : undefined,
+      getColumnarSnapshot: () => {
+        const store = marketStoreForSlot(slotId);
+        return store && typeof store.snapshot === 'function' ? store.snapshot() : null;
+      },
+      onSubscriptionChange: () => {
+        const store = marketStoreForSlot(slotId);
+        if (!store || typeof store.dropPlotsNotIn !== 'function') return;
+        const keep = unionRequestedPlotIdsForStore(store);
+        if (keep.length) store.dropPlotsNotIn(keep);
+      },
+    });
+    if (typeof window !== 'undefined' && window.DDRFactory && window.DDRFactory.manifest) {
+      factory.manifest = window.DDRFactory.manifest;
+    }
+    factory.buildPanes({
+      wozduh: { chart, pane: state.panes.wozduh, defaultPriceScaleId: 'right' },
+      rsx: { chart, pane: state.panes.rsx, defaultPriceScaleId: 'right' },
+    }, factory.manifest && factory.manifest.panes);
+    const snapFn = factory.getColumnarSnapshot;
+    const snap = typeof snapFn === 'function' ? snapFn() : null;
+    if (snap && Array.isArray(snap.times) && snap.plots) {
+      factory.hydrateFromColumnar({
+        times: snap.times,
+        plots: snap.plots,
+        sentinel: snap.sentinel,
+      });
+      if (typeof factory.applyHydratedData === 'function') factory.applyHydratedData();
+    }
+    state.ddrFactory = factory;
+    return factory;
+  }
+
+  function ddrFactoryFor(context) {
+    const id = resolveSlotId(context);
+    if (id === PRIMARY) {
+      return (typeof window !== 'undefined') ? window.DDRFactory : null;
+    }
+    const state = slotState(id);
+    return (state && state.ddrFactory) || null;
+  }
+
+  function storeForSlot(id) {
+    const fromKey = marketStoreForSlot(id);
+    if (fromKey) return fromKey;
+    if (resolveSlotId(id) === PRIMARY && typeof window !== 'undefined') {
+      return window.liveColumnarStore || null;
+    }
+    return null;
+  }
+
+  function unionRequestedPlotIdsForStore(store) {
+    const ids = new Set();
+    const keys = Object.keys(_slots);
+    for (let i = 0; i < keys.length; i++) {
+      const sid = keys[i];
+      const s = storeForSlot(sid);
+      if (store && s && s !== store) continue;
+      if (store && !s && resolveSlotId(sid) !== PRIMARY) continue;
+      const factory = ddrFactoryFor(sid);
+      if (!factory || typeof factory.requestedPlotIds !== 'function') continue;
+      const list = factory.requestedPlotIds();
+      if (!Array.isArray(list)) continue;
+      for (let j = 0; j < list.length; j++) {
+        if (list[j]) ids.add(list[j]);
+      }
+    }
+    return [...ids];
+  }
+
+  function scaleHostIdFor(slotId, hostId) {
+    return resolveSlotId(slotId) === PRIMARY ? hostId : `${resolveSlotId(slotId)}-${hostId}`;
+  }
+
+  function oscHostElement(slotId, hostId) {
+    if (typeof document === 'undefined') return null;
+    const id = resolveSlotId(slotId);
+    if (id === PRIMARY) {
+      return document.getElementById(hostId === 'wozduh' ? 'wozduh-chart' : 'rsx-chart');
+    }
+    return document.getElementById(`${hostId}-chart-${id}`);
+  }
+
   function buildLiveState(selectors, opts) {
     const sel = selectors || (typeof LIVE_CHART_SELECTORS !== 'undefined' ? LIVE_CHART_SELECTORS : {});
     const slotId = resolveSlotId(opts && opts.slotId);
-    const skipGlobalChrome = !!(opts && opts.skipGlobalChrome);
+    const extra = slotId !== PRIMARY;
     const priceHost = document.getElementById(sel.chartContainer || 'price-chart');
-    const wozHost = skipGlobalChrome ? null : document.getElementById(sel.oscContainer || 'wozduh-chart');
-    const rsxHost = skipGlobalChrome ? null : document.getElementById(sel.rsxContainer || 'rsx-chart');
-    if (!priceHost) return null;
-    if (!skipGlobalChrome && (!wozHost || !rsxHost)) return null;
+    const wozHost = document.getElementById(sel.oscContainer || 'wozduh-chart');
+    const rsxHost = document.getElementById(sel.rsxContainer || 'rsx-chart');
+    if (!priceHost || !wozHost || !rsxHost) return null;
 
     priceHost.innerHTML = '';
     if (wozHost) wozHost.innerHTML = '';
     if (rsxHost) rsxHost.innerHTML = '';
 
     const stack = priceHost.closest('.charts-stack');
-    if (stack && !skipGlobalChrome) stack.setAttribute('data-lwc-panes', '1');
+    if (stack) stack.setAttribute('data-lwc-panes', '1');
 
     const sizeRoot = stack || priceHost;
-    if (skipGlobalChrome) {
-      if (!sizeRoot || sizeRoot.clientWidth <= 0 || sizeRoot.clientHeight <= 0) return null;
-    }
-    const size = skipGlobalChrome
+    if (extra && (!sizeRoot || sizeRoot.clientWidth <= 0 || sizeRoot.clientHeight <= 0)) return null;
+    const size = extra
       ? { width: sizeRoot.clientWidth, height: sizeRoot.clientHeight }
       : hostSize(stack || priceHost, sizeRoot?.clientWidth || 800, sizeRoot?.clientHeight || 720);
     if (size.width <= 0 || size.height <= 0) return null;
 
-    const built = createSlotChart(priceHost, size.width, size.height, { priceOnly: skipGlobalChrome });
+    const built = createSlotChart(priceHost, size.width, size.height, { priceOnly: false });
     const chart = built.chart;
     const panes = built.panes;
     chart.timeScale().applyOptions(unifiedTimeScaleOptions(true));
@@ -2693,12 +2791,12 @@
       ScaleController.register({
         context: ctx, hostId: priceHostId, chart, pane: panes.price, host: priceHost, allowLog: true,
       });
-      if (!skipGlobalChrome && wozHost) {
+      if (wozHost) {
         ScaleController.register({
           context: ctx, hostId: wozHostId, chart, pane: panes.wozduh, host: wozHost, allowLog: false,
         });
       }
-      if (!skipGlobalChrome && rsxHost) {
+      if (rsxHost) {
         ScaleController.register({
           context: ctx, hostId: rsxHostId, chart, pane: panes.rsx, host: rsxHost, allowLog: false,
         });
@@ -2720,34 +2818,22 @@
       _disposers: [],
     };
 
-    if (!skipGlobalChrome && typeof TimelineDecoration !== 'undefined') {
-      TimelineDecoration.dispose();
+    if (typeof TimelineDecoration !== 'undefined') {
+      if (!extra) TimelineDecoration.dispose();
       TimelineDecoration.attach(chart);
-      state._disposers.push(() => {
-        if (typeof TimelineDecoration !== 'undefined') TimelineDecoration.dispose();
-      });
     }
 
-    if (!skipGlobalChrome && typeof WozduhExtremeBands !== 'undefined') {
-      WozduhExtremeBands.dispose();
+    if (typeof WozduhExtremeBands !== 'undefined') {
+      if (!extra) WozduhExtremeBands.dispose();
       WozduhExtremeBands.attach(panes.wozduh);
-      state._disposers.push(() => {
-        if (typeof WozduhExtremeBands !== 'undefined') WozduhExtremeBands.dispose();
-      });
     }
-    if (!skipGlobalChrome && typeof WozduhCrossovers !== 'undefined') {
-      WozduhCrossovers.dispose();
+    if (typeof WozduhCrossovers !== 'undefined') {
+      if (!extra) WozduhCrossovers.dispose();
       WozduhCrossovers.attach(panes.wozduh);
-      state._disposers.push(() => {
-        if (typeof WozduhCrossovers !== 'undefined') WozduhCrossovers.dispose();
-      });
     }
-    if (!skipGlobalChrome && typeof RsxScaleLines !== 'undefined') {
-      RsxScaleLines.dispose();
+    if (typeof RsxScaleLines !== 'undefined') {
+      if (!extra) RsxScaleLines.dispose();
       RsxScaleLines.attach(panes.rsx);
-      state._disposers.push(() => {
-        if (typeof RsxScaleLines !== 'undefined') RsxScaleLines.dispose();
-      });
     }
 
     bindTimeCamera(slotId);
@@ -2756,10 +2842,13 @@
       ScaleController.layoutNativeControls();
     }
     subscribePaneTimeProposals(state, slotId);
-    if (!skipGlobalChrome) {
+    if (!extra) {
       bindCrosshairController(state);
       bindRulerController(state);
       bindDrawingController(state);
+    } else {
+      bindDrawingPointerRouting(state, state._disposers);
+      mountSlotDdrFactory(state);
     }
     return state;
   }
@@ -2773,15 +2862,16 @@
     if (typeof DisplayTimeline === 'undefined') return;
     if (!state) return;
     const real = state._realCandles;
+    const chart = slotChart(state);
     if (!Array.isArray(real) || !real.length) {
       state._futureTimes = [];
-      TimelineDecoration.refresh({ times: [] });
+      TimelineDecoration.refresh({ times: [], chart });
       return;
     }
     const lastTimeSec = Number(real[real.length - 1]?.time);
     if (!Number.isFinite(lastTimeSec)) {
       state._futureTimes = [];
-      TimelineDecoration.refresh({ times: [] });
+      TimelineDecoration.refresh({ times: [], chart });
       return;
     }
 
@@ -2791,15 +2881,18 @@
       const range = state.charts?.price?.timeScale?.()?.getVisibleLogicalRange?.();
       if (range && Number.isFinite(range.to)) visibleTo = range.to;
     } catch { /* */ }
-    if (typeof TimeCamera !== 'undefined' && TimeCamera.getCanonical) {
-      const c = TimeCamera.getCanonical();
+    const cam = cameraForSlot(state.slotId);
+    if (cam && cam.getCanonical) {
+      const c = cam.getCanonical();
       if (c && Number.isFinite(c.rightOffset)) rightOffset = c.rightOffset;
       if (c?.visibleRange && Number.isFinite(c.visibleRange.to)) {
         visibleTo = c.visibleRange.to;
       }
     }
 
-    const tf = (typeof window !== 'undefined' && window.currentTf) ? window.currentTf : '1m';
+    const tf = (typeof ChartSlot !== 'undefined' && typeof ChartSlot.timeframe === 'function')
+      ? (ChartSlot.timeframe(state.slotId) || '1m')
+      : ((typeof window !== 'undefined' && window.currentTf) ? window.currentTf : '1m');
     const bars = DisplayTimeline.buildWhitespaceBars({
       lastTimeSec,
       lastLogical: real.length - 1,
@@ -2809,7 +2902,7 @@
     });
     const times = bars.map((b) => b.time);
     state._futureTimes = times;
-    TimelineDecoration.refresh({ times });
+    TimelineDecoration.refresh({ times, chart });
   }
 
   /**
@@ -2834,7 +2927,7 @@
     if (state.volumeSeries && typeof toVolumeBars === 'function') {
       state.volumeSeries.setData(toVolumeBars(candles));
     }
-    if (typeof ToolbarController !== 'undefined') {
+    if (resolveSlotId(state.slotId) === PRIMARY && typeof ToolbarController !== 'undefined') {
       ToolbarController.updateVolume(candles);
     }
     // ADR-027 future strip — skipped on prepend F1 (camera settle). Band host is not that strip.
@@ -2842,19 +2935,19 @@
       refreshDecorationFromState(state);
     }
     if (typeof WozduhExtremeBands !== 'undefined' && typeof WozduhExtremeBands.refresh === 'function') {
-      WozduhExtremeBands.refresh(state._lastRealCandleTime);
+      WozduhExtremeBands.refresh(state._lastRealCandleTime, state.panes && state.panes.wozduh);
     }
     if (typeof WozduhCrossovers !== 'undefined' && typeof WozduhCrossovers.refresh === 'function') {
-      WozduhCrossovers.refresh(state._lastRealCandleTime);
+      WozduhCrossovers.refresh(state._lastRealCandleTime, state.panes && state.panes.wozduh);
     }
     if (typeof RsxScaleLines !== 'undefined' && typeof RsxScaleLines.refresh === 'function') {
-      RsxScaleLines.refresh(state._lastRealCandleTime);
+      RsxScaleLines.refresh(state._lastRealCandleTime, state.panes && state.panes.rsx);
     }
-    refreshRulerOverlay();
-    // Drawing overlay waits for committed VIEW (pinLiveTimeView / applyCommittedCamera).
-    // Research marks follow this setData. They must not move the camera.
-    if (typeof StarResearchOverlay !== 'undefined' && typeof StarResearchOverlay.refresh === 'function') {
-      StarResearchOverlay.refresh();
+    if (resolveSlotId(state.slotId) === PRIMARY) {
+      refreshRulerOverlay();
+      if (typeof StarResearchOverlay !== 'undefined' && typeof StarResearchOverlay.refresh === 'function') {
+        StarResearchOverlay.refresh();
+      }
     }
   }
 
@@ -2867,7 +2960,7 @@
   function refreshOscillatorPaneChrome(state) {
     if (!state) return;
     if (typeof RsxScaleLines !== 'undefined' && typeof RsxScaleLines.refresh === 'function') {
-      RsxScaleLines.refresh(state._lastRealCandleTime);
+      RsxScaleLines.refresh(state._lastRealCandleTime, state.panes && state.panes.rsx);
     }
   }
 
@@ -2935,7 +3028,7 @@
         ChartAdapter.resizeSlot(id);
         return true;
       }
-      const state = buildLiveState(selectors, { slotId: id, skipGlobalChrome: true });
+      const state = buildLiveState(selectors, { slotId: id });
       if (!state) return false;
       state.slotId = id;
       _slots[id] = state;
@@ -2961,12 +3054,30 @@
       if (id === PRIMARY) return false;
       const state = _slots[id];
       if (!state) return false;
+      if (state.ddrFactory && typeof state.ddrFactory.clear === 'function'
+        && state.ddrFactory !== (typeof window !== 'undefined' ? window.DDRFactory : null)) {
+        try { state.ddrFactory.clear(); } catch { /* */ }
+      }
       if (Array.isArray(state._disposers)) {
         state._disposers.slice().forEach((fn) => {
           try { fn(); } catch { /* */ }
         });
       }
       const chart = slotChart(state);
+      if (typeof TimelineDecoration !== 'undefined' && TimelineDecoration.disposeHost) {
+        try { TimelineDecoration.disposeHost(chart); } catch { /* */ }
+      }
+      if (state.panes) {
+        if (typeof WozduhExtremeBands !== 'undefined' && WozduhExtremeBands.disposeHost) {
+          try { WozduhExtremeBands.disposeHost(state.panes.wozduh); } catch { /* */ }
+        }
+        if (typeof WozduhCrossovers !== 'undefined' && WozduhCrossovers.disposeHost) {
+          try { WozduhCrossovers.disposeHost(state.panes.wozduh); } catch { /* */ }
+        }
+        if (typeof RsxScaleLines !== 'undefined' && RsxScaleLines.disposeHost) {
+          try { RsxScaleLines.disposeHost(state.panes.rsx); } catch { /* */ }
+        }
+      }
       try { chart?.remove?.(); } catch { /* */ }
       delete _slots[id];
       if (typeof TimeCamera !== 'undefined' && typeof TimeCamera.destroy === 'function') {
@@ -3068,6 +3179,12 @@
       return state.panes[id] || null;
     },
 
+    ddrFactory(context) {
+      return ddrFactoryFor(context);
+    },
+
+    unionRequestedPlotIdsForStore,
+
     /**
      * M2-A recovery: PaneLayout membership → native pane presence.
      * Hide = chart.removePane (historical wrap hide). Show = addPane + remount
@@ -3086,26 +3203,27 @@
           const vis = Array.isArray(layoutState && layoutState.visible) ? layoutState.visible : [];
           return vis.indexOf(hostId) >= 0;
         };
-      const factory = (typeof window !== 'undefined') ? window.DDRFactory : null;
-      const ctx = resolveSlotId(context) === PRIMARY ? 'live' : resolveSlotId(context);
+      const slotId = resolveSlotId(context);
+      const factory = ddrFactoryFor(slotId);
+      const ctx = slotId === PRIMARY ? 'live' : slotId;
 
       const hideOsc = (hostId) => {
         const pane = state.panes[hostId];
         if (!pane) return;
         if (factory && typeof factory.releaseHost === 'function') factory.releaseHost(hostId);
         if (hostId === 'wozduh') {
-          if (typeof WozduhExtremeBands !== 'undefined' && WozduhExtremeBands.dispose) {
-            WozduhExtremeBands.dispose();
+          if (typeof WozduhExtremeBands !== 'undefined' && WozduhExtremeBands.disposeHost) {
+            WozduhExtremeBands.disposeHost(pane);
           }
-          if (typeof WozduhCrossovers !== 'undefined' && WozduhCrossovers.dispose) {
-            WozduhCrossovers.dispose();
+          if (typeof WozduhCrossovers !== 'undefined' && WozduhCrossovers.disposeHost) {
+            WozduhCrossovers.disposeHost(pane);
           }
         }
-        if (hostId === 'rsx' && typeof RsxScaleLines !== 'undefined' && RsxScaleLines.dispose) {
-          RsxScaleLines.dispose();
+        if (hostId === 'rsx' && typeof RsxScaleLines !== 'undefined' && RsxScaleLines.disposeHost) {
+          RsxScaleLines.disposeHost(pane);
         }
         if (typeof ScaleController !== 'undefined' && typeof ScaleController.unregister === 'function') {
-          ScaleController.unregister(ctx, hostId);
+          ScaleController.unregister(ctx, scaleHostIdFor(slotId, hostId));
         }
         const idx = typeof pane.paneIndex === 'function' ? Number(pane.paneIndex()) : -1;
         if (typeof chart.removePane === 'function' && idx >= 0) {
@@ -3129,12 +3247,10 @@
           pane.setStretchFactor(NATIVE_PANE_STRETCH[hostId] || 1);
         }
         state.panes[hostId] = pane;
-        const hostEl = typeof document !== 'undefined'
-          ? document.getElementById(hostId === 'wozduh' ? 'wozduh-chart' : 'rsx-chart')
-          : null;
+        const hostEl = oscHostElement(slotId, hostId);
         if (typeof ScaleController !== 'undefined' && typeof ScaleController.register === 'function') {
           ScaleController.register({
-            context: ctx, hostId, chart, pane, host: hostEl, allowLog: false,
+            context: ctx, hostId: scaleHostIdFor(slotId, hostId), chart, pane, host: hostEl, allowLog: false,
           });
         }
         // Wozduh DDR plots are scaleContribution ignore. Pane Auto lives on
@@ -3143,14 +3259,14 @@
         if (hostId === 'wozduh' && typeof WozduhExtremeBands !== 'undefined') {
           if (typeof WozduhExtremeBands.attach === 'function') WozduhExtremeBands.attach(pane);
           if (typeof WozduhExtremeBands.refresh === 'function') {
-            WozduhExtremeBands.refresh(state._lastRealCandleTime);
+            WozduhExtremeBands.refresh(state._lastRealCandleTime, pane);
           }
         }
         if (factory && typeof factory.buildPanes === 'function') {
           factory.buildPanes({
             [hostId]: { chart, pane, defaultPriceScaleId: 'right' },
           }, factory.manifest && factory.manifest.panes);
-          const store = (typeof window !== 'undefined') ? window.liveColumnarStore : null;
+          const store = storeForSlot(slotId);
           const snap = store && typeof store.snapshot === 'function' ? store.snapshot() : null;
           if (snap && Array.isArray(snap.times) && snap.plots && typeof factory.hydrateFromColumnar === 'function') {
             factory.hydrateFromColumnar({
@@ -3163,13 +3279,13 @@
           if (hostId === 'wozduh' && Array.isArray(snap && snap.wozduhCrossovers)
             && typeof WozduhCrossovers !== 'undefined'
             && typeof WozduhCrossovers.setEvents === 'function') {
-            ChartAdapter.remountWozduhCrossovers();
-            WozduhCrossovers.setEvents(snap.wozduhCrossovers);
+            ChartAdapter.remountWozduhCrossovers(slotId);
+            WozduhCrossovers.setEvents(snap.wozduhCrossovers, pane);
           } else if (hostId === 'wozduh') {
-            ChartAdapter.remountWozduhCrossovers();
+            ChartAdapter.remountWozduhCrossovers(slotId);
           }
         } else if (hostId === 'wozduh') {
-          ChartAdapter.remountWozduhCrossovers();
+          ChartAdapter.remountWozduhCrossovers(slotId);
         }
         if (hostId === 'rsx' && typeof RsxScaleLines !== 'undefined' && RsxScaleLines.attach) {
           RsxScaleLines.attach(pane);
@@ -3196,19 +3312,23 @@
     },
 
     /** After DDR mount so the overlay host is the last Wozduh series (dots above strokes). */
-    remountWozduhCrossovers() {
-      const wozPane = primaryState()?.panes?.wozduh;
+    remountWozduhCrossovers(context) {
+      const state = slotState(context);
+      const wozPane = state?.panes?.wozduh;
       if (!wozPane || typeof WozduhCrossovers === 'undefined') return false;
       const prevUpdating = _liveUpdating;
       _liveUpdating = true;
       let ok = false;
       try {
-        if (typeof WozduhCrossovers.dispose === 'function') WozduhCrossovers.dispose();
+        if (typeof WozduhCrossovers.disposeHost === 'function') WozduhCrossovers.disposeHost(wozPane);
+        else if (resolveSlotId(context) === PRIMARY && typeof WozduhCrossovers.dispose === 'function') {
+          WozduhCrossovers.dispose();
+        }
         ok = typeof WozduhCrossovers.attach === 'function'
           ? WozduhCrossovers.attach(wozPane)
           : false;
         if (typeof WozduhCrossovers.refresh === 'function') {
-          WozduhCrossovers.refresh(primaryState()._lastRealCandleTime);
+          WozduhCrossovers.refresh(state._lastRealCandleTime, wozPane);
         }
       } finally {
         _liveUpdating = prevUpdating;
@@ -3421,7 +3541,9 @@
      * Color/shape come from the wire annotation (projector), not from decision.
      */
     applyLiveAnnotationLayer(storeData, opts) {
-      const factory = (typeof window !== 'undefined') ? window.DDRFactory : null;
+      const factory = (opts && opts.factory)
+        || ddrFactoryFor(opts && opts.context)
+        || ((typeof window !== 'undefined') ? window.DDRFactory : null);
       if (!factory || typeof factory.getSeries !== 'function') return;
       const series = factory.getSeries('line_rsx');
       const sink = seriesMarkerSink(series);

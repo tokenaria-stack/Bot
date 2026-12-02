@@ -1,0 +1,60 @@
+MTF M2-C / M2-D — slot DDR/chrome ownership + independent Ind
+
+Review (M2-C was not complete after M2-B)
+
+M2-B already had slot-local DDRFactory and per-chart TimelineDecoration.
+That was not enough for ownership. Gaps found and closed:
+
+1. Extra compositor delta still called window.DDRFactory.updateTick.
+   Live tip on an extra TF painted the primary factory.
+   Fix: ChartCompositor._flushDelta uses this._ddrFactory().
+
+2. applyNativePaneMembership always used window.DDRFactory, liveColumnarStore
+   snapshot, and global chrome dispose(). Hiding Wozduh on one extra slot
+   tore Extreme Bands / crossovers / RSX scale lines off every chart.
+   Fix: ddrFactoryFor(slot), storeForSlot snapshot, disposeHost(pane).
+   Extra scale host ids stay `${slotId}-wozduh` / `${slotId}-rsx`.
+   Extra LWC hosts are wozduh-chart-${slotId}, not #wozduh-chart.
+
+3. dropPlotsNotIn followed one factory's requestedPlotIds. Hide/uncheck on
+   primary deleted shared MarketStore columns another chart still needed.
+   Fix: unionRequestedPlotIdsForStore before drop. Extra factories also
+   notify through that union.
+
+4. remountWozduhCrossovers was primary-only and called dispose() globally.
+   Fix: remount(context) + disposeHost.
+
+M2-D (independent Ind / visibility)
+
+- Extra toolbar Ind + PaneLayout.create({ lsKey: dashboard_pane_layout_${slot} }).
+- Legend eyes on data-context=slotId toggle that slot layout only.
+- Extra Wozduh gear menus use SettingsRenderer.mountSlotFromManifest:
+  factory + prefs key wozduh_visibility_prefs_live_${slotId}.
+- Extra RSX signal checkboxes are slot-rsx-vis-chk (not RsxController live).
+  Compositor mask reads Workspace.rsxVisibilityFor(slotId).
+
+Principle: add/hide on one chart must not change another chart, even when
+both share a MarketKey. Pane membership, DDR series vis, and RSX marker
+mask are per slot. Shared store columns stay while any peer still asks.
+
+Corrections vs Grok M2-B (not a rebuild)
+
+- Did not duplicate DDRFactory architecture. Corrected the remaining
+  primary-global leaks on the existing slot factories.
+- dispose() remains for tests / full teardown. Product hide uses disposeHost.
+- Parked demand / releaseHost from M2-A stays.
+
+Remaining limits (not this chapter)
+
+- M2-E workspace maximize/restore.
+- M2-F same/diff TF integration pass (camera, headers).
+- RSX length / DAG settings stay live-global (one Go pipeline). Extra gear
+  does not expose length.
+- Wozduh crossover overlay prefs (wozduh_crossover_prefs_v1) stay global;
+  extra Wozduh menus omit that section so a vis toggle cannot mute primary.
+- Color picker hex still reads global WozduhColorPrefs; paint applies to
+  the menu's factory only.
+- Drawing-sync and Star research remain parked / uncommitted.
+
+Tests: web/m2_c_d_slot_ownership_test.js plus M2-A/B, layout, chrome.
+No Browser MCP. No commit unless asked.

@@ -8,6 +8,19 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## MTF Step 1 — visibility-only viewport intent (this commit)
+
+- Extra RSX Signals and primary RSX vis checkboxes `mode: 'indicators'` (no candle `setData`, no FreshLive). Compositor: unspecified `viewport` on full is preserve; no `proposeFreshLive({})` while waiting for host layout. `viewport: 'fresh'` unchanged for TF hydrate. Operator accepted.
+
+## MTF-M2-C/D — slot ownership + independent Ind (working tree)
+
+- M2-B factories were not enough: extra ticks, hide, and `dropPlotsNotIn` still hit primary/global chrome. Closed with `disposeHost`, slot `updateTick`, union plot demand, per-slot PaneLayout/Ind, slot Wozduh prefs, extra RSX marker mask.
+- Report `research/cleanup/MTF-M2-C-D-SLOT-OWNERSHIP-V1.txt`. Maximize is M2-E.
+
+## MTF-M2-B — extra slot full native stack (working tree)
+
+- Extra charts mount Price + Wozduh + RSX native panes. Slot-local DDRFactory paints that MarketStore. TimelineDecoration refresh is per chart. Ind/maximize deferred.
+
 ## MTF-M2-A — primary Ind/eye on native LWC panes (recovery)
 
 - Last known-good user behavior: `51272a9` / pre-`54939b1` — `applyStack` hid `#osc-wrap`/`#rsx-wrap` (whole slave charts). LWC-V5 Ch1 (`54939b1`) ignored `visible[]` on native panes.
