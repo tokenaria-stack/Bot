@@ -11,7 +11,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 ## MTF-4 — slot-aware drawing interaction — accepted
 
 - Extra inits bound `#price-wrap`; extras got no events. Routing uses each slot wrap + that chart’s scale; pointer capture; toolbar arms PRIMARY; extra copies arm on down. One-drag: pointerup synthesizes the second create-down when the tool’s finished SSOT actually moved.
-- Correction: FRVP commit gate is time-only (price is 0 by contract). Extra complete disarms PRIMARY so the tool is not left armed. Hit-test on an idle extra skips re-arm so selection works. One document keydown uses `_drawingFocusSlot`. `drawing-controller.js` not edited. Cache `chart-core.js?v=5.15.1-mtf-4b`. Operator accepted. Frozen after commit+push (hash follow-up).
+- Correction: FRVP commit gate is time-only (price is 0 by contract). Extra complete disarms PRIMARY so the tool is not left armed. Hit-test on an idle extra skips re-arm so selection works. One document keydown uses `_drawingFocusSlot`. `drawing-controller.js` not edited. Cache `chart-core.js?v=5.15.1-mtf-4b`. Operator accepted. Frozen `e9a483a`.
 
 ## MTF-UX-1 — exit board, last-row resize, live primary header — accepted
 

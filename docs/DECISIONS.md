@@ -15,7 +15,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** A second drawing engine / draw-on-all — **Reason:** bags already exist. Finishing place inside DrawingController.onPointerUp — **Reason:** that file is parked Chapter 5 dirty; ChartAdapter can synthesize the existing second down. An FRVP-only fake event sequence — **Reason:** the first gate compared price; FRVP stores price 0. Extra-only key listeners — **Reason:** one document listener with focus slot is enough.
 
-**Consequences:** Frozen after commit+push (hash follow-up). Next **M3** persist. Chapter 5 sync stays uncommitted.
+**Consequences:** Frozen `e9a483a`. Next **M3** persist. Chapter 5 sync stays uncommitted.
 
 ---
 
