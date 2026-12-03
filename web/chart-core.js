@@ -2504,17 +2504,40 @@
     return true;
   }
 
-  function bindResize(host, chart, disposers) {
+  function applyChartSize(chart, width, height) {
+    if (!chart) return;
+    const w = Math.round(Number(width) || 0);
+    const h = Math.round(Number(height) || 0);
+    if (w <= 0 || h <= 0) return;
+    if (typeof chart.resize === 'function') {
+      chart.resize(w, h, true);
+      return;
+    }
+    if (typeof chart.applyOptions === 'function') {
+      chart.applyOptions({ width: w, height: h });
+    }
+  }
+
+  function requestNativeControlLayout(ctx) {
+    if (typeof ScaleController === 'undefined') return;
+    if (typeof ScaleController.scheduleLayoutNativeControls === 'function') {
+      ScaleController.scheduleLayoutNativeControls(ctx);
+      return;
+    }
+    if (typeof ScaleController.layoutNativeControls === 'function') {
+      ScaleController.layoutNativeControls(ctx);
+    }
+  }
+
+  function bindResize(host, chart, disposers, slotId) {
     if (!host || !chart) return;
     const ro = new ResizeObserver((entries) => {
       const rect = entries[0]?.contentRect;
       if (!rect || rect.width <= 0 || rect.height <= 0) return;
-      chart.applyOptions({ width: rect.width, height: rect.height });
+      applyChartSize(chart, rect.width, rect.height);
       refreshRulerOverlay();
       refreshDrawingOverlay();
-      if (typeof ScaleController !== 'undefined' && typeof ScaleController.layoutNativeControls === 'function') {
-        ScaleController.layoutNativeControls();
-      }
+      requestNativeControlLayout(slotId);
     });
     ro.observe(host);
     disposers.push(() => ro.disconnect());
@@ -2837,10 +2860,8 @@
     }
 
     bindTimeCamera(slotId);
-    bindResize(stack || priceHost, chart, state._disposers);
-    if (typeof ScaleController !== 'undefined' && typeof ScaleController.layoutNativeControls === 'function') {
-      ScaleController.layoutNativeControls();
-    }
+    bindResize(stack || priceHost, chart, state._disposers, slotId);
+    requestNativeControlLayout(slotId);
     subscribePaneTimeProposals(state, slotId);
     if (!extra) {
       bindCrosshairController(state);
@@ -3039,13 +3060,16 @@
       const id = resolveSlotId(slotId);
       const state = slotState(id);
       const chart = slotChart(state);
-      if (!chart || typeof chart.applyOptions !== 'function') return false;
+      if (!chart || (typeof chart.resize !== 'function' && typeof chart.applyOptions !== 'function')) {
+        return false;
+      }
       const hostId = id === PRIMARY ? 'price-chart' : ('price-chart-' + id);
       const host = typeof document !== 'undefined' ? document.getElementById(hostId) : null;
       const stack = host && host.closest ? host.closest('.charts-stack') : null;
       const box = stack || host;
       if (!box || box.clientWidth <= 0 || box.clientHeight <= 0) return false;
-      chart.applyOptions({ width: box.clientWidth, height: box.clientHeight });
+      applyChartSize(chart, box.clientWidth, box.clientHeight);
+      requestNativeControlLayout(id);
       return true;
     },
 
@@ -3304,10 +3328,7 @@
         if (participates(id)) showOsc(id);
         else hideOsc(id);
       });
-      if (typeof ScaleController !== 'undefined'
-        && typeof ScaleController.layoutNativeControls === 'function') {
-        ScaleController.layoutNativeControls();
-      }
+      requestNativeControlLayout(ctx);
       return true;
     },
 
@@ -3335,6 +3356,8 @@
       }
       return ok;
     },
+
+    requestNativeControlLayout,
 
     applyFullData(context, storeData, options = {}) {
       const state = slotState(context);

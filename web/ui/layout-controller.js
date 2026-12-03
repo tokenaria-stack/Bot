@@ -489,11 +489,11 @@
         ChartAdapter.applyNativePaneMembership(context === 'live' ? 'live' : context, state);
       }
       if (typeof ScaleController !== 'undefined'
+        && typeof ScaleController.scheduleLayoutNativeControls === 'function') {
+        ScaleController.scheduleLayoutNativeControls();
+      } else if (typeof ScaleController !== 'undefined'
         && typeof ScaleController.layoutNativeControls === 'function') {
         ScaleController.layoutNativeControls();
-        if (typeof requestAnimationFrame === 'function') {
-          requestAnimationFrame(() => ScaleController.layoutNativeControls());
-        }
       }
       bindFullscreenToggle(context);
       return;

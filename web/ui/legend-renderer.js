@@ -81,7 +81,11 @@ const LegendRenderer = (() => {
     });
 
     if (typeof FloatingMenu !== 'undefined') FloatingMenu.bindAll();
-    if (typeof ScaleController !== 'undefined' && typeof ScaleController.layoutNativeControls === 'function') {
+    if (typeof ScaleController !== 'undefined'
+      && typeof ScaleController.scheduleLayoutNativeControls === 'function') {
+      ScaleController.scheduleLayoutNativeControls();
+    } else if (typeof ScaleController !== 'undefined'
+      && typeof ScaleController.layoutNativeControls === 'function') {
       ScaleController.layoutNativeControls();
     }
   }

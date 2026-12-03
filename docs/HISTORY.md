@@ -8,6 +8,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## MTF Step 3 — native overlay position after resize
+
+- Grid/`resizeAll` uses `chart.resize(w,h,true)`. Extra slots also listen to `pane.getHTMLElement()` size. Stale `getHeight()` (sum ≠ host) is not written. New extra charts still layout after first world paint. No retry loop. Operator verified.
+
 ## Primary candle gaps — leaked chrome hosts
 
 - Shared LWC time scale unions every attached series. Crossover/bands/RSX hosts that stayed after `series.remove()` kept a previous-TF tip (visible as gaps). Fix: `IChartApi.removeSeries`; `loadDashboard` remounts crossovers once after history. TfReplaceDiag / TfTimeAudit removed. Camera/FPS/scheduler untouched. Operator verified. Frozen `d90fe4d`.

@@ -412,6 +412,15 @@ class ChartCompositor {
     }
     this._navigateAfterPaint(intent, snapshot);
     this._pinSharedTimeView();
+    const layoutCtx = this.chartContext();
+    const afterPaintLayout = () => {
+      if (typeof ChartAdapter !== 'undefined'
+        && typeof ChartAdapter.requestNativeControlLayout === 'function') {
+        ChartAdapter.requestNativeControlLayout(layoutCtx);
+      }
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(afterPaintLayout);
+    else afterPaintLayout();
   }
 
   _flushPrepend(storeData, snapshot, intent) {

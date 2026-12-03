@@ -285,8 +285,9 @@
   }
 
   /**
-   * Prefer LWC getHeight(). If any native pane still reports 0 (stretch set,
-   * pixels not flushed), split the host by stretch factors instead.
+   * Prefer LWC getHeight(). Stretch split is only a fallback for tests / first
+   * paint. layoutNativeControls does not write tops from that fallback while
+   * visible panes still report 0 after a resize.
    */
   function resolvePaneHeights(measured, stretches, hostHeight) {
     const m = Array.isArray(measured) ? measured.map((h) => Number(h) || 0) : [];
@@ -339,6 +340,20 @@
     return 'live';
   }
 
+  function normalizeLayoutCtx(ctx) {
+    if (ctx == null || ctx === '') return null;
+    const s = String(ctx);
+    if (s === 'live' || s === 'primary') return 'primary';
+    return s;
+  }
+
+  function stackMatchesCtx(stack, onlyCtx) {
+    const want = normalizeLayoutCtx(onlyCtx);
+    if (!want) return true;
+    const have = normalizeLayoutCtx(stackChartContext(stack));
+    return have === want;
+  }
+
   function participatingNativeHosts() {
     const order = ['price', 'wozduh', 'rsx'];
     const layout = (typeof window !== 'undefined' && window.paneLayout)
@@ -353,31 +368,65 @@
     return order;
   }
 
-  function layoutNativeControls() {
-    if (typeof document === 'undefined') return;
-    if (typeof ChartAdapter === 'undefined' || typeof ChartAdapter.getPane !== 'function') return;
+  function paneHeightsReady(measured, stretches) {
+    if (!measured.length) return false;
+    for (let i = 0; i < measured.length; i++) {
+      if (!(Number(stretches[i]) > 0)) continue;
+      if (!(Number(measured[i]) > 1)) return false;
+    }
+    return true;
+  }
+
+  function paneHeightsAgreeWithHost(heights, hostH) {
+    const sum = (heights || []).reduce((a, h) => a + (Number(h) || 0), 0);
+    const host = Number(hostH) || 0;
+    if (!(sum > 1) || !(host > 1)) return false;
+    if (sum > host + 4) return false;
+    const slack = 56;
+    if (host - sum > slack) return false;
+    return true;
+  }
+
+  function layoutNativeControls(onlyCtx) {
+    if (typeof document === 'undefined') return true;
+    if (typeof ChartAdapter === 'undefined' || typeof ChartAdapter.getPane !== 'function') return true;
     const DEFAULT_STRETCH = { price: 3, wozduh: 1.2, rsx: 1 };
+    let pending = false;
+    let matched = false;
     document.querySelectorAll('.charts-stack[data-lwc-panes="1"]').forEach((stack) => {
+      if (!stackMatchesCtx(stack, onlyCtx)) return;
+      matched = true;
       const ctx = stackChartContext(stack);
       const extra = ctx && ctx !== 'live' && ctx !== 'primary';
       const order = (extra ? ['price', 'wozduh', 'rsx'] : participatingNativeHosts())
         .filter((id) => !!ChartAdapter.getPane(ctx, id));
       if (!order.length) return;
       const paneObjs = order.map((id) => ChartAdapter.getPane(ctx, id));
-      const measured = paneObjs.map((pane) => (
-        pane && typeof pane.getHeight === 'function' ? pane.getHeight() : 0
-      ));
-      const measuredOk = measured.every((h) => h > 1);
       const stretches = order.map((id, i) => {
-        if (measuredOk && paneObjs[i] && typeof paneObjs[i].getStretchFactor === 'function') {
-          return paneObjs[i].getStretchFactor();
+        if (paneObjs[i] && typeof paneObjs[i].getStretchFactor === 'function') {
+          const st = Number(paneObjs[i].getStretchFactor());
+          return Number.isFinite(st) ? st : DEFAULT_STRETCH[id];
         }
         return DEFAULT_STRETCH[id];
       });
+      const measured = paneObjs.map((pane) => (
+        pane && typeof pane.getHeight === 'function' ? Number(pane.getHeight()) || 0 : 0
+      ));
+      if (!paneHeightsReady(measured, stretches)) {
+        pending = true;
+        return;
+      }
+      const heights = measured.map((h, i) => (stretches[i] > 0 ? h : 0));
+      if (!heights.some((h) => h > 0)) {
+        pending = true;
+        return;
+      }
       const hostEl = stack.querySelector('.chart-wrapper > .lwc-host, #price-chart') || stack;
-      const hostH = hostEl.clientHeight || stack.clientHeight || 0;
-      const heights = resolvePaneHeights(measured, stretches, hostH);
-      if (!heights.some((h) => h > 0)) return;
+      const hostH = (hostEl && hostEl.clientHeight) || stack.clientHeight || 0;
+      if (!paneHeightsAgreeWithHost(heights, hostH)) {
+        pending = true;
+        return;
+      }
       const sample = stack.querySelector('.scale-controls');
       const controlH = sample && sample.offsetHeight ? sample.offsetHeight : 18;
       const bands = computePaneBands(heights);
@@ -402,9 +451,36 @@
         el.style.top = `${Math.round(band.top)}px`;
       });
     });
+    if (normalizeLayoutCtx(onlyCtx) && !matched) return false;
+    return !pending;
   }
 
   let nativeLayoutWatchBound = false;
+  let layoutRaf = 0;
+  const pendingLayoutCtx = new Set();
+
+  function scheduleLayoutNativeControls(ctx) {
+    if (ctx == null || ctx === '') pendingLayoutCtx.add('*');
+    else pendingLayoutCtx.add(normalizeLayoutCtx(ctx) || '*');
+    const flush = () => {
+      const keys = Array.from(pendingLayoutCtx);
+      pendingLayoutCtx.clear();
+      if (keys.indexOf('*') >= 0) {
+        layoutNativeControls();
+        return;
+      }
+      for (let i = 0; i < keys.length; i++) layoutNativeControls(keys[i]);
+    };
+    if (typeof requestAnimationFrame !== 'function') {
+      flush();
+      return;
+    }
+    if (layoutRaf) return;
+    layoutRaf = requestAnimationFrame(() => {
+      layoutRaf = 0;
+      flush();
+    });
+  }
 
   function bindNativeLayoutWatch() {
     if (typeof document === 'undefined' || nativeLayoutWatchBound) return;
@@ -423,11 +499,12 @@
       if (!raf) raf = requestAnimationFrame(tick);
     });
     document.addEventListener('pointerup', () => {
+      if (!dragging) return;
       dragging = false;
-      layoutNativeControls();
+      scheduleLayoutNativeControls();
     });
     if (typeof window !== 'undefined' && window.addEventListener) {
-      window.addEventListener('resize', () => layoutNativeControls());
+      window.addEventListener('resize', () => scheduleLayoutNativeControls());
     }
   }
 
@@ -620,6 +697,24 @@
     };
   }
 
+  function attachPaneGeometryWatch(binding) {
+    if (!binding) return;
+    const pane = binding.pane;
+    if (!pane || typeof pane.getHTMLElement !== 'function') return;
+    if (typeof ResizeObserver === 'undefined') return;
+    let el = null;
+    try { el = pane.getHTMLElement(); } catch { el = null; }
+    if (!el) return;
+    const ctx = binding.context;
+    const ro = new ResizeObserver(() => {
+      scheduleLayoutNativeControls(ctx);
+    });
+    ro.observe(el);
+    binding._paneGeomDispose = () => {
+      try { ro.disconnect(); } catch { /* */ }
+    };
+  }
+
   function bindButtons() {
     if (typeof document === 'undefined') return;
     if (buttonsBound) {
@@ -663,6 +758,9 @@
     const key = bindingKey(context, hostId);
 
     const prev = bindings.get(key);
+    if (prev?._paneGeomDispose) {
+      try { prev._paneGeomDispose(); } catch { /* */ }
+    }
     if (prev?.host?._scaleWatchDispose) {
       try { prev.host._scaleWatchDispose(); } catch { /* */ }
     }
@@ -683,6 +781,7 @@
     bindings.set(key, binding);
     applyBinding(binding);
     if (host) attachManualScaleWatch(binding);
+    attachPaneGeometryWatch(binding);
     syncUI();
   }
 
@@ -710,6 +809,9 @@
       ? bindingKey(context, hostId)
       : bindingKey(context, 'price');
     const prev = bindings.get(key);
+    if (prev?._paneGeomDispose) {
+      try { prev._paneGeomDispose(); } catch { /* */ }
+    }
     if (prev?.host?._scaleWatchDispose) {
       try { prev.host._scaleWatchDispose(); } catch { /* */ }
     }
@@ -727,6 +829,9 @@
   /** @private tests */
   function _resetForTests(options = {}) {
     bindings.forEach((b) => {
+      if (b?._paneGeomDispose) {
+        try { b._paneGeomDispose(); } catch { /* */ }
+      }
       if (b?.host?._scaleWatchDispose) {
         try { b.host._scaleWatchDispose(); } catch { /* */ }
       }
@@ -753,6 +858,8 @@
     toggleLog,
     syncUI,
     layoutNativeControls,
+    scheduleLayoutNativeControls,
+    paneHeightsAgreeWithHost,
     computeScaleControlTops,
     computePaneBands,
     resolvePaneHeights,
