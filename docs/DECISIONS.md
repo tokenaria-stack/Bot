@@ -7,6 +7,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## MTF-4 — slot-aware drawing interaction (Dec 2026)
+
+**Context:** In multi-chart mode, extra `initSlot` called `bindDrawingPointerRouting` but that function always bound `#price-wrap`. Each extra duplicated primary listeners, so one click ran ARMED→PLACING then PLACING→commit with the same coordinates. Extra wraps never received events. `logicalPointFromClient` / hit-test / InteractionController used PRIMARY.
+
+**Decision:** One routing implementation on `priceWrapForState(state)`. `logicalPointFromClient` / hit-test use that slot’s chart. InteractionController takes optional `slotId` (default primary). Pointer capture on the wrap for the gesture. Toolbar still arms PRIMARY; extra copies `armedType` on pointerdown unless the pointer already hit an existing drawing on an idle extra. One-drag: pointerup synthesizes the second create-down when `shouldCommitPlacing` is true — Trend/Fib: time, price, or logical moved; FRVP: finished time actually changed (price is not SSOT). Completing a place on any slot disarms PRIMARY. Delete/Esc use `_drawingFocusSlot`, not PRIMARY-only keydown. `drawing-controller.js` not modified. Operator accepted.
+
+**Rejected:** A second drawing engine / draw-on-all — **Reason:** bags already exist. Finishing place inside DrawingController.onPointerUp — **Reason:** that file is parked Chapter 5 dirty; ChartAdapter can synthesize the existing second down. An FRVP-only fake event sequence — **Reason:** the first gate compared price; FRVP stores price 0. Extra-only key listeners — **Reason:** one document listener with focus slot is enough.
+
+**Consequences:** Frozen after commit+push (hash follow-up). Next **M3** persist. Chapter 5 sync stays uncommitted.
+
+---
+
 ## MTF-UX-1 — single-chart board vs extra slots (Dec 2026)
 
 **Context:** Boot wrapped `#charts-stack` in a primary `.chart-slot` even with no extras. Closing extras left a grid cell and a static `BTCUSDT 15m` label. 1-col G2 splitters stopped before the last row.

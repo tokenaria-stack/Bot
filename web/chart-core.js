@@ -1075,6 +1075,9 @@
   // ─── Chapter 1 Drawing (Trendline) — project + paint only ─────────────────
 
   let _drawState = null;
+  let _drawingGestureSlot = null;
+  let _drawingFocusSlot = null;
+  let _drawingKeysBound = false;
 
   function drawState() {
     return _drawState || primaryState();
@@ -1086,6 +1089,19 @@
     if (id === PRIMARY) return document.getElementById('price-wrap');
     const host = document.getElementById('price-chart-' + id);
     return host && host.closest ? host.closest('.chart-wrap') : null;
+  }
+
+  function priceHostForState(state) {
+    if (!state) return null;
+    const id = state.slotId || PRIMARY;
+    return typeof document !== 'undefined'
+      ? document.getElementById(id === PRIMARY ? 'price-chart' : ('price-chart-' + id))
+      : null;
+  }
+
+  function slotStateOrPrimary(slotId) {
+    const id = resolveSlotId(slotId);
+    return slotState(id) || primaryState();
   }
 
   function ensureDrawingDom(state) {
@@ -1586,20 +1602,24 @@
     ids.forEach((id) => paintSlotDrawings(_slots[id]));
   }
 
-  function hitTestDrawingAtClient(clientX, clientY) {
+  function hitTestDrawingAtClient(clientX, clientY, slotId) {
     if (typeof DrawingController === 'undefined') return null;
-    const host = document.getElementById('price-chart');
-    if (!host || !primaryState()?.charts?.price) return null;
+    const state = slotStateOrPrimary(slotId);
+    const sid = (state && state.slotId) || PRIMARY;
+    const host = priceHostForState(state);
+    if (!host || !state?.charts?.price) return null;
+    const prev = _drawState;
+    _drawState = state;
     const rect = host.getBoundingClientRect();
     const px = clientX - rect.left;
     const py = clientY - rect.top;
-    const model = DrawingController.getRenderModel(PRIMARY);
+    const model = DrawingController.getRenderModel(sid);
     const drawings = model.drawings || [];
     let best = null;
     for (let i = drawings.length - 1; i >= 0; i--) {
       const d = drawings[i];
       if (!d || !d.anchors || d.anchors.length < 2) continue;
-      if (!drawingVisibleNow(d, PRIMARY)) continue;
+      if (!drawingVisibleNow(d, sid)) continue;
       let p1 = projectAnchorToPx(d.anchors[0]);
       let p2 = projectAnchorToPx(d.anchors[1]);
       if (d.type === 'fixed_range_volume_profile') {
@@ -1612,9 +1632,9 @@
         if (x1 == null || x2 == null || !Number.isFinite(x1) || !Number.isFinite(x2)) continue;
         const vap = d.vap && d.vap.result;
         let yMid = hostH / 2;
-        if (vap && Number.isFinite(vap.low) && Number.isFinite(vap.high) && primaryState().priceSeries) {
-          const yA = primaryState().priceSeries.priceToCoordinate(vap.high);
-          const yB = primaryState().priceSeries.priceToCoordinate(vap.low);
+        if (vap && Number.isFinite(vap.low) && Number.isFinite(vap.high) && state.priceSeries) {
+          const yA = state.priceSeries.priceToCoordinate(vap.high);
+          const yB = state.priceSeries.priceToCoordinate(vap.low);
           if (Number.isFinite(yA) && Number.isFinite(yB)) yMid = (yA + yB) / 2;
         }
         p1 = { x: x1, y: yMid };
@@ -1649,34 +1669,42 @@
         break;
       }
     }
+    _drawState = prev;
     return best;
   }
 
-  function applyDrawingHoverCursor(clientX, clientY) {
-    const host = document.getElementById('price-chart');
+  function applyDrawingHoverCursor(clientX, clientY, slotId) {
+    const state = slotStateOrPrimary(slotId);
+    const sid = (state && state.slotId) || PRIMARY;
+    const host = priceHostForState(state);
     if (!host) return;
-    if (typeof DrawingController !== 'undefined' && DrawingController.isArmed(PRIMARY)) {
+    if (typeof DrawingController !== 'undefined' && DrawingController.isArmed(sid)) {
       host.style.cursor = 'crosshair';
       return;
     }
-    if (typeof DrawingController !== 'undefined' && DrawingController.getToolState(PRIMARY).drag) {
+    if (typeof DrawingController !== 'undefined' && DrawingController.getToolState(sid).drag) {
       host.style.cursor = 'grabbing';
       return;
     }
     const hit = (typeof DrawingController !== 'undefined')
-      ? hitTestDrawingAtClient(clientX, clientY)
+      ? hitTestDrawingAtClient(clientX, clientY, sid)
       : null;
     host.style.cursor = hit ? 'grab' : '';
   }
 
   function setDrawingCursor(active) {
+    Object.keys(_slots).forEach((id) => {
+      const st = _slots[id];
+      const wrap = priceWrapForState(st);
+      const host = priceHostForState(st);
+      if (wrap) wrap.classList.toggle('drawing-armed', !!active);
+      if (host && active) host.style.cursor = 'crosshair';
+      if (!active && host && (typeof RulerController === 'undefined' || !RulerController.isActive())) {
+        host.style.cursor = '';
+      }
+    });
     const wrap = document.getElementById('price-wrap');
-    if (wrap) wrap.classList.toggle('drawing-armed', !!active);
-    const host = document.getElementById('price-chart');
-    if (host && active) host.style.cursor = 'crosshair';
-    if (!active && typeof RulerController !== 'undefined' && !RulerController.isActive() && host) {
-      host.style.cursor = '';
-    }
+    if (wrap && !_slots[PRIMARY]) wrap.classList.toggle('drawing-armed', !!active);
     if (typeof ToolbarController !== 'undefined' && ToolbarController.setTrendlineActive) {
       const t = typeof DrawingController !== 'undefined' ? DrawingController.getToolState(PRIMARY) : null;
       ToolbarController.setTrendlineActive(!!active && t && t.armedType === 'trendline');
@@ -2172,85 +2200,176 @@
     panel.querySelector('#fib-close')?.addEventListener('click', () => closeFibSettings());
   }
 
+  function ensureSlotArmed(slotId) {
+    if (typeof DrawingController === 'undefined') return;
+    const sid = resolveSlotId(slotId);
+    if (sid === PRIMARY) return;
+    const src = DrawingController.getToolState(PRIMARY);
+    if (!src || !src.armedType || !DrawingController.isArmed(PRIMARY)) return;
+    if (DrawingController.getToolState(sid).tool === 'idle') {
+      DrawingController.arm(sid, src.armedType);
+    }
+  }
+
+  function placingAnchorsDiffer(slotId, point) {
+    if (!point || typeof DrawingController === 'undefined') return false;
+    const model = DrawingController.getRenderModel(slotId);
+    const a = model && model.draft && model.draft.a;
+    if (!a) return false;
+    if (a.time != null && point.time != null && Number(a.time) !== Number(point.time)) return true;
+    if (Number.isFinite(a.price) && Number.isFinite(point.price) && a.price !== point.price) return true;
+    if (Number.isFinite(a.logical) && Number.isFinite(point.logical) && a.logical !== point.logical) return true;
+    return false;
+  }
+
+  /** Second create-down on pointerup only when that tool's finished SSOT actually changed. */
+  function shouldCommitPlacing(slotId, point) {
+    if (!point || typeof DrawingController === 'undefined') return false;
+    const st = DrawingController.getToolState(slotId);
+    if (!st || st.tool !== 'placing') return false;
+    const model = DrawingController.getRenderModel(slotId);
+    const a = model && model.draft && model.draft.a;
+    if (!a) return false;
+    if (st.armedType === 'fixed_range_volume_profile') {
+      const at = Number(a.time);
+      const bt = Number(point.time);
+      return Number.isFinite(at) && Number.isFinite(bt) && at !== bt;
+    }
+    return placingAnchorsDiffer(slotId, point);
+  }
+
+  function disarmToolbarIfSlotIdle(slotId) {
+    if (typeof DrawingController === 'undefined') return;
+    if (DrawingController.isArmed(slotId)) return;
+    DrawingController.disarm(PRIMARY);
+    Object.keys(_slots).forEach((id) => {
+      if (id === PRIMARY) return;
+      const st = DrawingController.getToolState(id);
+      if (st && st.tool === 'armed') DrawingController.disarm(id);
+    });
+    setDrawingCursor(false);
+  }
+
+  function onDrawingKey(e) {
+    const sid = _drawingGestureSlot || _drawingFocusSlot || PRIMARY;
+    if (e.key === 'Escape') {
+      if (typeof DrawingController !== 'undefined' && (
+        DrawingController.isArmed(sid)
+        || DrawingController.getSelection(sid)
+        || DrawingController.getToolState(sid).drag
+      )) {
+        InteractionController.onCancel(sid);
+        e.preventDefault();
+      }
+      return;
+    }
+    if ((e.key === 'Delete' || e.key === 'Backspace')
+      && typeof InteractionController.onDelete === 'function') {
+      if (typeof DrawingController !== 'undefined' && DrawingController.getSelection(sid)) {
+        InteractionController.onDelete(sid);
+        e.preventDefault();
+      }
+    }
+  }
+
   function bindDrawingPointerRouting(state, disposers) {
     if (typeof InteractionController === 'undefined' || typeof document === 'undefined') return;
-    const wrap = document.getElementById('price-wrap');
+    const wrap = priceWrapForState(state);
     if (!wrap) return;
+    const slotId = resolveSlotId(state && state.slotId);
+    let lastPoint = null;
+    let pointerId = null;
+
+    const releaseCap = (target, id) => {
+      if (target && id != null && typeof target.releasePointerCapture === 'function' && target.hasPointerCapture && target.hasPointerCapture(id)) {
+        try { target.releasePointerCapture(id); } catch { /* */ }
+      }
+      if (_drawingGestureSlot === slotId) _drawingGestureSlot = null;
+      pointerId = null;
+    };
 
     const onDown = (e) => {
       if (typeof DrawingController === 'undefined') return;
-      const armed = DrawingController.isArmed(PRIMARY);
-      const selected = DrawingController.getSelection(PRIMARY);
-      const hit = (!armed) ? hitTestDrawingAtClient(e.clientX, e.clientY) : null;
+      if (_drawingGestureSlot && _drawingGestureSlot !== slotId) return;
+      const hitProbe = hitTestDrawingAtClient(e.clientX, e.clientY, slotId);
+      if (!(hitProbe && !DrawingController.isArmed(slotId))) {
+        ensureSlotArmed(slotId);
+      }
+      const armed = DrawingController.isArmed(slotId);
+      const selected = DrawingController.getSelection(slotId);
+      const hit = (!armed) ? hitProbe : null;
       if (!armed && !hit && !selected) return;
       if (e.button === 2) {
-        InteractionController.onCancel();
+        InteractionController.onCancel(slotId);
         e.preventDefault();
         return;
       }
       if (e.button != null && e.button !== 0) return;
-      // Prefer drawing over ruler when drawing owns the gesture.
       if (typeof RulerController !== 'undefined' && RulerController.isActive() && !armed && !hit) return;
-      const point = logicalPointFromClient('price', e.clientX, e.clientY);
+      const point = logicalPointFromClient('price', e.clientX, e.clientY, slotId);
       if (!point) return;
-      const handled = InteractionController.onPointerDown('price', point, hit);
+      const handled = InteractionController.onPointerDown('price', point, hit, slotId);
       if (!handled) return;
+      lastPoint = point;
+      _drawingGestureSlot = slotId;
+      _drawingFocusSlot = slotId;
+      pointerId = e.pointerId;
+      if (typeof wrap.setPointerCapture === 'function' && e.pointerId != null) {
+        try { wrap.setPointerCapture(e.pointerId); } catch { /* */ }
+      }
       e.preventDefault();
       e.stopPropagation();
     };
     const onMove = (e) => {
       if (typeof DrawingController === 'undefined') return;
-      applyDrawingHoverCursor(e.clientX, e.clientY);
-      const st = DrawingController.getToolState(PRIMARY);
-      if (!DrawingController.isArmed(PRIMARY) && !st.drag) return;
-      const point = logicalPointFromClient('price', e.clientX, e.clientY);
+      applyDrawingHoverCursor(e.clientX, e.clientY, slotId);
+      if (_drawingGestureSlot && _drawingGestureSlot !== slotId) return;
+      const st = DrawingController.getToolState(slotId);
+      if (!DrawingController.isArmed(slotId) && !st.drag) return;
+      const point = logicalPointFromClient('price', e.clientX, e.clientY, slotId);
       if (!point) return;
-      InteractionController.onPointerMove('price', point);
+      lastPoint = point;
+      InteractionController.onPointerMove('price', point, slotId);
     };
-    const onUp = () => {
+    const finishGesture = (e) => {
       if (typeof DrawingController === 'undefined') return;
-      InteractionController.onPointerUp('price');
-    };
-    const onKey = (e) => {
-      if (e.key === 'Escape') {
-        if (typeof DrawingController !== 'undefined' && (
-          DrawingController.isArmed(PRIMARY)
-          || DrawingController.getSelection(PRIMARY)
-          || DrawingController.getToolState(PRIMARY).drag
-        )) {
-          InteractionController.onCancel();
-          e.preventDefault();
-        }
-        return;
+      if (_drawingGestureSlot !== slotId) return;
+      const st = DrawingController.getToolState(slotId);
+      const wasPlacing = st.tool === 'placing';
+      if (wasPlacing && lastPoint && shouldCommitPlacing(slotId, lastPoint)) {
+        InteractionController.onPointerDown('price', lastPoint, null, slotId);
       }
-      if ((e.key === 'Delete' || e.key === 'Backspace')
-        && typeof InteractionController.onDelete === 'function') {
-        if (typeof DrawingController !== 'undefined' && DrawingController.getSelection(PRIMARY)) {
-          InteractionController.onDelete();
-          e.preventDefault();
-        }
-      }
+      InteractionController.onPointerUp('price', slotId);
+      if (wasPlacing) disarmToolbarIfSlotIdle(slotId);
+      releaseCap(wrap, e && e.pointerId != null ? e.pointerId : pointerId);
+      lastPoint = null;
     };
-
+    const onCancelPtr = (e) => {
+      if (typeof DrawingController === 'undefined') return;
+      InteractionController.onPointerCancel('price', slotId);
+      releaseCap(wrap, e && e.pointerId != null ? e.pointerId : pointerId);
+      lastPoint = null;
+    };
     const onDbl = (e) => {
       if (typeof DrawingController === 'undefined') return;
-      const hit = hitTestDrawingAtClient(e.clientX, e.clientY);
+      const hit = hitTestDrawingAtClient(e.clientX, e.clientY, slotId);
       if (!hit) return;
-      const d = DrawingController.get(PRIMARY, hit.drawingId);
+      const d = DrawingController.get(slotId, hit.drawingId);
       if (!d) return;
-      DrawingController.select(PRIMARY, hit.drawingId);
+      DrawingController.select(slotId, hit.drawingId);
+      _drawingFocusSlot = slotId;
       if (d.type === 'fib_retracement') {
         closeFrvpSettings();
         closeTrendSettings();
-        openFibSettings(PRIMARY, hit.drawingId);
+        openFibSettings(slotId, hit.drawingId);
       } else if (d.type === 'fixed_range_volume_profile') {
         closeFibSettings();
         closeTrendSettings();
-        openFrvpSettings(PRIMARY, hit.drawingId);
+        openFrvpSettings(slotId, hit.drawingId);
       } else if (d.type === 'trendline') {
         closeFibSettings();
         closeFrvpSettings();
-        openTrendSettings(PRIMARY, hit.drawingId);
+        openTrendSettings(slotId, hit.drawingId);
       } else {
         return;
       }
@@ -2260,15 +2379,15 @@
 
     wrap.addEventListener('pointerdown', onDown, true);
     wrap.addEventListener('pointermove', onMove);
-    wrap.addEventListener('pointerup', onUp);
+    wrap.addEventListener('pointerup', finishGesture);
+    wrap.addEventListener('pointercancel', onCancelPtr);
     wrap.addEventListener('dblclick', onDbl, true);
-    document.addEventListener('keydown', onKey);
     disposers.push(() => {
       wrap.removeEventListener('pointerdown', onDown, true);
       wrap.removeEventListener('pointermove', onMove);
-      wrap.removeEventListener('pointerup', onUp);
+      wrap.removeEventListener('pointerup', finishGesture);
+      wrap.removeEventListener('pointercancel', onCancelPtr);
       wrap.removeEventListener('dblclick', onDbl, true);
-      document.removeEventListener('keydown', onKey);
     });
   }
 
@@ -2276,7 +2395,9 @@
     if (typeof DrawingController === 'undefined') return;
     DrawingController.bind({
       render: () => refreshDrawingOverlay(),
-      onToolChange: (_slotId, active) => setDrawingCursor(active),
+      onToolChange: () => setDrawingCursor(
+        typeof DrawingController !== 'undefined' && DrawingController.isArmed(PRIMARY)
+      ),
       onFrvpNeedsRefresh: (slotId, drawingId) => refreshFrvpProfile(slotId, drawingId),
     });
     if (typeof DrawingController.initPersistence === 'function') {
@@ -2289,6 +2410,10 @@
       ToolbarController.setDrawOnAllChartsActive(!!DrawingController.isDrawOnAllCharts());
     }
     bindDrawingPointerRouting(state, state._disposers);
+    if (!_drawingKeysBound && typeof document !== 'undefined') {
+      _drawingKeysBound = true;
+      document.addEventListener('keydown', onDrawingKey);
+    }
     state._disposers.push(() => {
       if (typeof DrawingController !== 'undefined') {
         DrawingController.unbind();
@@ -2365,9 +2490,10 @@
    * Viewport coords → semantic anchor. time optional (empty/future space OK).
    * @returns {{ logical: number, price: number, time: *|null }|null}
    */
-  function logicalPointFromClient(hostId, clientX, clientY) {
-    if (hostId !== 'price' || !primaryState()?.charts?.price || !primaryState()?.priceSeries) return null;
-    const host = document.getElementById('price-chart');
+  function logicalPointFromClient(hostId, clientX, clientY, slotId) {
+    const state = slotStateOrPrimary(slotId);
+    if (hostId !== 'price' || !state?.charts?.price || !state?.priceSeries) return null;
+    const host = priceHostForState(state);
     if (!host) return null;
     const rect = host.getBoundingClientRect();
     const x = clientX - rect.left;
@@ -2376,16 +2502,16 @@
     if (x < -2 || y < -2 || x > rect.width + 2 || y > rect.height + 2) return null;
     if (typeof ScaleController !== 'undefined'
       && ScaleController.isPointerOnPriceScale
-      && ScaleController.isPointerOnPriceScale(host, primaryState().charts.price, clientX)) {
+      && ScaleController.isPointerOnPriceScale(host, state.charts.price, clientX)) {
       return null;
     }
     let logical;
     let price;
     let time = null;
     try {
-      const ts = primaryState().charts.price.timeScale();
+      const ts = state.charts.price.timeScale();
       logical = ts.coordinateToLogical(x);
-      price = primaryState().priceSeries.coordinateToPrice(y);
+      price = state.priceSeries.coordinateToPrice(y);
       try {
         time = ts.coordinateToTime(x);
       } catch {
@@ -2402,13 +2528,13 @@
       const n = Number(time);
       time = Number.isFinite(n) ? Math.floor(n) : null;
     }
-    const real = primaryState()._realCandles;
+    const real = state._realCandles;
     const lastLogical = Array.isArray(real) && real.length ? real.length - 1 : null;
     if (lastLogical != null && logical > lastLogical) {
-      const futureTime = resolveDisplayTimeAtLogical(primaryState(), logical);
+      const futureTime = resolveDisplayTimeAtLogical(state, logical);
       if (futureTime != null) time = futureTime;
     } else if (time == null) {
-      time = resolveDisplayTimeAtLogical(primaryState(), logical);
+      time = resolveDisplayTimeAtLogical(state, logical);
     }
     return { logical, price, time: time == null ? null : time };
   }

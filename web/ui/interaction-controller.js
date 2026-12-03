@@ -46,13 +46,21 @@
    * @param {{ logical: number, price: number, time?: *|null }} logicalPoint
    * @param {{ drawingId?: string, mode?: string }|null} [hit]
    */
-  function onPointerDown(hostId, logicalPoint, hit) {
-    const slotId = 'primary';
+  function resolveSlot(slotId) {
+    if (typeof ChartSlot !== 'undefined' && typeof ChartSlot.resolveId === 'function') {
+      return ChartSlot.resolveId(slotId);
+    }
+    if (slotId == null || slotId === '' || slotId === 'live') return 'primary';
+    return String(slotId);
+  }
+
+  function onPointerDown(hostId, logicalPoint, hit, slotId) {
+    const sid = resolveSlot(slotId);
     if (typeof DrawingController !== 'undefined') {
-      if (DrawingController.isArmed(slotId)
+      if (DrawingController.isArmed(sid)
         || (hit && hit.drawingId)
-        || DrawingController.getSelection(slotId)) {
-        const handled = DrawingController.onPointerDown(slotId, hostId, logicalPoint, hit || null);
+        || DrawingController.getSelection(sid)) {
+        const handled = DrawingController.onPointerDown(sid, hostId, logicalPoint, hit || null);
         if (handled) return true;
       }
     }
@@ -60,11 +68,11 @@
     return !!RulerController.onPointerDown(hostId, logicalPoint);
   }
 
-  function onPointerMove(hostId, logicalPoint) {
-    const slotId = 'primary';
+  function onPointerMove(hostId, logicalPoint, slotId) {
+    const sid = resolveSlot(slotId);
     if (typeof DrawingController !== 'undefined') {
-      if (DrawingController.isArmed(slotId) || DrawingController.getToolState(slotId).drag) {
-        const handled = DrawingController.onPointerMove(slotId, hostId, logicalPoint);
+      if (DrawingController.isArmed(sid) || DrawingController.getToolState(sid).drag) {
+        const handled = DrawingController.onPointerMove(sid, hostId, logicalPoint);
         if (handled) return true;
       }
     }
@@ -73,35 +81,35 @@
   }
 
   /** pointerUp: ends drawing drag; does not finish ruler (two-click). */
-  function onPointerUp(hostId) {
-    const slotId = 'primary';
+  function onPointerUp(hostId, slotId) {
+    const sid = resolveSlot(slotId);
     if (typeof DrawingController !== 'undefined') {
-      if (DrawingController.endDrag(slotId)) return true;
+      if (DrawingController.endDrag(sid)) return true;
     }
     if (typeof RulerController === 'undefined') return false;
     return !!RulerController.onPointerUp(hostId);
   }
 
-  function onPointerCancel(_hostId) {
-    const slotId = 'primary';
-    if (typeof DrawingController !== 'undefined' && DrawingController.cancel(slotId)) return true;
+  function onPointerCancel(_hostId, slotId) {
+    const sid = resolveSlot(slotId);
+    if (typeof DrawingController !== 'undefined' && DrawingController.cancel(sid)) return true;
     if (typeof RulerController === 'undefined') return false;
     return !!RulerController.cancel();
   }
 
   /** Esc / right-click cancel — semantic only. */
-  function onCancel() {
-    const slotId = 'primary';
-    if (typeof DrawingController !== 'undefined' && DrawingController.cancel(slotId)) return true;
+  function onCancel(slotId) {
+    const sid = resolveSlot(slotId);
+    if (typeof DrawingController !== 'undefined' && DrawingController.cancel(sid)) return true;
     if (typeof RulerController === 'undefined') return false;
     return !!RulerController.cancel();
   }
 
   /** Delete / Backspace — drawing selection only. */
-  function onDelete() {
-    const slotId = 'primary';
+  function onDelete(slotId) {
+    const sid = resolveSlot(slotId);
     if (typeof DrawingController === 'undefined') return false;
-    return !!DrawingController.deleteSelected(slotId);
+    return !!DrawingController.deleteSelected(sid);
   }
 
   function dispose() {
