@@ -10,7 +10,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## MTF-UX-1 — exit board, last-row resize, live primary header — accepted
 
-- Boot no longer wraps primary. `exitBoard` is shared by the MTF button and last extra ×. 1-col last row: right-edge visible-midpoint grip (not a bottom bar). Headers use `ChartSlot` identity. Drawing tools not in this chapter. Operator accepted. Frozen after this commit+push.
+- Boot no longer wraps primary. `exitBoard` is shared by the MTF button and last extra ×. 1-col last row: right-edge visible-midpoint grip (not a bottom bar). Headers use `ChartSlot` identity. Drawing tools not in this chapter. Operator accepted. Frozen `d605e0b`.
 
 ## MTF M2-E — maximize / restore chart slot — accepted
 

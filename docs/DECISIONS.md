@@ -15,7 +15,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** MTF click also adding the first extra — **Reason:** `+ Chart` already enters. Bottom-edge last-row bar — **Reason:** it sits below the viewport once the last chart is taller than the screen.
 
-**Consequences:** Frozen after this commit+push. Next **MTF-4** drawing (per-slot pointer routing). M3 persist still later.
+**Consequences:** Frozen `d605e0b`. Next **MTF-4** drawing (per-slot pointer routing). M3 persist still later.
 
 ---
 
