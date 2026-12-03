@@ -58,6 +58,18 @@ func FilterPlotMap(plots map[string]float64, slotIDs []string) map[string]float6
 	return out
 }
 
+// FilterPlotMapExact keeps only requested plot IDs. Empty slotIDs drops every plot.
+// Used when demand is keyed by timeframe (missing key ≠ unfiltered).
+func FilterPlotMapExact(plots map[string]float64, slotIDs []string) map[string]float64 {
+	if plots == nil {
+		return nil
+	}
+	if len(slotIDs) == 0 {
+		return map[string]float64{}
+	}
+	return FilterPlotMap(plots, slotIDs)
+}
+
 // AnnotationsFromFacts projects factual events whose AnchorAt (as chart seconds)
 // falls in times. Pane comes from the annotation component HostID, not Slot values.
 func (p *Projector) AnnotationsFromFacts(events []indicators.IndicatorFactEvent, times []int64) []Annotation {

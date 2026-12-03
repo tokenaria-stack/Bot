@@ -53,7 +53,7 @@ test('primary tick buffer does not swallow extra-TF ticks', () => {
 test('ws subscribe union uses Workspace.uniqueTfs', () => {
   const boot = read('boot.js');
   assert.ok(boot.includes('Workspace.uniqueTfs()'));
-  assert.ok(boot.includes('WS.subscribe(tf, tf, slots, facts, extra)'));
+  assert.ok(boot.includes('WS.subscribe(tf, tf, slots, facts, extra, slotsByTf)'));
 });
 
 test('same MarketKey shares one store; distinct keys do not', () => {

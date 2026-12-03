@@ -15,7 +15,7 @@ assert.ok(ws.includes('Array.isArray(facts)'), 'subscribe copies facts when prov
 
 const boot = fs.readFileSync(path.join(__dirname, 'boot.js'), 'utf8');
 assert.ok(boot.includes('resolveLiveFactIds'), 'boot derives fact demand');
-assert.ok(boot.includes('WS.subscribe(tf, tf, slots, facts)'), 'subscribe sends facts');
+assert.ok(boot.includes('WS.subscribe(tf, tf, slots, facts, extra, slotsByTf)'), 'subscribe sends facts and per-TF slots');
 
 const ctrl = fs.readFileSync(path.join(__dirname, 'ui/rsx-controller.js'), 'utf8');
 assert.ok(ctrl.includes('wsSubscribeTf(window.currentTf)'), 'visibility change updates demand');

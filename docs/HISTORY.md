@@ -8,6 +8,11 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## MTF plot-demand routing + Step 4 extra-key fetch — accepted
+
+- Root: one WS `slots` list was applied to every subscribed TF (`client.plotIDs`), so a 1h-only id arrived on 15m ticks. `appendTick` allocated a full-length sentinel column with only the tip filled. Hide→re-enable hydrating that column painted a stub on every chart.
+- Fix: `slotsByTf` (demand union per timeframe). Go `plotIDsByTF` + `FilterPlotMapExact`. `appendTick` updates existing plot columns only. Same-key drop walks `demandSlotIds`. Extra-key `fetchPlotColumns` kept. Operator verified. Not frozen until commit+push.
+
 ## MTF Step 3 — native overlay position after resize
 
 - Grid/`resizeAll` uses `chart.resize(w,h,true)`. Extra slots also listen to `pane.getHTMLElement()` size. Stale `getHeight()` (sum ≠ host) is not written. New extra charts still layout after first world paint. No retry loop. Operator verified. Frozen `e4ce3f5`.

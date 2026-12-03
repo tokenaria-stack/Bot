@@ -62,6 +62,12 @@ func TestBuildTickJSONFiltered_OnlyRequested(t *testing.T) {
 	if FilterPlotMap(all, nil)["woz_vol_rsi_ema12"] != 11 {
 		t.Fatal("empty filter must keep plots")
 	}
+	if len(FilterPlotMapExact(all, []string{})) != 0 {
+		t.Fatal("exact empty must drop plots")
+	}
+	if FilterPlotMapExact(all, []string{"woz_vol_rsi_ema12"})["woz_vol_rsi_ema12"] != 11 {
+		t.Fatal("exact named id must keep plot")
+	}
 	for id, v := range filtered {
 		if all[id] != v {
 			t.Fatalf("parity %s: filtered=%v unfiltered=%v", id, v, all[id])

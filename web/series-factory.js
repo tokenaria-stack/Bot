@@ -22,6 +22,11 @@ const WozduhCrossoverPrefsApi = (typeof WozduhCrossoverPrefs !== 'undefined')
   : (typeof require === 'function'
     ? (() => { try { return require('./wozduh-crossover-prefs.js'); } catch { return null; } })()
     : null);
+const ColumnarStoreApi = (typeof ColumnarStore !== 'undefined')
+  ? ColumnarStore
+  : (typeof require === 'function'
+    ? (() => { try { return require('./columnar-store.js').ColumnarStore; } catch { return null; } })()
+    : null);
 
 const LINE_RSX_ID = 'line_rsx';
 
@@ -173,14 +178,14 @@ class DDRFactory {
   }
 
   /** Populate hydratedData from an in-memory columnar monolith (boot / TF switch). */
-  hydrateFromColumnar(data) {
+  hydrateFromColumnar(data, options = {}) {
     if (!data) return null;
     const sentinel = Number(data.sentinel ?? DDRFactory.HISTORY_ABSENT);
     const times = Array.isArray(data.times) ? data.times : [];
     const plots = data.plots && typeof data.plots === 'object' ? data.plots : {};
 
     this.hydratedData.clear();
-    const needed = this._neededPlotIds();
+    const needed = options.attachedSeries ? this._attachedPlotIds() : this._neededPlotIds();
     const restrict = this.seriesMap.size > 0;
     for (const [plotId, values] of Object.entries(plots)) {
       if (!Array.isArray(values)) continue;
@@ -209,9 +214,34 @@ class DDRFactory {
       const points = entry.kind === 'channel'
         ? DDRFactory.zipChannelFromHydrated(this.hydratedData, entry.plots)
         : (source instanceof Map ? source.get(id) : this.hydratedData.get(id));
-      if (!points?.length) continue;
+      const payload = (points && points.length)
+        ? DDRFactory.withRsxStrokeColors(id, points)
+        : [];
       try {
-        series.setData(DDRFactory.withRsxStrokeColors(id, points));
+        series.setData(payload);
+      } catch {
+        /* skip invalid setData during cutover */
+      }
+    }
+  }
+
+  /**
+   * Authoritative TF replace: every attached LWC series takes the new columns
+   * (or []). Hidden skip does not apply — leftover previous-TF times share the
+   * primary IChartApi scale.
+   */
+  applyTimeframeReplace() {
+    for (const [id, entry] of this.seriesMap) {
+      const series = DDRFactory._seriesFromEntry(entry);
+      if (!series) continue;
+      const points = entry.kind === 'channel'
+        ? DDRFactory.zipChannelFromHydrated(this.hydratedData, entry.plots)
+        : this.hydratedData.get(id);
+      const payload = (points && points.length)
+        ? DDRFactory.withRsxStrokeColors(id, points)
+        : [];
+      try {
+        series.setData(payload);
       } catch {
         /* skip invalid setData during cutover */
       }
@@ -413,11 +443,11 @@ class DDRFactory {
     if (want) {
       const gen = (this._enableGen.get(id) || 0) + 1;
       this._enableGen.set(id, gen);
-      this._notifySubscription();
       const ids = this._scalarIdsForRender(id);
       if (this._plotsReadyForRender(ids)) {
         this._hydrateRenderComponent(id);
         series.applyOptions({ visible: true });
+        this._notifySubscription();
         return true;
       }
       if (this._storeHasBars()) {
@@ -425,6 +455,7 @@ class DDRFactory {
         return this._enableRenderComponent(id, gen);
       }
       series.applyOptions({ visible: true });
+      this._notifySubscription();
     } else {
       series.applyOptions({ visible: false });
       this._notifySubscription();
@@ -456,6 +487,7 @@ class DDRFactory {
         /* detached */
       }
     }
+    this._notifySubscription();
   }
 
   _storeHasBars() {
@@ -468,11 +500,28 @@ class DDRFactory {
     const snap = this._readAuthoritativeColumnar();
     if (!snap || !Array.isArray(snap.times) || !snap.times.length || !snap.plots) return false;
     const n = snap.times.length;
+    const covers = ColumnarStoreApi && typeof ColumnarStoreApi.plotColumnCoversHistory === 'function'
+      ? (col) => ColumnarStoreApi.plotColumnCoversHistory(col, n)
+      : (col) => Array.isArray(col) && col.length === n;
     for (let i = 0; i < ids.length; i++) {
-      const col = snap.plots[ids[i]];
-      if (!Array.isArray(col) || col.length !== n) return false;
+      if (!covers(snap.plots[ids[i]])) return false;
     }
     return true;
+  }
+
+  /** Plot ids for every mounted series, including hidden. */
+  _attachedPlotIds() {
+    const ids = new Set();
+    for (const [id, entry] of this.seriesMap) {
+      if (entry?.kind === 'channel' && entry.plots) {
+        if (entry.plots.upper) ids.add(entry.plots.upper);
+        if (entry.plots.mid) ids.add(entry.plots.mid);
+        if (entry.plots.lower) ids.add(entry.plots.lower);
+        continue;
+      }
+      if (id) ids.add(id);
+    }
+    return ids;
   }
 
   _neededPlotIds() {

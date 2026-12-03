@@ -2645,6 +2645,151 @@
     return MarketStore.get(mk.symbol, mk.timeframe);
   }
 
+  const _plotFetchInflight = new Map();
+
+  function plotColumnReady(store, id) {
+    if (!store || typeof store.snapshot !== 'function' || !id) return false;
+    const snap = store.snapshot();
+    if (!snap || !Array.isArray(snap.times) || !snap.times.length || !snap.plots) return false;
+    const col = snap.plots[id];
+    if (typeof ColumnarStore !== 'undefined' && typeof ColumnarStore.plotColumnCoversHistory === 'function') {
+      return ColumnarStore.plotColumnCoversHistory(col, snap.times.length);
+    }
+    return Array.isArray(col) && col.length === snap.times.length;
+  }
+
+  function missingPlotIdsForStore(store, ids) {
+    const list = Array.isArray(ids) ? ids : [];
+    const out = [];
+    for (let i = 0; i < list.length; i++) {
+      if (list[i] && !plotColumnReady(store, list[i])) out.push(list[i]);
+    }
+    return out;
+  }
+
+  function extraFetchRsxSettings() {
+    if (typeof RsxController !== 'undefined' && typeof coerceRsxSettingsForAPI === 'function') {
+      return coerceRsxSettingsForAPI(RsxController.getSettings('live'));
+    }
+    if (typeof coerceRsxSettingsForAPI === 'function' && typeof defaultRsxSettings === 'function') {
+      return coerceRsxSettingsForAPI(defaultRsxSettings());
+    }
+    if (typeof defaultRsxSettings === 'function') return defaultRsxSettings();
+    return {
+      length: 14,
+      signal_length: 9,
+      source: 'hlc3',
+      pivot_radius: 2,
+      div_lookback: 90,
+      min_price_delta_ratio: 0,
+      min_osc_delta: 0,
+    };
+  }
+
+  function fetchSlotPlotColumns(slotId, ids) {
+    if (typeof ChartSlot === 'undefined' || typeof ChartSlot.marketKey !== 'function') {
+      return Promise.resolve(null);
+    }
+    const mk = ChartSlot.marketKey(slotId);
+    if (!mk || !mk.symbol || !mk.timeframe) return Promise.resolve(null);
+    if (typeof API === 'undefined' || typeof API.fetchColumnarHistory !== 'function') {
+      return Promise.resolve(null);
+    }
+    const store = (typeof MarketStore !== 'undefined' && MarketStore.get)
+      ? MarketStore.get(mk.symbol, mk.timeframe)
+      : null;
+    const missing = missingPlotIdsForStore(store, ids);
+    if (!missing.length) {
+      const times = store && typeof store.timesSec === 'function' ? store.timesSec() : [];
+      return Promise.resolve({ plots: {}, times });
+    }
+    const fetchKey = String(mk.symbol) + '/' + String(mk.timeframe) + '/' + missing.slice().sort().join(',');
+    const hit = _plotFetchInflight.get(fetchKey);
+    if (hit) return hit;
+    const endTimeSec = (store && typeof store.lastTimeSec === 'function' && store.lastTimeSec())
+      || Math.floor(Date.now() / 1000);
+    const limit = Math.max((store && typeof store.barCount === 'function' && store.barCount()) || 0, 1);
+    const historyIsland = store && store.windowMode === 'history';
+    const p = Promise.resolve(API.fetchColumnarHistory({
+      tf: mk.timeframe,
+      symbol: mk.symbol,
+      endTimeSec,
+      limit,
+      slots: missing,
+      rsxSettings: extraFetchRsxSettings(),
+      includeForming: !historyIsland,
+    })).finally(() => {
+      if (_plotFetchInflight.get(fetchKey) === p) _plotFetchInflight.delete(fetchKey);
+    });
+    _plotFetchInflight.set(fetchKey, p);
+    return p;
+  }
+
+  function demandSlotIds() {
+    const ids = [];
+    const seen = Object.create(null);
+    const add = (id) => {
+      const sid = resolveSlotId(id);
+      if (!sid || seen[sid]) return;
+      seen[sid] = true;
+      ids.push(sid);
+    };
+    add(PRIMARY);
+    const keys = Object.keys(_slots);
+    for (let i = 0; i < keys.length; i++) add(keys[i]);
+    if (typeof ChartSlot !== 'undefined' && typeof ChartSlot.ids === 'function') {
+      const more = ChartSlot.ids();
+      for (let i = 0; i < more.length; i++) add(more[i]);
+    }
+    return ids;
+  }
+
+  function timeframeForDemandSlot(slotId) {
+    if (typeof ChartSlot !== 'undefined' && typeof ChartSlot.timeframe === 'function') {
+      const tf = ChartSlot.timeframe(slotId);
+      if (tf) return String(tf);
+    }
+    if (resolveSlotId(slotId) === PRIMARY && typeof window !== 'undefined' && window.currentTf) {
+      return String(window.currentTf);
+    }
+    return '';
+  }
+
+  function requestedPlotIdsByTimeframe() {
+    const byTf = Object.create(null);
+    const keys = demandSlotIds();
+    for (let i = 0; i < keys.length; i++) {
+      const sid = keys[i];
+      const tf = timeframeForDemandSlot(sid);
+      if (!tf) continue;
+      const factory = ddrFactoryFor(sid);
+      if (!factory || typeof factory.requestedPlotIds !== 'function') continue;
+      const list = factory.requestedPlotIds();
+      if (!Array.isArray(list)) continue;
+      if (!byTf[tf]) byTf[tf] = new Set();
+      for (let j = 0; j < list.length; j++) {
+        if (list[j]) byTf[tf].add(list[j]);
+      }
+    }
+    const out = Object.create(null);
+    const tfs = Object.keys(byTf);
+    for (let i = 0; i < tfs.length; i++) {
+      out[tfs[i]] = [...byTf[tfs[i]]];
+    }
+    return out;
+  }
+
+  function unionAllRequestedPlotIds() {
+    const ids = new Set();
+    const byTf = requestedPlotIdsByTimeframe();
+    const tfs = Object.keys(byTf);
+    for (let i = 0; i < tfs.length; i++) {
+      const list = byTf[tfs[i]];
+      for (let j = 0; j < list.length; j++) ids.add(list[j]);
+    }
+    return [...ids];
+  }
+
   function mountSlotDdrFactory(state) {
     if (!state || !state.panes) return null;
     const slotId = resolveSlotId(state.slotId);
@@ -2660,11 +2805,26 @@
         const store = marketStoreForSlot(slotId);
         return store && typeof store.snapshot === 'function' ? store.snapshot() : null;
       },
+      fetchPlotColumns: (plotIds) => fetchSlotPlotColumns(slotId, plotIds),
+      onMergePlots: (plots, times) => {
+        const store = marketStoreForSlot(slotId);
+        if (store && typeof store.updatePlots === 'function') store.updatePlots(plots, times);
+      },
+      onMergeWozduhCrossovers: (events) => {
+        const store = marketStoreForSlot(slotId);
+        if (store && typeof store.mergeWozduhCrossovers === 'function') {
+          store.mergeWozduhCrossovers(events);
+        }
+      },
       onSubscriptionChange: () => {
         const store = marketStoreForSlot(slotId);
-        if (!store || typeof store.dropPlotsNotIn !== 'function') return;
-        const keep = unionRequestedPlotIdsForStore(store);
-        if (keep.length) store.dropPlotsNotIn(keep);
+        if (store && typeof store.dropPlotsNotIn === 'function') {
+          const keep = unionRequestedPlotIdsForStore(store);
+          if (keep.length) store.dropPlotsNotIn(keep);
+        }
+        if (typeof window !== 'undefined' && typeof window.subscribeWorkspaceTfs === 'function') {
+          window.subscribeWorkspaceTfs();
+        }
       },
     });
     if (typeof window !== 'undefined' && window.DDRFactory && window.DDRFactory.manifest) {
@@ -2708,7 +2868,7 @@
 
   function unionRequestedPlotIdsForStore(store) {
     const ids = new Set();
-    const keys = Object.keys(_slots);
+    const keys = demandSlotIds();
     for (let i = 0; i < keys.length; i++) {
       const sid = keys[i];
       const s = storeForSlot(sid);
@@ -3208,6 +3368,9 @@
     },
 
     unionRequestedPlotIdsForStore,
+    unionAllRequestedPlotIds,
+    requestedPlotIdsByTimeframe,
+    missingPlotIdsForStore,
 
     /**
      * M2-A recovery: PaneLayout membership → native pane presence.

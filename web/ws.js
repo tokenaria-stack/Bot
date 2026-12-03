@@ -35,13 +35,18 @@ const WS = {
     }
   },
 
-  subscribe(tf, resolvedTf, slots, facts, extraTfs) {
+  subscribe(tf, resolvedTf, slots, facts, extraTfs, slotsByTf) {
     const subTf = String(resolvedTf ?? tf ?? '');
     if (!subTf) return;
     WS._subscribedTf = subTf;
     const extra = Array.isArray(extraTfs) ? extraTfs.map((t) => String(t || '')).filter(Boolean) : [];
     WS._subscribedTfs = Array.from(new Set([subTf].concat(extra)));
     if (Array.isArray(slots)) WS._slots = slots.slice();
+    if (slotsByTf && typeof slotsByTf === 'object' && !Array.isArray(slotsByTf)) {
+      WS._slotsByTf = slotsByTf;
+    } else {
+      WS._slotsByTf = null;
+    }
     if (Array.isArray(facts)) WS._facts = facts.slice();
     WS._sendSubscribe(subTf);
   },
@@ -62,6 +67,9 @@ const WS = {
             ? { tfs: WS._subscribedTfs.slice() }
             : {}),
           ...(Array.isArray(WS._slots) ? { slots: WS._slots } : {}),
+          ...(WS._slotsByTf && typeof WS._slotsByTf === 'object'
+            ? { slotsByTf: WS._slotsByTf }
+            : {}),
         };
         // Array (including []) is explicit demand. Omit only when never set (legacy ALL).
         if (Array.isArray(WS._facts)) payload.facts = WS._facts;

@@ -876,12 +876,18 @@
 
   function wsSubscribeTf(tf) {
     if (typeof WS === 'undefined') return;
-    const slots = resolveLiveSlotIds();
+    const slotsByTf = (typeof ChartAdapter !== 'undefined'
+      && typeof ChartAdapter.requestedPlotIdsByTimeframe === 'function')
+      ? ChartAdapter.requestedPlotIdsByTimeframe()
+      : null;
+    const slots = (slotsByTf && tf && Array.isArray(slotsByTf[tf]))
+      ? slotsByTf[tf]
+      : resolveLiveSlotIds();
     const facts = resolveLiveFactIds();
     const extra = (typeof Workspace !== 'undefined' && typeof Workspace.uniqueTfs === 'function')
       ? Workspace.uniqueTfs()
       : [];
-    WS.subscribe(tf, tf, slots, facts, extra);
+    WS.subscribe(tf, tf, slots, facts, extra, slotsByTf);
   }
 
   function subscribeWorkspaceTfs() {
@@ -952,6 +958,12 @@
   }
 
   function resolveLiveSlotIds() {
+    if (typeof ChartAdapter !== 'undefined'
+      && typeof ChartAdapter.requestedPlotIdsByTimeframe === 'function') {
+      const byTf = ChartAdapter.requestedPlotIdsByTimeframe();
+      const tf = window.currentTf;
+      if (byTf && tf && Array.isArray(byTf[tf]) && byTf[tf].length) return byTf[tf];
+    }
     if (typeof window.DDRFactory?.requestedPlotIds === 'function') {
       const fromFactory = window.DDRFactory.requestedPlotIds();
       if (fromFactory.length) return fromFactory;
@@ -1972,6 +1984,8 @@
           mode: 'full',
           viewport: restoreLive ? 'restore' : (viewportAnchor ? 'restore' : 'fresh'),
           anchor: viewportAnchor,
+          timeframeReplace: true,
+          replaceId: epoch,
         });
       } finally {
         endDataUpdate();

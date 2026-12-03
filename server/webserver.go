@@ -43,11 +43,23 @@ var errWarmingUp = errors.New("warming_up")
 // WSClient wraps a WebSocket connection with a per-connection write mutex.
 // gorilla/websocket permits only one concurrent writer per connection.
 type WSClient struct {
-	Conn     *websocket.Conn
-	mu       sync.Mutex
-	plotIDs  []string  // nil = unfiltered live plots; snapshot under clientsMu
-	facts    *[]string // nil = omitted facts (all families); &[]string{} = none
-	extraTFs []string  // additional live TFs on the same socket (MTF workspace)
+	Conn        *websocket.Conn
+	mu          sync.Mutex
+	plotIDs     []string            // nil = unfiltered live plots; snapshot under clientsMu
+	plotIDsByTF map[string][]string // per-timeframe demand; nil = use plotIDs for every TF
+	facts       *[]string           // nil = omitted facts (all families); &[]string{} = none
+	extraTFs    []string            // additional live TFs on the same socket (MTF workspace)
+}
+
+func (c *WSClient) plotIDsForTF(tf string) (ids []string, keyed bool) {
+	if c == nil {
+		return nil, false
+	}
+	if c.plotIDsByTF != nil {
+		cp := append([]string(nil), c.plotIDsByTF[tf]...)
+		return cp, true
+	}
+	return append([]string(nil), c.plotIDs...), false
 }
 
 func (c *WSClient) WriteMessage(messageType int, data []byte) error {
@@ -584,22 +596,29 @@ func (d *DashboardServer) routeTick(timeframe string, msg wsEnvelope) {
 	type dest struct {
 		client  *WSClient
 		plotIDs []string
+		keyed   bool
 	}
 	snapshot := make([]dest, 0, len(d.clients))
 	for client := range d.clients {
 		if !d.clientWantsTF(client, want) {
 			continue
 		}
+		ids, keyed := client.plotIDsForTF(want)
 		snapshot = append(snapshot, dest{
 			client:  client,
-			plotIDs: append([]string(nil), client.plotIDs...),
+			plotIDs: ids,
+			keyed:   keyed,
 		})
 	}
 	d.clientsMu.Unlock()
 
 	var dead []*WSClient
 	for _, item := range snapshot {
-		tick.Plots = wire.FilterPlotMap(fullPlots, item.plotIDs)
+		if item.keyed {
+			tick.Plots = wire.FilterPlotMapExact(fullPlots, item.plotIDs)
+		} else {
+			tick.Plots = wire.FilterPlotMap(fullPlots, item.plotIDs)
+		}
 		payload, err := json.Marshal(wsEnvelope{Type: msg.Type, Data: tick})
 		if err != nil {
 			log.Printf("[Dashboard] routeTick marshal: %v", err)
@@ -1435,10 +1454,10 @@ func (d *DashboardServer) clientWantsTF(client *WSClient, want string) bool {
 }
 
 func (d *DashboardServer) setClientSubscribe(client *WSClient, tf string, plotIDs []string, facts *[]string) {
-	d.setClientSubscribeTFs(client, tf, nil, plotIDs, facts)
+	d.setClientSubscribeTFs(client, tf, nil, plotIDs, facts, nil)
 }
 
-func (d *DashboardServer) setClientSubscribeTFs(client *WSClient, tf string, extra []string, plotIDs []string, facts *[]string) {
+func (d *DashboardServer) setClientSubscribeTFs(client *WSClient, tf string, extra []string, plotIDs []string, facts *[]string, slotsByTf map[string][]string) {
 	spec, err := ResolveTimeframe(tf)
 	if err != nil {
 		return
@@ -1466,8 +1485,22 @@ func (d *DashboardServer) setClientSubscribeTFs(client *WSClient, tf string, ext
 	if client != nil {
 		client.extraTFs = extras
 	}
-	if plotIDs != nil {
+	if slotsByTf != nil {
+		cp := make(map[string][]string, len(slotsByTf))
+		for k, v := range slotsByTf {
+			key := strings.TrimSpace(k)
+			if key == "" {
+				continue
+			}
+			cp[key] = append([]string(nil), v...)
+		}
+		client.plotIDsByTF = cp
+		if ids, ok := cp[spec.ID]; ok {
+			client.plotIDs = append([]string(nil), ids...)
+		}
+	} else if plotIDs != nil {
 		client.plotIDs = append([]string(nil), plotIDs...)
+		client.plotIDsByTF = nil
 	}
 	if facts != nil {
 		cp := append([]string(nil), (*facts)...)
@@ -1494,21 +1527,37 @@ func (d *DashboardServer) snapshotClientDemand(tfID string) (nodes.WozduhMask, n
 	d.clientsMu.Lock()
 	lists := make([][]string, 0)
 	rsx := make([]nodes.RSXClientDemand, 0)
+	var keyedWoz nodes.WozduhMask
+	legacy := false
+	keyed := false
 	for client := range d.clients {
 		if !d.clientWantsTF(client, tfID) {
 			continue
 		}
-		plots := append([]string(nil), client.plotIDs...)
-		lists = append(lists, plots)
+		plots, isKeyed := client.plotIDsForTF(tfID)
 		var facts *[]string
 		if client.facts != nil {
 			cp := append([]string(nil), (*client.facts)...)
 			facts = &cp
 		}
 		rsx = append(rsx, nodes.RSXClientDemand{Plots: plots, Facts: facts})
+		if isKeyed {
+			keyed = true
+			keyedWoz |= nodes.WozduhMaskForPlots(plots)
+			continue
+		}
+		legacy = true
+		lists = append(lists, plots)
 	}
 	d.clientsMu.Unlock()
-	return nodes.WozduhMaskFromClientSubscriptions(lists), nodes.RSXWorkFromClientSubscriptions(rsx)
+	woz := keyedWoz
+	if legacy {
+		woz |= nodes.WozduhMaskFromClientSubscriptions(lists)
+	}
+	if !legacy && !keyed {
+		return 0, nodes.RSXWorkFromClientSubscriptions(rsx)
+	}
+	return woz, nodes.RSXWorkFromClientSubscriptions(rsx)
 }
 
 func (d *DashboardServer) snapshotWozduhUnion(tfID string) nodes.WozduhMask {
@@ -1795,17 +1844,18 @@ func (d *DashboardServer) handleWS(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		var msg struct {
-			Type  string    `json:"type"`
-			TF    string    `json:"tf"`
-			TFs   []string  `json:"tfs"`
-			Slots []string  `json:"slots"`
-			Facts *[]string `json:"facts"`
+			Type      string              `json:"type"`
+			TF        string              `json:"tf"`
+			TFs       []string            `json:"tfs"`
+			Slots     []string            `json:"slots"`
+			SlotsByTf map[string][]string `json:"slotsByTf"`
+			Facts     *[]string           `json:"facts"`
 		}
 		if err := json.Unmarshal(message, &msg); err != nil {
 			continue
 		}
 		if msg.Type == "subscribe" && msg.TF != "" {
-			d.setClientSubscribeTFs(client, msg.TF, msg.TFs, msg.Slots, msg.Facts)
+			d.setClientSubscribeTFs(client, msg.TF, msg.TFs, msg.Slots, msg.Facts, msg.SlotsByTf)
 			continue
 		}
 		if msg.Type == "timeline_state_request" {

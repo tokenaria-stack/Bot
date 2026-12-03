@@ -7,6 +7,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## MTF plot-demand routing — per MarketKey WS slots (Dec 2026)
+
+**Context:** Multi-chart boards could not restore optional Wozduh lines. Primary alone worked. One WS `slots` list became `client.plotIDs` for every subscribed TF. `appendTick` allocated full-length sentinel columns from foreign plot ids. Hide then hydrate painted a stub on every factory sharing that store.
+
+**Decision:** One socket. Plot demand is `slotsByTf` (union of factories **on that timeframe**). Go filters ticks with `FilterPlotMapExact` per TF. Ticks update existing plot columns only. Same-key hide keeps `unionRequestedPlotIdsForStore` over `demandSlotIds`. Extra-key REST fetch stays. Operator accepted hide→re-enable on the board.
+
+**Rejected:** More checkbox/fetch-order patches — **Reason:** they treated tip-only columns as the disease. A global plot-id union as live demand — **Reason:** plot names are not MarketKeys.
+
+**Consequences:** Step 4 extra-key fetch is accepted with this routing. M2-E maximize is next. Wozduh Save as default remains debt. Not frozen until commit+push match origin.
+
+---
+
 ## MTF Step 1 — visibility-only viewport intent (Dec 2026)
 
 **Context:** Extra (and primary) RSX Signals used `markDirty({ mode: 'full' })` with no viewport. Compositor treated unspecified viewport as FreshLive, replacing candles and stretching 1-col charts.

@@ -99,6 +99,28 @@ class ColumnarStore {
     return typeof DDRFactory !== 'undefined' ? DDRFactory.HISTORY_ABSENT : Number.NaN;
   }
 
+  /**
+   * True when a plot column is historically populated, not merely length-aligned.
+   * appendTick synthesizes a full-length column of absent with only the tip written.
+   * That must not count as ready (hide → re-enable would skip history fetch).
+   */
+  static plotColumnCoversHistory(col, barCount) {
+    const n = Number(barCount) || 0;
+    if (!Array.isArray(col) || n <= 0 || col.length !== n) return false;
+    const absent = ColumnarStore.plotAbsent();
+    const present = (raw) => {
+      const v = Number(raw);
+      if (!Number.isFinite(v)) return false;
+      if (Number.isFinite(absent) && v >= absent) return false;
+      return true;
+    };
+    if (n === 1) return present(col[0]);
+    for (let i = 0; i < n - 1; i++) {
+      if (present(col[i])) return true;
+    }
+    return false;
+  }
+
   annotationRevision() {
     return this._annotationRevision;
   }
@@ -1138,9 +1160,9 @@ class ColumnarStore {
       this._candles.close[i] = close;
       if (Number.isFinite(volume)) this._candles.volume[i] = volume;
       if (plots) {
-        for (const [id, raw] of Object.entries(plots)) {
-          if (!this._plots[id]) this._plots[id] = new Array(n).fill(absent);
-          this._plots[id][i] = Number(raw);
+        for (const id of Object.keys(this._plots)) {
+          if (!Object.prototype.hasOwnProperty.call(plots, id)) continue;
+          this._plots[id][i] = Number(plots[id]);
         }
       }
     } else {
@@ -1152,7 +1174,6 @@ class ColumnarStore {
       this._candles.volume.push(Number.isFinite(volume) ? volume : 0);
       const newN = this._times.length;
       const plotIds = new Set(Object.keys(this._plots));
-      if (plots) Object.keys(plots).forEach((id) => plotIds.add(id));
       for (const id of plotIds) {
         const col = this._plots[id] || [];
         while (col.length < newN - 1) col.push(absent);
