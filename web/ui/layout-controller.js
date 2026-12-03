@@ -264,6 +264,10 @@
       if (isOnPriceScale(host, context, e.clientX)) return;
       if (isOnTimeScale(host, e.clientY)) return;
 
+      // Native LWC panes share one wrap. PaneLayout.fullscreen would
+      // removeOsc via membership. ChartAdapter owns stretch maximize.
+      if (stack.getAttribute('data-lwc-panes') === '1') return;
+
       const paneId = paneIdFromWrap(context, wrap);
       if (!paneId) return;
 

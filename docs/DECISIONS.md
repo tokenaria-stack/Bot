@@ -7,6 +7,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## MTF-5 — native pane maximize is stretch, not PaneLayout fullscreen (Dec 2026)
+
+**Context:** Double-click after the LWC update always expanded price. Native panes live in one wrap, so `paneIdFromWrap` was always `price`. `toggleFullscreen('price')` then treated oscillators as non-participants and `removePane`d them. Extra slots never received LayoutController’s stack listener (`STACKS.live` only).
+
+**Decision:** ChartAdapter owns native maximize per slot. Hit-test `pane.getHTMLElement()` (overlay `data-pane-host` fallback). Snapshot `getStretchFactor` (else height) before collapse; restore that snapshot. Membership hide ignores `fullscreenPaneId`. LayoutController does not call `toggleFullscreen` on `data-lwc-panes` stacks. No `fitContent`, no chart recreate.
+
+**Rejected:** Reusing `PaneLayout.fullscreenPaneId` — **Reason:** M2-A maps non-participation to `removePane`, which drops geometry. `setHeight(0)` — **Reason:** same hide path banned in M2-A. Routing extra dblclick to PRIMARY — **Reason:** each slot has its own panes.
+
+**Consequences:** Operator accepted. Frozen after commit+push (hash follow-up). M2-E board maximize and M2-A Ind hide stay separate. Next **M3** persist.
+
+---
+
 ## MTF-4 — slot-aware drawing interaction (Dec 2026)
 
 **Context:** In multi-chart mode, extra `initSlot` called `bindDrawingPointerRouting` but that function always bound `#price-wrap`. Each extra duplicated primary listeners, so one click ran ARMED→PLACING then PLACING→commit with the same coordinates. Extra wraps never received events. `logicalPointFromClient` / hit-test / InteractionController used PRIMARY.

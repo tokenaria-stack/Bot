@@ -11,6 +11,17 @@
   const PRICE_SCALE_MIN = 48;
   const PRIMARY = (typeof ChartSlot !== 'undefined' && ChartSlot.PRIMARY) ? ChartSlot.PRIMARY : 'primary';
   const NATIVE_PANE_STRETCH = Object.freeze({ price: 3, wozduh: 1.2, rsx: 1 });
+  const NATIVE_PANE_IDS = Object.freeze(['price', 'wozduh', 'rsx']);
+  const NATIVE_PANE_MAX_EPS = 0.001;
+  const NATIVE_PANE_MAX_IGNORE_SEL = [
+    'button', 'input', 'select', 'textarea', 'a', 'label',
+    '.chart-legend', '.pane-splitter', '.scale-controls',
+    '.indicator-settings-menu', '.visibility-toggle-btn', '.settings-toggle-btn',
+    '.drawing-toolbar', '.drawing-tool-btn', '#drawing-toolbar',
+    '.chart-slot-btn', '.chart-slot-header',
+  ].join(',');
+  const PRICE_SCALE_HIT_PX = 56;
+  const TIME_SCALE_HIT_PX = 28;
   const _slots = Object.create(null);
   let _liveUpdating = false;
   /** LWC 5: ISeriesApi.setMarkers is gone. Plugin API is createSeriesMarkers. */
@@ -3011,6 +3022,128 @@
     return [...ids];
   }
 
+  function paneHtmlElement(pane) {
+    if (!pane || typeof pane.getHTMLElement !== 'function') return null;
+    try { return pane.getHTMLElement(); } catch { return null; }
+  }
+
+  function snapshotPaneStretches(panes) {
+    const out = {};
+    if (!panes) return out;
+    for (let i = 0; i < NATIVE_PANE_IDS.length; i++) {
+      const id = NATIVE_PANE_IDS[i];
+      const pane = panes[id];
+      if (!pane) continue;
+      if (typeof pane.getStretchFactor === 'function') {
+        const s = Number(pane.getStretchFactor());
+        if (Number.isFinite(s) && s > 0) {
+          out[id] = s;
+          continue;
+        }
+      }
+      if (typeof pane.getHeight === 'function') {
+        const h = Number(pane.getHeight());
+        if (Number.isFinite(h) && h > 0) out[id] = h;
+      }
+    }
+    return out;
+  }
+
+  function applyPaneStretches(panes, stretches) {
+    if (!panes || !stretches) return;
+    Object.keys(stretches).forEach((id) => {
+      const pane = panes[id];
+      const v = Number(stretches[id]);
+      if (!pane || !Number.isFinite(v) || typeof pane.setStretchFactor !== 'function') return;
+      pane.setStretchFactor(v);
+    });
+  }
+
+  function applyNativePaneMaximizeLayout(panes, paneId) {
+    if (!panes || !paneId) return;
+    for (let i = 0; i < NATIVE_PANE_IDS.length; i++) {
+      const id = NATIVE_PANE_IDS[i];
+      const pane = panes[id];
+      if (!pane || typeof pane.setStretchFactor !== 'function') continue;
+      pane.setStretchFactor(id === paneId ? 1 : NATIVE_PANE_MAX_EPS);
+    }
+  }
+
+  function paneIdAtClient(slotId, clientX, clientY) {
+    const state = slotState(slotId);
+    if (!state || !state.panes) return null;
+    let hit = null;
+    let hitEl = null;
+    for (let i = 0; i < NATIVE_PANE_IDS.length; i++) {
+      const id = NATIVE_PANE_IDS[i];
+      const el = paneHtmlElement(state.panes[id]);
+      if (!el || typeof el.getBoundingClientRect !== 'function') continue;
+      const r = el.getBoundingClientRect();
+      if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) continue;
+      hit = id;
+      hitEl = el;
+    }
+    if (!hit || !hitEl) return null;
+    const r = hitEl.getBoundingClientRect();
+    if (clientX >= r.right - PRICE_SCALE_HIT_PX) return null;
+    const chart = slotChart(state);
+    const host = chart && chart.chartElement ? chart.chartElement() : null;
+    const hostBox = host && host.getBoundingClientRect ? host.getBoundingClientRect() : r;
+    if (clientY >= hostBox.bottom - TIME_SCALE_HIT_PX) return null;
+    return hit;
+  }
+
+  function toggleNativePaneMaximize(slotId, paneId) {
+    const state = slotState(slotId);
+    if (!state || !state.panes) return false;
+    const id = String(paneId || '').trim();
+    if (!id || !state.panes[id]) return false;
+    if (state._paneMax && state._paneMax.id === id) {
+      applyPaneStretches(state.panes, state._paneMax.stretches);
+      state._paneMax = null;
+      requestNativeControlLayout(resolveSlotId(slotId));
+      return true;
+    }
+    if (state._paneMax) {
+      applyPaneStretches(state.panes, state._paneMax.stretches);
+      state._paneMax = null;
+    }
+    const stretches = snapshotPaneStretches(state.panes);
+    if (Object.keys(stretches).length < 2) return false;
+    state._paneMax = { id, stretches };
+    applyNativePaneMaximizeLayout(state.panes, id);
+    requestNativeControlLayout(resolveSlotId(slotId));
+    return true;
+  }
+
+  function bindNativePaneMaximize(state, stack) {
+    if (!state || !stack || typeof stack.addEventListener !== 'function') return;
+    if (stack.dataset.nativePaneMaxBound === '1') return;
+    stack.dataset.nativePaneMaxBound = '1';
+    const slotId = resolveSlotId(state.slotId);
+    const onDbl = (e) => {
+      if (e.target && e.target.closest && e.target.closest(NATIVE_PANE_MAX_IGNORE_SEL)) return;
+      let paneId = paneIdAtClient(slotId, e.clientX, e.clientY);
+      if (!paneId && e.target && e.target.closest) {
+        const wrap = e.target.closest('.chart-wrap');
+        const host = wrap && wrap.dataset && wrap.dataset.paneHost;
+        if (host && host !== 'price') paneId = host;
+      }
+      if (!paneId) return;
+      if (toggleNativePaneMaximize(slotId, paneId)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    stack.addEventListener('dblclick', onDbl);
+    if (Array.isArray(state._disposers)) {
+      state._disposers.push(() => {
+        stack.removeEventListener('dblclick', onDbl);
+        delete stack.dataset.nativePaneMaxBound;
+      });
+    }
+  }
+
   function scaleHostIdFor(slotId, hostId) {
     return resolveSlotId(slotId) === PRIMARY ? hostId : `${resolveSlotId(slotId)}-${hostId}`;
   }
@@ -3146,6 +3279,7 @@
     }
 
     bindTimeCamera(slotId);
+    bindNativePaneMaximize(state, stack);
     bindResize(stack || priceHost, chart, state._disposers, slotId);
     requestNativeControlLayout(slotId);
     subscribePaneTimeProposals(state, slotId);
@@ -3508,12 +3642,15 @@
       if (!state || !state.panes) return false;
       const chart = slotChart(state);
       if (!chart) return false;
+      const membershipState = layoutState && typeof layoutState === 'object'
+        ? Object.assign({}, layoutState, { fullscreenPaneId: null })
+        : layoutState;
       const participates = (typeof LayoutController !== 'undefined'
         && typeof LayoutController.participatesInStack === 'function')
-        ? (hostId) => LayoutController.participatesInStack(layoutState, hostId)
+        ? (hostId) => LayoutController.participatesInStack(membershipState, hostId)
         : (hostId) => {
           if (hostId === 'price') return true;
-          const vis = Array.isArray(layoutState && layoutState.visible) ? layoutState.visible : [];
+          const vis = Array.isArray(membershipState && membershipState.visible) ? membershipState.visible : [];
           return vis.indexOf(hostId) >= 0;
         };
       const slotId = resolveSlotId(context);
@@ -3617,6 +3754,10 @@
         if (participates(id)) showOsc(id);
         else hideOsc(id);
       });
+      if (state._paneMax) {
+        if (!state.panes[state._paneMax.id]) state._paneMax = null;
+        else applyNativePaneMaximizeLayout(state.panes, state._paneMax.id);
+      }
       requestNativeControlLayout(ctx);
       return true;
     },
@@ -4011,6 +4152,13 @@
 
     isInitialized(context) {
       return !!slotState(context)?.charts?.price;
+    },
+
+    paneIdAtClient,
+    toggleNativePaneMaximize,
+    nativePaneMaximizeId(slotId) {
+      const st = slotState(slotId);
+      return (st && st._paneMax && st._paneMax.id) || null;
     },
 
     PRIMARY,
