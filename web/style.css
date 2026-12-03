@@ -899,6 +899,28 @@
   padding: 0 5px;
 }
 .chart-slot-btn:hover { color: #d1d4dc; }
+.chart-slot-btn--maximize {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+}
+.chart-slot-btn--maximize svg {
+  display: block;
+  width: 10px;
+  height: 10px;
+}
+.workspace-grid--maximized {
+  overflow: hidden;
+  align-content: stretch;
+}
+.workspace-grid--maximized .chart-slot {
+  height: 100%;
+  max-height: none;
+}
 .workspace-splitter {
   position: absolute;
   left: 0;

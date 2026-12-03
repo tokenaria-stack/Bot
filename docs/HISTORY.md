@@ -8,6 +8,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## MTF M2-E — maximize / restore chart slot — accepted
+
+- Board maximize is CSS Grid: one `minmax(0, 1fr)` track, other `.chart-slot` `display:none`. Snapshot `cols` + `oneColRowHeights`. Same ChartAdapter instances. Square control far right, left of ×. No `fitContent`, no WS/history reload. Cache `1.7.0-m2-e`. Operator accepted. Frozen after this commit+push.
+
 ## MTF plot-demand routing + Step 4 extra-key fetch — accepted
 
 - Root: one WS `slots` list was applied to every subscribed TF (`client.plotIDs`), so a 1h-only id arrived on 15m ticks. `appendTick` allocated a full-length sentinel column with only the tip filled. Hide→re-enable hydrating that column painted a stub on every chart.

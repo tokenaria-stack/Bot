@@ -17,6 +17,11 @@ const Workspace = (() => {
   let resizeRaf = 0;
   let oneColRowHeights = null;
   let splitDrag = null;
+  let maximizedSlotId = null;
+  let layoutSnapshot = null;
+
+  const ICON_MAXIMIZE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+  const ICON_RESTORE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="3.2" y="1.5" width="7.3" height="7.3" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.5 4.2h7.3v7.3H1.5z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
 
   function tfCatalog() {
     if (typeof LIVE_CHART_TFS !== 'undefined' && Array.isArray(LIVE_CHART_TFS) && LIVE_CHART_TFS.length) {
@@ -118,7 +123,16 @@ const Workspace = (() => {
         if (host) grid.appendChild(host);
       });
     }
-    Array.from(grid.querySelectorAll('.chart-slot')).forEach(clearSlotInlineGeometry);
+    Array.from(grid.querySelectorAll('.chart-slot')).forEach((host) => {
+      host.style.display = '';
+      clearSlotInlineGeometry(host);
+    });
+    if (maximizedSlotId && order.indexOf(maximizedSlotId) >= 0) {
+      applyMaximizedLayout(grid, maximizedSlotId);
+      scheduleResizeAll();
+      return;
+    }
+    grid.classList.remove('workspace-grid--maximized');
     const geo = computeGeometry({
       slotCount: order.length,
       columns: cols,
@@ -147,6 +161,81 @@ const Workspace = (() => {
     grid.style.alignItems = 'stretch';
     syncRowSplitters(geo);
     scheduleResizeAll();
+  }
+
+  function applyMaximizedLayout(grid, slotId) {
+    grid.classList.add('workspace-grid--maximized');
+    Array.from(grid.querySelectorAll('.chart-slot')).forEach((host) => {
+      const id = host.getAttribute('data-slot-id');
+      host.style.display = id === slotId ? '' : 'none';
+      clearSlotInlineGeometry(host);
+    });
+    grid.dataset.cols = '1';
+    grid.dataset.rows = '1';
+    grid.dataset.cellHeight = String(grid.clientHeight || 0);
+    grid.style.display = 'grid';
+    grid.style.position = 'relative';
+    grid.style.gridTemplateColumns = 'minmax(0, 1fr)';
+    grid.style.gridTemplateRows = 'minmax(0, 1fr)';
+    grid.style.gridAutoRows = 'minmax(0, 1fr)';
+    grid.style.gap = '0px';
+    grid.style.alignContent = 'stretch';
+    grid.style.justifyItems = 'stretch';
+    grid.style.alignItems = 'stretch';
+  }
+
+  function maximizeButtonHtml() {
+    return `<button type="button" class="chart-slot-btn chart-slot-btn--maximize" data-slot-maximize title="Maximize" aria-label="Maximize">${ICON_MAXIMIZE}</button>`;
+  }
+
+  function syncMaximizeChrome() {
+    if (typeof document === 'undefined') return;
+    document.querySelectorAll('.chart-slot').forEach((section) => {
+      const id = section.getAttribute('data-slot-id');
+      const btn = section.querySelector('[data-slot-maximize]');
+      if (!btn) return;
+      const on = maximizedSlotId && id === maximizedSlotId;
+      btn.innerHTML = on ? ICON_RESTORE : ICON_MAXIMIZE;
+      btn.title = on ? 'Restore' : 'Maximize';
+      btn.setAttribute('aria-label', on ? 'Restore' : 'Maximize');
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      section.classList.toggle('chart-slot--maximized', !!on);
+    });
+  }
+
+  function captureLayoutSnapshot() {
+    if (layoutSnapshot) return;
+    layoutSnapshot = {
+      cols,
+      oneColRowHeights: Array.isArray(oneColRowHeights) ? oneColRowHeights.slice() : null,
+    };
+  }
+
+  function applyLayoutSnapshot() {
+    if (!layoutSnapshot) return;
+    cols = layoutSnapshot.cols;
+    oneColRowHeights = layoutSnapshot.oneColRowHeights;
+    layoutSnapshot = null;
+  }
+
+  function maximize(slotId) {
+    const id = typeof ChartSlot !== 'undefined' ? ChartSlot.resolveId(slotId) : slotId;
+    if (order.indexOf(id) < 0) return false;
+    if (maximizedSlotId === id) return restore();
+    captureLayoutSnapshot();
+    maximizedSlotId = id;
+    applyLayout();
+    syncMaximizeChrome();
+    return true;
+  }
+
+  function restore() {
+    if (!maximizedSlotId) return false;
+    maximizedSlotId = null;
+    applyLayoutSnapshot();
+    applyLayout();
+    syncMaximizeChrome();
+    return true;
   }
 
   function currentOneColHeights(geo) {
@@ -289,6 +378,7 @@ const Workspace = (() => {
       </div>
       <button type="button" class="chart-slot-btn" data-slot-up title="Move up">↑</button>
       <button type="button" class="chart-slot-btn" data-slot-down title="Move down">↓</button>
+      ${maximizeButtonHtml()}
       <button type="button" class="chart-slot-btn" data-slot-remove title="Remove chart">×</button>
     `;
     const tfs = tfCatalog();
@@ -354,6 +444,8 @@ const Workspace = (() => {
     });
     section.querySelector('[data-slot-up]').addEventListener('click', () => move(slotId, -1));
     section.querySelector('[data-slot-down]').addEventListener('click', () => move(slotId, 1));
+    const maxBtn = section.querySelector('[data-slot-maximize]');
+    if (maxBtn) maxBtn.addEventListener('click', () => maximize(slotId));
     section.querySelector('[data-slot-remove]').addEventListener('click', () => remove(slotId));
   }
 
@@ -373,9 +465,11 @@ const Workspace = (() => {
       <span class="chart-slot-tf-label">${tf}</span>
       <button type="button" class="chart-slot-btn" data-slot-up title="Move up">↑</button>
       <button type="button" class="chart-slot-btn" data-slot-down title="Move down">↓</button>
+      ${maximizeButtonHtml()}
     `;
     bar.querySelector('[data-slot-up]').addEventListener('click', () => move(PRIMARY, -1));
     bar.querySelector('[data-slot-down]').addEventListener('click', () => move(PRIMARY, 1));
+    bar.querySelector('[data-slot-maximize]').addEventListener('click', () => maximize(PRIMARY));
     stack.parentNode.insertBefore(section, stack);
     section.appendChild(bar);
     section.appendChild(stack);
@@ -721,6 +815,10 @@ const Workspace = (() => {
     if (order.length <= 1) return false;
     const idx = order.indexOf(id);
     if (idx < 0) return false;
+    if (maximizedSlotId === id) {
+      maximizedSlotId = null;
+      applyLayoutSnapshot();
+    }
     order.splice(idx, 1);
     if (Array.isArray(oneColRowHeights) && oneColRowHeights.length === order.length + 1) {
       oneColRowHeights.splice(idx, 1);
@@ -790,6 +888,7 @@ const Workspace = (() => {
       }
     }
     cols = next;
+    if (layoutSnapshot) layoutSnapshot.cols = next;
     applyLayout();
     return cols;
   }
@@ -904,6 +1003,8 @@ const Workspace = (() => {
     resizeRaf = 0;
     oneColRowHeights = null;
     splitDrag = null;
+    maximizedSlotId = null;
+    layoutSnapshot = null;
   }
 
   return {
@@ -919,6 +1020,9 @@ const Workspace = (() => {
     splitAdjacentRows,
     oneColRowHeights: () => (oneColRowHeights ? oneColRowHeights.slice() : null),
     setCols,
+    maximize,
+    restore,
+    maximizedSlot: () => maximizedSlotId,
     add,
     remove,
     move,

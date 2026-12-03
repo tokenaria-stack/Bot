@@ -15,7 +15,19 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** More checkbox/fetch-order patches — **Reason:** they treated tip-only columns as the disease. A global plot-id union as live demand — **Reason:** plot names are not MarketKeys.
 
-**Consequences:** Step 4 extra-key fetch is accepted with this routing. Frozen `224a8b5`. M2-E maximize is next. Wozduh Save as default remains debt.
+**Consequences:** Step 4 extra-key fetch is accepted with this routing. Frozen `224a8b5`. Wozduh Save as default remains debt.
+
+---
+
+## MTF M2-E — maximize/restore is layout, not lifecycle (Dec 2026)
+
+**Context:** Extra charts needed a TradingView-style expand. Destroying or remounting a slot to fill the board would drop cameras, plots, and live identity.
+
+**Decision:** `Workspace.maximize` snapshots `cols` + `oneColRowHeights`, puts one existing `.chart-slot` on a single `minmax(0,1fr)` track, and `display:none`s the others. ChartAdapter / MarketStore / WS stay. Restore reapplies the snapshot and `resizeAll`. Header control is a square at the far right, immediately left of × (`margin-left: auto`). Same-slot click restores; another slot’s maximize keeps that snapshot. No `fitContent`. Cache `workspace.js?v=1.7.0-m2-e`. Operator accepted.
+
+**Rejected:** Overlay/`position:fixed` pane fullscreen — **Reason:** PANE-WORKSPACE-MAXIMIZE-1 already forbids z-index wars vs app chrome; this is the board, not a footer pane. Destroy/recreate on maximize — **Reason:** that is a data lifecycle, not a layout change.
+
+**Consequences:** Next **M3** persist. Hidden LWC hosts may be 0×0 while maximized; `applyChartSize` already skips that, restore must resize every slot.
 
 ---
 
