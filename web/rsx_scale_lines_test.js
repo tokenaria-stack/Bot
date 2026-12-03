@@ -170,7 +170,7 @@ test('zOrder is bottom; chart-core wires RSX native pane', () => {
   assert.strictEqual(p.paneViews()[0].zOrder(), 'bottom');
   assert.strictEqual(typeof p.autoscaleInfo, 'undefined');
   const core = fs.readFileSync(path.join(__dirname, 'chart-core.js'), 'utf8');
-  assert.ok(core.includes('RsxScaleLines.attach(panes.rsx)'));
+  assert.ok(core.includes('RsxScaleLines.attach(panes.rsx, chart)'));
   assert.ok(core.includes('RsxScaleLines.dispose()'));
   assert.ok(!core.includes('RsxScaleLines.attach(priceChart)'));
   assert.ok(!core.includes('RsxScaleLines.attach(wozduhChart)'));

@@ -8,7 +8,19 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
-## MTF Step 1 — visibility-only viewport intent (this commit)
+## Primary candle gaps — leaked chrome hosts
+
+- Shared LWC time scale unions every attached series. Crossover/bands/RSX hosts that stayed after `series.remove()` kept a previous-TF tip (visible as gaps). Fix: `IChartApi.removeSeries`; `loadDashboard` remounts crossovers once after history. TfReplaceDiag / TfTimeAudit removed. Camera/FPS/scheduler untouched. Operator verified. Frozen `653e29d`.
+
+## Primary TF replace — hidden DDR scale (working tree)
+
+- Primary `loadDashboard` world paint calls `applyTimeframeReplace` over the full `seriesMap`. Hidden series take new-TF columns or `[]`. `hydrateFromColumnar(..., { attachedSeries: true })` so `_neededPlotIds` cannot drop those columns. HIDDEN-RENDER-SKIP-1 unchanged for ordinary hydrate/tick. Extra-slot TF path unchanged.
+
+## MTF Step 2 — TF replace / stale series (working tree)
+
+- Visible DDR series with no new-TF column get `setData([])`. Extra TF hydrate defers paint until after resize; one `viewport: 'fresh'`. Oscillator chrome uses `chartContext()`. Hidden plots still skip LWC writes (HIDDEN-RENDER-SKIP-1). No `fetchPlotColumns`.
+
+## MTF Step 1 — visibility-only viewport intent (`0e0c4b2`)
 
 - Extra RSX Signals and primary RSX vis checkboxes `mode: 'indicators'` (no candle `setData`, no FreshLive). Compositor: unspecified `viewport` on full is preserve; no `proposeFreshLive({})` while waiting for host layout. `viewport: 'fresh'` unchanged for TF hydrate. Operator accepted.
 

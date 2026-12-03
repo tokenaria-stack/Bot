@@ -19,13 +19,13 @@ const boot = fs.readFileSync(path.join(__dirname, 'boot.js'), 'utf8');
 const factorySrc = fs.readFileSync(path.join(__dirname, 'series-factory.js'), 'utf8');
 
 test('overlays attach native panes, not shared chart', () => {
-  assert.ok(core.includes('WozduhExtremeBands.attach(panes.wozduh)'));
-  assert.ok(core.includes('WozduhCrossovers.attach(panes.wozduh)'));
-  assert.ok(core.includes('RsxScaleLines.attach(panes.rsx)'));
+  assert.ok(core.includes('WozduhExtremeBands.attach(panes.wozduh, chart)'));
+  assert.ok(core.includes('WozduhCrossovers.attach(panes.wozduh, chart)'));
+  assert.ok(core.includes('RsxScaleLines.attach(panes.rsx, chart)'));
   assert.ok(core.includes('TimelineDecoration.attach(chart)'));
-  const remount = core.slice(core.indexOf('remountWozduhCrossovers()'), core.indexOf('applyFullData'));
+  const remount = core.slice(core.indexOf('remountWozduhCrossovers(context)'), core.indexOf('applyFullData'));
   assert.ok(remount.includes('panes?.wozduh'));
-  assert.ok(remount.includes('WozduhCrossovers.attach(wozPane)'));
+  assert.ok(remount.includes('WozduhCrossovers.attach(wozPane'));
 });
 
 test('boot DDR hostMap uses getPane + one chart', () => {

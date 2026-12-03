@@ -23,6 +23,16 @@
    */
   let attachments = [];
 
+  function detachSeries(api, series) {
+    if (!series) return;
+    if (api && typeof api.removeSeries === 'function') {
+      try { api.removeSeries(series); return; } catch { /* */ }
+    }
+    if (typeof series.remove === 'function') {
+      try { series.remove(); } catch { /* */ }
+    }
+  }
+
   function decorationSeriesOptions() {
     return {
       title: SERIES_TITLE,
@@ -125,10 +135,7 @@
     const prev = attachments;
     attachments = [];
     for (let i = 0; i < prev.length; i++) {
-      const series = prev[i].series;
-      try {
-        if (series && typeof series.remove === 'function') series.remove();
-      } catch { /* */ }
+      detachSeries(prev[i].chart, prev[i].series);
     }
     return true;
   }
@@ -139,11 +146,7 @@
     let removed = false;
     for (let i = 0; i < attachments.length; i++) {
       if (attachments[i].chart === chart) {
-        try {
-          if (attachments[i].series && typeof attachments[i].series.remove === 'function') {
-            attachments[i].series.remove();
-          }
-        } catch { /* */ }
+        detachSeries(attachments[i].chart, attachments[i].series);
         removed = true;
       } else {
         keep.push(attachments[i]);

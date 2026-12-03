@@ -247,6 +247,27 @@ async function run() {
     assert.strictEqual(WozduhCrossovers.canonicalOpenSec(100, 50), null);
     WozduhCrossovers._resetForTests();
   });
+
+  await test('G. dispose uses IChartApi.removeSeries; boot remounts once after history', () => {
+    WozduhCrossovers._resetForTests();
+    const pane = fakeChart();
+    const removed = [];
+    const chartApi = {
+      removeSeries(s) { removed.push(s); },
+    };
+    assert.ok(WozduhCrossovers.attach(pane, chartApi));
+    const series = pane.created[0];
+    assert.ok(WozduhCrossovers.disposeHost(pane));
+    assert.strictEqual(removed.length, 1);
+    assert.strictEqual(removed[0], series);
+    const src = fs.readFileSync(path.join(__dirname, 'wozduh-crossovers.js'), 'utf8');
+    assert.ok(src.includes('api.removeSeries(series)'));
+    const boot = fs.readFileSync(path.join(__dirname, 'boot.js'), 'utf8');
+    assert.ok(boot.includes('remountCrossovers: true'));
+    const first = boot.indexOf('await mountDDRLiveCutover()');
+    const second = boot.indexOf("await mountDDRLiveCutover({ remountCrossovers: true })");
+    assert.ok(first >= 0 && second > first);
+  });
 }
 
 function factoryHasCrossoverDdr() {

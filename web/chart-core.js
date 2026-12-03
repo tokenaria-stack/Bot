@@ -2825,15 +2825,15 @@
 
     if (typeof WozduhExtremeBands !== 'undefined') {
       if (!extra) WozduhExtremeBands.dispose();
-      WozduhExtremeBands.attach(panes.wozduh);
+      WozduhExtremeBands.attach(panes.wozduh, chart);
     }
     if (typeof WozduhCrossovers !== 'undefined') {
       if (!extra) WozduhCrossovers.dispose();
-      WozduhCrossovers.attach(panes.wozduh);
+      WozduhCrossovers.attach(panes.wozduh, chart);
     }
     if (typeof RsxScaleLines !== 'undefined') {
       if (!extra) RsxScaleLines.dispose();
-      RsxScaleLines.attach(panes.rsx);
+      RsxScaleLines.attach(panes.rsx, chart);
     }
 
     bindTimeCamera(slotId);
@@ -3257,7 +3257,7 @@
         // Extreme Bands. Attach+seed that host before DDR, matching boot.
         // refreshOscillatorPaneChrome seeds RSX only (frozen).
         if (hostId === 'wozduh' && typeof WozduhExtremeBands !== 'undefined') {
-          if (typeof WozduhExtremeBands.attach === 'function') WozduhExtremeBands.attach(pane);
+          if (typeof WozduhExtremeBands.attach === 'function') WozduhExtremeBands.attach(pane, chart);
           if (typeof WozduhExtremeBands.refresh === 'function') {
             WozduhExtremeBands.refresh(state._lastRealCandleTime, pane);
           }
@@ -3288,7 +3288,7 @@
           ChartAdapter.remountWozduhCrossovers(slotId);
         }
         if (hostId === 'rsx' && typeof RsxScaleLines !== 'undefined' && RsxScaleLines.attach) {
-          RsxScaleLines.attach(pane);
+          RsxScaleLines.attach(pane, chart);
         }
         const prevUpdating = _liveUpdating;
         _liveUpdating = true;
@@ -3325,7 +3325,7 @@
           WozduhCrossovers.dispose();
         }
         ok = typeof WozduhCrossovers.attach === 'function'
-          ? WozduhCrossovers.attach(wozPane)
+          ? WozduhCrossovers.attach(wozPane, slotChart(state))
           : false;
         if (typeof WozduhCrossovers.refresh === 'function') {
           WozduhCrossovers.refresh(state._lastRealCandleTime, wozPane);
@@ -3353,9 +3353,12 @@
     },
 
     /** After DDR setData: RSX chrome host firstValue on the indexed RSX timeline. */
-    refreshOscillatorPaneChrome() {
-      if (!primaryState()) return;
-      refreshOscillatorPaneChrome(primaryState());
+    refreshOscillatorPaneChrome(context) {
+      const state = (context == null || context === '')
+        ? primaryState()
+        : slotState(context);
+      if (!state) return;
+      refreshOscillatorPaneChrome(state);
     },
 
     /**

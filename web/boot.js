@@ -1014,7 +1014,7 @@
     });
   }
 
-  async function mountDDRLiveCutover() {
+  async function mountDDRLiveCutover(options) {
     if (!window.DDRFactory?.manifest || !ChartAdapter.isInitialized('live')) return false;
     const chart = ChartAdapter.getChart('live');
     const rsxPane = typeof ChartAdapter.getPane === 'function'
@@ -1026,7 +1026,12 @@
       rsx: { chart, pane: rsxPane, defaultPriceScaleId: 'right' },
       wozduh: { chart, pane: wozPane, defaultPriceScaleId: 'right' },
     }, window.DDRFactory.manifest.panes);
-    if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.remountWozduhCrossovers === 'function') {
+    // Crossover remount after the post-history cutover only. The pre-history
+    // mount builds seriesMap; remounting twice per loadDashboard leaked hosts
+    // when IPaneApi.series.remove() did not detach from the shared time scale.
+    if (options && options.remountCrossovers === true
+      && typeof ChartAdapter !== 'undefined'
+      && typeof ChartAdapter.remountWozduhCrossovers === 'function') {
       ChartAdapter.remountWozduhCrossovers();
     }
     if (typeof SettingsRenderer !== 'undefined') SettingsRenderer.refreshFromManifest();
@@ -1956,7 +1961,7 @@
         console.error('[Renaissance] ColumnarStore invariant failed', liveColumnarStore.invariantMeta());
         return;
       }
-      await mountDDRLiveCutover();
+      await mountDDRLiveCutover({ remountCrossovers: true });
       if (!isCurrentEpoch(epoch)) return;
 
       completed = true;

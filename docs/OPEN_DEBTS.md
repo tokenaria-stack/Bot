@@ -108,7 +108,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **M2-A ✅ frozen `f8c4f0a`.** Hide = `removePane`. Show remounts DDR from store; Wozduh plot demand parked; LWC 5 RSX Signals via `createSeriesMarkers`.
 
-**M2-B/C/D + Step 1 (this commit).** Extra full native stack (B). Slot DDR/chrome ownership (C). Independent Ind/vis (D). **Step 1 accepted:** visibility-only paint is compositor `mode: 'indicators'`; unspecified `viewport` on full is preserve, not FreshLive. Next: **Step 2** TF replace / stale DDR series. M2-E/F blocked.
+**M2-B/C/D + Step 1 `0e0c4b2`.** Extra stack + vis intent. **Primary candle gaps ✅ `653e29d`.** Leaked chrome hosts on the shared LWC time scale; `chart.removeSeries` + one post-history crossover remount. Operator verified. **Step 2 (working tree):** extra TF replace paints after layout (`viewport: 'fresh'` once); visible missing DDR `setData([])`; oscillator chrome takes slot context. **Primary TF replace (working tree):** factory hydrates **attached** plot ids and `applyTimeframeReplace` `setData`s the entire `seriesMap` (or `[]`). Ordinary `applyHydratedData` / `updateTick` still skip hidden. Camera / extra choreography unchanged. **NEXT: Step 3** overlay positioning. M2-E/F blocked. No extra `fetchPlotColumns` yet (Step 4).
 
 **Later:** M2-E/F, M3 persist/headers. M5 Star. M6 drawing-sync (Ch5 remains uncommitted). 15m reconnect holes are Frame/heal, not this board. RSX length stays live-global. Crossover overlay prefs stay global.
 

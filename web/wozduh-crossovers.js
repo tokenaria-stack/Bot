@@ -18,6 +18,16 @@
     return () => null;
   }
 
+  function detachSeries(api, series) {
+    if (!series) return;
+    if (api && typeof api.removeSeries === 'function') {
+      try { api.removeSeries(series); return; } catch { /* */ }
+    }
+    if (typeof series.remove === 'function') {
+      try { series.remove(); } catch { /* */ }
+    }
+  }
+
   function hostSeriesOptions() {
     return {
       title: '',
@@ -191,13 +201,14 @@
     return null;
   }
 
-  function attach(chart) {
+  function attach(chart, chartApi) {
     if (!chart) return false;
     const canAdd = (typeof LwcSeries !== 'undefined' && typeof LwcSeries.add === 'function')
       || typeof chart.addLineSeries === 'function'
       || typeof chart.addSeries === 'function';
     if (!canAdd) return false;
     if (findAttachment(chart)) return true;
+    const api = (chartApi && typeof chartApi.removeSeries === 'function') ? chartApi : chart;
     let series;
     try {
       series = (typeof LwcSeries !== 'undefined' && LwcSeries.add)
@@ -207,21 +218,17 @@
       return false;
     }
     if (!series || typeof series.attachPrimitive !== 'function') {
-      try {
-        if (typeof series.remove === 'function') series.remove();
-      } catch { /* */ }
+      detachSeries(api, series);
       return false;
     }
     const primitive = new WozduhCrossoverPrimitive();
     try {
       series.attachPrimitive(primitive);
     } catch {
-      try {
-        if (typeof series.remove === 'function') series.remove();
-      } catch { /* */ }
+      detachSeries(api, series);
       return false;
     }
-    attachments.push({ chart, series, primitive });
+    attachments.push({ chart, series, primitive, api });
     return true;
   }
 
@@ -316,9 +323,7 @@
         series.detachPrimitive(primitive);
       }
     } catch { /* */ }
-    try {
-      if (series && typeof series.remove === 'function') series.remove();
-    } catch { /* */ }
+    detachSeries(att && (att.api || att.chart), series);
   }
 
   function disposeHost(host) {
