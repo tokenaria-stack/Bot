@@ -10,7 +10,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## MTF-5 — native pane maximize / restore — accepted
 
-- After LWC v5, Wozduh/RSX share one host wrap. LayoutController dblclick always resolved `price`, then `fullscreenPaneId` made `participatesInStack` drop oscillators and `applyNativePaneMembership` `removePane`d them. Maximize is now per-slot `setStretchFactor`: snapshot current stretches, collapse others to epsilon, restore the snapshot. Extra stacks bind the same handler. M2-A hide and M2-E board maximize unchanged. Cache `chart-core.js?v=5.16.0-mtf-5`, `layout-controller.js?v=5.2.0-mtf-5`. Operator accepted. Frozen after commit+push (hash follow-up).
+- After LWC v5, Wozduh/RSX share one host wrap. LayoutController dblclick always resolved `price`, then `fullscreenPaneId` made `participatesInStack` drop oscillators and `applyNativePaneMembership` `removePane`d them. Maximize is now per-slot `setStretchFactor`: snapshot current stretches, collapse others to epsilon, restore the snapshot. Extra stacks bind the same handler. M2-A hide and M2-E board maximize unchanged. Cache `chart-core.js?v=5.16.0-mtf-5`, `layout-controller.js?v=5.2.0-mtf-5`. Operator accepted. Frozen `e0630e7`.
 
 ## MTF-4 — slot-aware drawing interaction — accepted
 

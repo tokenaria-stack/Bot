@@ -15,7 +15,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Reusing `PaneLayout.fullscreenPaneId` — **Reason:** M2-A maps non-participation to `removePane`, which drops geometry. `setHeight(0)` — **Reason:** same hide path banned in M2-A. Routing extra dblclick to PRIMARY — **Reason:** each slot has its own panes.
 
-**Consequences:** Operator accepted. Frozen after commit+push (hash follow-up). M2-E board maximize and M2-A Ind hide stay separate. Next **M3** persist.
+**Consequences:** Operator accepted. Frozen `e0630e7`. M2-E board maximize and M2-A Ind hide stay separate. Next **M3** persist.
 
 ---
 
