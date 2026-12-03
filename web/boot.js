@@ -2051,7 +2051,6 @@
     safeInit('UI scale', () => ScaleController.init());
     safeInit('UI workspace', () => {
       if (typeof Workspace === 'undefined') return;
-      Workspace.wrapPrimary();
       Workspace.bindChrome();
       Workspace.applyLayout();
     });

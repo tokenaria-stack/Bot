@@ -7,6 +7,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## MTF-UX-1 — single-chart board vs extra slots (Dec 2026)
+
+**Context:** Boot wrapped `#charts-stack` in a primary `.chart-slot` even with no extras. Closing extras left a grid cell and a static `BTCUSDT 15m` label. 1-col G2 splitters stopped before the last row.
+
+**Decision:** Multi-chart starts on `add()`. `exitBoard()` is the only exit (MTF button and last extra ×). It destroys extras, unwraps primary, resets cols/row heights, and fills `#workspace-grid` with `#charts-stack`. 1-col last row uses a right-edge grip at the **visible** midpoint of that slot (`setPointerCapture`; height from pointer delta, not the bottom edge). Between-row G2 splitters unchanged. Slot headers read `ChartSlot.symbol` / `ChartSlot.timeframe`. Cache `workspace.js?v=1.8.1-last-row-grip`. Operator accepted. Drawing tools (MTF-4) not in this chapter.
+
+**Rejected:** MTF click also adding the first extra — **Reason:** `+ Chart` already enters. Bottom-edge last-row bar — **Reason:** it sits below the viewport once the last chart is taller than the screen.
+
+**Consequences:** Frozen after this commit+push. Next **MTF-4** drawing (per-slot pointer routing). M3 persist still later.
+
+---
+
 ## MTF plot-demand routing — per MarketKey WS slots (Dec 2026)
 
 **Context:** Multi-chart boards could not restore optional Wozduh lines. Primary alone worked. One WS `slots` list became `client.plotIDs` for every subscribed TF. `appendTick` allocated full-length sentinel columns from foreign plot ids. Hide then hydrate painted a stub on every factory sharing that store.

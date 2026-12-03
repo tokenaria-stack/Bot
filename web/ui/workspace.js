@@ -127,12 +127,23 @@ const Workspace = (() => {
       host.style.display = '';
       clearSlotInlineGeometry(host);
     });
+    if (order.length <= 1) {
+      maximizedSlotId = null;
+      layoutSnapshot = null;
+      unwrapPrimary();
+      applySingleChartLayout(grid);
+      syncMtfChrome();
+      return;
+    }
     if (maximizedSlotId && order.indexOf(maximizedSlotId) >= 0) {
+      grid.classList.remove('workspace-grid--single');
       applyMaximizedLayout(grid, maximizedSlotId);
       scheduleResizeAll();
+      syncMtfChrome();
       return;
     }
     grid.classList.remove('workspace-grid--maximized');
+    grid.classList.remove('workspace-grid--single');
     const geo = computeGeometry({
       slotCount: order.length,
       columns: cols,
@@ -160,11 +171,34 @@ const Workspace = (() => {
     grid.style.justifyItems = 'stretch';
     grid.style.alignItems = 'stretch';
     syncRowSplitters(geo);
+    syncLastRowGrip(geo);
+    scheduleResizeAll();
+    syncMtfChrome();
+    syncSlotHeaders();
+  }
+
+  function applySingleChartLayout(grid) {
+    grid.classList.remove('workspace-grid--maximized');
+    grid.classList.add('workspace-grid--single');
+    grid.querySelectorAll('.workspace-splitter, .workspace-row-grip').forEach((el) => el.remove());
+    grid.dataset.cols = '1';
+    grid.dataset.rows = '1';
+    grid.dataset.cellHeight = String(grid.clientHeight || 0);
+    grid.style.display = 'grid';
+    grid.style.position = 'relative';
+    grid.style.gridTemplateColumns = 'minmax(0, 1fr)';
+    grid.style.gridTemplateRows = 'minmax(0, 1fr)';
+    grid.style.gridAutoRows = 'minmax(0, 1fr)';
+    grid.style.gap = '0px';
+    grid.style.alignContent = 'stretch';
+    grid.style.justifyItems = 'stretch';
+    grid.style.alignItems = 'stretch';
     scheduleResizeAll();
   }
 
   function applyMaximizedLayout(grid, slotId) {
     grid.classList.add('workspace-grid--maximized');
+    grid.querySelectorAll('.workspace-row-grip').forEach((el) => el.remove());
     Array.from(grid.querySelectorAll('.chart-slot')).forEach((host) => {
       const id = host.getAttribute('data-slot-id');
       host.style.display = id === slotId ? '' : 'none';
@@ -265,6 +299,123 @@ const Workspace = (() => {
     }
   }
 
+  const LAST_ROW_GRIP_H = 56;
+
+  function lastSlotEl() {
+    const grid = gridEl();
+    if (!grid || !order.length) return null;
+    const id = order[order.length - 1];
+    return grid.querySelector(`[data-slot-id="${id}"]`);
+  }
+
+  function removeLastRowGrip() {
+    const grid = gridEl();
+    if (!grid) return;
+    grid.querySelectorAll('.workspace-row-grip').forEach((el) => el.remove());
+  }
+
+  function bindLastRowGripScroll(grid) {
+    if (!grid || grid.dataset.lastRowGripScroll) return;
+    grid.dataset.lastRowGripScroll = '1';
+    grid.addEventListener('scroll', () => positionLastRowGrip(), { passive: true });
+  }
+
+  function syncLastRowGrip(geo) {
+    const grid = gridEl();
+    if (!grid) return;
+    bindLastRowGripScroll(grid);
+    if (!geo || geo.columns !== 1 || geo.rows < 2 || maximizedSlotId) {
+      removeLastRowGrip();
+      return;
+    }
+    let grip = grid.querySelector('.workspace-row-grip');
+    if (!grip) {
+      grip = document.createElement('div');
+      grip.className = 'workspace-row-grip';
+      grip.setAttribute('role', 'separator');
+      grip.setAttribute('aria-orientation', 'horizontal');
+      grip.title = 'Resize last chart';
+      grip.addEventListener('pointerdown', beginLastRowGrip);
+      grid.appendChild(grip);
+    }
+    positionLastRowGrip();
+  }
+
+  function positionLastRowGrip() {
+    const grid = gridEl();
+    const grip = grid && grid.querySelector('.workspace-row-grip');
+    const slot = lastSlotEl();
+    if (!grid || !grip || !slot) return;
+    const gridRect = grid.getBoundingClientRect();
+    const slotRect = slot.getBoundingClientRect();
+    const visTop = Math.max(slotRect.top, gridRect.top + 8);
+    const visBot = Math.min(slotRect.bottom, gridRect.bottom - 8);
+    if (visBot - visTop < 24) {
+      grip.style.visibility = 'hidden';
+      return;
+    }
+    grip.style.visibility = 'visible';
+    const mid = (visTop + visBot) / 2;
+    grip.style.top = Math.round(mid - gridRect.top + grid.scrollTop - LAST_ROW_GRIP_H / 2) + 'px';
+    grip.style.right = '2px';
+  }
+
+  function applyOneColTemplate(geo) {
+    const grid = gridEl();
+    if (!grid) return;
+    const heights = currentOneColHeights(geo);
+    grid.style.gridTemplateRows = heights.map((h) => Math.max(MIN_CELL_HEIGHT, h) + 'px').join(' ');
+    scheduleResizeAll();
+    positionLastRowGrip();
+  }
+
+  function beginLastRowGrip(ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const grid = gridEl();
+    const grip = ev.currentTarget;
+    if (!grid || !grip) return;
+    const geo = computeGeometry({
+      slotCount: order.length,
+      columns: cols,
+      boardWidth: grid.clientWidth,
+      boardHeight: grid.clientHeight,
+    });
+    if (geo.columns !== 1 || geo.rows < 2) return;
+    const last = geo.rows - 1;
+    const heights = currentOneColHeights(geo);
+    splitDrag = {
+      index: last,
+      startY: ev.clientY,
+      a0: heights[last],
+      pointerId: ev.pointerId,
+    };
+    if (typeof grip.setPointerCapture === 'function') {
+      try { grip.setPointerCapture(ev.pointerId); } catch { /* */ }
+    }
+    const move = (e) => {
+      if (!splitDrag) return;
+      const dy = e.clientY - splitDrag.startY;
+      const next = currentOneColHeights(geo);
+      next[splitDrag.index] = Math.round(Math.max(MIN_CELL_HEIGHT, splitDrag.a0 + dy));
+      oneColRowHeights = next;
+      applyOneColTemplate(geo);
+    };
+    const up = (e) => {
+      splitDrag = null;
+      if (typeof grip.releasePointerCapture === 'function' && e && e.pointerId != null) {
+        try { grip.releasePointerCapture(e.pointerId); } catch { /* */ }
+      }
+      grip.removeEventListener('pointermove', move);
+      grip.removeEventListener('pointerup', up);
+      grip.removeEventListener('pointercancel', up);
+      applyLayout();
+    };
+    grip.addEventListener('pointermove', move);
+    grip.addEventListener('pointerup', up);
+    grip.addEventListener('pointercancel', up);
+  }
+
   function beginRowSplit(ev, index) {
     ev.preventDefault();
     const grid = gridEl();
@@ -298,6 +449,19 @@ const Workspace = (() => {
     window.addEventListener('pointerup', up);
   }
 
+  function growOneColRow(index, deltaPx, geoOpts) {
+    const geo = computeGeometry(geoOpts || {
+      slotCount: order.length,
+      columns: 1,
+    });
+    if (geo.columns !== 1 || geo.rows < 1) return null;
+    const i = Math.max(0, Math.min(geo.rows - 1, Math.floor(Number(index) || 0)));
+    const heights = currentOneColHeights(geo);
+    heights[i] = Math.round(Math.max(MIN_CELL_HEIGHT, heights[i] + Number(deltaPx || 0)));
+    oneColRowHeights = heights;
+    return heights.slice();
+  }
+
   function splitAdjacentRows(index, deltaPx, geoOpts) {
     const geo = computeGeometry(geoOpts || {
       slotCount: order.length,
@@ -305,12 +469,10 @@ const Workspace = (() => {
     });
     if (geo.columns !== 1 || geo.rows < 2) return null;
     const i = Math.max(0, Math.min(geo.rows - 2, Math.floor(Number(index) || 0)));
-    const heights = currentOneColHeights(geo);
-    const below = heights[i + 1];
-    heights[i] = Math.round(Math.max(MIN_CELL_HEIGHT, heights[i] + Number(deltaPx || 0)));
-    heights[i + 1] = below;
-    oneColRowHeights = heights;
-    return heights.slice();
+    return growOneColRow(i, deltaPx, geoOpts || {
+      slotCount: order.length,
+      columns: 1,
+    });
   }
 
   function onRailWheel(ev) {
@@ -365,7 +527,7 @@ const Workspace = (() => {
     const bar = document.createElement('div');
     bar.className = 'chart-slot-toolbar';
     bar.innerHTML = `
-      <span class="chart-slot-symbol">BTCUSDT</span>
+      <span class="chart-slot-symbol"></span>
       <select class="chart-slot-tf" data-slot-tf aria-label="Timeframe"></select>
       <select class="chart-slot-style" data-slot-style aria-label="Candle style">
         <option value="candles">Candles</option>
@@ -430,6 +592,7 @@ const Workspace = (() => {
     section.appendChild(bar);
     section.appendChild(stack);
     bindToolbar(section, slotId);
+    syncSlotHeaders();
     return section;
   }
 
@@ -459,10 +622,9 @@ const Workspace = (() => {
     section.dataset.slotId = PRIMARY;
     const bar = document.createElement('div');
     bar.className = 'chart-slot-toolbar';
-    const tf = (typeof ChartSlot !== 'undefined') ? ChartSlot.timeframe(PRIMARY) : '15m';
     bar.innerHTML = `
-      <span class="chart-slot-symbol">BTCUSDT</span>
-      <span class="chart-slot-tf-label">${tf}</span>
+      <span class="chart-slot-symbol"></span>
+      <span class="chart-slot-tf-label" data-slot-tf-label></span>
       <button type="button" class="chart-slot-btn" data-slot-up title="Move up">↑</button>
       <button type="button" class="chart-slot-btn" data-slot-down title="Move down">↓</button>
       ${maximizeButtonHtml()}
@@ -474,6 +636,76 @@ const Workspace = (() => {
     section.appendChild(bar);
     section.appendChild(stack);
     grid.appendChild(section);
+    syncSlotHeaders();
+  }
+
+  function unwrapPrimary() {
+    const grid = gridEl();
+    const stack = typeof document !== 'undefined' ? document.getElementById('charts-stack') : null;
+    if (!grid || !stack) return false;
+    const section = stack.closest('[data-slot-id="primary"]');
+    if (!section) return false;
+    grid.insertBefore(stack, section);
+    section.remove();
+    return true;
+  }
+
+  function extraSlotIds() {
+    return order.filter((id) => id !== PRIMARY);
+  }
+
+  function destroyExtraDom(id) {
+    if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.destroySlot === 'function') {
+      ChartAdapter.destroySlot(id);
+    }
+    if (typeof ChartSlot !== 'undefined') ChartSlot.destroy(id);
+    delete runtime[id];
+    const el = gridEl() && gridEl().querySelector(`[data-slot-id="${id}"]`);
+    if (el) el.remove();
+  }
+
+  function exitBoard() {
+    maximizedSlotId = null;
+    layoutSnapshot = null;
+    extraSlotIds().forEach((id) => {
+      const idx = order.indexOf(id);
+      if (idx >= 0) order.splice(idx, 1);
+      destroyExtraDom(id);
+    });
+    order = [PRIMARY];
+    cols = 1;
+    oneColRowHeights = null;
+    unwrapPrimary();
+    applyLayout();
+    if (typeof window !== 'undefined' && typeof window.subscribeWorkspaceTfs === 'function') {
+      window.subscribeWorkspaceTfs();
+    }
+    return true;
+  }
+
+  function syncMtfChrome() {
+    if (typeof document === 'undefined') return;
+    const btn = document.getElementById('workspace-mtf');
+    if (!btn) return;
+    const on = order.length > 1;
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.classList.toggle('is-active', on);
+    btn.title = on ? 'Exit multi-chart' : 'Multi-chart (add a chart to enter)';
+  }
+
+  function syncSlotHeaders() {
+    if (typeof document === 'undefined' || typeof ChartSlot === 'undefined') return;
+    document.querySelectorAll('.chart-slot').forEach((section) => {
+      const id = ChartSlot.resolveId(section.getAttribute('data-slot-id'));
+      const symbol = ChartSlot.symbol(id) || '';
+      const tf = ChartSlot.timeframe(id) || '';
+      const symEl = section.querySelector('.chart-slot-symbol');
+      if (symEl) symEl.textContent = symbol;
+      const tfLabel = section.querySelector('[data-slot-tf-label]');
+      if (tfLabel) tfLabel.textContent = tf;
+      const sel = section.querySelector('[data-slot-tf]');
+      if (sel && tf) sel.value = tf;
+    });
   }
 
   function copyLiveRsxVis() {
@@ -823,11 +1055,8 @@ const Workspace = (() => {
     if (Array.isArray(oneColRowHeights) && oneColRowHeights.length === order.length + 1) {
       oneColRowHeights.splice(idx, 1);
     }
-    if (typeof ChartAdapter !== 'undefined') ChartAdapter.destroySlot(id);
-    ChartSlot.destroy(id);
-    delete runtime[id];
-    const el = gridEl() && gridEl().querySelector(`[data-slot-id="${id}"]`);
-    if (el) el.remove();
+    destroyExtraDom(id);
+    if (order.length <= 1) return exitBoard();
     applyLayout();
     if (typeof window.subscribeWorkspaceTfs === 'function') window.subscribeWorkspaceTfs();
     return true;
@@ -870,6 +1099,7 @@ const Workspace = (() => {
     }
     proposeSlotFreshLive(id);
     if (typeof window.subscribeWorkspaceTfs === 'function') window.subscribeWorkspaceTfs();
+    syncSlotHeaders();
     return ChartSlot.timeframe(id);
   }
 
@@ -965,9 +1195,12 @@ const Workspace = (() => {
   function bindChrome() {
     const addBtn = document.getElementById('workspace-add-slot');
     if (addBtn) addBtn.addEventListener('click', () => { add(); });
+    const mtfBtn = document.getElementById('workspace-mtf');
+    if (mtfBtn) mtfBtn.addEventListener('click', () => { exitBoard(); });
     document.querySelectorAll('[data-workspace-cols]').forEach((btn) => {
       btn.addEventListener('click', () => setCols(btn.getAttribute('data-workspace-cols')));
     });
+    syncMtfChrome();
     const rail = typeof document !== 'undefined' ? document.getElementById('drawing-toolbar') : null;
     if (rail && !rail.dataset.workspaceRailScroll) {
       rail.dataset.workspaceRailScroll = '1';
@@ -981,7 +1214,6 @@ const Workspace = (() => {
 
   function adoptPrimary(store, compositor, scheduler) {
     runtime[PRIMARY] = { store, compositor, scheduler };
-    wrapPrimary();
     applyLayout();
   }
 
@@ -1018,6 +1250,7 @@ const Workspace = (() => {
     visibleRowTarget,
     computeGeometry,
     splitAdjacentRows,
+    growOneColRow,
     oneColRowHeights: () => (oneColRowHeights ? oneColRowHeights.slice() : null),
     setCols,
     maximize,
@@ -1025,6 +1258,9 @@ const Workspace = (() => {
     maximizedSlot: () => maximizedSlotId,
     add,
     remove,
+    exitBoard,
+    syncSlotHeaders,
+    unwrapPrimary,
     move,
     setSlotTimeframe,
     hydrate,

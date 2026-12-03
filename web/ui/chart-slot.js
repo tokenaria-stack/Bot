@@ -46,6 +46,9 @@ const ChartSlot = (() => {
     if (typeof MarketStore !== 'undefined' && typeof MarketStore.rekey === 'function') {
       MarketStore.rekey(s.symbol, prev, s.symbol, next, { keepSource: keep });
     }
+    if (typeof Workspace !== 'undefined' && typeof Workspace.syncSlotHeaders === 'function') {
+      Workspace.syncSlotHeaders();
+    }
     return s.timeframe;
   }
 
