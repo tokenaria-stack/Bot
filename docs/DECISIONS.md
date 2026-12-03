@@ -15,7 +15,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** More checkbox/fetch-order patches — **Reason:** they treated tip-only columns as the disease. A global plot-id union as live demand — **Reason:** plot names are not MarketKeys.
 
-**Consequences:** Step 4 extra-key fetch is accepted with this routing. M2-E maximize is next. Wozduh Save as default remains debt. Not frozen until commit+push match origin.
+**Consequences:** Step 4 extra-key fetch is accepted with this routing. Frozen `224a8b5`. M2-E maximize is next. Wozduh Save as default remains debt.
 
 ---
 
