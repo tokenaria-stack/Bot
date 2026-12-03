@@ -10,7 +10,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## MTF M2-E — maximize / restore chart slot — accepted
 
-- Board maximize is CSS Grid: one `minmax(0, 1fr)` track, other `.chart-slot` `display:none`. Snapshot `cols` + `oneColRowHeights`. Same ChartAdapter instances. Square control far right, left of ×. No `fitContent`, no WS/history reload. Cache `1.7.0-m2-e`. Operator accepted. Frozen after this commit+push.
+- Board maximize is CSS Grid: one `minmax(0, 1fr)` track, other `.chart-slot` `display:none`. Snapshot `cols` + `oneColRowHeights`. Same ChartAdapter instances. Square control far right, left of ×. No `fitContent`, no WS/history reload. Cache `1.7.0-m2-e`. Operator accepted. Frozen `32ae2c5`.
 
 ## MTF plot-demand routing + Step 4 extra-key fetch — accepted
 

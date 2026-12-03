@@ -23,7 +23,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Context:** Extra charts needed a TradingView-style expand. Destroying or remounting a slot to fill the board would drop cameras, plots, and live identity.
 
-**Decision:** `Workspace.maximize` snapshots `cols` + `oneColRowHeights`, puts one existing `.chart-slot` on a single `minmax(0,1fr)` track, and `display:none`s the others. ChartAdapter / MarketStore / WS stay. Restore reapplies the snapshot and `resizeAll`. Header control is a square at the far right, immediately left of × (`margin-left: auto`). Same-slot click restores; another slot’s maximize keeps that snapshot. No `fitContent`. Cache `workspace.js?v=1.7.0-m2-e`. Operator accepted.
+**Decision:** `Workspace.maximize` snapshots `cols` + `oneColRowHeights`, puts one existing `.chart-slot` on a single `minmax(0,1fr)` track, and `display:none`s the others. ChartAdapter / MarketStore / WS stay. Restore reapplies the snapshot and `resizeAll`. Header control is a square at the far right, immediately left of × (`margin-left: auto`). Same-slot click restores; another slot’s maximize keeps that snapshot. No `fitContent`. Cache `workspace.js?v=1.7.0-m2-e`. Operator accepted. Frozen `32ae2c5`.
 
 **Rejected:** Overlay/`position:fixed` pane fullscreen — **Reason:** PANE-WORKSPACE-MAXIMIZE-1 already forbids z-index wars vs app chrome; this is the board, not a footer pane. Destroy/recreate on maximize — **Reason:** that is a data lifecycle, not a layout change.
 
