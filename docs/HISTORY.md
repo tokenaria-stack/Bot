@@ -10,7 +10,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## Navigator N2 — closed-bar calculation ownership — accepted
 
-- Forming last candle excluded from Execute, cache identity, and facts (`IsFormingCloseTime`). Price / RSX / Wozduh isolated. Per-layer canonical cache in `market` with series fingerprint (every OpenTime + OHLC) + `RSXSettingsGeneration`. Fourth Execute removed (Term `TrendHistory`). HTF empty strict-before = no facts. `ConfirmedAt` vs geometry `Time`; CloseBreak only from confirmed close-break paths. Operator accepted. N2.1 not started.
+- Forming last candle excluded from Execute, cache identity, and facts (`IsFormingCloseTime`). Price / RSX / Wozduh isolated. Per-layer canonical cache in `market` with series fingerprint (every OpenTime + OHLC) + `RSXSettingsGeneration`. Fourth Execute removed (Term `TrendHistory`). HTF empty strict-before = no facts. `ConfirmedAt` vs geometry `Time`; CloseBreak only from confirmed close-break paths. Operator accepted. Frozen `5f9591e`. N2.1 not started.
 
 ## MTF-5 — native pane maximize / restore — accepted
 

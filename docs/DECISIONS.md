@@ -15,7 +15,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Forming-bar Snapshot/Restore — **Reason:** N2 is closed-bar. Tip-only cache identity — **Reason:** mid-history heal would poison. Caching clipped DTOs — **Reason:** windows are presentation. HTF-on-RSX/Wozduh — **Reason:** remain empty. Frame-owned retained Update — **Reason:** N2.1. Painting new CloseBreak shapes — **Reason:** preserve overlay visuals; carry `confirmedAt` on the wire.
 
-**Consequences:** Operator accepted. Frozen after commit+push (hash recorded on origin). N2.1 remains a separate unauthorized chapter. Cross-window reuse holds only when requests share the same eligible closed series (`/api/state` klines). Hit-path full-series hashing and DTO copies are known limits, not N2 follow-on work. `NavigatorSeriesFingerprintForTest` follows existing `*ForTest` exports.
+**Consequences:** Operator accepted. Frozen `5f9591e`. N2.1 remains a separate unauthorized chapter. Cross-window reuse holds only when requests share the same eligible closed series (`/api/state` klines). Hit-path full-series hashing and DTO copies are known limits, not N2 follow-on work. `NavigatorSeriesFingerprintForTest` follows existing `*ForTest` exports.
 
 ---
 

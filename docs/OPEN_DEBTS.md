@@ -116,7 +116,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **NEXT order (do not start inside this freeze):**
 
-**Navigator N2 ✅ frozen.** **N2.1** retained incremental `Update` is not started (needs approval). Do not optimize N2 hashing/DTO copies in this chapter.
+**Navigator N2 ✅ frozen `5f9591e`.** **N2.1** retained incremental `Update` is not started (needs approval). Do not optimize N2 hashing/DTO copies in this chapter.
 
 1. **PRE-STRATEGY-CLEAN-1 / SLICE-1 GREEN / FROZEN** — Falcon-era Backtest product amputated. Do not reopen old Backtest. `/api/stats` is a **FUTURE CONSUMER AUDIT**. `ApplyBacktestRSXConfig` is **SURVIVING NAME DEBT**.
 2. **FALCON-REMOVE-1 frozen** — FalconEngine deleted. Canonical RSX/Wozduh are DAG + `indicators`. `ApplyBacktestRSXConfig` remains a legacy-named RSX pin/replay helper. **WOZDUH-NUMERIC-NAMES-1 frozen.** **WOZDUH-VOLCROSS-REMOVE-1 frozen.** **WOZDUH-COLOR-OVERRIDES-1 frozen** (`1c7ae3d`). **WOZDUH-STYLE-SECTION-1 frozen** (`b55b64f`). **CHANNEL-SPLIT-FILLS-1 frozen** (`a02aa98`). **WOZDUH-PANE-AUTOSCALE-OWNER-1 frozen** (`1a409e9`). **HYDRATION-OWNERSHIP-1 frozen** (`c254253`). **CROSSHAIR-PANE-HOST-1 frozen** (`87fd5a8`). **RSX-PANE-AUTOSCALE-OWNER-1 frozen** (`01e2a7d`). **CHART-RENDERING-FAMILY-1 frozen.** **WOZDUH-CROSSOVER-PAINT-1 frozen.** **WOZDUH-FAMILY-EYE-1 frozen** (`b9ae83b`). **PRICE-SERIES-STYLE-1.1 frozen** (`71c929b`). Do **not** retune `ui_config` until asked. Falcon retirement chapters frozen. Next unfinished: **DATA-1B** (ledger seam vs listing-day ownership — not chart paint).
