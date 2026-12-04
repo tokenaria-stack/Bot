@@ -49,6 +49,7 @@ type Trendline struct {
 	ControlPoint ChartPoint
 	Style        string
 	Color        string
+	EndReason    string
 }
 
 // NavigatorSettings configures one navigator layer (Long, Medium, or Short).
@@ -77,8 +78,10 @@ type TrendlineMarker struct {
 	Time  int64
 	Price float64
 	Text  string // HH, LL, ●
-	Color string
-	Type  string // Label, WickBreak
+	Color          string
+	Type           string // Label, WickBreak, CloseBreak
+	ConfirmedIndex int
+	ConfirmedTime  int64
 }
 
 // NavigatorEngine is an isolated LuxAlgo draw() state machine instance.
@@ -122,7 +125,10 @@ type NavigatorLineDTO struct {
 	Color    string  `json:"color"`
 	Style    string  `json:"style"`
 	IsActive bool    `json:"isActive,omitempty"`
-	Slope    float64 `json:"slope,omitempty"`
+	Slope      float64 `json:"slope,omitempty"`
+	Layer      string  `json:"layer,omitempty"`
+	EndReason  string  `json:"endReason,omitempty"`
+	ConfirmedAt int64  `json:"confirmedAt,omitempty"`
 }
 
 // NavigatorMarkerDTO is an HH/LL label or wick-break dot for chart overlay JSON.
@@ -132,7 +138,10 @@ type NavigatorMarkerDTO struct {
 	Price float64 `json:"price"`
 	Text  string  `json:"text"`
 	Color string  `json:"color"`
-	Type  string  `json:"type"`
+	Type          string `json:"type"`
+	Layer         string `json:"layer,omitempty"`
+	ConfirmedAt   int64  `json:"confirmedAt,omitempty"`
+	ConfirmedIndex int   `json:"confirmedIndex,omitempty"`
 }
 
 // NavigatorZoneDTO is a vertical background band between bar open times (inclusive, Unix ms).
@@ -148,6 +157,9 @@ type NavigatorResultDTO struct {
 	Markers         []NavigatorMarkerDTO `json:"markers"`
 	BarColors       map[int64]string     `json:"barColors,omitempty"`
 	BackgroundZones []NavigatorZoneDTO   `json:"backgroundZones,omitempty"`
+
+	trendHistory []int
+	barTimes     []int64
 }
 
 // NavigatorUISettings controls multi-engine navigator runs from API/backtest UI.
@@ -193,11 +205,22 @@ const (
 	navigatorMaxSlope = 100000.0
 )
 
+type navigatorLayerIdentity struct {
+	Symbol, Interval, Source string
+	HTFBound                 int64
+	OscGen                   int64
+}
+
 // RunNavigatorAggregator runs up to three navigator engines (Long/Medium/Short) and merges DTO output.
 func RunNavigatorAggregator(highs, lows, closes []float64, barTimes []int64, ui NavigatorUISettings, interval string) NavigatorResultDTO {
+	dto, _ := runNavigatorLayers(highs, lows, closes, barTimes, ui, interval, navigatorLayerIdentity{})
+	return dto
+}
+
+func runNavigatorLayers(highs, lows, closes []float64, barTimes []int64, ui NavigatorUISettings, interval string, id navigatorLayerIdentity) (NavigatorResultDTO, []int) {
 	n := len(highs)
 	if n == 0 || len(lows) != n || len(closes) != n {
-		return NavigatorResultDTO{}
+		return NavigatorResultDTO{}, nil
 	}
 	if len(barTimes) != n {
 		barTimes = SynthesizeBarTimesMS(n, 60_000)
@@ -207,17 +230,47 @@ func RunNavigatorAggregator(highs, lows, closes []float64, barTimes []int64, ui 
 	if trendType == "" {
 		trendType = NavigatorTrendWicks
 	}
+	source := id.Source
+	if source == "" {
+		source = normalizeNavigatorSource(ui.Source)
+	}
+	seriesFP := navigatorSeriesFingerprint(highs, lows, closes, barTimes)
+	lastOpen := int64(0)
+	if n > 0 {
+		lastOpen = barTimes[n-1]
+	}
 
-	out := NavigatorResultDTO{}
-	runLayer := func(swingLen int, style string) {
+	out := NavigatorResultDTO{barTimes: barTimes}
+	var termHist []int
+	term := ui.Term
+	if term == "" {
+		term = "Long"
+	}
+
+	runLayer := func(layerID string, swingLen int, style string) {
 		if swingLen < 1 {
 			return
 		}
-		engine := NewNavigatorEngine(navigatorEngineSettings(ui, swingLen, style, trendType))
-		engine.Execute(highs, lows, closes, barTimes)
-		layer := engine.GetResultDTO()
-		out.Lines = append(out.Lines, layer.Lines...)
-		out.Markers = append(out.Markers, layer.Markers...)
+		digest := navigatorLayerSpecDigest(ui, swingLen, style, trendType)
+		key := navigatorLayerCacheKey(id.Symbol, interval, source, layerID, digest, seriesFP, lastOpen, id.HTFBound, id.OscGen)
+		can := navCache.getOrCompute(key, func() navigatorCanonical {
+			engine := NewNavigatorEngine(navigatorEngineSettings(ui, swingLen, style, trendType))
+			engine.Execute(highs, lows, closes, barTimes)
+			dto := engine.GetResultDTO()
+			return navigatorCanonical{
+				Lines:        dto.Lines,
+				Markers:      dto.Markers,
+				TrendHistory: append([]int(nil), engine.TrendHistory...),
+				BarTimes:     append([]int64(nil), barTimes...),
+			}
+		})
+		can = tagCanonicalLayer(can, layerID)
+		out.Lines = append(out.Lines, can.Lines...)
+		out.Markers = append(out.Markers, can.Markers...)
+		if strings.EqualFold(term, layerID) || (term == "Long" && layerID == NavigatorLayerLong) ||
+			(term == "Medium" && layerID == NavigatorLayerMedium) || (term == "Short" && layerID == NavigatorLayerShort) {
+			termHist = can.TrendHistory
+		}
 	}
 
 	if ui.UseLong {
@@ -225,23 +278,24 @@ func RunNavigatorAggregator(highs, lows, closes []float64, barTimes []int64, ui 
 		if longLen <= 0 {
 			longLen = navigatorDefaultLongLen
 		}
-		runLayer(longLen, NavigatorStyleSolid)
+		runLayer(NavigatorLayerLong, longLen, NavigatorStyleSolid)
 	}
 	if ui.UseMedium {
 		mediumLen := ui.MediumLen
 		if mediumLen <= 0 {
 			mediumLen = navigatorDefaultMediumLen
 		}
-		runLayer(mediumLen, NavigatorStyleDashed)
+		runLayer(NavigatorLayerMedium, mediumLen, NavigatorStyleDashed)
 	}
 	if ui.UseShort {
 		shortLen := ui.ShortLen
 		if shortLen <= 0 {
 			shortLen = navigatorDefaultShortLen
 		}
-		runLayer(shortLen, NavigatorStyleDotted)
+		runLayer(NavigatorLayerShort, shortLen, NavigatorStyleDotted)
 	}
-	return tagNavigatorResultInterval(out, interval)
+	out.trendHistory = termHist
+	return tagNavigatorResultInterval(out, interval), termHist
 }
 
 func tagNavigatorResultInterval(dto NavigatorResultDTO, interval string) NavigatorResultDTO {
@@ -258,14 +312,23 @@ func tagNavigatorResultInterval(dto NavigatorResultDTO, interval string) Navigat
 // BuildNavigatorData routes source series and runs the multi-engine aggregator when enabled.
 // htfData holds preloaded higher-TF klines keyed by period (strictly closed before chart end time).
 func BuildNavigatorData(ui NavigatorUISettings, klines []exchange.Kline, rsxValues, wozduhValues []float64, interval string, htf *exchange.HTFProvider, htfData map[string][]exchange.Kline) NavigatorResultDTO {
+	return buildNavigatorDataIdentified(ui, klines, rsxValues, wozduhValues, interval, htf, htfData, "", 0)
+}
+
+func buildNavigatorDataIdentified(ui NavigatorUISettings, klines []exchange.Kline, rsxValues, wozduhValues []float64, interval string, htf *exchange.HTFProvider, htfData map[string][]exchange.Kline, symbol string, htfBound int64) NavigatorResultDTO {
 	_ = htf
 	ui = normalizeNavigatorUISettings(ui)
 	if !ui.Enabled {
 		return NavigatorResultDTO{}
 	}
+	klines, rsxValues, wozduhValues = closedNavigatorInputs(klines, rsxValues, wozduhValues, 0)
+	if len(klines) == 0 {
+		return NavigatorResultDTO{}
+	}
 
 	var highs, lows, closes []float64
-	switch normalizeNavigatorSource(ui.Source) {
+	source := normalizeNavigatorSource(ui.Source)
+	switch source {
 	case navigatorSourceRSX:
 		highs, lows, closes = rsxValues, rsxValues, rsxValues
 	case navigatorSourceWozduh:
@@ -278,14 +341,56 @@ func BuildNavigatorData(ui NavigatorUISettings, klines []exchange.Kline, rsxValu
 		highs, lows, _ = ExtractTrendlineData(klines, trendType)
 		closes = ExtractCloses(klines)
 	}
+	if len(closes) == 0 {
+		return NavigatorResultDTO{}
+	}
 	barTimes := ExtractBarTimes(klines)
-	out := RunNavigatorAggregator(highs, lows, closes, barTimes, ui, interval)
-	return mergeHTFNavigatorLayers(out, ui, interval, klines, htfData)
+	id := navigatorLayerIdentity{
+		Symbol:   symbol,
+		Interval: interval,
+		Source:   source,
+		HTFBound: htfBound,
+		OscGen:   navigatorOscGeneration(source),
+	}
+	out, _ := runNavigatorLayers(highs, lows, closes, barTimes, ui, interval, id)
+	return mergeHTFNavigatorLayers(out, ui, interval, klines, htfData, symbol, htfBound)
 }
 
 // BuildHTFNavigatorLayer computes navigator lines for one HTF kline slice (walk-forward safe).
 // chartKlines clips overlay geometry to the current chart window.
 func BuildHTFNavigatorLayer(ui NavigatorUISettings, htfKlines []exchange.Kline, period string, chartKlines []exchange.Kline) NavigatorResultDTO {
+	return buildHTFNavigatorLayerIdentified(ui, EligibleClosedNavigatorKlines(htfKlines, 0), period, chartKlines, "", 0)
+}
+
+func mergeHTFNavigatorLayers(base NavigatorResultDTO, ui NavigatorUISettings, chartInterval string, chartKlines []exchange.Kline, htfData map[string][]exchange.Kline, symbol string, htfBound int64) NavigatorResultDTO {
+	if len(htfData) == 0 {
+		return base
+	}
+	src := normalizeNavigatorSource(ui.Source)
+	if src == navigatorSourceRSX || src == navigatorSourceWozduh {
+		return base
+	}
+	for _, period := range ui.Periods {
+		period = strings.TrimSpace(period)
+		if period == "" || navigatorIntervalsEqual(period, chartInterval) {
+			continue
+		}
+		htfKlines := htfData[period]
+		if len(htfKlines) < 3 {
+			continue
+		}
+		htfKlines = EligibleClosedNavigatorKlines(htfKlines, 0)
+		if len(htfKlines) < 3 {
+			continue
+		}
+		htfLayer := buildHTFNavigatorLayerIdentified(ui, htfKlines, period, chartKlines, symbol, htfBound)
+		base.Lines = append(base.Lines, htfLayer.Lines...)
+		base.Markers = append(base.Markers, htfLayer.Markers...)
+	}
+	return base
+}
+
+func buildHTFNavigatorLayerIdentified(ui NavigatorUISettings, htfKlines []exchange.Kline, period string, chartKlines []exchange.Kline, symbol string, htfBound int64) NavigatorResultDTO {
 	if len(htfKlines) < 3 {
 		return NavigatorResultDTO{}
 	}
@@ -301,7 +406,13 @@ func BuildHTFNavigatorLayer(ui NavigatorUISettings, htfKlines []exchange.Kline, 
 	hHighs, hLows, _ := ExtractTrendlineData(htfKlines, trendType)
 	hCloses := ExtractCloses(htfKlines)
 	hBarTimes := ExtractBarTimes(htfKlines)
-	layer := RunNavigatorAggregator(hHighs, hLows, hCloses, hBarTimes, ui, period)
+	id := navigatorLayerIdentity{
+		Symbol:   symbol,
+		Interval: period,
+		Source:   navigatorSourcePrice,
+		HTFBound: htfBound,
+	}
+	layer, _ := runNavigatorLayers(hHighs, hLows, hCloses, hBarTimes, ui, period, id)
 	if len(chartKlines) > 0 {
 		layer.Lines = ClipNavigatorLinesToChartWindow(layer.Lines, chartKlines)
 		layer.Markers = clipNavigatorMarkersToChartWindow(layer.Markers, chartKlines)
@@ -309,24 +420,13 @@ func BuildHTFNavigatorLayer(ui NavigatorUISettings, htfKlines []exchange.Kline, 
 	return layer
 }
 
-func mergeHTFNavigatorLayers(base NavigatorResultDTO, ui NavigatorUISettings, chartInterval string, chartKlines []exchange.Kline, htfData map[string][]exchange.Kline) NavigatorResultDTO {
-	if len(htfData) == 0 {
-		return base
+func navigatorOscGeneration(source string) int64 {
+	switch normalizeNavigatorSource(source) {
+	case navigatorSourceRSX, navigatorSourceWozduh:
+		return RSXSettingsGeneration()
+	default:
+		return 0
 	}
-	for _, period := range ui.Periods {
-		period = strings.TrimSpace(period)
-		if period == "" || navigatorIntervalsEqual(period, chartInterval) {
-			continue
-		}
-		htfKlines := htfData[period]
-		if len(htfKlines) < 3 {
-			continue
-		}
-		htfLayer := BuildHTFNavigatorLayer(ui, htfKlines, period, chartKlines)
-		base.Lines = append(base.Lines, htfLayer.Lines...)
-		base.Markers = append(base.Markers, htfLayer.Markers...)
-	}
-	return base
 }
 
 func normalizeNavigatorUISettings(ui NavigatorUISettings) NavigatorUISettings {
@@ -352,7 +452,11 @@ func normalizeNavigatorUISettings(ui NavigatorUISettings) NavigatorUISettings {
 
 // BuildNavigatorResult runs the aggregator and optionally attaches bar/background visuals.
 func BuildNavigatorResult(ui NavigatorUISettings, klines []exchange.Kline, rsxValues, wozduhValues []float64, interval string, htf *exchange.HTFProvider, htfData map[string][]exchange.Kline) NavigatorResultDTO {
-	dto := BuildNavigatorData(ui, klines, rsxValues, wozduhValues, interval, htf, htfData)
+	return buildNavigatorResultIdentified(ui, klines, rsxValues, wozduhValues, interval, htf, htfData, "", 0)
+}
+
+func buildNavigatorResultIdentified(ui NavigatorUISettings, klines []exchange.Kline, rsxValues, wozduhValues []float64, interval string, htf *exchange.HTFProvider, htfData map[string][]exchange.Kline, symbol string, htfBound int64) NavigatorResultDTO {
+	dto := buildNavigatorDataIdentified(ui, klines, rsxValues, wozduhValues, interval, htf, htfData, symbol, htfBound)
 	if len(klines) > 0 {
 		dto.Lines = ClipNavigatorLinesToChartWindow(dto.Lines, klines)
 		dto.Markers = clipNavigatorMarkersToChartWindow(dto.Markers, klines)
@@ -360,7 +464,7 @@ func BuildNavigatorResult(ui NavigatorUISettings, klines []exchange.Kline, rsxVa
 	if !ui.BarColor && !ui.BackgroundColor {
 		return dto
 	}
-	bars, zones := buildNavigatorVisuals(ui, klines, rsxValues, wozduhValues, interval)
+	bars, zones := visualsFromTrendHistory(dto.trendHistory, dto.barTimes, ui.BarColor, ui.BackgroundColor)
 	if cutFrom := navigatorMinLineStartTime(dto.Lines); cutFrom > 0 {
 		zones = clipNavigatorZonesFromTime(zones, cutFrom)
 		bars = clipNavigatorBarColorsFromTime(bars, cutFrom)
@@ -491,15 +595,19 @@ func BuildAllNavigators(panes map[string]NavigatorUISettings, symbol string, kli
 	if len(panes) == 0 {
 		return out
 	}
+	closed, _, _ := closedNavigatorInputs(klines, rsxValues, wozduhValues, 0)
 	startMs := navigatorChartStartMs(klines)
-	maxTimeSec := navigatorMaxCloseTimeSec(klines)
+	maxTimeSec := navigatorMaxCloseTimeSec(closed)
 	for pane, ui := range panes {
 		if !ui.Enabled {
 			continue
 		}
 		ui.Source = navigatorPaneToSource(pane)
-		htfData := loadNavigatorHTFData(htf, symbol, interval, startMs, maxTimeSec, ui.Periods)
-		out[pane] = BuildNavigatorResult(ui, klines, rsxValues, wozduhValues, interval, htf, htfData)
+		var htfData map[string][]exchange.Kline
+		if normalizeNavigatorSource(ui.Source) == navigatorSourcePrice {
+			htfData = loadNavigatorHTFData(htf, symbol, interval, startMs, maxTimeSec, ui.Periods)
+		}
+		out[pane] = buildNavigatorResultIdentified(ui, klines, rsxValues, wozduhValues, interval, htf, htfData, symbol, maxTimeSec)
 	}
 	return out
 }
@@ -544,15 +652,18 @@ func loadNavigatorHTFData(htf *exchange.HTFProvider, symbol, chartInterval strin
 		if period == "" || navigatorIntervalsEqual(period, chartInterval) {
 			continue
 		}
-		periodKlines, err := htf.GetKlines(symbol, period, startMs)
-		if err != nil || len(periodKlines) == 0 {
+		_, err := htf.GetKlines(symbol, period, startMs)
+		if err != nil {
 			continue
 		}
-		if maxTimeSec > 0 {
-			if strict := htf.GetCandlesStrictlyBefore(symbol, period, maxTimeSec); len(strict) > 0 {
-				periodKlines = strict
-			}
+		if maxTimeSec <= 0 {
+			continue
 		}
+		periodKlines := htf.GetCandlesStrictlyBefore(symbol, period, maxTimeSec)
+		if len(periodKlines) == 0 {
+			continue
+		}
+		periodKlines = EligibleClosedNavigatorKlines(periodKlines, 0)
 		periodKlines = sliceNavigatorKlinesFrom(periodKlines, startMs)
 		if len(periodKlines) == 0 {
 			continue
@@ -590,63 +701,6 @@ func navigatorPaneToSource(pane string) string {
 		return navigatorSourceWozduh
 	default:
 		return navigatorSourcePrice
-	}
-}
-
-func buildNavigatorVisuals(ui NavigatorUISettings, klines []exchange.Kline, rsxValues, wozduhValues []float64, interval string) (map[int64]string, []NavigatorZoneDTO) {
-	highs, lows, closes := navigatorSeriesForSource(ui, klines, rsxValues, wozduhValues)
-	if len(closes) == 0 {
-		return nil, nil
-	}
-
-	trendType := ui.TrendType
-	if trendType == "" {
-		trendType = NavigatorTrendWicks
-	}
-	swingLen := navigatorTermSwingLen(ui)
-	if swingLen < 1 {
-		return nil, nil
-	}
-
-	barTimes := ExtractBarTimes(klines)
-	engine := NewNavigatorEngine(navigatorEngineSettings(ui, swingLen, NavigatorStyleSolid, trendType))
-	engine.Execute(highs, lows, closes, barTimes)
-	return visualsFromTrendHistory(engine.TrendHistory, barTimes, ui.BarColor, ui.BackgroundColor)
-}
-
-func navigatorSeriesForSource(ui NavigatorUISettings, klines []exchange.Kline, rsxValues, wozduhValues []float64) (highs, lows, closes []float64) {
-	switch normalizeNavigatorSource(ui.Source) {
-	case navigatorSourceRSX:
-		return rsxValues, rsxValues, rsxValues
-	case navigatorSourceWozduh:
-		return wozduhValues, wozduhValues, wozduhValues
-	default:
-		trendType := ui.TrendType
-		if trendType == "" {
-			trendType = NavigatorTrendWicks
-		}
-		highs, lows, _ = ExtractTrendlineData(klines, trendType)
-		return highs, lows, ExtractCloses(klines)
-	}
-}
-
-func navigatorTermSwingLen(ui NavigatorUISettings) int {
-	switch ui.Term {
-	case "Medium":
-		if ui.MediumLen > 0 {
-			return ui.MediumLen
-		}
-		return navigatorDefaultMediumLen
-	case "Short":
-		if ui.ShortLen > 0 {
-			return ui.ShortLen
-		}
-		return navigatorDefaultShortLen
-	default:
-		if ui.LongLen > 0 {
-			return ui.LongLen
-		}
-		return navigatorDefaultLongLen
 	}
 }
 
@@ -946,16 +1000,21 @@ func logSuspiciousNavigatorLine(tl Trendline) {
 func (e *NavigatorEngine) lineToDTO(tl Trendline) NavigatorLineDTO {
 	y1 := sanitizeFloat(tl.Y1)
 	y2 := sanitizeFloat(linePriceAtIndex(&tl, tl.X2))
-	return NavigatorLineDTO{
+	dto := NavigatorLineDTO{
 		X1: tl.X1, Y1: y1,
 		X2: tl.X2, Y2: y2,
-		Time1:    e.barTime(tl.X1),
-		Time2:    e.barTime(tl.X2),
-		Color:    tl.Color,
-		Style:    tl.Style,
-		IsActive: tl.IsActive,
-		Slope:    sanitizeSlope(tl.Slope),
+		Time1:     e.barTime(tl.X1),
+		Time2:     e.barTime(tl.X2),
+		Color:     tl.Color,
+		Style:     tl.Style,
+		IsActive:  tl.IsActive,
+		Slope:     sanitizeSlope(tl.Slope),
+		EndReason: tl.EndReason,
 	}
+	if !tl.IsActive && tl.EndReason == NavigatorEndCloseBreak {
+		dto.ConfirmedAt = e.barTime(tl.X2)
+	}
+	return dto
 }
 
 func navigatorLineToDTO(tl Trendline) NavigatorLineDTO {
@@ -982,13 +1041,19 @@ func (e *NavigatorEngine) markerToDTO(m TrendlineMarker) NavigatorMarkerDTO {
 	if t == 0 && m.Index >= 0 {
 		t = e.barTime(m.Index)
 	}
+	confirmed := m.ConfirmedTime
+	if confirmed == 0 && m.ConfirmedIndex >= 0 {
+		confirmed = e.barTime(m.ConfirmedIndex)
+	}
 	return NavigatorMarkerDTO{
-		Index: m.Index,
-		Time:  t,
-		Price: sanitizeFloat(m.Price),
-		Text:  m.Text,
-		Color: m.Color,
-		Type:  markerType,
+		Index:          m.Index,
+		Time:           t,
+		Price:          sanitizeFloat(m.Price),
+		Text:           m.Text,
+		Color:          m.Color,
+		Type:           markerType,
+		ConfirmedAt:    confirmed,
+		ConfirmedIndex: m.ConfirmedIndex,
 	}
 }
 
@@ -1071,7 +1136,7 @@ func (e *NavigatorEngine) extendActiveLines(n int) {
 		return
 	}
 	if n-e.Active.X1 > maxLen {
-		e.deactivateActive()
+		e.deactivateActive(n, NavigatorEndExpired)
 		return
 	}
 	e.extendNavigatorLine(e.Active, n)
@@ -1091,10 +1156,11 @@ func (e *NavigatorEngine) handlePivotHigh(n int, highData, closeData []float64, 
 	if e.Trend < 1 {
 		if e.isHigherHigh(x, v, n) {
 			e.Trend = 1
-			e.deactivateActive()
+			e.deactivateActive(n, NavigatorEndReplaced)
 			e.Active = e.newBullLine(e.PrevPL, n)
 			e.Markers = append(e.Markers, TrendlineMarker{
-				Index: x, Price: v, Text: "HH", Color: e.Settings.BullColor, Type: "Label",
+				Index: x, Time: e.barTime(x), Price: v, Text: "HH", Color: e.Settings.BullColor, Type: "Label",
+				ConfirmedIndex: n, ConfirmedTime: e.barTime(n),
 			})
 		} else if e.hasActiveBear() {
 			e.processBearPivot(n, x, v, c, idxBack, highData, closeData)
@@ -1113,10 +1179,11 @@ func (e *NavigatorEngine) handlePivotLow(n int, lowData, closeData []float64, le
 	if e.Trend > -1 {
 		if e.isLowerLow(x, v, n) {
 			e.Trend = -1
-			e.deactivateActive()
+			e.deactivateActive(n, NavigatorEndReplaced)
 			e.Active = e.newBearLine(e.PrevPH, n)
 			e.Markers = append(e.Markers, TrendlineMarker{
-				Index: x, Price: v, Text: "LL", Color: e.Settings.BearColor, Type: "Label",
+				Index: x, Time: e.barTime(x), Price: v, Text: "LL", Color: e.Settings.BearColor, Type: "Label",
+				ConfirmedIndex: n, ConfirmedTime: e.barTime(n),
 			})
 		} else if e.hasActiveBull() {
 			e.processBullPivot(n, x, v, c, idxBack, lowData, closeData)
@@ -1246,7 +1313,8 @@ func (e *NavigatorEngine) processBearPivot(n, x int, v, c float64, idxBack int, 
 	if c < priceLin {
 		if tl.Slope != 0 {
 			e.Markers = append(e.Markers, TrendlineMarker{
-				Index: x, Price: priceLin, Text: "●", Color: e.Settings.WickBearColor, Type: "WickBreak",
+				Index: x, Time: e.barTime(x), Price: priceLin, Text: "●", Color: e.Settings.WickBearColor, Type: "WickBreak",
+				ConfirmedIndex: n, ConfirmedTime: e.barTime(n),
 			})
 		}
 		tl.X2 = n
@@ -1259,7 +1327,7 @@ func (e *NavigatorEngine) processBearPivot(n, x int, v, c float64, idxBack int, 
 		return
 	}
 
-	e.deactivateActive()
+	e.deactivateActive(n, NavigatorEndReplaced)
 }
 
 func (e *NavigatorEngine) processBullPivot(n, x int, v, c float64, idxBack int, lowData, closeData []float64) {
@@ -1278,7 +1346,8 @@ func (e *NavigatorEngine) processBullPivot(n, x int, v, c float64, idxBack int, 
 	if c > priceLin {
 		if tl.Slope != 0 {
 			e.Markers = append(e.Markers, TrendlineMarker{
-				Index: x, Price: priceLin, Text: "●", Color: e.Settings.WickBullColor, Type: "WickBreak",
+				Index: x, Time: e.barTime(x), Price: priceLin, Text: "●", Color: e.Settings.WickBullColor, Type: "WickBreak",
+				ConfirmedIndex: n, ConfirmedTime: e.barTime(n),
 			})
 		}
 		tl.X2 = n
@@ -1291,7 +1360,7 @@ func (e *NavigatorEngine) processBullPivot(n, x int, v, c float64, idxBack int, 
 		return
 	}
 
-	e.deactivateActive()
+	e.deactivateActive(n, NavigatorEndReplaced)
 }
 
 func (e *NavigatorEngine) adjustBearInnerBreaks(tl *Trendline, n, x int, v float64, idxBack int, newSlope float64, highData, closeData []float64) {
@@ -1368,7 +1437,7 @@ func (e *NavigatorEngine) checkBearCloseBreak(n int, high, low, closePrice float
 		e.startPendingBreakout(e.Active, navigatorPendingBear)
 		return
 	}
-	e.deactivateActive()
+	e.deactivateActive(n, NavigatorEndCloseBreak)
 }
 
 func (e *NavigatorEngine) checkBullCloseBreak(n int, high, low, closePrice float64) {
@@ -1385,7 +1454,7 @@ func (e *NavigatorEngine) checkBullCloseBreak(n int, high, low, closePrice float
 		e.startPendingBreakout(e.Active, navigatorPendingBull)
 		return
 	}
-	e.deactivateActive()
+	e.deactivateActive(n, NavigatorEndCloseBreak)
 }
 
 func (e *NavigatorEngine) startPendingBreakout(tl *Trendline, pendingType string) {
@@ -1416,7 +1485,7 @@ func (e *NavigatorEngine) processPendingHold(n int, closePrice float64) {
 		e.HoldCounter++
 		if e.HoldCounter >= holdBars {
 			e.clearPending()
-			e.deactivateActive()
+			e.deactivateActive(n, NavigatorEndCloseBreak)
 		}
 	case navigatorPendingBull:
 		if closePrice >= linePrice {
@@ -1426,7 +1495,7 @@ func (e *NavigatorEngine) processPendingHold(n int, closePrice float64) {
 		e.HoldCounter++
 		if e.HoldCounter >= holdBars {
 			e.clearPending()
-			e.deactivateActive()
+			e.deactivateActive(n, NavigatorEndCloseBreak)
 		}
 	default:
 		e.clearPending()
@@ -1511,7 +1580,7 @@ func (e *NavigatorEngine) appendCompletedLine(tl Trendline) {
 	e.CompletedLines = append(e.CompletedLines, tl)
 }
 
-func (e *NavigatorEngine) deactivateActive() {
+func (e *NavigatorEngine) deactivateActive(n int, reason string) {
 	if !e.hasActiveLine() {
 		return
 	}
@@ -1519,25 +1588,34 @@ func (e *NavigatorEngine) deactivateActive() {
 		e.clearPending()
 	}
 	e.Active.IsActive = false
+	e.Active.EndReason = reason
+	if reason == NavigatorEndCloseBreak {
+		price := linePriceAtIndex(e.Active, n)
+		e.Markers = append(e.Markers, TrendlineMarker{
+			Index: n, Time: e.barTime(n), Price: sanitizeFloat(price),
+			Text: NavigatorMarkerCloseBreak, Color: e.Active.Color, Type: NavigatorMarkerCloseBreak,
+			ConfirmedIndex: n, ConfirmedTime: e.barTime(n),
+		})
+	}
 	e.appendCompletedLine(*e.Active)
 	e.Active = nil
 }
 
 func (e *NavigatorEngine) deactivateBull() {
 	if e.hasActiveBull() {
-		e.deactivateActive()
+		e.deactivateActive(len(e.histHigh)-1, NavigatorEndReplaced)
 	}
 }
 
 func (e *NavigatorEngine) deactivateBear() {
 	if e.hasActiveBear() {
-		e.deactivateActive()
+		e.deactivateActive(len(e.histHigh)-1, NavigatorEndReplaced)
 	}
 }
 
 // DeactivateBullForTest exposes line deactivation for unit tests.
 func (e *NavigatorEngine) DeactivateBullForTest() {
-	e.deactivateActive()
+	e.deactivateActive(len(e.histHigh)-1, NavigatorEndReplaced)
 }
 
 // ExtractBarTimes returns kline open times (Unix ms) aligned with OHLC series.

@@ -8,6 +8,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## Navigator N2 — closed-bar calculation ownership — accepted
+
+- Forming last candle excluded from Execute, cache identity, and facts (`IsFormingCloseTime`). Price / RSX / Wozduh isolated. Per-layer canonical cache in `market` with series fingerprint (every OpenTime + OHLC) + `RSXSettingsGeneration`. Fourth Execute removed (Term `TrendHistory`). HTF empty strict-before = no facts. `ConfirmedAt` vs geometry `Time`; CloseBreak only from confirmed close-break paths. Operator accepted. N2.1 not started.
+
 ## MTF-5 — native pane maximize / restore — accepted
 
 - After LWC v5, Wozduh/RSX share one host wrap. LayoutController dblclick always resolved `price`, then `fullscreenPaneId` made `participatesInStack` drop oscillators and `applyNativePaneMembership` `removePane`d them. Maximize is now per-slot `setStretchFactor`: snapshot current stretches, collapse others to epsilon, restore the snapshot. Extra stacks bind the same handler. M2-A hide and M2-E board maximize unchanged. Cache `chart-core.js?v=5.16.0-mtf-5`, `layout-controller.js?v=5.2.0-mtf-5`. Operator accepted. Frozen `e0630e7`.

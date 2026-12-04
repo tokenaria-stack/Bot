@@ -450,6 +450,9 @@ function mapNavigatorLinesForChart(lines, candles) {
       isActive: line.isActive === true,
       color: line.color,
       style: line.style,
+      layer: line.layer || '',
+      endReason: line.endReason || '',
+      confirmedAt: navigatorMsToChartSec(line.confirmedAt),
     };
   }).filter(Boolean);
 }

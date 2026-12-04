@@ -7,6 +7,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## Navigator N2 — closed-bar owner, per-layer cache, timestamped facts (Dec 2026)
+
+**Context:** Each `/api/state` poll fully `Execute`d three layers plus a fourth Execute for bar/background, with an HTF fallback to unfiltered `GetKlines` when strict-before was empty. Oscillator charts must use the same Navigator as price. A tip fingerprint cannot see mid-series repairs.
+
+**Decision:** Eligible closed bars via Cap `IsFormingCloseTime` before `NavigatorEngine.Execute`. One engine implementation, three independent layer caches keyed by symbol, source (Price/RSX/Wozduh), `RSXSettingsGeneration` for oscillators, layer spec digest, eligible-series FNV fingerprint (length + every bar OpenTime/High/Low/Close), closed tip, and HTF bound. Clip/pack per chart. Reuse Term-layer `TrendHistory` for visuals. CloseBreak facts only from `checkBullCloseBreak` / `checkBearCloseBreak` / confirmed time-hold. HTF: `GetKlines` only to fill the provider cache; calculation uses strict-before or nothing. A mid-series OpenTime-only repair must miss (shared fingerprint on LTF and HTF).
+
+**Rejected:** Forming-bar Snapshot/Restore — **Reason:** N2 is closed-bar. Tip-only cache identity — **Reason:** mid-history heal would poison. Caching clipped DTOs — **Reason:** windows are presentation. HTF-on-RSX/Wozduh — **Reason:** remain empty. Frame-owned retained Update — **Reason:** N2.1. Painting new CloseBreak shapes — **Reason:** preserve overlay visuals; carry `confirmedAt` on the wire.
+
+**Consequences:** Operator accepted. Frozen after commit+push (hash recorded on origin). N2.1 remains a separate unauthorized chapter. Cross-window reuse holds only when requests share the same eligible closed series (`/api/state` klines). Hit-path full-series hashing and DTO copies are known limits, not N2 follow-on work. `NavigatorSeriesFingerprintForTest` follows existing `*ForTest` exports.
+
+---
+
 ## MTF-5 — native pane maximize is stretch, not PaneLayout fullscreen (Dec 2026)
 
 **Context:** Double-click after the LWC update always expanded price. Native panes live in one wrap, so `paneIdFromWrap` was always `price`. `toggleFullscreen('price')` then treated oscillators as non-participants and `removePane`d them. Extra slots never received LayoutController’s stack listener (`STACKS.live` only).

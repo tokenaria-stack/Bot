@@ -847,9 +847,13 @@ const NavigatorController = (() => {
       const time = navigatorMsToChartSec(m.time) ?? navigatorBarIndexToTime(m.index, candles);
       if (time == null) return;
       const type = String(m.type || m.text || '').trim();
+      const confirmedAt = navigatorMsToChartSec(m.confirmedAt);
+      const layer = m.layer || '';
       if (type === 'HH') {
         markers.push({
           time,
+          confirmedAt,
+          layer,
           position: 'aboveBar',
           shape: 'circle',
           text: 'HH',
@@ -860,6 +864,8 @@ const NavigatorController = (() => {
       } else if (type === 'LL') {
         markers.push({
           time,
+          confirmedAt,
+          layer,
           position: 'belowBar',
           shape: 'circle',
           text: 'LL',
@@ -870,6 +876,8 @@ const NavigatorController = (() => {
       } else if (type === 'WickBreak') {
         markers.push({
           time,
+          confirmedAt,
+          layer,
           position: 'inBar',
           shape: 'circle',
           color: (typeof ChartTheme !== 'undefined')

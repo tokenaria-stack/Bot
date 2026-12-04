@@ -26,6 +26,18 @@ func NewHTFProvider() *HTFProvider {
 	return &HTFProvider{}
 }
 
+// SeedCacheForTest installs an in-memory HTF series without SQLite (N2 tests).
+func (p *HTFProvider) SeedCacheForTest(symbol, interval string, startMs int64, klines []Kline) {
+	if p == nil {
+		return
+	}
+	p.cache.Store(htfCacheKey(symbol, interval), htfCacheEntry{
+		startMs:  startMs,
+		klines:   cloneKlines(klines),
+		LastUsed: time.Now(),
+	})
+}
+
 func htfCacheKey(symbol, interval string) string {
 	return fmt.Sprintf("%s_%s", NormalizeFuturesSymbol(symbol), interval)
 }
