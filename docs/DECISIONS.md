@@ -7,6 +7,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## Navigator N2.1 — retained one-bar Update (Dec 2026)
+
+**Context:** N2 (`8169d0c`) reused a canonical result on an identical closed series but replayed `Execute` on a one-bar advance because cache identity included the full-series fingerprint.
+
+**Decision:** Own one retained `NavigatorEngine` per layer stream (`symbol|interval|source|layer|spec|oscGen`). Same fingerprint: clone canonical, no Execute/Update. New series whose prefix fingerprint equals the retained fingerprint and length is N+1: existing `Update` once, then replace canonical. Any other change, missing/evicted engine, or failed Update index: `Execute`. Mutations of one stream (hit check → Update/Execute → publish) are serialized; identical fingerprints still single-flight. HTF uses the same rule on the strict-before eligible HTF slice; LTF bound is not a substitute for series prefix proof. Full-series fingerprint is unchanged and still scanned.
+
+**Rejected:** Tip-only continuity — **Reason:** N2 identity law. Dropping the O(N) fingerprint — **Reason:** N2.1 avoids N-bar Navigator math, not identity work. Frame-owned engines — **Reason:** excluded. Second incremental implementation — **Reason:** `Update` already matches Execute.
+
+**Consequences:** Operator accepted. Frozen after commit+push (hash recorded on origin). O(N) fingerprint scan and DTO copies remain known limits. `streamBusy` is not a result cache: one in-flight gate per mutating stream, removed under the cache lock before waiters are released.
+
+---
+
 ## Navigator N2 — closed-bar owner, per-layer cache, timestamped facts (Dec 2026)
 
 **Context:** Each `/api/state` poll fully `Execute`d three layers plus a fourth Execute for bar/background, with an HTF fallback to unfiltered `GetKlines` when strict-before was empty. Oscillator charts must use the same Navigator as price. A tip fingerprint cannot see mid-series repairs.

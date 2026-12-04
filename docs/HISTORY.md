@@ -8,6 +8,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## Navigator N2.1 — retained one-bar Update — accepted
+
+- Per-layer retained `NavigatorEngine`. Exact prefix + one closed bar → `Update`. Same series → hit. Corrections, prepend/gap/remove/reorder/multi-append, eviction, HTF non-prefix → `Execute`. Per-stream serialization; waiters retry. Identity fingerprint unchanged (O(N) scan). Operator accepted.
+
 ## Navigator N2 — closed-bar calculation ownership — accepted
 
 - Forming last candle excluded from Execute, cache identity, and facts (`IsFormingCloseTime`). Price / RSX / Wozduh isolated. Per-layer canonical cache in `market` with series fingerprint (every OpenTime + OHLC) + `RSXSettingsGeneration`. Fourth Execute removed (Term `TrendHistory`). HTF empty strict-before = no facts. `ConfirmedAt` vs geometry `Time`; CloseBreak only from confirmed close-break paths. Operator accepted. Frozen `5f9591e`. N2.1 not started.

@@ -162,6 +162,11 @@ type NavigatorResultDTO struct {
 	barTimes     []int64
 }
 
+// NavigatorTrendHistoryForTest returns canonical term-layer trend history.
+func NavigatorTrendHistoryForTest(dto NavigatorResultDTO) []int {
+	return append([]int(nil), dto.trendHistory...)
+}
+
 // NavigatorUISettings controls multi-engine navigator runs from API/backtest UI.
 // JSON keys must match web/app.js navigatorSettingsToAPI() / getNavigatorSettingsFromUI().
 type NavigatorUISettings struct {
@@ -235,10 +240,6 @@ func runNavigatorLayers(highs, lows, closes []float64, barTimes []int64, ui Navi
 		source = normalizeNavigatorSource(ui.Source)
 	}
 	seriesFP := navigatorSeriesFingerprint(highs, lows, closes, barTimes)
-	lastOpen := int64(0)
-	if n > 0 {
-		lastOpen = barTimes[n-1]
-	}
 
 	out := NavigatorResultDTO{barTimes: barTimes}
 	var termHist []int
@@ -252,18 +253,8 @@ func runNavigatorLayers(highs, lows, closes []float64, barTimes []int64, ui Navi
 			return
 		}
 		digest := navigatorLayerSpecDigest(ui, swingLen, style, trendType)
-		key := navigatorLayerCacheKey(id.Symbol, interval, source, layerID, digest, seriesFP, lastOpen, id.HTFBound, id.OscGen)
-		can := navCache.getOrCompute(key, func() navigatorCanonical {
-			engine := NewNavigatorEngine(navigatorEngineSettings(ui, swingLen, style, trendType))
-			engine.Execute(highs, lows, closes, barTimes)
-			dto := engine.GetResultDTO()
-			return navigatorCanonical{
-				Lines:        dto.Lines,
-				Markers:      dto.Markers,
-				TrendHistory: append([]int(nil), engine.TrendHistory...),
-				BarTimes:     append([]int64(nil), barTimes...),
-			}
-		})
+		stream := navigatorStreamKey(id.Symbol, interval, source, layerID, digest, id.OscGen)
+		can := navCache.resolve(stream, seriesFP, highs, lows, closes, barTimes, navigatorEngineSettings(ui, swingLen, style, trendType))
 		can = tagCanonicalLayer(can, layerID)
 		out.Lines = append(out.Lines, can.Lines...)
 		out.Markers = append(out.Markers, can.Markers...)

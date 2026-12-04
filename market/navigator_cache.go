@@ -5,10 +5,9 @@ import (
 	"fmt"
 	"hash/fnv"
 	"math"
+	"strconv"
 	"sync"
 	"sync/atomic"
-
-	"trading_bot/exchange"
 )
 
 const (
@@ -33,91 +32,198 @@ type navigatorCanonical struct {
 	BarTimes     []int64
 }
 
-type navigatorCacheEntry struct {
-	key string
-	val navigatorCanonical
-}
-
 type navigatorInflight struct {
 	wg  sync.WaitGroup
 	val navigatorCanonical
 }
 
+// navigatorRetain is one layer calculation stream: engine + last proven series.
+type navigatorRetain struct {
+	engine *NavigatorEngine
+	fp     uint64
+	n      int
+	gen    uint64
+	can    navigatorCanonical
+}
+
 type navigatorLayerCache struct {
-	mu       sync.Mutex
-	entries  map[string]*navigatorCacheEntry
-	order    []string
-	inflight map[string]*navigatorInflight
-	hits     atomic.Int64
-	misses   atomic.Int64
+	mu         sync.Mutex
+	streams    map[string]*navigatorRetain
+	order      []string
+	inflight   map[string]*navigatorInflight
+	streamBusy map[string]*sync.WaitGroup
+	hits       atomic.Int64
+	misses     atomic.Int64
+	executes   atomic.Int64
+	updates    atomic.Int64
 }
 
 var navCache = newNavigatorLayerCache()
 
 func newNavigatorLayerCache() *navigatorLayerCache {
 	return &navigatorLayerCache{
-		entries:  make(map[string]*navigatorCacheEntry),
-		inflight: make(map[string]*navigatorInflight),
+		streams:    make(map[string]*navigatorRetain),
+		inflight:   make(map[string]*navigatorInflight),
+		streamBusy: make(map[string]*sync.WaitGroup),
 	}
 }
 
 func ResetNavigatorCacheForTest() {
 	navCache.mu.Lock()
-	navCache.entries = make(map[string]*navigatorCacheEntry)
+	navCache.streams = make(map[string]*navigatorRetain)
 	navCache.order = nil
 	navCache.inflight = make(map[string]*navigatorInflight)
+	navCache.streamBusy = make(map[string]*sync.WaitGroup)
 	navCache.mu.Unlock()
 	navCache.hits.Store(0)
 	navCache.misses.Store(0)
+	navCache.executes.Store(0)
+	navCache.updates.Store(0)
 }
 
 func NavigatorCacheStats() (hits, misses int64) {
 	return navCache.hits.Load(), navCache.misses.Load()
 }
 
-func (c *navigatorLayerCache) getOrCompute(key string, compute func() navigatorCanonical) navigatorCanonical {
-	c.mu.Lock()
-	if e, ok := c.entries[key]; ok {
-		c.touchLocked(key)
-		c.mu.Unlock()
-		c.hits.Add(1)
-		return cloneCanonical(e.val)
-	}
-	if w, ok := c.inflight[key]; ok {
-		c.mu.Unlock()
-		w.wg.Wait()
-		c.hits.Add(1)
-		return cloneCanonical(w.val)
-	}
-	w := &navigatorInflight{}
-	w.wg.Add(1)
-	c.inflight[key] = w
-	c.mu.Unlock()
-
-	val := compute()
-	w.val = val
-	w.wg.Done()
-
-	c.mu.Lock()
-	delete(c.inflight, key)
-	c.storeLocked(key, val)
-	c.mu.Unlock()
-	c.misses.Add(1)
-	return cloneCanonical(val)
+// NavigatorCacheN21Stats returns hit / full-Execute / one-bar-Update counts.
+func NavigatorCacheN21Stats() (hits, executes, updates int64) {
+	return navCache.hits.Load(), navCache.executes.Load(), navCache.updates.Load()
 }
 
-func (c *navigatorLayerCache) storeLocked(key string, val navigatorCanonical) {
-	if _, ok := c.entries[key]; ok {
-		c.entries[key].val = val
+func canonicalFromEngine(engine *NavigatorEngine, barTimes []int64) navigatorCanonical {
+	dto := engine.GetResultDTO()
+	return navigatorCanonical{
+		Lines:        dto.Lines,
+		Markers:      dto.Markers,
+		TrendHistory: append([]int(nil), engine.TrendHistory...),
+		BarTimes:     append([]int64(nil), barTimes...),
+	}
+}
+
+func (c *navigatorLayerCache) resolve(
+	streamKey string,
+	seriesFP uint64,
+	highs, lows, closes []float64,
+	barTimes []int64,
+	settings NavigatorSettings,
+) navigatorCanonical {
+	n := len(highs)
+	opKey := streamKey + "|" + strconv.FormatUint(seriesFP, 10)
+
+	for {
+		c.mu.Lock()
+		if e, ok := c.streams[streamKey]; ok && e.fp == seriesFP && e.n == n {
+			c.touchLocked(streamKey)
+			c.mu.Unlock()
+			c.hits.Add(1)
+			return cloneCanonical(e.can)
+		}
+		if w, ok := c.inflight[opKey]; ok {
+			c.mu.Unlock()
+			w.wg.Wait()
+			c.hits.Add(1)
+			return cloneCanonical(w.val)
+		}
+		if busy, ok := c.streamBusy[streamKey]; ok {
+			c.mu.Unlock()
+			busy.Wait()
+			continue // reread retained fp/n; do not keep a pre-wait snapshot
+		}
+		break
+	}
+
+	w := &navigatorInflight{}
+	w.wg.Add(1)
+	c.inflight[opKey] = w
+	busy := &sync.WaitGroup{}
+	busy.Add(1)
+	c.streamBusy[streamKey] = busy
+
+	st, ok := c.streams[streamKey]
+	appendOK := false
+	var gen uint64
+	var eng *NavigatorEngine
+	var idx int
+	if ok && st != nil && st.engine != nil && n == st.n+1 && st.n > 0 && n <= len(lows) && n <= len(closes) && n <= len(barTimes) {
+		prefix := navigatorSeriesFingerprint(highs[:st.n], lows[:st.n], closes[:st.n], barTimes[:st.n])
+		if prefix == st.fp {
+			appendOK = true
+			gen = st.gen
+			eng = st.engine
+			idx = st.n
+		}
+	}
+	c.mu.Unlock()
+
+	var can navigatorCanonical
+	usedUpdate := false
+	if appendOK {
+		eng.Update(highs[idx], lows[idx], closes[idx], barTimes[idx], idx)
+		if len(eng.histHigh) == n {
+			can = canonicalFromEngine(eng, barTimes)
+			usedUpdate = true
+		}
+	}
+	if !usedUpdate {
+		engine := NewNavigatorEngine(settings)
+		engine.Execute(highs, lows, closes, barTimes)
+		can = canonicalFromEngine(engine, barTimes)
+		eng = engine
+	}
+
+	c.mu.Lock()
+	delete(c.inflight, opKey)
+	if usedUpdate {
+		if cur, ok := c.streams[streamKey]; ok && cur == st && cur.gen == gen && cur.engine == eng {
+			cur.fp = seriesFP
+			cur.n = n
+			cur.can = can
+			c.touchLocked(streamKey)
+			c.updates.Add(1)
+			c.misses.Add(1)
+		} else if cur, ok := c.streams[streamKey]; ok && cur.fp == seriesFP && cur.n == n {
+			can = cur.can
+			c.hits.Add(1)
+		} else {
+			usedUpdate = false
+			engine := NewNavigatorEngine(settings)
+			c.mu.Unlock()
+			engine.Execute(highs, lows, closes, barTimes)
+			can = canonicalFromEngine(engine, barTimes)
+			c.mu.Lock()
+			c.storeStreamLocked(streamKey, engine, seriesFP, n, can)
+			c.executes.Add(1)
+			c.misses.Add(1)
+		}
+	} else {
+		c.storeStreamLocked(streamKey, eng, seriesFP, n, can)
+		c.executes.Add(1)
+		c.misses.Add(1)
+	}
+	w.val = can
+	delete(c.streamBusy, streamKey)
+	w.wg.Done()
+	busy.Done()
+	c.mu.Unlock()
+	return cloneCanonical(can)
+}
+
+func (c *navigatorLayerCache) storeStreamLocked(key string, engine *NavigatorEngine, fp uint64, n int, can navigatorCanonical) {
+	if e, ok := c.streams[key]; ok {
+		e.engine = engine
+		e.fp = fp
+		e.n = n
+		e.gen++
+		e.can = can
 		c.touchLocked(key)
 		return
 	}
 	for len(c.order) >= navigatorCacheMax {
 		old := c.order[0]
 		c.order = c.order[1:]
-		delete(c.entries, old)
+		delete(c.streams, old)
 	}
-	c.entries[key] = &navigatorCacheEntry{key: key, val: val}
+	c.streams[key] = &navigatorRetain{engine: engine, fp: fp, n: n, can: can}
 	c.order = append(c.order, key)
 }
 
@@ -193,21 +299,8 @@ func navigatorLayerSpecDigest(ui NavigatorUISettings, swingLen int, style, trend
 		ui.TimeHoldEnabled, ui.TimeHoldBars)
 }
 
-func navigatorLayerCacheKey(
-	symbol, interval, source, layer string,
-	digest string,
-	seriesFP uint64,
-	lastClosedOpen, htfBound, oscGen int64,
-) string {
-	return fmt.Sprintf("%s|%s|%s|%s|%s|%d|%d|%d|%d",
-		symbol, interval, source, layer, digest, seriesFP, lastClosedOpen, htfBound, oscGen)
-}
-
-func lastClosedOpenTime(klines []exchange.Kline) int64 {
-	if len(klines) == 0 {
-		return 0
-	}
-	return klines[len(klines)-1].OpenTime
+func navigatorStreamKey(symbol, interval, source, layer, digest string, oscGen int64) string {
+	return fmt.Sprintf("%s|%s|%s|%s|%s|%d", symbol, interval, source, layer, digest, oscGen)
 }
 
 func tagCanonicalLayer(can navigatorCanonical, layer string) navigatorCanonical {

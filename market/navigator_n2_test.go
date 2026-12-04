@@ -43,6 +43,14 @@ func n2UI(source string) market.NavigatorUISettings {
 	}
 }
 
+func n2ClosedAppend(kl []exchange.Kline) []exchange.Kline {
+	last := kl[len(kl)-1]
+	extra := last
+	extra.OpenTime = last.OpenTime + 60_000
+	extra.CloseTime = time.Now().UnixMilli() - 2
+	return append(append([]exchange.Kline(nil), kl...), extra)
+}
+
 func TestN2_FormingFinalCandleExcluded(t *testing.T) {
 	market.ResetNavigatorCacheForTest()
 	closed := n2Klines(80, 60_000, false)

@@ -34,11 +34,22 @@ func BenchmarkNavigatorN2_CachePaths(b *testing.B) {
 				_ = market.ClipNavigatorLinesToChartWindow(dto.Lines, win)
 			}
 		})
-		b.Run(fmt.Sprintf("new_tip_%d", n), func(b *testing.B) {
+		b.Run(fmt.Sprintf("new_tip_replay_%d", n), func(b *testing.B) {
 			b.ReportAllocs()
-			next := n2Klines(n+1, 60_000, false)
+			next := n2ClosedAppend(kl)
 			for i := 0; i < b.N; i++ {
 				market.ResetNavigatorCacheForTest()
+				_ = market.BuildNavigatorResult(ui, next, nil, nil, "15m", nil, nil)
+			}
+		})
+		b.Run(fmt.Sprintf("one_bar_update_%d", n), func(b *testing.B) {
+			next := n2ClosedAppend(kl)
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				b.StopTimer()
+				market.ResetNavigatorCacheForTest()
+				_ = market.BuildNavigatorResult(ui, kl, nil, nil, "15m", nil, nil)
+				b.StartTimer()
 				_ = market.BuildNavigatorResult(ui, next, nil, nil, "15m", nil, nil)
 			}
 		})
