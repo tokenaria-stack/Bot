@@ -291,6 +291,7 @@ func (d *DashboardServer) Start(port string) error {
 	mux.HandleFunc("/api/vap", withGzip(d.handleVAP))
 	mux.HandleFunc("/api/settings/indicators", withGzip(d.handleIndicatorSettings))
 	mux.HandleFunc("/api/settings/navigators", withGzip(d.handleNavigatorSettings))
+	mux.HandleFunc("/api/navigator/demand", withGzip(d.handleNavigatorDemand))
 	mux.HandleFunc("/api/ui/manifest", withGzip(d.handleUIManifest))
 	mux.HandleFunc("/api/stats", withGzip(d.handleStats))
 	mux.HandleFunc("/api/cache/clear", withGzip(d.handleCacheClear))
@@ -823,10 +824,12 @@ func (d *DashboardServer) handleState(w http.ResponseWriter, r *http.Request) {
 		candleLimit = 0
 		tailPoll = false
 	}
+	fromMs, _ := strconv.ParseInt(r.URL.Query().Get("fromMs"), 10, 64)
+	toMs, _ := strconv.ParseInt(r.URL.Query().Get("toMs"), 10, 64)
 	if err := requestCtxErr(r.Context()); err != nil {
 		return
 	}
-	state, err := d.buildMarketState(r.Context(), spec, parseRSXLookback(r), candleLimit, endTimeMs, tailPoll, navigatorsOnly)
+	state, err := d.buildMarketState(r.Context(), spec, parseRSXLookback(r), candleLimit, endTimeMs, tailPoll, navigatorsOnly, fromMs, toMs)
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return
 	}
@@ -899,6 +902,57 @@ func defaultLiveNavigatorPanes() map[string]market.NavigatorUISettings {
 func (d *DashboardServer) BindMaster(m *market.Runtime) {
 	d.master = m
 	d.syncMasterNavigatorPanes()
+	d.syncNavigatorDemand(d.tradingTimeframe)
+}
+
+func (d *DashboardServer) syncNavigatorDemand(tf string) {
+	if d.master == nil || tf == "" {
+		return
+	}
+	if err := d.master.SyncNavigatorWorkspace(tf); err != nil {
+		log.Printf("[Dashboard] navigator demand %s: %v", tf, err)
+	}
+}
+
+func (d *DashboardServer) handleNavigatorDemand(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		TF   string `json:"tf"`
+		Hold bool   `json:"hold"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	tf := strings.TrimSpace(req.TF)
+	if tf == "" {
+		http.Error(w, "tf required", http.StatusBadRequest)
+		return
+	}
+	if d.master == nil {
+		http.Error(w, "runtime unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	if !req.Hold {
+		if err := market.NavigatorSyncHolder("tf:"+tf, nil); err != nil {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true, "tf": tf, "hold": false})
+		return
+	}
+	if err := d.master.SyncNavigatorWorkspace(tf); err != nil {
+		if errors.Is(err, market.ErrNavigatorAdmission) {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true, "tf": tf, "hold": true})
 }
 
 func (d *DashboardServer) syncMasterNavigatorPanes() {
@@ -948,6 +1002,7 @@ func (d *DashboardServer) handleNavigatorSettings(w http.ResponseWriter, r *http
 		panes := market.ResolveNavigatorPanes(req.Navigators, market.NavigatorUISettings{})
 		d.setLiveNavigatorPanes(panes)
 		d.syncMasterNavigatorPanes()
+		d.syncNavigatorDemand(d.tradingTimeframe)
 		writeJSON(w, map[string]any{"navigators": d.getLiveNavigatorPanes()})
 		return
 	default:
@@ -1141,14 +1196,14 @@ func (d *DashboardServer) handleHistory(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, resp)
 }
 
-func (d *DashboardServer) buildMarketState(ctx context.Context, spec TimeframeSpec, rsxLookback int, candleLimit int, endTimeMs int64, tailPoll bool, navigatorsOnly bool) (*MarketState, error) {
+func (d *DashboardServer) buildMarketState(ctx context.Context, spec TimeframeSpec, rsxLookback int, candleLimit int, endTimeMs int64, tailPoll bool, navigatorsOnly bool, fromMs, toMs int64) (*MarketState, error) {
 	if err := requestCtxErr(ctx); err != nil {
 		return nil, err
 	}
 	_ = rsxLookback
 	_ = endTimeMs
 	if navigatorsOnly {
-		return d.buildNavigatorOnlyState(ctx, spec, candleLimit)
+		return d.buildNavigatorOnlyState(ctx, spec, fromMs, toMs)
 	}
 
 	// Shot 9H: /api/state is a lightweight metadata container.
@@ -1169,18 +1224,11 @@ func (d *DashboardServer) buildMarketState(ctx context.Context, spec TimeframeSp
 		if err := requestCtxErr(ctx); err != nil {
 			return nil, err
 		}
-		klines := d.loadLiveKlinesFromRAM(spec, candleLimit)
-		if len(klines) > 0 {
-			trimBars := historyWarmupTrim(len(klines), candleLimit, market.IndicatorWarmupBars)
-			binanceInterval := spec.BinanceInterval
-			if spec.Kind == TFRAMOnly {
-				binanceInterval = spec.ID
-			}
-			rsxVals, wozVals := market.ExtractDAGNavigatorSeries(klines, market.GetRSXSettings())
-			state.Navigators = buildNavigatorsFromSeries(
-				ctx, d.symbol, klines, rsxVals, wozVals, trimBars, binanceInterval, d.getLiveNavigatorPanes(), d.htfProvider,
-			)
+		interval := spec.BinanceInterval
+		if spec.Kind == TFRAMOnly {
+			interval = spec.ID
 		}
+		state.Navigators = market.PackLiveNavigators(d.symbol, interval, d.getLiveNavigatorPanes(), fromMs, toMs)
 	}
 
 	if frame, ok := d.frames[spec.ID]; ok {
@@ -1191,26 +1239,13 @@ func (d *DashboardServer) buildMarketState(ctx context.Context, spec TimeframeSp
 	return state, nil
 }
 
-func (d *DashboardServer) buildNavigatorOnlyState(ctx context.Context, spec TimeframeSpec, displayLimit int) (*MarketState, error) {
+func (d *DashboardServer) buildNavigatorOnlyState(ctx context.Context, spec TimeframeSpec, fromMs, toMs int64) (*MarketState, error) {
 	if err := requestCtxErr(ctx); err != nil {
 		return nil, err
 	}
-	if displayLimit <= 0 {
-		displayLimit = defaultStateCandleLimit
-	}
-	klines := d.loadLiveKlinesFromRAM(spec, displayLimit)
-	if len(klines) == 0 {
-		return nil, errWarmingUp
-	}
-	trimBars := historyWarmupTrim(len(klines), displayLimit, market.IndicatorWarmupBars)
-	binanceInterval := spec.BinanceInterval
+	interval := spec.BinanceInterval
 	if spec.Kind == TFRAMOnly {
-		binanceInterval = spec.ID
-	}
-
-	rsxVals, wozVals := market.ExtractDAGNavigatorSeries(klines, market.GetRSXSettings())
-	if len(rsxVals) == 0 {
-		return nil, errWarmingUp
+		interval = spec.ID
 	}
 	if err := requestCtxErr(ctx); err != nil {
 		return nil, err
@@ -1223,9 +1258,7 @@ func (d *DashboardServer) buildNavigatorOnlyState(ctx context.Context, spec Time
 		UpdatedAt:        time.Now().Unix(),
 		Candles:          []ChartCandle{},
 		Oscillators:      []ChartOscillator{},
-		Navigators: buildNavigatorsFromSeries(
-			ctx, d.symbol, klines, rsxVals, wozVals, trimBars, binanceInterval, d.getLiveNavigatorPanes(), d.htfProvider,
-		),
+		Navigators:       market.PackLiveNavigators(d.symbol, interval, d.getLiveNavigatorPanes(), fromMs, toMs),
 	}, nil
 }
 

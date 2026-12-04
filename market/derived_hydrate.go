@@ -118,6 +118,7 @@ func (m *Runtime) fanoutDerived(parentTF string, k exchange.Kline, isClosed bool
 			continue
 		}
 		frame.UpdateKlineTick(child, childClosed)
+		m.processNavigatorAfterTick(childID, frame)
 		if cb != nil {
 			cb(childID, child, childClosed)
 		}

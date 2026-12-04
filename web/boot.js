@@ -28,6 +28,7 @@
   let liveHistoryScrollArmed = false;
 
   let liveNavigatorResult = null;
+  let navigatorViewportPackTimer = null;
   let liveHydrationOrchestrator = null;
   /** Monotonic token: only the latest RSX settings sync may commit store + paint. */
   let rsxSettingsSyncSeq = 0;
@@ -892,8 +893,50 @@
 
   function subscribeWorkspaceTfs() {
     wsSubscribeTf(window.currentTf);
+    syncWorkspaceNavigatorDemand();
   }
   window.subscribeWorkspaceTfs = subscribeWorkspaceTfs;
+
+  let navigatorHeldTfs = new Set();
+
+  function workspaceNavigatorTimeframes() {
+    const tfs = new Set();
+    if (typeof ChartSlot !== 'undefined' && typeof ChartSlot.ids === 'function') {
+      ChartSlot.ids().forEach((id) => {
+        const tf = typeof ChartSlot.timeframe === 'function' ? ChartSlot.timeframe(id) : '';
+        if (tf) tfs.add(String(tf));
+      });
+    }
+    if (typeof Workspace !== 'undefined' && typeof Workspace.uniqueTfs === 'function') {
+      Workspace.uniqueTfs().forEach((tf) => {
+        if (tf) tfs.add(String(tf));
+      });
+    }
+    if (window.currentTf) tfs.add(String(window.currentTf));
+    return tfs;
+  }
+
+  async function syncWorkspaceNavigatorDemand() {
+    if (typeof API === 'undefined' || typeof API.syncNavigatorDemand !== 'function') return;
+    const next = workspaceNavigatorTimeframes();
+    for (const tf of navigatorHeldTfs) {
+      if (!next.has(tf)) {
+        try {
+          await API.syncNavigatorDemand(tf, false);
+        } catch (err) {
+          console.warn('[Navigator] demand release failed', tf, err);
+        }
+      }
+    }
+    for (const tf of next) {
+      try {
+        await API.syncNavigatorDemand(tf, true);
+      } catch (err) {
+        console.warn('[Navigator] demand sync failed', tf, err);
+      }
+    }
+    navigatorHeldTfs = next;
+  }
 
   function resolveLiveFactIds() {
     const settings = typeof RsxController !== 'undefined' && typeof RsxController.getSettings === 'function'
@@ -1794,6 +1837,50 @@
     return (now - centerSec) > viewSpanSec;
   }
 
+  /** Visible TimeCamera logical range → unix ms pack bounds. Null until a finite VIEW exists. */
+  function navigatorViewportProjectionParams() {
+    if (typeof TimeCamera === 'undefined' || typeof TimeCamera.getCanonicalVisibleRange !== 'function') {
+      return null;
+    }
+    const range = TimeCamera.getCanonicalVisibleRange();
+    const times = liveColumnarStore && typeof liveColumnarStore.timesSec === 'function'
+      ? liveColumnarStore.timesSec()
+      : [];
+    if (!range || !times.length) return null;
+    if (typeof ColumnarStore === 'undefined' || typeof ColumnarStore.logicalRangeToViewTimes !== 'function') {
+      return null;
+    }
+    const view = ColumnarStore.logicalRangeToViewTimes(times, range);
+    if (!view) return null;
+    if (typeof ChartDataStore === 'undefined' || typeof ChartDataStore.secToMs !== 'function') {
+      return null;
+    }
+    const fromMs = ChartDataStore.secToMs(view.viewFromSec);
+    const toMs = ChartDataStore.secToMs(view.viewToSec);
+    if (!(fromMs > 0) || !(toMs > 0) || toMs < fromMs) return null;
+    return { fromMs, toMs };
+  }
+
+  function scheduleNavigatorViewportPack() {
+    if (navigatorViewportPackTimer) clearTimeout(navigatorViewportPackTimer);
+    navigatorViewportPackTimer = setTimeout(() => {
+      navigatorViewportPackTimer = null;
+      packLiveNavigatorsForViewport();
+    }, 50);
+  }
+
+  async function packLiveNavigatorsForViewport() {
+    if (typeof API === 'undefined' || typeof API.fetchLiveState !== 'function') return;
+    const params = navigatorViewportProjectionParams() || {};
+    try {
+      const result = await API.fetchLiveState({ tf: window.currentTf, navigatorsOnly: true, params });
+      if (result?.warmingUp) return;
+      liveNavigatorResult = result?.data || result || liveNavigatorResult;
+    } catch (err) {
+      console.warn('[Navigator] viewport pack failed', err);
+    }
+  }
+
   /**
    * Explicit Return-to-Live: latest 1s tail replace + full paint + VIEW LIVE.
    * Does not stitch intermediate chunks. Does not move camera on hasNewer=false paging.
@@ -1902,6 +1989,8 @@
         });
       }
 
+      await syncWorkspaceNavigatorDemand();
+      const navParams = navigatorViewportProjectionParams() || {};
       const [columnar, stateResult] = await Promise.all([
         API.fetchColumnarHistory({
           tf: window.currentTf,
@@ -1914,7 +2003,7 @@
             ? { includeForming: !historyIsland }
             : {}),
         }),
-        API.fetchLiveState({ navigatorsOnly: true }),
+        API.fetchLiveState({ tf: window.currentTf, navigatorsOnly: true, params: navParams }),
       ]);
       if (!isCurrentEpoch(epoch)) return;
 
@@ -1922,6 +2011,9 @@
         retrying = true;
         setTimeout(() => loadDashboard(options), 2000);
         return;
+      }
+      if (stateResult && !stateResult.warmingUp) {
+        liveNavigatorResult = stateResult.data || stateResult;
       }
 
       if (columnar?.noData === true || columnar?.status === 'no_data') {
@@ -1989,6 +2081,9 @@
         });
       } finally {
         endDataUpdate();
+      }
+      if (!navParams.fromMs) {
+        scheduleNavigatorViewportPack();
       }
     } catch (err) {
       console.error('[Renaissance] loadDashboard failed:', err);
@@ -2076,6 +2171,7 @@
           if (id === 'primary' || id === 'live') {
             scheduleHistoryLoad(range);
             maybeReturnToLiveFromHistory(range);
+            scheduleNavigatorViewportPack();
             return;
           }
           if (typeof Workspace !== 'undefined' && typeof Workspace.noteHistoryNav === 'function') {

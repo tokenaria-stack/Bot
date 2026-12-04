@@ -100,6 +100,9 @@ type Frame struct {
 	// (streaming engines + DAG). Guards UpdateKlineTick's cross-bar handoff against
 	// double-committing a bar already closed via isClosed==true (Jeweler Protocol: no double IIR pass).
 	lastCommittedOpenTime int64
+	// liveCommitted is the closed bars newly Save-committed during the last UpdateKlineTick
+	// (explicit isClosed and/or implicit previous-bar commit), oldest-first.
+	liveCommitted []exchange.Kline
 }
 
 // NewFrame loads the initial candle history into a protected store.
@@ -235,12 +238,14 @@ func (a *Frame) UpdateKlineTick(k exchange.Kline, isClosed bool) {
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.liveCommitted = a.liveCommitted[:0]
 
 	if len(a.klines) == 0 {
 		a.klines = append(a.klines, k)
 		a.evalTick(k, 0, isClosed)
 		if isClosed {
 			a.lastCommittedOpenTime = k.OpenTime
+			a.liveCommitted = append(a.liveCommitted, k)
 		}
 		return
 	}
@@ -251,7 +256,10 @@ func (a *Frame) UpdateKlineTick(k exchange.Kline, isClosed bool) {
 	if k.OpenTime == last.OpenTime {
 		a.klines[lastIdx] = k
 		a.evalTick(k, lastIdx, isClosed)
-		if isClosed {
+		if isClosed && a.lastCommittedOpenTime != k.OpenTime {
+			a.lastCommittedOpenTime = k.OpenTime
+			a.liveCommitted = append(a.liveCommitted, k)
+		} else if isClosed {
 			a.lastCommittedOpenTime = k.OpenTime
 		}
 		return
@@ -263,11 +271,13 @@ func (a *Frame) UpdateKlineTick(k exchange.Kline, isClosed bool) {
 		if last.OpenTime != a.lastCommittedOpenTime {
 			a.evalTick(last, lastIdx, true)
 			a.lastCommittedOpenTime = last.OpenTime
+			a.liveCommitted = append(a.liveCommitted, last)
 		}
 		a.klines = append(a.klines, k)
 		a.evalTick(k, len(a.klines)-1, isClosed)
 		if isClosed {
 			a.lastCommittedOpenTime = k.OpenTime
+			a.liveCommitted = append(a.liveCommitted, k)
 		}
 		a.alignAllDataBusToKlinesLocked()
 		a.trimKlinesToCapLocked()
@@ -354,6 +364,41 @@ func (a *Frame) LastCommittedOpenTime() int64 {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 	return a.lastCommittedOpenTime
+}
+
+// LastCommittedKline copies the last Save-committed bar, if any.
+func (a *Frame) LastCommittedKline() (exchange.Kline, bool) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if a.lastCommittedOpenTime == 0 {
+		return exchange.Kline{}, false
+	}
+	for i := len(a.klines) - 1; i >= 0; i-- {
+		if a.klines[i].OpenTime == a.lastCommittedOpenTime {
+			return a.klines[i], true
+		}
+	}
+	return exchange.Kline{}, false
+}
+
+// LiveCommittedKlines copies bars newly committed during the last UpdateKlineTick.
+func (a *Frame) LiveCommittedKlines() []exchange.Kline {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if len(a.liveCommitted) == 0 {
+		return nil
+	}
+	out := make([]exchange.Kline, len(a.liveCommitted))
+	copy(out, a.liveCommitted)
+	return out
+}
+
+// ClosedNavigatorKlines returns lastCommitted closed bars that pass Navigator Cap.
+func (a *Frame) ClosedNavigatorKlines() []exchange.Kline {
+	a.mu.RLock()
+	ks := a.closedKlinesTailLocked(0)
+	a.mu.RUnlock()
+	return EligibleClosedNavigatorKlines(ks, navigatorNowMs())
 }
 
 // UpdateIndicators is retained for pipeline compatibility; AO is updated in the streaming path.

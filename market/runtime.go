@@ -153,6 +153,7 @@ func (m *Runtime) SetNavigatorPanes(panes map[string]NavigatorUISettings) {
 	}
 	m.navMu.Unlock()
 	m.rebuildMTFTrackerIfReady()
+	_ = m.SyncNavigatorWorkspace(m.TradingTimeframe())
 }
 
 func (m *Runtime) rebuildMTFTrackerIfReady() {
@@ -463,6 +464,7 @@ func (m *Runtime) applyTick(tick exchange.WsTick) {
 	}
 
 	frame.UpdateKlineTick(tick.Kline, tick.IsClosed)
+	m.processNavigatorAfterTick(tick.Timeframe, frame)
 
 	m.mu.RLock()
 	klineCB := m.onKlineBar
@@ -494,6 +496,7 @@ func (m *Runtime) applyAggTrade(t exchange.AggTrade) {
 	if didClose {
 		secondsHot.sec1Closed.Add(1)
 		frame.UpdateKlineTick(closed, true)
+		m.processNavigatorAfterTick(exchange.SecondTF, frame)
 		if cb != nil {
 			secondsHot.onKlineBarCall.Add(1)
 			cb(exchange.SecondTF, closed, true)
@@ -630,6 +633,7 @@ func (m *Runtime) StartDataFeed(ctx context.Context, wsOutCh <-chan exchange.WsT
 		for {
 			select {
 			case <-ctx.Done():
+				CancelAllNavigatorCapTimers()
 				log.Println("[Master] Data feed router stopped.")
 				return
 			case tick, ok := <-wsOutCh:

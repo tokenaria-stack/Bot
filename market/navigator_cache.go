@@ -43,7 +43,20 @@ type navigatorRetain struct {
 	fp     uint64
 	n      int
 	gen    uint64
+	epoch  uint64
 	can    navigatorCanonical
+
+	interval          string
+	source            string
+	layer             string
+	settings          NavigatorSettings
+	trendType         string
+	lastHigh          float64
+	lastLow           float64
+	lastClose         float64
+	reconcileRequired bool
+	coverageFirst     int64
+	coverageLast      int64
 }
 
 type navigatorLayerCache struct {
@@ -56,29 +69,55 @@ type navigatorLayerCache struct {
 	misses     atomic.Int64
 	executes   atomic.Int64
 	updates    atomic.Int64
+
+	holders map[string]map[string]struct{}
+	demand  map[string]int
+	pinned  map[string]struct{}
+
+	liveUpdates atomic.Int64
+	liveIgnores atomic.Int64
+	bootstraps  atomic.Int64
+	rebuilds    atomic.Int64
 }
 
 var navCache = newNavigatorLayerCache()
 
 func newNavigatorLayerCache() *navigatorLayerCache {
-	return &navigatorLayerCache{
+	c := &navigatorLayerCache{
 		streams:    make(map[string]*navigatorRetain),
 		inflight:   make(map[string]*navigatorInflight),
 		streamBusy: make(map[string]*sync.WaitGroup),
 	}
+	c.resetN3Locked()
+	return c
 }
 
 func ResetNavigatorCacheForTest() {
+	navCapMu.Lock()
+	for _, t := range navCapTimers {
+		if t != nil && t.cancel != nil {
+			t.cancel()
+		}
+	}
+	navCapTimers = map[string]*navigatorCapTimer{}
+	navCapMu.Unlock()
+
 	navCache.mu.Lock()
 	navCache.streams = make(map[string]*navigatorRetain)
 	navCache.order = nil
 	navCache.inflight = make(map[string]*navigatorInflight)
 	navCache.streamBusy = make(map[string]*sync.WaitGroup)
+	navCache.resetN3Locked()
 	navCache.mu.Unlock()
 	navCache.hits.Store(0)
 	navCache.misses.Store(0)
 	navCache.executes.Store(0)
 	navCache.updates.Store(0)
+	ExtractDAGNavigatorSeriesCalls.Store(0)
+	ReplayDAGKlinesCalls.Store(0)
+	NavigatorExecuteCalls.Store(0)
+	NavigatorUpdateCalls.Store(0)
+	NavigatorResolveCalls.Store(0)
 }
 
 func NavigatorCacheStats() (hits, misses int64) {
@@ -107,6 +146,7 @@ func (c *navigatorLayerCache) resolve(
 	barTimes []int64,
 	settings NavigatorSettings,
 ) navigatorCanonical {
+	NavigatorResolveCalls.Add(1)
 	n := len(highs)
 	opKey := streamKey + "|" + strconv.FormatUint(seriesFP, 10)
 
@@ -219,11 +259,27 @@ func (c *navigatorLayerCache) storeStreamLocked(key string, engine *NavigatorEng
 		return
 	}
 	for len(c.order) >= navigatorCacheMax {
-		old := c.order[0]
-		c.order = c.order[1:]
-		delete(c.streams, old)
+		evicted := false
+		for i, old := range c.order {
+			if _, pin := c.pinned[old]; pin {
+				continue
+			}
+			c.order = append(c.order[:i], c.order[i+1:]...)
+			delete(c.streams, old)
+			evicted = true
+			break
+		}
+		if !evicted {
+			break
+		}
 	}
-	c.streams[key] = &navigatorRetain{engine: engine, fp: fp, n: n, can: can}
+	if len(c.order) >= navigatorCacheMax {
+		if _, pin := c.pinned[key]; !pin {
+			return
+		}
+		return
+	}
+	c.streams[key] = &navigatorRetain{engine: engine, fp: fp, n: n, can: can, epoch: 1}
 	c.order = append(c.order, key)
 }
 

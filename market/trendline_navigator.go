@@ -74,10 +74,10 @@ type NavigatorSettings struct {
 
 // TrendlineMarker is an HH/LL label or wick-break dot.
 type TrendlineMarker struct {
-	Index int
-	Time  int64
-	Price float64
-	Text  string // HH, LL, ●
+	Index          int
+	Time           int64
+	Price          float64
+	Text           string // HH, LL, ●
 	Color          string
 	Type           string // Label, WickBreak, CloseBreak
 	ConfirmedIndex int
@@ -115,33 +115,33 @@ type NavigatorEngine struct {
 
 // NavigatorLineDTO is a trendline segment for chart overlay JSON.
 type NavigatorLineDTO struct {
-	X1       int     `json:"x1"`
-	Y1       float64 `json:"y1"`
-	X2       int     `json:"x2"`
-	Y2       float64 `json:"y2"`
-	Time1    int64   `json:"time1"`
-	Time2    int64   `json:"time2"`
-	Interval string  `json:"interval,omitempty"` // chart or HTF period (e.g. 15m, 4h, 1d)
-	Color    string  `json:"color"`
-	Style    string  `json:"style"`
-	IsActive bool    `json:"isActive,omitempty"`
-	Slope      float64 `json:"slope,omitempty"`
-	Layer      string  `json:"layer,omitempty"`
-	EndReason  string  `json:"endReason,omitempty"`
-	ConfirmedAt int64  `json:"confirmedAt,omitempty"`
+	X1          int     `json:"x1"`
+	Y1          float64 `json:"y1"`
+	X2          int     `json:"x2"`
+	Y2          float64 `json:"y2"`
+	Time1       int64   `json:"time1"`
+	Time2       int64   `json:"time2"`
+	Interval    string  `json:"interval,omitempty"` // chart or HTF period (e.g. 15m, 4h, 1d)
+	Color       string  `json:"color"`
+	Style       string  `json:"style"`
+	IsActive    bool    `json:"isActive,omitempty"`
+	Slope       float64 `json:"slope,omitempty"`
+	Layer       string  `json:"layer,omitempty"`
+	EndReason   string  `json:"endReason,omitempty"`
+	ConfirmedAt int64   `json:"confirmedAt,omitempty"`
 }
 
 // NavigatorMarkerDTO is an HH/LL label or wick-break dot for chart overlay JSON.
 type NavigatorMarkerDTO struct {
-	Index int     `json:"index"`
-	Time  int64   `json:"time"`
-	Price float64 `json:"price"`
-	Text  string  `json:"text"`
-	Color string  `json:"color"`
-	Type          string `json:"type"`
-	Layer         string `json:"layer,omitempty"`
-	ConfirmedAt   int64  `json:"confirmedAt,omitempty"`
-	ConfirmedIndex int   `json:"confirmedIndex,omitempty"`
+	Index          int     `json:"index"`
+	Time           int64   `json:"time"`
+	Price          float64 `json:"price"`
+	Text           string  `json:"text"`
+	Color          string  `json:"color"`
+	Type           string  `json:"type"`
+	Layer          string  `json:"layer,omitempty"`
+	ConfirmedAt    int64   `json:"confirmedAt,omitempty"`
+	ConfirmedIndex int     `json:"confirmedIndex,omitempty"`
 }
 
 // NavigatorZoneDTO is a vertical background band between bar open times (inclusive, Unix ms).
@@ -831,6 +831,7 @@ func NewNavigatorEngine(settings NavigatorSettings) *NavigatorEngine {
 
 // Execute replays LuxAlgo draw() bar-by-bar over historical series.
 func (e *NavigatorEngine) Execute(highData, lowData, closeData []float64, barTimes []int64) {
+	NavigatorExecuteCalls.Add(1)
 	n := len(highData)
 	if n == 0 || len(lowData) != n || len(closeData) != n {
 		return
@@ -846,6 +847,7 @@ func (e *NavigatorEngine) Execute(highData, lowData, closeData []float64, barTim
 
 // Update processes one bar incrementally (live mode). index must equal the number of bars already processed.
 func (e *NavigatorEngine) Update(newHigh, newLow, newClose float64, barTime int64, index int) {
+	NavigatorUpdateCalls.Add(1)
 	if index != len(e.histHigh) {
 		return
 	}

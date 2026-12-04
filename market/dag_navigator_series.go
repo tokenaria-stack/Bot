@@ -11,6 +11,7 @@ import (
 // oldest-first Jurik RSX and volume-RSI EMA5 series aligned 1:1 with klines.
 // Used by navigators — never Falcon / chartExportPoints (Shot 9H).
 func ExtractDAGNavigatorSeries(klines []exchange.Kline, rsx RSXSettings) (rsxVals, wozVolRsiEma5 []float64) {
+	ExtractDAGNavigatorSeriesCalls.Add(1)
 	n := len(klines)
 	if n == 0 {
 		return nil, nil

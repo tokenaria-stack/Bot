@@ -92,9 +92,14 @@ const API = {
     } = options;
 
     const queryParams = { ...params };
+    if (options.tf) queryParams.tf = options.tf;
     if (navigatorsOnly) {
       queryParams.navigators = '1';
       queryParams.limit = 0;
+      const fromMs = Number(params.fromMs);
+      const toMs = Number(params.toMs);
+      if (Number.isFinite(fromMs) && fromMs > 0) queryParams.fromMs = String(Math.floor(fromMs));
+      if (Number.isFinite(toMs) && toMs > 0) queryParams.toMs = String(Math.floor(toMs));
     }
 
     const timeoutController = new AbortController();
@@ -154,6 +159,7 @@ const API = {
     const fetchSignal = userTfChange ? API._liveStateAbort.signal : signal;
     const promise = API.fetchState({
       params,
+      tf,
       navigatorsOnly,
       signal: fetchSignal,
       timeoutMs,
@@ -319,6 +325,22 @@ const API = {
     const data = await resp.json();
     if (data?.settings && typeof data.settings === 'object') return data;
     return { settings: data, generation: 0, changed: true };
+  },
+
+  async syncNavigatorDemand(tf, hold = true) {
+    const resp = await fetch('/api/navigator/demand', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tf, hold: hold !== false }),
+    });
+    if (resp.status === 409) {
+      console.warn('[Navigator] demand admission rejected', tf);
+      return { ok: false, admitted: false };
+    }
+    if (!resp.ok) {
+      throw new Error(`navigator demand failed: ${resp.status}`);
+    }
+    return resp.json().catch(() => ({ ok: true }));
   },
 
   async postNavigatorSettings(navigators) {

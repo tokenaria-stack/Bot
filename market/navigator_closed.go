@@ -10,6 +10,15 @@ import (
 // navigatorNowMs is the closed-bar clock. Tests may replace it.
 var navigatorNowMs = func() int64 { return time.Now().UnixMilli() }
 
+// SetNavigatorNowMsForTest replaces the Cap clock. Pass nil to restore.
+func SetNavigatorNowMsForTest(fn func() int64) {
+	if fn == nil {
+		navigatorNowMs = func() int64 { return time.Now().UnixMilli() }
+		return
+	}
+	navigatorNowMs = fn
+}
+
 // EligibleClosedNavigatorKlines drops a forming last bar (Cap: CloseTime > 0 && now <= CloseTime).
 // CloseTime == 0 is closed (unknown boundary — do not invent forming).
 func EligibleClosedNavigatorKlines(klines []exchange.Kline, nowMs int64) []exchange.Kline {

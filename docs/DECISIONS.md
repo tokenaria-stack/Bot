@@ -7,6 +7,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## Navigator N3.1 — live closed-bar Price integration (Dec 2026)
+
+**Context:** Dashboard polling `Execute`d Navigator and replayed the DAG on every `/api/state?navigators=1`. N2.1 rolling-prefix `resolve` cannot survive a Frame/Hist ring. N3.0–N3.0.2 defined notify + pin + pack-only.
+
+**Decision:** After `UpdateKlineTick`, Runtime delivers Cap-eligible committed Price bars to the existing market cache. Bootstrap `Execute` on Frame closed series. Live `Update` with `NextBarOpen` validation. Pin demanded identities (48 admission). REST packs only. Deferred timer at CloseTime+1ms. Epoch owned by cache, not Runtime.
+
+**Rejected:** NavigatorEngine in `evalTick` — **Reason:** forming Snapshot/Restore isolation. Rolling `resolve` on live closes — **Reason:** N3.0.1. Growing Hist/LRU — **Reason:** postpones eviction/identity bugs. FE store as history — **Reason:** Jeweler viewport law. Oscillator live in the same slice without DAG-DEMAND — **Reason:** would feed NaNs.
+
+**Consequences:** Operator **accepted** and **froze** N3.1 (2026-12-04). Origin freeze hash pending separately authorized commit+push. Price live notify, bootstrap, pin/admission 48, Cap timers (including symbol isolation), reconcile withhold, calculation-free REST, extra-chart TF demand, and primary viewport projection wiring are in. **Rejected Reason (freeze exclusions):** extra-chart overlay paint — engines are demanded, compositor has no per-slot Navigator result. Primary left-side trendline — not visually verified. RSX/Wozduh live, archive backfill, extra-chart rendering, N2/N2.1 changes — out of freeze. Cap identity is `symbol|interval|openTime` until a later MarketKey (venue/instrument/contract) chapter. **N3.2 unauthorized:** historical authority and healing only, when separately approved.
+
+---
+
 ## Navigator N2.1 — retained one-bar Update (Dec 2026)
 
 **Context:** N2 (`8169d0c`) reused a canonical result on an identical closed series but replayed `Execute` on a one-bar advance because cache identity included the full-series fingerprint.

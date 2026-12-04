@@ -77,6 +77,7 @@ func replayClosedBarsCap(klines []exchange.Kline, rsx RSXSettings, histCap int, 
 
 // ReplayDAGKlines runs the DAG over closed klines and returns the populated history ring.
 func ReplayDAGKlines(klines []exchange.Kline, rsx RSXSettings) *core.HistoryBus {
+	ReplayDAGKlinesCalls.Add(1)
 	return ReplayClosedBars(klines, rsx).Hist
 }
 

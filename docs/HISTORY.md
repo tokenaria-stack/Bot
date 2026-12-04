@@ -8,6 +8,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## Navigator N3.1 — live closed-bar Price — accepted
+
+- Runtime notify after Frame commit ∧ Cap; deferred CloseTime+1ms timer. Price `Execute` bootstrap from Frame closed RAM; live `Update`; pin/admission 48; REST pack-only `fromMs`/`toMs`. Safeguards: withhold `reconcileRequired`; shared-holder pin; Cap cancel on last holder / epoch rebuild / Runtime stop; GET counters ExtractDAG, ReplayDAG, resolve, Execute, Update. Cap identity `symbol|interval|openTime`. Hosted extra-chart TFs register/release demand; UI `extraTFs` is not demand. Primary viewport projection (logical → unix ms). Operator accepted 2026-12-04. Frozen in docs; origin hash pending authorized commit+push. **Outstanding (not this freeze):** extra-chart Navigator overlay paint; primary trendline manual visual; RSX/Wozduh live; N3.2 heal; archive backfill; HTF pack-on-live. N2/N2.1 unchanged.
+
 ## Navigator N2.1 — retained one-bar Update — accepted
 
 - Per-layer retained `NavigatorEngine`. Exact prefix + one closed bar → `Update`. Same series → hit. Corrections, prepend/gap/remove/reorder/multi-append, eviction, HTF non-prefix → `Execute`. Per-stream serialization; waiters retry. Identity fingerprint unchanged (O(N) scan). Operator accepted. Frozen `0c1013f`.
