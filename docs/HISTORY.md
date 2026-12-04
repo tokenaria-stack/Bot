@@ -10,7 +10,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## Navigator N2.1 — retained one-bar Update — accepted
 
-- Per-layer retained `NavigatorEngine`. Exact prefix + one closed bar → `Update`. Same series → hit. Corrections, prepend/gap/remove/reorder/multi-append, eviction, HTF non-prefix → `Execute`. Per-stream serialization; waiters retry. Identity fingerprint unchanged (O(N) scan). Operator accepted.
+- Per-layer retained `NavigatorEngine`. Exact prefix + one closed bar → `Update`. Same series → hit. Corrections, prepend/gap/remove/reorder/multi-append, eviction, HTF non-prefix → `Execute`. Per-stream serialization; waiters retry. Identity fingerprint unchanged (O(N) scan). Operator accepted. Frozen `0c1013f`.
 
 ## Navigator N2 — closed-bar calculation ownership — accepted
 

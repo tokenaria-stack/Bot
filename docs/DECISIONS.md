@@ -15,7 +15,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Tip-only continuity — **Reason:** N2 identity law. Dropping the O(N) fingerprint — **Reason:** N2.1 avoids N-bar Navigator math, not identity work. Frame-owned engines — **Reason:** excluded. Second incremental implementation — **Reason:** `Update` already matches Execute.
 
-**Consequences:** Operator accepted. Frozen after commit+push (hash recorded on origin). O(N) fingerprint scan and DTO copies remain known limits. `streamBusy` is not a result cache: one in-flight gate per mutating stream, removed under the cache lock before waiters are released.
+**Consequences:** Operator accepted. Frozen `0c1013f`. O(N) fingerprint scan and DTO copies remain known limits. `streamBusy` is not a result cache: one in-flight gate per mutating stream, removed under the cache lock before waiters are released.
 
 ---
 
