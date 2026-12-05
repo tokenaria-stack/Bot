@@ -2,6 +2,7 @@ package market
 
 import (
 	"errors"
+	"log"
 	"math"
 	"sync"
 	"sync/atomic"
@@ -30,6 +31,7 @@ const (
 	NavigatorApplyRebuilt
 	NavigatorApplyBootstrapped
 	NavigatorApplyInvalidSource
+	navigatorApplyNeedNativeGroup
 )
 
 func (c *navigatorLayerCache) resetN3Locked() {
@@ -282,6 +284,81 @@ func NavigatorLiveUpdateCount() int64 { return navCache.liveUpdates.Load() }
 func NavigatorBootstrapCount() int64  { return navCache.bootstraps.Load() }
 func NavigatorRebuildCount() int64    { return navCache.rebuilds.Load() }
 
+// NavigatorCoverageRow is a read-only census of one retained Price stream.
+// Not a REST DTO. Does not change N3.1 pack JSON.
+type NavigatorCoverageRow struct {
+	Key               string
+	Layer             string
+	Interval          string
+	Epoch             uint64
+	ReconcileRequired bool
+	HistN             int
+	HistFirst         int64
+	HistLast          int64
+	CanonicalLineN    int
+	CanonicalEarliest int64
+	CanonicalLatest   int64
+	CoverageFirst     int64
+	CoverageLast      int64
+}
+
+// InspectNavigatorCoverage reports engine histTimes and canonical line anchors
+// for retained Price streams on symbol/interval. Empty if none retained.
+func InspectNavigatorCoverage(symbol, interval string) []NavigatorCoverageRow {
+	navCache.mu.Lock()
+	defer navCache.mu.Unlock()
+	out := make([]NavigatorCoverageRow, 0, 3)
+	prefix := symbol + "|" + interval + "|"
+	for key, st := range navCache.streams {
+		if st == nil || len(key) < len(prefix) || key[:len(prefix)] != prefix {
+			continue
+		}
+		row := NavigatorCoverageRow{
+			Key:               key,
+			Layer:             st.layer,
+			Interval:          st.interval,
+			Epoch:             st.epoch,
+			ReconcileRequired: st.reconcileRequired,
+			CoverageFirst:     st.coverageFirst,
+			CoverageLast:      st.coverageLast,
+		}
+		if st.engine != nil {
+			ht := st.engine.histTimes
+			row.HistN = len(ht)
+			if len(ht) > 0 {
+				row.HistFirst = ht[0]
+				row.HistLast = ht[len(ht)-1]
+			}
+		}
+		earliest, latest, n := navigatorLineAnchorRange(st.can.Lines)
+		row.CanonicalLineN = n
+		row.CanonicalEarliest = earliest
+		row.CanonicalLatest = latest
+		out = append(out, row)
+	}
+	return out
+}
+
+func navigatorLineAnchorRange(lines []NavigatorLineDTO) (earliest, latest int64, n int) {
+	for _, line := range lines {
+		if line.Time1 <= 0 || line.Time2 <= 0 {
+			continue
+		}
+		n++
+		lo, hi := line.Time1, line.Time2
+		if hi < lo {
+			lo, hi = hi, lo
+		}
+		if earliest == 0 || lo < earliest {
+			earliest = lo
+		}
+		if latest == 0 || hi > latest {
+			latest = hi
+		}
+	}
+	return earliest, latest, n
+}
+
 func NavigatorLastClose(key string) float64 {
 	navCache.mu.Lock()
 	defer navCache.mu.Unlock()
@@ -353,6 +430,7 @@ func bootstrapPriceSpec(spec NavigatorStreamSpec, closed []exchange.Kline) {
 		}
 		st.coverageFirst = times[0]
 		st.coverageLast = times[len(times)-1]
+		st.windowLiveTip = true
 	}
 	navCache.mu.Unlock()
 	navCache.bootstraps.Add(1)
@@ -361,23 +439,73 @@ func bootstrapPriceSpec(spec NavigatorStreamSpec, closed []exchange.Kline) {
 
 // NavigatorLivePrice is one closed Price bar for demanded streams on interval.
 func NavigatorLivePrice(symbol, interval string, panes map[string]NavigatorUISettings, k exchange.Kline, epochByKey map[string]uint64, rebuild []exchange.Kline) map[string]NavigatorApplyStatus {
+	return navigatorLivePrice(symbol, interval, panes, k, epochByKey, navigatorLiveCtx{rebuild: rebuild})
+}
+
+func NavigatorLivePriceNative(symbol, interval string, panes map[string]NavigatorUISettings, k exchange.Kline, epochByKey map[string]uint64, rebuild []exchange.Kline, rest *exchange.BinanceExchange, snapFn func() []exchange.Kline) map[string]NavigatorApplyStatus {
+	return navigatorLivePrice(symbol, interval, panes, k, epochByKey, navigatorLiveCtx{
+		rebuild: rebuild,
+		rest:    rest,
+		snapFn:  snapFn,
+		native:  NavigatorUsesHistoricalBootstrap(interval) && snapFn != nil,
+	})
+}
+
+func navigatorLivePrice(symbol, interval string, panes map[string]NavigatorUISettings, k exchange.Kline, epochByKey map[string]uint64, ctx navigatorLiveCtx) map[string]NavigatorApplyStatus {
 	specs := NavigatorPriceSpecs(symbol, interval, panes)
 	out := make(map[string]NavigatorApplyStatus, len(specs))
+	var demanded []NavigatorStreamSpec
 	for _, spec := range specs {
 		if NavigatorDemandCount(spec.Key) <= 0 {
 			continue
 		}
+		demanded = append(demanded, spec)
 		ep := uint64(0)
 		if epochByKey != nil {
 			ep = epochByKey[spec.Key]
 		}
-		out[spec.Key] = applyLivePrice(spec, k, ep, rebuild)
+		out[spec.Key] = applyLivePrice(spec, k, ep, ctx)
+	}
+	needGroup := false
+	bump := false
+	for _, spec := range demanded {
+		switch out[spec.Key] {
+		case navigatorApplyNeedNativeGroup:
+			needGroup = true
+		}
+	}
+	if needGroup && ctx.native {
+		// Gap vs first-demand: bump epoch when any demanded stream already existed.
+		for _, spec := range demanded {
+			if NavigatorHasStream(spec.Key) {
+				bump = true
+				break
+			}
+		}
+		if runNativeGapOrBootstrap(demanded, ctx.rest, symbol, interval, ctx.snapFn, bump) {
+			for _, spec := range demanded {
+				if out[spec.Key] == navigatorApplyNeedNativeGroup {
+					if bump {
+						out[spec.Key] = NavigatorApplyRebuilt
+					} else {
+						out[spec.Key] = NavigatorApplyBootstrapped
+					}
+				}
+			}
+		} else {
+			for _, spec := range demanded {
+				if out[spec.Key] == navigatorApplyNeedNativeGroup {
+					out[spec.Key] = NavigatorApplyNone
+				}
+			}
+		}
 	}
 	return out
 }
 
-func applyLivePrice(spec NavigatorStreamSpec, k exchange.Kline, epoch uint64, rebuild []exchange.Kline) NavigatorApplyStatus {
+func applyLivePrice(spec NavigatorStreamSpec, k exchange.Kline, epoch uint64, ctx navigatorLiveCtx) NavigatorApplyStatus {
 	key := spec.Key
+	rebuild := ctx.rebuild
 	for {
 		navCache.mu.Lock()
 		if busy, ok := navCache.streamBusy[key]; ok {
@@ -387,6 +515,10 @@ func applyLivePrice(spec NavigatorStreamSpec, k exchange.Kline, epoch uint64, re
 		}
 		st, ok := navCache.streams[key]
 		if !ok || st == nil || st.engine == nil {
+			if ctx.native {
+				navCache.mu.Unlock()
+				return navigatorApplyNeedNativeGroup
+			}
 			busy := &sync.WaitGroup{}
 			busy.Add(1)
 			navCache.streamBusy[key] = busy
@@ -408,6 +540,11 @@ func applyLivePrice(spec NavigatorStreamSpec, k exchange.Kline, epoch uint64, re
 			navCache.mu.Unlock()
 			return NavigatorApplyHealRequired
 		}
+		if !st.windowLiveTip {
+			navCache.mu.Unlock()
+			navCache.liveIgnores.Add(1)
+			return NavigatorApplyIgnoredLate
+		}
 		eng := st.engine
 		n := len(eng.histHigh)
 		busy := &sync.WaitGroup{}
@@ -419,6 +556,10 @@ func applyLivePrice(spec NavigatorStreamSpec, k exchange.Kline, epoch uint64, re
 		c := k.Close
 		status := NavigatorApplyNone
 		if n == 0 {
+			if ctx.native {
+				deleteBusy(key, busy)
+				return navigatorApplyNeedNativeGroup
+			}
 			if len(rebuild) > 0 {
 				bootstrapPriceSpec(spec, rebuild)
 				status = NavigatorApplyBootstrapped
@@ -449,6 +590,10 @@ func applyLivePrice(spec NavigatorStreamSpec, k exchange.Kline, epoch uint64, re
 		}
 		next, err := data.NextBarOpen(lastT, spec.Interval)
 		if err != nil || k.OpenTime != next {
+			if ctx.native {
+				deleteBusy(key, busy)
+				return navigatorApplyNeedNativeGroup
+			}
 			closed := EligibleClosedNavigatorKlines(rebuild, navigatorNowMs())
 			if len(closed) == 0 {
 				deleteBusy(key, busy)
@@ -467,6 +612,7 @@ func applyLivePrice(spec NavigatorStreamSpec, k exchange.Kline, epoch uint64, re
 			deleteBusy(key, busy)
 			return NavigatorApplyNone
 		}
+		eng.BoundHistWindow(NavigatorMaxWindowBars)
 		fp := navigatorSeriesFingerprint(eng.histHigh, eng.histLow, eng.histClose, eng.histTimes)
 		can := tagCanonicalLayer(canonicalFromEngine(eng, eng.histTimes), spec.Layer)
 		navCache.mu.Lock()
@@ -476,6 +622,9 @@ func applyLivePrice(spec NavigatorStreamSpec, k exchange.Kline, epoch uint64, re
 			cur.can = can
 			cur.lastHigh, cur.lastLow, cur.lastClose = h, l, c
 			cur.coverageLast = k.OpenTime
+			if len(eng.histTimes) > 0 {
+				cur.coverageFirst = eng.histTimes[0]
+			}
 			navCache.touchLocked(key)
 			navCache.updates.Add(1)
 			navCache.liveUpdates.Add(1)
@@ -519,6 +668,7 @@ func rebuildPriceSpec(spec NavigatorStreamSpec, closed []exchange.Kline) {
 			st.coverageFirst = times[0]
 			st.coverageLast = times[len(times)-1]
 		}
+		st.windowLiveTip = true
 	}
 	navCache.mu.Unlock()
 	navCache.rebuilds.Add(1)
@@ -587,6 +737,17 @@ func PackLiveNavigators(symbol, interval string, panes map[string]NavigatorUISet
 		dto.Lines = ClipNavigatorLinesToTimeRange(dto.Lines, fromMs, toMs)
 		dto.Markers = clipNavigatorMarkersToTimeRange(dto.Markers, fromMs, toMs)
 		out[pane] = dto
+		if pane == "price" {
+			packEarliest, packLatest, packN := navigatorLineAnchorRange(dto.Lines)
+			rows := InspectNavigatorCoverage(symbol, interval)
+			histN, histFirst, histLast := 0, int64(0), int64(0)
+			if len(rows) > 0 {
+				histN, histFirst, histLast = rows[0].HistN, rows[0].HistFirst, rows[0].HistLast
+			}
+			log.Printf("[NavigatorCoverage] %s %s frameBoot=%d histN=%d histFirst=%d histLast=%d rebuilds=%d packFrom=%d packTo=%d packLines=%d packEarliest=%d packLatest=%d",
+				symbol, interval, FrameBootKlineLimit, histN, histFirst, histLast, navCache.rebuilds.Load(),
+				fromMs, toMs, packN, packEarliest, packLatest)
+		}
 	}
 	return out
 }

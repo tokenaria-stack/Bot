@@ -309,7 +309,7 @@ class ChartCompositor {
       this._applyDdrPlots(snapshot);
       if (typeof ChartAdapter !== 'undefined'
         && typeof ChartAdapter.refreshOscillatorPaneChrome === 'function') {
-        ChartAdapter.refreshOscillatorPaneChrome();
+        ChartAdapter.refreshOscillatorPaneChrome(this.chartContext());
       }
       if (this._annotationPaintNeeded()) {
         const storeData = ChartCompositor.snapshotToStoreData(snapshot);
@@ -397,18 +397,15 @@ class ChartCompositor {
     if (intent.phase === 'F2') return;
 
     ChartAdapter.applyFullData(this.chartContext(), storeData, { skipAnnotations: true });
-    this._applyDdrPlots(snapshot);
+    this._applyDdrPlots(snapshot, intent);
     if (typeof ChartAdapter !== 'undefined'
       && typeof ChartAdapter.refreshOscillatorPaneChrome === 'function') {
-      ChartAdapter.refreshOscillatorPaneChrome();
+      ChartAdapter.refreshOscillatorPaneChrome(this.chartContext());
     }
     this._applyAnnotations(storeData);
-    const nav = this._getNavigatorResult();
-    if (nav) {
-      ChartAdapter.setNavigatorOverlay(this.chartContext(), { navigators: nav }, storeData.candles, {
-        context: this.chartContext(),
-        updateLoadedCandles: false,
-      });
+    if (typeof ChartAdapter !== 'undefined'
+      && typeof ChartAdapter.setNavigatorOverlay === 'function') {
+      ChartAdapter.setNavigatorOverlay(this.chartContext(), this._getNavigatorResult(), storeData.candles);
     }
     this._navigateAfterPaint(intent, snapshot);
     this._pinSharedTimeView();
@@ -448,14 +445,11 @@ class ChartCompositor {
     this._applyDdrPlots(snapshot);
     if (typeof ChartAdapter !== 'undefined'
       && typeof ChartAdapter.refreshOscillatorPaneChrome === 'function') {
-      ChartAdapter.refreshOscillatorPaneChrome();
+      ChartAdapter.refreshOscillatorPaneChrome(this.chartContext());
     }
-    const nav = this._getNavigatorResult();
-    if (nav) {
-      ChartAdapter.setNavigatorOverlay(this.chartContext(), { navigators: nav }, storeData.candles, {
-        context: this.chartContext(),
-        updateLoadedCandles: false,
-      });
+    if (typeof ChartAdapter !== 'undefined'
+      && typeof ChartAdapter.setNavigatorOverlay === 'function') {
+      ChartAdapter.setNavigatorOverlay(this.chartContext(), this._getNavigatorResult(), storeData.candles);
     }
     this._pinSharedTimeView();
   }
@@ -715,16 +709,24 @@ class ChartCompositor {
     return null;
   }
 
-  _applyDdrPlots(snapshot) {
+  _applyDdrPlots(snapshot, intent) {
     const factory = this._ddrFactory();
-    if (!factory || !factory.cutoverActive) return;
+    if (!factory || !factory.cutoverActive) return 'no-factory';
+    const timeframeReplace = intent && intent.timeframeReplace === true;
     factory.hydrateFromColumnar({
       times: snapshot.times,
       plots: snapshot.plots,
       sentinel: typeof DDRFactory !== 'undefined' ? DDRFactory.HISTORY_ABSENT : undefined,
-    });
-    factory.applyHydratedData();
+    }, timeframeReplace ? { attachedSeries: true } : undefined);
+    let ddr = 'hydrate';
+    if (timeframeReplace && typeof factory.applyTimeframeReplace === 'function') {
+      factory.applyTimeframeReplace();
+      ddr = 'replace';
+    } else {
+      factory.applyHydratedData();
+    }
     this._applyWozduhCrossovers();
+    return ddr;
   }
 
   _applyWozduhCrossovers() {

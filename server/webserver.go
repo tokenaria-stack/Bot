@@ -920,8 +920,10 @@ func (d *DashboardServer) handleNavigatorDemand(w http.ResponseWriter, r *http.R
 		return
 	}
 	var req struct {
-		TF   string `json:"tf"`
-		Hold bool   `json:"hold"`
+		TF             string `json:"tf"`
+		Hold           bool   `json:"hold"`
+		CoverageFromMs int64  `json:"coverageFromMs"`
+		CoverageToMs   int64  `json:"coverageToMs"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid json", http.StatusBadRequest)
@@ -941,10 +943,13 @@ func (d *DashboardServer) handleNavigatorDemand(w http.ResponseWriter, r *http.R
 			http.Error(w, err.Error(), http.StatusConflict)
 			return
 		}
+		if d.master != nil {
+			market.NavigatorDropIsland(d.master.TradingSymbol(), tf)
+		}
 		writeJSON(w, map[string]any{"ok": true, "tf": tf, "hold": false})
 		return
 	}
-	if err := d.master.SyncNavigatorWorkspace(tf); err != nil {
+	if err := d.master.SyncNavigatorWorkspaceIsland(tf, req.CoverageFromMs, req.CoverageToMs); err != nil {
 		if errors.Is(err, market.ErrNavigatorAdmission) {
 			http.Error(w, err.Error(), http.StatusConflict)
 			return

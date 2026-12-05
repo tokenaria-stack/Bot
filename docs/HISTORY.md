@@ -8,6 +8,46 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## Navigator historical island + Visual V1 freeze (this series)
+
+- Bootstrap 3000 native Price 1m/3m/5m/15m/30m/1h. Rolling 9000 island. Rebuild storm fixed (latest pending, contained skip). Operator confirmed history scroll on 1m–15m, 30m, 1h. 10m derived excluded. 45m not in catalog. No settings menu. Prefetch not authorized.
+
+## STAR-LENS-STARTUP-VISIBILITY-1 freeze `aaa6d98`
+
+- Boot does not evaluate. Show defaults off. Yellow-dot prefs untouched. Tests: `web/star_lens_panel_test.js`.
+
+## Navigator Historical Bootstrap — source/coverage design (working tree, no code)
+
+- Census: 1m Case A (401 bars from 04:35); 1s engine 2.5h, pack = ~3000-bar 1s island. Design: reuse `LoadRAMHistory` / `micro_klines`, not Frame boot. Gap rebuild must not snap back to Frame 400. Not implemented.
+
+## Navigator Visual V1.1.3 — coverage vs rebuild boundary audit (working tree)
+
+- Two histories: ColumnarStore vs `NavigatorEngine.histTimes`. Native ~400 = `FrameBootKlineLimit`. Seconds depth = 1s Frame fill after boot/rebuild, still not FE yesterday. Gap rebuild proven to drop older geometry. Inspect log `[NavigatorCoverage]`; tests `TestV113_*`. No cap/pack/renderer change. Not committed.
+
+## Navigator Visual V1.1.2 — pan coverage and native horz guide (working tree)
+
+- Distinguishes TimeCamera ~400 visible bars from missing geometry on pan-left. Prepend/append force island pack. One-chart adapter no longer re-places the shared LWC crosshair onto the bottom-axis pane after mouse-up; hover map cannot hide `horzLine`. Tests: `web/navigator_visual_v1_1_2_test.js`. Not committed. V2 not started.
+
+## Navigator rolling 9000-bar island window (working tree)
+
+- Demand POST `coverageFromMs`/`coverageToMs` replaces the native Price calculation window (cap 9000, warmup inside cap). History-only windows ignore live `Update`. `BoundHistWindow` slides retained hist after live Update. Max 3 expanded catalog TFs. No worker. Tests: `market/navigator_island_v1_test.go`. Not committed.
+
+## Navigator Historical Bootstrap V1 — native Price 1m–1h (working tree)
+
+- One `LoadRAMHistory` per `symbol|interval|Price` at policy 3000; Long/Medium/Short share the series. Two-snapshot Frame handoff; last 3000 Cap-closed bars; gap rebuild uses the same loader and a new epoch. `streamBusy` wait/retry. Frame boot 400 unchanged. 2h/1s/derived/RSX/Wozduh out. Tests: `market/navigator_bootstrap_v1_test.go`. Not committed. No N3.2.
+
+## Navigator Visual V1.1.1 — coverage and price crosshair (working tree)
+
+- Island pack bounds unchanged. Commit accepts tip `toMs` drift; rejects a pack whose `fromMs` is later than the loaded island. Completed `TrendlinePrimitive` segments no longer drop when LWC `timeToCoordinate` is null at the visible edge. Navigator wick/HH/LL markers draw in the primitive; the extra price-series `createSeriesMarkers` plugin is gone so the native horz cursor guide can paint. Coverage snapshot `window.__navigatorCoverageV111`. Tests: `web/navigator_visual_v1_1_1_test.js`. Not committed. V2 not started.
+
+## Navigator Visual V1.1 — loaded-island pack and TF lifecycle (working tree)
+
+- Pack bounds = ColumnarStore first/last times, not the camera. Pan/zoom do not GET. Island prepend/append and closed-bar `isNewBar` debounce a pack. TF handoff aborts, clears overlay, fetches Navigator only after the new monolith. Responses must match epoch/tf/symbol/bounds; compositor is marked dirty on accept. `navigatorRequestId` removed. Price-pane horizontal crosshair keeps stroke color after horz policy apply. Tests: `web/navigator_visual_v1_1_test.js`. Not committed.
+
+## Navigator Visual V1 — primary Price overlay (working tree)
+
+- Restored `ChartAdapter.setNavigatorOverlay` on the Renaissance adapter. Boot shim no longer noops it. Compositor always flushes overlay (empty/withheld clears stale paint). One `TrendlinePrimitive` per price-series lifecycle; dedicated LWC v5 marker plugin. Removed loaded-candle min-time clip in `mapNavigatorLinesForChart`. Bar colors not applied. Tests: `web/navigator_visual_v1_test.js`. Not committed. V2+ not started.
+
 ## Navigator N3.1 — live closed-bar Price — accepted
 
 - Runtime notify after Frame commit ∧ Cap; deferred CloseTime+1ms timer. Price `Execute` bootstrap from Frame closed RAM; live `Update`; pin/admission 48; REST pack-only `fromMs`/`toMs`. Safeguards: withhold `reconcileRequired`; shared-holder pin; Cap cancel on last holder / epoch rebuild / Runtime stop; GET counters ExtractDAG, ReplayDAG, resolve, Execute, Update. Cap identity `symbol|interval|openTime`. Hosted extra-chart TFs register/release demand; UI `extraTFs` is not demand. Primary viewport projection (logical → unix ms). Operator accepted 2026-12-04. Frozen `df752c4`. **Outstanding (not this freeze):** extra-chart Navigator overlay paint; primary trendline manual visual; RSX/Wozduh live; N3.2 heal; archive backfill; HTF pack-on-live. N2/N2.1 unchanged.

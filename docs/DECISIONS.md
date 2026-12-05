@@ -7,6 +7,90 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## Navigator rolling 9000-bar island window (Dec 2026)
+
+**Context:** Bootstrap 3000 left chart islands up to 9000 without geometry. Accumulating every visited region toward 50k was rejected. A lifetime 9000-from-live cutoff was also rejected.
+
+**Decision:** One active Execute/retain window follows the **loaded ColumnarStore island**, cap **9000 including warmup**. Replace on island change (coalesce prepends). Live `Update` iff the window’s last OpenTime is the Cap live tip. Bound live growth with `BoundHistWindow` (drop prefix + reindex), not per-candle Execute. Demand stays synchronous. GET pack-only.
+
+**Rejected:** 50k retain — **Reason:** unbounded RAM. Lifetime 9000-from-live — **Reason:** deep-history islands would pack empty. Hist worker — **Reason:** operator wants delay visible on demand POST. Truncating `histTimes` without reindex — **Reason:** index poison.
+
+**Consequences:** Left edge of a full 9000 island has ~`SwingLength+PivotRight+1` (default Long 62) bars of incomplete pivots. Slide is not Execute-identical at the discarded left. Lines whose pivots sit outside the island cannot appear.
+
+## Navigator Historical Bootstrap V1 — native Price 1m–1h (Dec 2026)
+
+**Context:** N3.1 bootstrapped Navigator from Frame closed RAM (~400). The chart loads up to 3000 historical candles independently, so geometry was missing on the left of native TFs. Design audit approved; operator authorized implement.
+
+**Decision:** For catalog IDs `1m, 3m, 5m, 15m, 30m, 1h` only, bootstrap and gap-rebuild Price engines from `LoadRAMHistory(..., 3000)` merged with two Cap-closed Frame snapshots, then last 3000 closed bars. One load per `symbol|interval|Price` shared by demanded layers. After Execute, reconcile the tail with `Update` / ignore / `reconcileRequired`. Publish atomically. Live notify waits on existing `streamBusy`. N3.1 `NavigatorLivePrice` without the native context stays Frame-based (tests and excluded TFs). Failed native handoff does **not** fall back to Frame-only Execute.
+
+**Rejected:** `interval <= 1h` — **Reason:** 2h is native and out of V1; use explicit IDs. Raising `FrameBootKlineLimit` — **Reason:** DAG boot cost. Per-layer `LoadRAMHistory` — **Reason:** triple I/O. Notify queue — **Reason:** two-snapshot handoff. Trimming `histTimes` — **Reason:** memory chapter later. N3.2 heal on correction — **Reason:** withhold only.
+
+**Consequences:** Working tree, not frozen. 1s/derived/2h+/oscillators unchanged. Pack still island-clipped. Memory grows with every live `Update` after 3000.
+
+## Navigator Historical Bootstrap — Frame 400 stays; separate Execute series (Dec 2026)
+
+**Context:** Live census: 1m engine 401 bars; 1s 9010 bars / pack 52 min; both `rebuilds=0`. Chart islands are deeper than the engine on 1m.
+
+**Decision (design):** Keep `FrameBootKlineLimit=400`. Navigator bootstrap `Execute` on a Cap-closed series from existing `LoadRAMHistory` (native) or `micro_klines`∪RAM (1s), with a per-class `policyN`. Live path remains N3.1 `Update`. Gap rebuild uses that loader, not Frame RAM alone. Pack remains island clip.
+
+**Rejected:** Raising Frame boot — **Reason:** live DAG cost, not Navigator’s job. FE store as engine input — **Reason:** viewport law. Unbounded 1s Execute / REST 1s kline — **Reason:** no aggTrade tape; 24h micro only. Second engine or Navigator kline DB — **Reason:** duplicate.
+
+**Consequences:** Implemented for native Price 1m–1h as V1 (above). 1s / 4h–1d wall-time policy remain later.
+
+## Navigator Visual V1.1.3 — do not fix bootstrap with paint (Dec 2026)
+
+**Context:** After V1.1.2 crosshair, native TFs still showed ~400 bars of Navigator; 1s showed thousands but not yesterday despite chart candles. Screenshot: hole then overlay only on the right island.
+
+**Decision:** Audit only. Census `InspectNavigatorCoverage` + pack log. Attribute native ~400 to `FrameBootKlineLimit` and 1s leftover cutoff to gap rebuild on Frame RAM, not the primitive. Do not raise caps or add FE history into the engine.
+
+**Rejected:** Another renderer interpolation patch — **Reason:** pack test shows 800-bar engine is not clipped to 400. Bumping Frame boot to match `/api/history` — **Reason:** separate bootstrap/backfill chapter with epochs (not N3.1). Treating the dump as the wipe — **Reason:** N3.1 wipe is gap `Execute`, not price.
+
+**Consequences:** Operator must read `[NavigatorCoverage] histFirst/histN/rebuilds` on 1s and one native TF.
+
+## Navigator Visual V1.1.2 — native horz guide and pan-left coverage (Dec 2026)
+
+**Context:** After V1.1.1 the operator still saw lines only on the last ~370–400 bars when panning, and the price horz guide only while dragging. The extra markers plugin was not the remaining crosshair cause.
+
+**Decision:** Treat Scenario B (no geometry on loaded older bars) as the coverage question, not camera width. Force island pack on prepend/append. Restore native LWC horz tracking on the single chart: do not `setCrosshairPosition` onto the bottom-axis series; do not set `horzLine.visible` from hover maps.
+
+**Rejected:** Custom horz primitive / CSS — **Reason:** native LWC must work. Raising `MAX_HEALTHY_VISIBLE_BARS` — **Reason:** does not distinguish A vs B. Another color `applyOptions` patch — **Reason:** already failed.
+
+**Consequences:** Working tree. Operator must pan left and mouse-move without click. `__navigatorCoverageV111` is the live census.
+
+## Navigator Visual V1.1.1 — coverage measurement and horz crosshair (Dec 2026)
+
+**Context:** After V1.1, geometry still looked like ~400 bars and the primary horz cursor guide was still missing. Color restore was incomplete. Assuming `timesSec()[0]` is the full island without measuring was the V1 mistake class.
+
+**Decision:** Measure ColumnarStore / island bounds / pack / mapper / primitive in code. Keep island projection. Allow pack commit when only the right edge moved; reject a later left edge. Pixel-fallback completed segments. Draw Navigator markers in `TrendlinePrimitive`; do not add a second LWC markers plugin on the price series. Do not raise history caps or change N3.1 rewrite.
+
+**Rejected:** Custom horz-guide primitive — **Reason:** native LWC crosshair must work. Unbounded engine pack — **Reason:** N3.1 freeze. Raising `MAX_HEALTHY_VISIBLE_BARS` — **Reason:** that is camera width, not missing history.
+
+**Consequences:** Working tree. Operator still reads `__navigatorCoverageV111` on a live chart and does V3 visual.
+
+## Navigator Visual V1.1 — loaded-island pack and TF lifecycle (Dec 2026)
+
+**Context:** V1 painted Price overlay but pack used TimeCamera bounds (rewriting ~visible-bar geometry) and TF GETs could finish out of order. Pan/zoom issued more GETs. Price horz crosshair lost SHARED_CROSSHAIR color on `applyHorzVisibility`.
+
+**Decision:** FE-only. Pack the ColumnarStore island. GET only when that island (or TF) changes, including closed-bar tip. Reuse `projectionEpoch` + tf + symbol + bounds. Abort on TF handoff; clear overlay immediately; fetch Navigator after `replaceMonolith`. Restore horz line color in chrome apply. Do not change N3.1 pack Go.
+
+**Rejected:** Unbounded pack of full engine history — **Reason:** would claim unloaded bars. Reopening clip-without-rewrite — **Reason:** frozen N3.1 tests. New generation manager — **Reason:** `projectionEpoch` exists. GET on every camera commit — **Reason:** primitive already interpolates.
+
+**Consequences:** Working tree, not frozen. Operator visual is V3.
+
+---
+
+## Navigator Visual V1 — primary Price overlay (Dec 2026)
+
+**Context:** N3.1 already packs Price geometry onto the live wire. `ChartCompositor` called `ChartAdapter.setNavigatorOverlay`, but boot `Object.assign` replaced that method with a noop. `TrendlinePrimitive` and LWC v5 `createSeriesMarkers` already exist.
+
+**Decision:** Implement overlay apply on the Renaissance `ChartAdapter` only. One primitive per price-series lifecycle. Dedicated Navigator marker plugin (do not share Star `seriesMarkerSink`). Map canonical ms→sec without clipping to the first loaded candle. Always flush overlay so withheld/empty packs clear stale paint. Defer candle `barColors`.
+
+**Rejected:** Restore `adapter.legacy.js` wholesale — **Reason:** three-chart adapter, dummy MTF series, store upserts. `filterNavigatorMarkersByHHLL` in V1 — **Reason:** default `hhll: None` paints zero markers. Port `applyNavigatorBarColors` — **Reason:** it mutated chart history. New renderer — **Reason:** primitive already interpolates off-screen endpoints.
+
+**Consequences:** V1 is working-tree, not frozen. Operator visual (V3), menu/POST (V2), extra-chart overlay, RSX/Wozduh overlays remain later.
+
+---
+
 ## Navigator N3.1 — live closed-bar Price integration (Dec 2026)
 
 **Context:** Dashboard polling `Execute`d Navigator and replayed the DAG on every `/api/state?navigators=1`. N2.1 rolling-prefix `resolve` cannot survive a Frame/Hist ring. N3.0–N3.0.2 defined notify + pin + pack-only.
@@ -148,6 +232,30 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 **Rejected:** `setMarkers` for Population Star4 — **Reason:** LWC has no four-pointed star. Reusing `wozduh_crossover_prefs` — **Reason:** that store is live Wozduh paint. 98-bar visual window — **Reason:** the frozen outcome window is 96.
 
 **Consequences:** Layer show/hide besides Show Stars waits. Color menu is display only.
+
+---
+
+## NAVIGATOR-ISLAND-IDENTITY-1 rolled back (Dec 2026)
+
+**Context:** `coversRequested` was false when histLast advanced past a stale `requestedTo`, or when a contained live pack was compared to a wider Execute window. The FE gate rejected valid geometry. Overlapping demand **unioned** pending bounds, so a 9000-bar live request never matched the published Sep–Dec window and Execute stormed.
+
+**Decision:** Remove the identity pack/commit gate. Latest pending island replaces, it does not merge. Skip Execute when the request is contained in the published window or is a live-tip +1 bar. Do not commit an empty pack over a live overlay.
+
+**Rejected:** Keeping `coversRequested` as a display gate — **Reason:** it compared the wrong pair of bounds and hid 110 valid clipped lines. Prefetch — **Reason:** still not proven.
+
+**Consequences:** Island metadata is not on the wire. Diagnose coverage from `[NavigatorCoverage]` logs and pack line counts.
+
+---
+
+## STAR-LENS-STARTUP-VISIBILITY-1 — no boot evaluate, Show off (Dec 2026)
+
+**Context:** `StarLens.mount` called `evaluate()` after `fetchSources`, and Show defaulted on. Ordinary 15m chart load painted the full lens population (including custom yellow dots).
+
+**Decision:** Boot loads sources/catalog only. `showStars` defaults false and is not persisted. `evaluate()` runs on lens form changes, histogram/coordinate picks, and the first Show-on with empty `last`. `StarResearchOverlay.refresh` never evaluates. Appearance stays in `star-population-display-v1`.
+
+**Rejected:** Clearing localStorage to hide stars — **Reason:** that would wipe yellow-dot prefs. A new Run button — **Reason:** the lens form and Show already exist. Hiding the selected-star microscope with Show — **Reason:** that path is a deliberate star pick, not population boot paint.
+
+**Consequences:** Checking Show with no prior lens run evaluates once (explicit). Filter changes still evaluate while Show is off so the rail counts update without painting.
 
 ---
 

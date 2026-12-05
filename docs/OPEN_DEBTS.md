@@ -80,6 +80,10 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **POPULATION-LENS-UI-V1 ✅ frozen.** Report `research/cleanup/POPULATION-LENS-UI-V1.txt`. The rail sends typed clauses to `forecast/starlens`. Do not compute R or missingness in the browser.
 
+**STAR-LENS-STARTUP-VISIBILITY-1 ✅ frozen `aaa6d98`.** Boot must not `evaluate()` or paint population glyphs. Show defaults off. Appearance stays in `star-population-display-v1`. Do not persist Show-on.
+
+**Navigator historical island ✅ frozen (this series).** Native catalog 1m/3m/5m/15m/30m/1h, bootstrap 3000, rolling 9000, contained/live-tip skip Execute, latest pending only, empty pack does not wipe overlay. **10m and 45m excluded.** No settings menu. **N3.2 and prefetch unauthorized.** Extra-chart overlay and RSX/Wozduh Navigator remain later.
+
 **LEGACY-CHART-TOGGLE-CLEANUP-V1 ✅ frozen.** Report `research/cleanup/LEGACY-CHART-TOGGLE-CLEANUP-V1.txt`. Presentation spike painter gone. Do not restore `.indicator-bar`. Do not delete Frame/wire Volume Spike facts in a UI chapter.
 
 **STAR-MICROSCOPE-SHELL-V1 ✅ frozen.** Report `research/cleanup/STAR-MICROSCOPE-SHELL-V1.txt`. One Star navigator on the rail. Do not put Star Prev/Next back on the chart toolbar. Do not restore `.indicator-bar`. Volume-spike Frame/wire stubs wait for a later fact chapter.
@@ -117,6 +121,20 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 **NEXT order (do not start inside this freeze):**
 
 **Navigator N2 ✅ frozen `5f9591e` / `8169d0c`.** **Navigator N2.1 ✅ frozen `0c1013f`.** **Navigator N3.1 ✅ frozen `df752c4`.** Do not reopen N2/N2.1. Do not expand N3.1 into RSX/Wozduh live, archive backfill, extra-chart overlay paint, or claim visual verification of left-side trendlines. Outstanding presentation: extra-chart Navigator overlay; primary viewport visual. Identity scan remains O(N). **N3.2 unauthorized** until a new approval: historical authority and healing only (committed-bar corrections, authoritative series reconcile, rebuild affected streams + new epoch, equivalence vs clean replay). Oscillator live DAG-DEMAND join remaining. Archive backfill later. HTF pack-on-live open.
+
+**Navigator Visual V1 (working tree).** Primary Price overlay wiring is in (`setNavigatorOverlay` + `TrendlinePrimitive` + v5 markers; mapper left-clip removed). Not frozen; not visually verified (V3). **NEXT visual:** V2 Price Navigator menu / settings POST. Deferred: bar colors on the price series; extra-chart overlay (V4); RSX/Wozduh menus (V5). Do not start V2 until asked.
+
+**Navigator Visual V1.1 (working tree).** Loaded-island pack + TF/stale-response lifecycle + price horz crosshair color. Not frozen.
+
+**Navigator Visual V1.1.1 (working tree).** Historical coverage commit/primitive fixes + price horz crosshair (remove second markers plugin). Not frozen.
+
+**Navigator Visual V1.1.2 (working tree).** Pan-through-history pack force + restore native one-chart horz guide. Crosshair operator-OK.
+
+**Navigator Visual V1.1.3 (audit, working tree).** Remaining missing-left geometry was **engine/Frame coverage**, not a 400-bar renderer. Native boot `FrameBootKlineLimit=400`; 1s cap 9000.
+
+**Navigator Historical Bootstrap V1 (working tree, not frozen).** Native Price **1m, 3m, 5m, 15m, 30m, 1h**, `policyN=3000`.
+
+**Navigator rolling 9000 island window (working tree).** Demand `coverageFromMs`/`coverageToMs`; replace window; live Update only on live-tip windows; `BoundHistWindow` after Update. No worker. Synthetic Execute 3000≈0.15ms, 9000≈0.34ms (CPU only). Demand POST still blocks TF hydrate (kept). N3.2 / 1s / V2 not started.
 
 1. **PRE-STRATEGY-CLEAN-1 / SLICE-1 GREEN / FROZEN** — Falcon-era Backtest product amputated. Do not reopen old Backtest. `/api/stats` is a **FUTURE CONSUMER AUDIT**. `ApplyBacktestRSXConfig` is **SURVIVING NAME DEBT**.
 2. **FALCON-REMOVE-1 frozen** — FalconEngine deleted. Canonical RSX/Wozduh are DAG + `indicators`. `ApplyBacktestRSXConfig` remains a legacy-named RSX pin/replay helper. **WOZDUH-NUMERIC-NAMES-1 frozen.** **WOZDUH-VOLCROSS-REMOVE-1 frozen.** **WOZDUH-COLOR-OVERRIDES-1 frozen** (`1c7ae3d`). **WOZDUH-STYLE-SECTION-1 frozen** (`b55b64f`). **CHANNEL-SPLIT-FILLS-1 frozen** (`a02aa98`). **WOZDUH-PANE-AUTOSCALE-OWNER-1 frozen** (`1a409e9`). **HYDRATION-OWNERSHIP-1 frozen** (`c254253`). **CROSSHAIR-PANE-HOST-1 frozen** (`87fd5a8`). **RSX-PANE-AUTOSCALE-OWNER-1 frozen** (`01e2a7d`). **CHART-RENDERING-FAMILY-1 frozen.** **WOZDUH-CROSSOVER-PAINT-1 frozen.** **WOZDUH-FAMILY-EYE-1 frozen** (`b9ae83b`). **PRICE-SERIES-STYLE-1.1 frozen** (`71c929b`). Do **not** retune `ui_config` until asked. Falcon retirement chapters frozen. Next unfinished: **DATA-1B** (ledger seam vs listing-day ownership — not chart paint).

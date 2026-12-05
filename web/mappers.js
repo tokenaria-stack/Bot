@@ -179,6 +179,122 @@ function navigatorMsToChartSec(raw) {
   return ChartDataStore.msToChartSec(n);
 }
 
+/**
+ * Loaded ColumnarStore island → pack fromMs/toMs (unix ms).
+ * Uses first and last timestamps of one timesSec snapshot. Not TimeCamera.
+ */
+function navigatorIslandPackBounds(timesSec) {
+  if (!Array.isArray(timesSec) || timesSec.length < 1) return null;
+  const fromSec = Number(timesSec[0]);
+  const toSec = Number(timesSec[timesSec.length - 1]);
+  if (!Number.isFinite(fromSec) || !Number.isFinite(toSec) || toSec < fromSec) return null;
+  if (typeof ChartDataStore === 'undefined' || typeof ChartDataStore.secToMs !== 'function') {
+    return null;
+  }
+  const fromMs = ChartDataStore.secToMs(fromSec);
+  const toMs = ChartDataStore.secToMs(toSec);
+  if (!(fromMs > 0) || !(toMs > 0) || toMs < fromMs) return null;
+  return { fromMs, toMs };
+}
+
+function navigatorPackRequestKey(parts = {}) {
+  const symbol = String(parts.symbol || '');
+  const tf = String(parts.tf || '');
+  const fromMs = Number.isFinite(Number(parts.fromMs)) ? String(Math.floor(Number(parts.fromMs))) : '';
+  const toMs = Number.isFinite(Number(parts.toMs)) ? String(Math.floor(Number(parts.toMs))) : '';
+  const epoch = Number.isFinite(Number(parts.epoch)) ? String(Math.floor(Number(parts.epoch))) : '';
+  return `nav:${symbol}:${tf}:${fromMs}:${toMs}:${epoch}`;
+}
+
+function navigatorPackRequestMatches(request, current) {
+  if (!request || !current) return false;
+  if (Number(request.epoch) !== Number(current.epoch)) return false;
+  if (String(request.tf) !== String(current.tf)) return false;
+  if (String(request.symbol || '') !== String(current.symbol || '')) return false;
+  if (Number(request.fromMs) !== Number(current.fromMs)) return false;
+  if (Number(request.toMs) !== Number(current.toMs)) return false;
+  return true;
+}
+
+/**
+ * Commit gate: same island left edge, same identity.
+ * Tip (toMs) may advance while the GET is in flight; a pack that still
+ * covers [fromMs, request.toMs] inside the current island is valid.
+ * A pack whose fromMs is later than the loaded island is stale coverage — reject.
+ */
+function navigatorPackCommitMatches(request, current) {
+  if (!request || !current) return false;
+  if (Number(request.epoch) !== Number(current.epoch)) return false;
+  if (String(request.tf) !== String(current.tf)) return false;
+  if (String(request.symbol || '') !== String(current.symbol || '')) return false;
+  const reqFrom = Number(request.fromMs);
+  const reqTo = Number(request.toMs);
+  const curFrom = Number(current.fromMs);
+  const curTo = Number(current.toMs);
+  if (!Number.isFinite(reqFrom) || !Number.isFinite(reqTo)) return false;
+  if (!Number.isFinite(curFrom) || !Number.isFinite(curTo)) return false;
+  if (reqFrom !== curFrom) return false;
+  if (reqTo < curFrom || reqTo > curTo) return false;
+  return true;
+}
+
+function navigatorLineEndpointRange(lines) {
+  let n = 0;
+  let earliest = null;
+  let latest = null;
+  (lines || []).forEach((line) => {
+    const t1 = Number(line && line.time1);
+    const t2 = Number(line && line.time2);
+    if (!Number.isFinite(t1) || !Number.isFinite(t2) || t1 <= 0 || t2 <= 0) return;
+    n += 1;
+    const lo = Math.min(t1, t2);
+    const hi = Math.max(t1, t2);
+    earliest = earliest == null ? lo : Math.min(earliest, lo);
+    latest = latest == null ? hi : Math.max(latest, hi);
+  });
+  return { count: n, earliest, latest };
+}
+
+function measureNavigatorCoverage(stages = {}) {
+  const times = Array.isArray(stages.storeTimesSec) ? stages.storeTimesSec : [];
+  const storeCount = times.length;
+  const storeFirst = storeCount ? Number(times[0]) : null;
+  const storeLast = storeCount ? Number(times[storeCount - 1]) : null;
+  const island = storeCount ? navigatorIslandPackBounds(times) : null;
+  const packRange = navigatorLineEndpointRange(stages.packLines);
+  const mappedRange = navigatorLineEndpointRange(stages.mappedLines);
+  const primitiveReceived = Array.isArray(stages.primitiveLines)
+    ? stages.primitiveLines.length
+    : (Number.isFinite(Number(stages.primitiveReceived)) ? Number(stages.primitiveReceived) : null);
+  return {
+    columnarStore: {
+      count: storeCount,
+      firstSec: storeFirst,
+      lastSec: storeLast,
+    },
+    islandBounds: island,
+    restPack: {
+      fromMs: Number.isFinite(Number(stages.fromMs)) ? Number(stages.fromMs) : null,
+      toMs: Number.isFinite(Number(stages.toMs)) ? Number(stages.toMs) : null,
+      lineCount: packRange.count,
+      earliest: packRange.earliest,
+      latest: packRange.latest,
+    },
+    mapper: {
+      inputCount: packRange.count,
+      outputCount: mappedRange.count,
+      earliest: mappedRange.earliest,
+      latest: mappedRange.latest,
+    },
+    primitive: {
+      received: primitiveReceived,
+      rendered: Number.isFinite(Number(stages.primitiveRendered))
+        ? Number(stages.primitiveRendered)
+        : null,
+    },
+  };
+}
+
 function isWarmupOscValue(value) {
   return value == null || !Number.isFinite(value) || value === 0 || value === 50;
 }
@@ -416,27 +532,12 @@ function barSlopeFromLine(line) {
 }
 
 function mapNavigatorLinesForChart(lines, candles) {
-  const minTime = candles?.length ? chartTime(candles[0].time) : null;
   return (lines || []).map((line) => {
     let time1 = navigatorMsToChartSec(line.time1);
     let time2 = navigatorMsToChartSec(line.time2);
     if (time1 == null) time1 = navigatorBarIndexToTime(line.x1, candles);
     if (time2 == null) time2 = navigatorBarIndexToTime(line.x2, candles);
     if (time1 == null || time2 == null) return null;
-    if (minTime != null) {
-      if (time2 < minTime) return null;
-      if (time1 < minTime) {
-        const y1 = Number(line.y1);
-        const y2 = Number(line.y2);
-        if (Number.isFinite(y1) && Number.isFinite(y2) && time2 !== time1) {
-          line = {
-            ...line,
-            y1: y1 + (y2 - y1) * (minTime - time1) / (time2 - time1),
-          };
-        }
-        time1 = minTime;
-      }
-    }
     return {
       time1: Math.floor(time1),
       time2: Math.floor(time2),
@@ -454,6 +555,41 @@ function mapNavigatorLinesForChart(lines, candles) {
       endReason: line.endReason || '',
       confirmedAt: navigatorMsToChartSec(line.confirmedAt),
     };
+  }).filter(Boolean);
+}
+
+function mapNavigatorMarkersForChart(markers, candles) {
+  return (markers || []).map((m) => {
+    const time = navigatorMsToChartSec(m.time) ?? navigatorBarIndexToTime(m.index, candles);
+    if (time == null) return null;
+    const type = String(m.type || m.text || '').trim();
+    const color = m.color || '';
+    const price = Number(m.price ?? m.y);
+    const out = {
+      time: Math.floor(time),
+      type,
+      layer: m.layer || '',
+      color,
+      price: Number.isFinite(price) ? price : null,
+      confirmedAt: navigatorMsToChartSec(m.confirmedAt),
+    };
+    if (type === 'HH') {
+      out.position = 'aboveBar';
+      out.shape = 'circle';
+      out.text = 'HH';
+    } else if (type === 'LL') {
+      out.position = 'belowBar';
+      out.shape = 'circle';
+      out.text = 'LL';
+    } else if (type === 'WickBreak' || type === 'CloseBreak') {
+      out.position = 'inBar';
+      out.shape = 'circle';
+      out.size = 1;
+    } else {
+      out.position = 'inBar';
+      out.shape = 'circle';
+    }
+    return out;
   }).filter(Boolean);
 }
 
@@ -491,10 +627,17 @@ if (typeof window !== 'undefined') {
     annotationToNativeMarker,
     normalizeAnnotationPane,
     mapNavigatorLinesForChart,
+    mapNavigatorMarkersForChart,
     mapNavigatorBackgroundZones,
     navigatorBarColorMap,
     navigatorBarIndexToTime,
     navigatorMsToChartSec,
+    navigatorIslandPackBounds,
+    navigatorPackRequestKey,
+    navigatorPackRequestMatches,
+    navigatorPackCommitMatches,
+    navigatorLineEndpointRange,
+    measureNavigatorCoverage,
     normalizeStrategyMatrix,
     normalizeStrategyThresholds,
     normalizeRsxSettingsFromAPI,
@@ -514,7 +657,14 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     chartTime,
     navigatorMsToChartSec,
+    navigatorIslandPackBounds,
+    navigatorPackRequestKey,
+    navigatorPackRequestMatches,
+    navigatorPackCommitMatches,
+    navigatorLineEndpointRange,
+    measureNavigatorCoverage,
     mapNavigatorLinesForChart,
+    mapNavigatorMarkersForChart,
     mapNavigatorBackgroundZones,
     navigatorBarColorMap,
     navigatorBarIndexToTime,

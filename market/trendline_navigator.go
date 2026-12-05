@@ -897,6 +897,97 @@ func (e *NavigatorEngine) Update(newHigh, newLow, newClose float64, barTime int6
 	e.TrendHistory = append(e.TrendHistory, e.Trend)
 }
 
+// BoundHistWindow drops the oldest bars so len(hist*) <= maxN and reindexes geometry.
+// Used after live Update so a 9000-bar Execute cap is not voided by unbounded append.
+// Not Execute-equivalent at the discarded left edge; the live tip and in-window indices stay consistent.
+// NavigatorEngineHistNForTest is retained histTimes length.
+func NavigatorEngineHistNForTest(e *NavigatorEngine) int {
+	if e == nil {
+		return 0
+	}
+	return len(e.histTimes)
+}
+
+func (e *NavigatorEngine) BoundHistWindow(maxN int) {
+	if e == nil || maxN <= 0 {
+		return
+	}
+	n := len(e.histTimes)
+	if n <= maxN {
+		return
+	}
+	drop := n - maxN
+	e.histHigh = append([]float64(nil), e.histHigh[drop:]...)
+	e.histLow = append([]float64(nil), e.histLow[drop:]...)
+	e.histClose = append([]float64(nil), e.histClose[drop:]...)
+	e.histTimes = append([]int64(nil), e.histTimes[drop:]...)
+	if len(e.TrendHistory) >= drop {
+		e.TrendHistory = append([]int(nil), e.TrendHistory[drop:]...)
+	}
+	shiftPt := func(p ChartPoint) ChartPoint {
+		if !p.Valid() {
+			return p
+		}
+		p.Index -= drop
+		if p.Index < 0 {
+			return ChartPoint{Index: -1}
+		}
+		return p
+	}
+	e.PrevPH = shiftPt(e.PrevPH)
+	e.PrevPL = shiftPt(e.PrevPL)
+	shiftLine := func(tl *Trendline) *Trendline {
+		if tl == nil {
+			return nil
+		}
+		tl.X1 -= drop
+		tl.X2 -= drop
+		tl.ControlPoint = shiftPt(tl.ControlPoint)
+		if tl.X2 < 0 {
+			return nil
+		}
+		if tl.X1 < 0 {
+			tl.X1 = 0
+			tl.Y1 = sanitizeFloat(linePriceAtIndex(tl, 0))
+		}
+		return tl
+	}
+	e.Active = shiftLine(e.Active)
+	if e.Active == nil {
+		e.Trend = 0
+	}
+	kept := e.CompletedLines[:0]
+	for i := range e.CompletedLines {
+		tl := e.CompletedLines[i]
+		if out := shiftLine(&tl); out != nil {
+			kept = append(kept, *out)
+		}
+	}
+	e.CompletedLines = kept
+	mk := e.Markers[:0]
+	for _, m := range e.Markers {
+		m.Index -= drop
+		m.ConfirmedIndex -= drop
+		if m.Index < 0 && m.ConfirmedIndex < 0 {
+			continue
+		}
+		if m.Index < 0 {
+			m.Index = 0
+		}
+		if m.ConfirmedIndex < 0 {
+			m.ConfirmedIndex = 0
+		}
+		mk = append(mk, m)
+	}
+	e.Markers = mk
+	if e.PendingBreakout != nil {
+		e.PendingBreakout = shiftLine(e.PendingBreakout)
+		if e.PendingBreakout == nil {
+			e.clearPending()
+		}
+	}
+}
+
 func (e *NavigatorEngine) pushPivotBuffers(high, low, close float64) {
 	left := e.Settings.SwingLength
 	right := e.Settings.PivotRight

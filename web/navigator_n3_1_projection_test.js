@@ -1,5 +1,5 @@
 /**
- * N3.1 FE: visible TimeCamera range → fromMs/toMs (not REST calc tail).
+ * N3.1 FE pack query: loaded ColumnarStore island → fromMs/toMs (V1.1).
  * Run: node web/navigator_n3_1_projection_test.js
  */
 'use strict';
@@ -37,32 +37,28 @@ test('workspace extra-chart TFs register and release Navigator demand', () => {
   assert.ok(ws.includes('subscribeWorkspaceTfs()'));
 });
 
-test('boot builds projection from TimeCamera logical range + timesSec', () => {
-  assert.ok(boot.includes('function navigatorViewportProjectionParams'));
-  assert.ok(boot.includes('TimeCamera.getCanonicalVisibleRange'));
-  assert.ok(boot.includes('liveColumnarStore.timesSec'));
-  assert.ok(boot.includes('ColumnarStore.logicalRangeToViewTimes'));
-  assert.ok(boot.includes('ChartDataStore.secToMs'));
-  assert.ok(boot.includes('navigatorsOnly: true, params: navParams'));
-  assert.ok(boot.includes('scheduleNavigatorViewportPack'));
-  assert.ok(boot.includes('liveNavigatorResult = stateResult.data || stateResult'));
-  assert.ok(boot.includes('scheduleNavigatorViewportPack();'));
+test('boot packs Navigator from loaded ColumnarStore island, not TimeCamera', () => {
+  assert.ok(boot.includes('function navigatorLoadedIslandParams'));
+  assert.ok(boot.includes('navigatorIslandPackBounds'));
+  assert.ok(boot.includes('liveColumnarStore'));
+  assert.ok(boot.includes('packLiveNavigatorsForIsland'));
+  assert.ok(!boot.includes('function navigatorViewportProjectionParams'));
+  assert.ok(!boot.includes('scheduleNavigatorViewportPack'));
 });
 
-test('logical visible bars map to unix ms, not history-tail open times', () => {
+test('island first/last times map to unix ms (camera range is not the pack window)', () => {
+  const { navigatorIslandPackBounds } = require('./mappers.js');
   const timesSec = [];
   const t0 = 1_700_000_000;
   for (let i = 0; i < 100; i++) timesSec.push(t0 + i * 60);
+  const b = navigatorIslandPackBounds(timesSec);
+  assert.ok(b);
+  assert.strictEqual(b.fromMs, t0 * 1000);
+  assert.strictEqual(b.toMs, ChartDataStore.secToMs(timesSec[timesSec.length - 1]));
   const range = { from: 10, to: 20 };
   const view = ColumnarStore.logicalRangeToViewTimes(timesSec, range);
-  assert.ok(view);
-  const fromMs = ChartDataStore.secToMs(view.viewFromSec);
-  const toMs = ChartDataStore.secToMs(view.viewToSec);
-  assert.strictEqual(fromMs, (t0 + 10 * 60) * 1000);
-  assert.strictEqual(toMs, (t0 + 20 * 60) * 1000);
-  const tailMs = ChartDataStore.secToMs(timesSec[timesSec.length - 1]);
-  assert.notStrictEqual(fromMs, tailMs);
-  assert.ok(toMs < tailMs);
+  const camFrom = ChartDataStore.secToMs(view.viewFromSec);
+  assert.notStrictEqual(b.fromMs, camFrom);
 });
 
 console.log('navigator_n3_1_projection_test: pass');

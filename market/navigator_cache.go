@@ -57,6 +57,9 @@ type navigatorRetain struct {
 	reconcileRequired bool
 	coverageFirst     int64
 	coverageLast      int64
+	windowLiveTip     bool
+	islandFromMs      int64
+	islandToMs        int64
 }
 
 type navigatorLayerCache struct {
@@ -78,6 +81,10 @@ type navigatorLayerCache struct {
 	liveIgnores atomic.Int64
 	bootstraps  atomic.Int64
 	rebuilds    atomic.Int64
+
+	sourceOps map[string]*sync.WaitGroup
+	histLoads atomic.Int64
+	islands   map[string]*navigatorIslandGroup
 }
 
 var navCache = newNavigatorLayerCache()
@@ -87,6 +94,8 @@ func newNavigatorLayerCache() *navigatorLayerCache {
 		streams:    make(map[string]*navigatorRetain),
 		inflight:   make(map[string]*navigatorInflight),
 		streamBusy: make(map[string]*sync.WaitGroup),
+		sourceOps:  make(map[string]*sync.WaitGroup),
+		islands:    make(map[string]*navigatorIslandGroup),
 	}
 	c.resetN3Locked()
 	return c
@@ -107,8 +116,11 @@ func ResetNavigatorCacheForTest() {
 	navCache.order = nil
 	navCache.inflight = make(map[string]*navigatorInflight)
 	navCache.streamBusy = make(map[string]*sync.WaitGroup)
+	navCache.sourceOps = make(map[string]*sync.WaitGroup)
+	navCache.islands = make(map[string]*navigatorIslandGroup)
 	navCache.resetN3Locked()
 	navCache.mu.Unlock()
+	navCache.histLoads.Store(0)
 	navCache.hits.Store(0)
 	navCache.misses.Store(0)
 	navCache.executes.Store(0)

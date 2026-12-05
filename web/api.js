@@ -79,7 +79,19 @@ const API = {
   },
 
   liveStateRequestKey(tf, options = {}) {
-    if (options.navigatorsOnly) return `nav:${tf}`;
+    if (options.navigatorsOnly) {
+      const params = options.params || {};
+      if (typeof navigatorPackRequestKey === 'function') {
+        return navigatorPackRequestKey({
+          symbol: options.symbol || params.symbol || '',
+          tf,
+          fromMs: params.fromMs,
+          toMs: params.toMs,
+          epoch: options.epoch,
+        });
+      }
+      return `nav:${options.symbol || ''}:${tf}:${params.fromMs || ''}:${params.toMs || ''}:${options.epoch || ''}`;
+    }
     return `tf:${tf}`;
   },
 
@@ -137,7 +149,7 @@ const API = {
     }
   },
 
-  async fetchLiveState(options = {}) {
+  fetchLiveState(options = {}) {
     const {
       tf,
       userTfChange = false,
@@ -147,7 +159,12 @@ const API = {
       timeoutMs = API.LIVE_STATE_FETCH_TIMEOUT_MS,
     } = options;
 
-    const key = API.liveStateRequestKey(tf, { navigatorsOnly });
+    const key = API.liveStateRequestKey(tf, {
+      navigatorsOnly,
+      params,
+      symbol: options.symbol,
+      epoch: options.epoch,
+    });
 
     if (userTfChange) {
       API.abortLiveStateFetch();
@@ -327,11 +344,18 @@ const API = {
     return { settings: data, generation: 0, changed: true };
   },
 
-  async syncNavigatorDemand(tf, hold = true) {
+  async syncNavigatorDemand(tf, hold = true, coverage = null) {
+    const body = { tf, hold: hold !== false };
+    const fromMs = coverage && Number(coverage.fromMs);
+    const toMs = coverage && Number(coverage.toMs);
+    if (Number.isFinite(fromMs) && fromMs > 0 && Number.isFinite(toMs) && toMs > 0) {
+      body.coverageFromMs = Math.floor(fromMs);
+      body.coverageToMs = Math.floor(toMs);
+    }
     const resp = await fetch('/api/navigator/demand', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tf, hold: hold !== false }),
+      body: JSON.stringify(body),
     });
     if (resp.status === 409) {
       console.warn('[Navigator] demand admission rejected', tf);

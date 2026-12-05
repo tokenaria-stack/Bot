@@ -30,6 +30,12 @@ func (m *Runtime) navigatorHolder(interval string) string {
 
 // SyncNavigatorWorkspace admits Price streams for one timeframe holder and bootstraps missing engines.
 func (m *Runtime) SyncNavigatorWorkspace(interval string) error {
+	return m.SyncNavigatorWorkspaceIsland(interval, 0, 0)
+}
+
+// SyncNavigatorWorkspaceIsland is demand+bootstrap, optionally replacing the calculation window
+// with the loaded chart island [fromMs, toMs] (inclusive open times, unix ms).
+func (m *Runtime) SyncNavigatorWorkspaceIsland(interval string, fromMs, toMs int64) error {
 	if m == nil || interval == "" {
 		return nil
 	}
@@ -52,7 +58,33 @@ func (m *Runtime) SyncNavigatorWorkspace(interval string) error {
 			missing = append(missing, s)
 		}
 	}
-	if len(missing) == 0 {
+	m.mu.RLock()
+	frame := m.frames[interval]
+	m.mu.RUnlock()
+	if frame == nil {
+		return nil
+	}
+	if NavigatorUsesHistoricalBootstrap(interval) {
+		snapFn := func() []exchange.Kline { return m.snapshotNavigatorClosed(interval) }
+		if fromMs > 0 && toMs > 0 {
+			if NavigatorNativePriceIsland(specs, m.exchangeClient, m.symbol, interval, fromMs, toMs, snapFn) {
+				return nil
+			}
+		}
+		if len(missing) > 0 {
+			if NavigatorNativePriceBootstrap(missing, m.exchangeClient, m.symbol, interval, snapFn, false) {
+				return nil
+			}
+		}
+	}
+	if len(missing) > 0 {
+		NavigatorBootstrapPrice(missing, frame.ClosedNavigatorKlines())
+	}
+	return nil
+}
+
+func (m *Runtime) snapshotNavigatorClosed(interval string) []exchange.Kline {
+	if m == nil {
 		return nil
 	}
 	m.mu.RLock()
@@ -61,8 +93,7 @@ func (m *Runtime) SyncNavigatorWorkspace(interval string) error {
 	if frame == nil {
 		return nil
 	}
-	NavigatorBootstrapPrice(missing, frame.ClosedNavigatorKlines())
-	return nil
+	return frame.ClosedNavigatorKlines()
 }
 
 // ProcessNavigatorAfterTickForTest exposes closed-bar Navigator scheduling.
@@ -144,6 +175,11 @@ func (m *Runtime) notifyNavigatorPrice(tf string, frame *Frame, k exchange.Kline
 		epochs = m.snapshotNavigatorEpochs(tf)
 	}
 	rebuild := frame.ClosedNavigatorKlines()
+	if NavigatorUsesHistoricalBootstrap(tf) {
+		snapFn := func() []exchange.Kline { return m.snapshotNavigatorClosed(tf) }
+		NavigatorLivePriceNative(m.symbol, tf, panes, k, epochs, rebuild, m.exchangeClient, snapFn)
+		return
+	}
 	NavigatorLivePrice(m.symbol, tf, panes, k, epochs, rebuild)
 }
 

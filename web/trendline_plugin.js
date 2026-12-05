@@ -82,10 +82,20 @@
 
     const price1 = linePriceAtTime(t1, p1, t2, p2, drawT1);
     const price2 = linePriceAtTime(t1, p1, t2, p2, drawT2);
-    const x1 = timeToPixel(timeScale, drawT1);
-    const x2 = timeToPixel(timeScale, drawT2);
-    const y1 = priceToPixel(series, price1);
-    const y2 = priceToPixel(series, price2);
+    let x1 = timeToPixel(timeScale, drawT1);
+    let x2 = timeToPixel(timeScale, drawT2);
+    if (x1 == null && vis) {
+      x1 = timeToPixel(timeScale, vis.from);
+      if (x1 == null) x1 = 0;
+      drawT1 = vis.from;
+    }
+    if (x2 == null && vis) {
+      x2 = timeToPixel(timeScale, vis.to);
+      if (x2 == null) x2 = canvasWidth;
+      drawT2 = vis.to;
+    }
+    const y1 = priceToPixel(series, linePriceAtTime(t1, p1, t2, p2, drawT1));
+    const y2 = priceToPixel(series, linePriceAtTime(t1, p1, t2, p2, drawT2));
     if (!isValidEndpoint(x1, y1) || !isValidEndpoint(x2, y2)) return null;
 
     const left = Math.min(x1, x2);
@@ -166,6 +176,7 @@
       const timeScale = chart.timeScale();
 
       target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
+        let rendered = 0;
         lines.forEach((line) => {
           const t1 = toChartTimeSec(line.time1);
           const t2 = toChartTimeSec(line.time2);
@@ -178,6 +189,7 @@
             ? resolveActiveLineEndpoints(timeScale, series, t1, t2, p1, p2, mediaSize.width)
             : resolveCompletedSegment(timeScale, series, t1, t2, p1, p2, mediaSize.width);
           if (!endpoints) return;
+          rendered += 1;
 
           const { x1, y1, x2, y2 } = endpoints;
           if (!isValidEndpoint(x1, y1) || !isValidEndpoint(x2, y2)) return;
@@ -194,8 +206,36 @@
           ctx.setLineDash([]);
           ctx.globalAlpha = 1;
         });
+        drawNavigatorMarkers(ctx, timeScale, series, source._markers, mediaSize.width);
+        source._lastDrawStats = {
+          received: lines.length,
+          rendered,
+          markers: Array.isArray(source._markers) ? source._markers.length : 0,
+        };
       });
     }
+  }
+
+  function drawNavigatorMarkers(ctx, timeScale, series, markers, canvasWidth) {
+    if (!Array.isArray(markers) || !markers.length) return;
+    markers.forEach((m) => {
+      const t = toChartTimeSec(m.time);
+      const price = Number(m.price);
+      if (t == null || !Number.isFinite(price)) return;
+      const x = timeToPixel(timeScale, t);
+      const y = priceToPixel(series, price);
+      if (!isValidEndpoint(x, y)) return;
+      if (x < -8 || x > canvasWidth + 8) return;
+      const r = m.position === 'inBar' ? 3 : 4;
+      let py = y;
+      if (m.position === 'aboveBar') py = y - 8;
+      if (m.position === 'belowBar') py = y + 8;
+      ctx.beginPath();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = m.color || '#ff5d00';
+      ctx.arc(x, py, r, 0, Math.PI * 2);
+      ctx.fill();
+    });
   }
 
   class TrendlineBackgroundRenderer {
@@ -271,9 +311,11 @@
   class TrendlinePrimitive {
     constructor() {
       this._lines = [];
+      this._markers = [];
       this._backgroundZones = [];
       this._linesVisible = true;
       this._backgroundVisible = true;
+      this._lastDrawStats = { received: 0, rendered: 0, markers: 0 };
       this._chart = null;
       this._series = null;
       this._requestUpdate = null;
@@ -303,6 +345,15 @@
     setBackgroundZones(zones) {
       this._backgroundZones = Array.isArray(zones) ? zones.slice() : [];
       this.requestUpdate();
+    }
+
+    setMarkers(markers) {
+      this._markers = Array.isArray(markers) ? markers.slice() : [];
+      this.requestUpdate();
+    }
+
+    hitTest() {
+      return null;
     }
 
     setLinesVisible(visible) {
@@ -336,4 +387,14 @@
   }
 
   global.TrendlinePrimitive = TrendlinePrimitive;
+  global.__navigatorResolveCompletedSegment = resolveCompletedSegment;
+  global.__navigatorResolveActiveLineEndpoints = resolveActiveLineEndpoints;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    TrendlinePrimitive: (typeof globalThis !== 'undefined' && globalThis.TrendlinePrimitive) || undefined,
+    resolveCompletedSegment: (typeof globalThis !== 'undefined' && globalThis.__navigatorResolveCompletedSegment) || undefined,
+    resolveActiveLineEndpoints: (typeof globalThis !== 'undefined' && globalThis.__navigatorResolveActiveLineEndpoints) || undefined,
+  };
+}

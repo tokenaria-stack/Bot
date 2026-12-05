@@ -243,14 +243,24 @@
    * Shared vert-line chrome (Debt #91). Must be re-applied in applyHorzVisibility
    * so peer sync cannot wipe label contrast.
    */
+  function sharedCrosshairLine(which) {
+    const shared = (typeof SHARED_CROSSHAIR !== 'undefined' && SHARED_CROSSHAIR)
+      ? SHARED_CROSSHAIR[which]
+      : null;
+    return shared && typeof shared === 'object' ? shared : {};
+  }
+
   function vertLineChrome(extra = {}) {
     const t = themeChrome();
     const dashed = (typeof LightweightCharts !== 'undefined')
       ? LightweightCharts.LineStyle.Dashed
       : 2;
+    const shared = sharedCrosshairLine('vertLine');
     return {
-      width: 1,
-      style: dashed,
+      visible: true,
+      width: shared.width || 1,
+      color: shared.color || t.crosshair || '#555555',
+      style: shared.style != null ? shared.style : dashed,
       labelVisible: true,
       labelBackgroundColor: t.border || '#2A2E39',
       labelTextColor: t.textBright || '#D1D4DC',
@@ -264,9 +274,12 @@
     const dashed = (typeof LightweightCharts !== 'undefined')
       ? LightweightCharts.LineStyle.Dashed
       : 2;
+    const shared = sharedCrosshairLine('horzLine');
     return {
-      width: 1,
-      style: dashed,
+      visible: true,
+      width: shared.width || 1,
+      color: shared.color || t.crosshair || '#555555',
+      style: shared.style != null ? shared.style : dashed,
       labelVisible: true,
       labelBackgroundColor: t.border || '#2A2E39',
       labelTextColor: t.textBright || '#D1D4DC',
@@ -651,21 +664,25 @@
   function applyHorzVisibility(state, map) {
     const chart = slotChart(state);
     if (!chart?.applyOptions || !map) return;
-    const visible = Object.keys(map).some((k) => !!map[k]);
+    const oneChart = uniqueSlotCharts(state).length <= 1;
+    const pointerOnChart = Object.keys(map).some((k) => !!map[k]);
+    /* One native LWC chart: horzLine is chart-wide. Native cursor tracking owns
+       show/hide. Do not pin visible:false from hover maps, and do not re-place
+       the shared crosshair onto the bottom-axis pane (that steals price Y). */
+    const horzVisible = oneChart ? true : pointerOnChart;
     try {
       chart.applyOptions({
         crosshair: {
+          mode: 0,
           vertLine: vertLineChrome(),
           horzLine: horzLineChrome({
-            visible,
-            labelVisible: visible,
+            visible: horzVisible,
+            labelVisible: horzVisible,
           }),
         },
       });
     } catch { /* */ }
-    // Horz policy runs after peer sync and may reset LWC crosshair chrome —
-    // re-assert bottom-axis time label (renderer only; sync owner stays CrosshairController).
-    applyBottomAxisLabel(state);
+    if (!oneChart) applyBottomAxisLabel(state);
   }
 
   /**
@@ -691,7 +708,6 @@
         logical,
         time: pos.time == null ? null : pos.time,
       };
-      applyBottomAxisLabel(state);
       return;
     }
     const logical = Number(pos.logical);
@@ -3186,7 +3202,12 @@
     chart.timeScale().applyOptions(unifiedTimeScaleOptions(true));
 
     const priceCfg = resolvePricePaneConfig();
-    const volumeOpts = priceCfg?.volume || { priceFormat: { type: 'volume' }, priceScaleId: 'volume' };
+    const volumeOpts = {
+      ...(priceCfg?.volume || { priceFormat: { type: 'volume' }, priceScaleId: 'volume' }),
+      crosshairMarkerVisible: false,
+      lastValueVisible: false,
+      priceLineVisible: false,
+    };
     const priceStyle = currentPriceStyle();
     const priceTarget = panes.price || chart;
     const priceSeries = addPriceSeries(priceTarget, priceStyle, priceCfg);
@@ -3439,6 +3460,133 @@
     }
   }
 
+  function resolvePriceNavigatorDto(result) {
+    if (!result) return null;
+    if (result.navigators) {
+      const n = result.navigators;
+      if (n && n.price) return n.price;
+      if (n && n.navigators && n.navigators.price) return n.navigators.price;
+      if (n && Array.isArray(n.lines)) return n;
+    }
+    if (result.price && (result.price.lines || result.price.markers || result.price.backgroundZones)) {
+      return result.price;
+    }
+    if (Array.isArray(result.lines) || Array.isArray(result.markers) || Array.isArray(result.backgroundZones)) {
+      return result;
+    }
+    return null;
+  }
+
+  function mapPriceNavigatorLines(dto, candles) {
+    const raw = Array.isArray(dto && dto.lines) ? dto.lines : [];
+    const mapped = (typeof window !== 'undefined' && window.Mappers && typeof window.Mappers.mapNavigatorLinesForChart === 'function')
+      ? window.Mappers.mapNavigatorLinesForChart(raw, candles)
+      : (typeof mapNavigatorLinesForChart === 'function' ? mapNavigatorLinesForChart(raw, candles) : []);
+    if (typeof filterNavigatorLinesByTerm === 'function') {
+      return filterNavigatorLinesByTerm(mapped, 'price');
+    }
+    return mapped;
+  }
+
+  function mapPriceNavigatorMarkers(dto, candles) {
+    const raw = Array.isArray(dto && dto.markers) ? dto.markers : [];
+    const fn = (typeof window !== 'undefined' && window.Mappers && typeof window.Mappers.mapNavigatorMarkersForChart === 'function')
+      ? window.Mappers.mapNavigatorMarkersForChart
+      : (typeof mapNavigatorMarkersForChart === 'function' ? mapNavigatorMarkersForChart : null);
+    return fn ? fn(raw, candles) : [];
+  }
+
+  function mapPriceNavigatorZones(dto) {
+    const raw = Array.isArray(dto && dto.backgroundZones) ? dto.backgroundZones : [];
+    const fn = (typeof window !== 'undefined' && window.Mappers && typeof window.Mappers.mapNavigatorBackgroundZones === 'function')
+      ? window.Mappers.mapNavigatorBackgroundZones
+      : (typeof mapNavigatorBackgroundZones === 'function' ? mapNavigatorBackgroundZones : null);
+    return fn ? fn(raw) : [];
+  }
+
+  function ensurePriceNavigatorPrimitive(state) {
+    const series = state && state.priceSeries;
+    if (!series || typeof series.attachPrimitive !== 'function') return null;
+    if (typeof TrendlinePrimitive === 'undefined') return null;
+    if (state._navPrimitive && state._navPrimitiveSeries === series) return state._navPrimitive;
+    const primitive = new TrendlinePrimitive();
+    try {
+      series.attachPrimitive(primitive);
+    } catch {
+      return null;
+    }
+    state._navPrimitive = primitive;
+    state._navPrimitiveSeries = series;
+    return primitive;
+  }
+
+  function recordPriceNavigatorCoverage(state, dto, candles, lines, markers) {
+    const times = (typeof window !== 'undefined' && window.liveColumnarStore
+      && typeof window.liveColumnarStore.timesSec === 'function')
+      ? window.liveColumnarStore.timesSec()
+      : [];
+    const packLines = Array.isArray(dto && dto.lines) ? dto.lines : [];
+    const measureFn = (typeof window !== 'undefined' && window.Mappers
+      && typeof window.Mappers.measureNavigatorCoverage === 'function')
+      ? window.Mappers.measureNavigatorCoverage
+      : (typeof measureNavigatorCoverage === 'function' ? measureNavigatorCoverage : null);
+    if (!measureFn) return;
+    const prim = state && state._navPrimitive;
+    const snapshot = measureFn({
+      storeTimesSec: times,
+      fromMs: dto && dto._fromMs,
+      toMs: dto && dto._toMs,
+      packLines,
+      mappedLines: lines,
+      primitiveLines: prim && Array.isArray(prim._lines) ? prim._lines : lines,
+      primitiveReceived: prim && Array.isArray(prim._lines) ? prim._lines.length : (lines || []).length,
+      primitiveRendered: prim && prim._lastDrawStats ? prim._lastDrawStats.rendered : null,
+    });
+    snapshot.mapper.markerOutputCount = Array.isArray(markers) ? markers.length : 0;
+    snapshot.columnarStore.candleArgCount = Array.isArray(candles) ? candles.length : 0;
+    if (typeof window !== 'undefined') window.__navigatorCoverageV111 = snapshot;
+  }
+
+  function clearPriceNavigatorOverlay(state) {
+    if (!state) return;
+    if (state._navPrimitive && typeof state._navPrimitive.setData === 'function') {
+      state._navPrimitive.setData([]);
+      if (typeof state._navPrimitive.setBackgroundZones === 'function') {
+        state._navPrimitive.setBackgroundZones([]);
+      }
+      if (typeof state._navPrimitive.setMarkers === 'function') {
+        state._navPrimitive.setMarkers([]);
+      }
+    }
+  }
+
+  function applyPriceNavigatorOverlay(state, result, candles) {
+    const dto = resolvePriceNavigatorDto(result);
+    if (!dto) {
+      clearPriceNavigatorOverlay(state);
+      return [];
+    }
+    const primitive = ensurePriceNavigatorPrimitive(state);
+    const lines = mapPriceNavigatorLines(dto, candles);
+    const zones = mapPriceNavigatorZones(dto);
+    const markers = mapPriceNavigatorMarkers(dto, candles);
+    if (primitive) {
+      primitive.setData(lines);
+      if (typeof primitive.setBackgroundZones === 'function') {
+        primitive.setBackgroundZones(zones);
+      }
+      if (typeof primitive.setMarkers === 'function') {
+        primitive.setMarkers(markers);
+      }
+      if (typeof primitive.setLinesVisible === 'function') primitive.setLinesVisible(true);
+      if (typeof primitive.setBackgroundVisible === 'function') {
+        primitive.setBackgroundVisible(zones.length > 0);
+      }
+    }
+    recordPriceNavigatorCoverage(state, dto, candles, lines, markers);
+    return markers;
+  }
+
   const ChartAdapter = {
     initLiveCharts(selectors) {
       if (typeof LightweightCharts === 'undefined') return false;
@@ -3538,6 +3686,20 @@
       return state ? state.priceSeries : null;
     },
 
+    /**
+     * Price Navigator overlay on the primary price series.
+     * Uses TrendlinePrimitive only (lines, zones, wick/HH/LL markers).
+     * Does not attach a second createSeriesMarkers plugin on the price series.
+     * Extra slots are no-op (V1). Empty/unavailable results clear stale geometry.
+     */
+    setNavigatorOverlay(context, result, candles) {
+      const id = resolveSlotId(context);
+      if (id !== PRIMARY) return;
+      const state = slotState(id);
+      if (!state) return;
+      applyPriceNavigatorOverlay(state, result, candles);
+    },
+
     getPriceStyle() {
       return primaryState()?.priceStyle || currentPriceStyle();
     },
@@ -3565,6 +3727,7 @@
       primaryState().priceSeries = series;
       primaryState().priceStyle = next;
       primaryState()._researchPrimitiveSeries = null;
+      primaryState()._navPrimitiveSeries = null;
       if (painted.length) applyPriceSeriesData(primaryState(), painted);
       if (typeof StarResearchOverlay !== 'undefined' && typeof StarResearchOverlay.refresh === 'function') {
         StarResearchOverlay.refresh();
@@ -3587,6 +3750,7 @@
       const series = addPriceSeries(pricePane || chart, next, resolvePricePaneConfig());
       state.priceSeries = series;
       state.priceStyle = next;
+      state._navPrimitiveSeries = null;
       if (painted.length) applyPriceSeriesData(state, painted);
       return true;
     },
@@ -4171,5 +4335,12 @@
     },
   };
 
-  window.ChartAdapter = ChartAdapter;
+  if (typeof window !== 'undefined') window.ChartAdapter = ChartAdapter;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {
+      ChartAdapter,
+      applyPriceNavigatorOverlay,
+      resolvePriceNavigatorDto,
+    };
+  }
 })();

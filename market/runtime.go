@@ -123,6 +123,14 @@ func NewRuntime(
 	return m
 }
 
+// TradingSymbol returns the Runtime symbol.
+func (m *Runtime) TradingSymbol() string {
+	if m == nil {
+		return ""
+	}
+	return m.symbol
+}
+
 // TradingTimeframe returns the active decision timeframe.
 func (m *Runtime) TradingTimeframe() string {
 	m.mu.RLock()

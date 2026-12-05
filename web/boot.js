@@ -12,7 +12,6 @@
   window.currentTf = window.currentTf || '15m';
   // Shot 11B: single discard axis for TF / history / WS / buffer (replaces requestId + historyEpoch).
   window.projectionEpoch = window.projectionEpoch ?? 0;
-  window.navigatorRequestId = window.navigatorRequestId ?? 0;
   window.historyHasMore = window.historyHasMore ?? true;
   window.historyHasNewer = window.historyHasNewer ?? true;
   window.isLoadingHistory = window.isLoadingHistory ?? false;
@@ -28,7 +27,9 @@
   let liveHistoryScrollArmed = false;
 
   let liveNavigatorResult = null;
-  let navigatorViewportPackTimer = null;
+  let navigatorIslandPackTimer = null;
+  let navigatorPackedIslandKey = null;
+  const NAVIGATOR_ISLAND_PACK_DEBOUNCE_MS = 80;
   let liveHydrationOrchestrator = null;
   /** Monotonic token: only the latest RSX settings sync may commit store + paint. */
   let rsxSettingsSyncSeq = 0;
@@ -644,7 +645,6 @@
       resizeEquity: noop,
       setLegendVisibility: noop,
       applyRsxData: noop,
-      setNavigatorOverlay: noop,
       hideLegacyOscillatorSeries: noop,
       enableDDROscCutover: noop,
       destroyLiveCharts: noop,
@@ -916,6 +916,27 @@
     return tfs;
   }
 
+  const navigatorPostedIsland = {};
+
+  function navigatorIslandCoverage(tf) {
+    const params = navigatorLoadedIslandParams();
+    if (!params || String(params.tf) !== String(tf || '')) return null;
+    if (!(params.fromMs > 0) || !(params.toMs > 0)) return null;
+    return { fromMs: params.fromMs, toMs: params.toMs };
+  }
+
+  function navigatorShouldPostIsland(tf, cov) {
+    if (!cov) return null;
+    const prev = navigatorPostedIsland[tf];
+    if (!prev) return cov;
+    if (cov.fromMs === prev.fromMs && cov.toMs === prev.toMs) return null;
+    const hist = liveColumnarStore && liveColumnarStore.windowMode === 'history';
+    if (hist) return cov;
+    if (cov.fromMs < prev.fromMs) return cov;
+    if (cov.toMs < prev.fromMs || cov.fromMs > prev.toMs) return cov;
+    return null;
+  }
+
   async function syncWorkspaceNavigatorDemand() {
     if (typeof API === 'undefined' || typeof API.syncNavigatorDemand !== 'function') return;
     const next = workspaceNavigatorTimeframes();
@@ -926,11 +947,14 @@
         } catch (err) {
           console.warn('[Navigator] demand release failed', tf, err);
         }
+        delete navigatorPostedIsland[tf];
       }
     }
     for (const tf of next) {
       try {
-        await API.syncNavigatorDemand(tf, true);
+        const cov = navigatorShouldPostIsland(tf, navigatorIslandCoverage(tf));
+        await API.syncNavigatorDemand(tf, true, cov);
+        if (cov) navigatorPostedIsland[tf] = cov;
       } catch (err) {
         console.warn('[Navigator] demand sync failed', tf, err);
       }
@@ -958,7 +982,7 @@
       liveColumnarStore?.clear();
       window.DDRFactory?.clear?.();
     }
-    liveNavigatorResult = null;
+    clearLiveNavigatorOverlay();
     window.historyHasMore = true;
     window.historyHasNewer = true;
     window.isLoadingHistory = false;
@@ -971,13 +995,16 @@
    */
   function prepareLiveTfHandoff() {
     bumpProjectionEpoch();
+    if (typeof API !== 'undefined' && typeof API.abortLiveStateFetch === 'function') {
+      API.abortLiveStateFetch();
+    }
+    clearLiveNavigatorOverlay();
     syncStoreTfInterval();
     abortLiveTickBuffer();
     beginLiveTickBuffer();
     sparseViewIntent = null;
     liveHydrationOrchestrator?.reset();
     disarmLiveHistoryScroll();
-    liveNavigatorResult = null;
     window.historyHasMore = true;
     window.historyHasNewer = true;
     window.isLoadingHistory = false;
@@ -1355,6 +1382,7 @@
         if (added <= 0) {
           return null;
         }
+        scheduleNavigatorIslandWindow({ force: true });
         const storeAfter = liveColumnarStore?.barCount?.() ?? 0;
         const headAfter = merge.headAfter ?? (typeof liveColumnarStore?.firstTimeSec === 'function'
           ? liveColumnarStore.firstTimeSec()
@@ -1413,6 +1441,7 @@
         });
         const added = Number(merge?.added) || 0;
         if (added <= 0) return null;
+        scheduleNavigatorIslandWindow({ force: true });
         if (isSecondsHistoryNavChart(window.currentTf)
             && data && typeof data.hasNewer === 'boolean') {
           window.historyHasNewer = data.hasNewer === true;
@@ -1668,6 +1697,9 @@
     if (maybeSparseHistoryToLivePaint(viewIntent, sparse)) {
       return true;
     }
+    if (appendResult.isNewBar === true) {
+      scheduleNavigatorIslandPack();
+    }
     if (!shouldMarkDirtyLiveDelta(viewIntent, appendResult.isNewBar, sparse)) {
       return true;
     }
@@ -1837,48 +1869,127 @@
     return (now - centerSec) > viewSpanSec;
   }
 
-  /** Visible TimeCamera logical range → unix ms pack bounds. Null until a finite VIEW exists. */
-  function navigatorViewportProjectionParams() {
-    if (typeof TimeCamera === 'undefined' || typeof TimeCamera.getCanonicalVisibleRange !== 'function') {
-      return null;
-    }
-    const range = TimeCamera.getCanonicalVisibleRange();
-    const times = liveColumnarStore && typeof liveColumnarStore.timesSec === 'function'
-      ? liveColumnarStore.timesSec()
-      : [];
-    if (!range || !times.length) return null;
-    if (typeof ColumnarStore === 'undefined' || typeof ColumnarStore.logicalRangeToViewTimes !== 'function') {
-      return null;
-    }
-    const view = ColumnarStore.logicalRangeToViewTimes(times, range);
-    if (!view) return null;
-    if (typeof ChartDataStore === 'undefined' || typeof ChartDataStore.secToMs !== 'function') {
-      return null;
-    }
-    const fromMs = ChartDataStore.secToMs(view.viewFromSec);
-    const toMs = ChartDataStore.secToMs(view.viewToSec);
-    if (!(fromMs > 0) || !(toMs > 0) || toMs < fromMs) return null;
-    return { fromMs, toMs };
+  function activeNavigatorSymbol() {
+    if (typeof document === 'undefined') return '';
+    return document.getElementById('symbol')?.textContent?.trim() || '';
   }
 
-  function scheduleNavigatorViewportPack() {
-    if (navigatorViewportPackTimer) clearTimeout(navigatorViewportPackTimer);
-    navigatorViewportPackTimer = setTimeout(() => {
-      navigatorViewportPackTimer = null;
-      packLiveNavigatorsForViewport();
-    }, 50);
+  function navigatorLoadedIslandParams() {
+    const store = liveColumnarStore;
+    if (!store || typeof store.timesSec !== 'function') return null;
+    const times = store.timesSec();
+    const boundsFn = (typeof window !== 'undefined' && window.Mappers && window.Mappers.navigatorIslandPackBounds)
+      || (typeof navigatorIslandPackBounds === 'function' ? navigatorIslandPackBounds : null);
+    const bounds = boundsFn ? boundsFn(times) : null;
+    if (!bounds) return null;
+    return {
+      fromMs: bounds.fromMs,
+      toMs: bounds.toMs,
+      tf: String(window.currentTf || ''),
+      symbol: activeNavigatorSymbol(),
+      epoch: Number(window.projectionEpoch) || 0,
+    };
   }
 
-  async function packLiveNavigatorsForViewport() {
-    if (typeof API === 'undefined' || typeof API.fetchLiveState !== 'function') return;
-    const params = navigatorViewportProjectionParams() || {};
+  function navigatorIslandIdentity(params) {
+    const keyFn = (typeof window !== 'undefined' && window.Mappers && window.Mappers.navigatorPackRequestKey)
+      || (typeof navigatorPackRequestKey === 'function' ? navigatorPackRequestKey : null);
+    if (!params || !keyFn) return '';
+    return keyFn(params);
+  }
+
+  function clearLiveNavigatorOverlay() {
+    liveNavigatorResult = null;
+    navigatorPackedIslandKey = null;
+    if (typeof window !== 'undefined') window.navigatorPackedFromMs = null;
+    if (navigatorIslandPackTimer) {
+      clearTimeout(navigatorIslandPackTimer);
+      navigatorIslandPackTimer = null;
+    }
+    if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.setNavigatorOverlay === 'function') {
+      ChartAdapter.setNavigatorOverlay('primary', null);
+    }
+  }
+
+  function commitLiveNavigatorPack(result, request) {
+    const matchFn = (typeof window !== 'undefined' && window.Mappers && window.Mappers.navigatorPackCommitMatches)
+      || (typeof navigatorPackCommitMatches === 'function' ? navigatorPackCommitMatches : null);
+    const current = navigatorLoadedIslandParams();
+    if (!matchFn || !matchFn(request, current)) return false;
+    if (result?.warmingUp) return false;
+    const payload = result?.data || result || null;
+    const price = payload && payload.navigators && payload.navigators.price;
+    const lineN = price && Array.isArray(price.lines) ? price.lines.length : 0;
+    const markN = price && Array.isArray(price.markers) ? price.markers.length : 0;
+    if (liveNavigatorResult && lineN === 0 && markN === 0) return false;
+    liveNavigatorResult = payload;
+    navigatorPackedIslandKey = navigatorIslandIdentity(request);
+    if (typeof window !== 'undefined') window.navigatorPackedFromMs = request.fromMs;
+    if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.setNavigatorOverlay === 'function') {
+      ChartAdapter.setNavigatorOverlay('primary', liveNavigatorResult);
+    }
+    if (typeof window !== 'undefined' && window.__navigatorCoverageV111) {
+      window.__navigatorCoverageV111.restPack.fromMs = request.fromMs;
+      window.__navigatorCoverageV111.restPack.toMs = request.toMs;
+      window.__navigatorCoverageV111.request = {
+        fromMs: request.fromMs,
+        toMs: request.toMs,
+        tf: request.tf,
+        symbol: request.symbol,
+        epoch: request.epoch,
+      };
+    }
+    liveRenderScheduler?.markDirty({ mode: 'full', viewport: 'preserve' });
+    return true;
+  }
+
+  async function packLiveNavigatorsForIsland(options = {}) {
+    if (typeof API === 'undefined' || typeof API.fetchLiveState !== 'function') return false;
+    const request = navigatorLoadedIslandParams();
+    if (!request) return false;
+    const ident = navigatorIslandIdentity(request);
+    if (!options.force && ident && ident === navigatorPackedIslandKey && liveNavigatorResult) {
+      return true;
+    }
     try {
-      const result = await API.fetchLiveState({ tf: window.currentTf, navigatorsOnly: true, params });
-      if (result?.warmingUp) return;
-      liveNavigatorResult = result?.data || result || liveNavigatorResult;
+      const result = await API.fetchLiveState({
+        tf: request.tf,
+        symbol: request.symbol,
+        epoch: request.epoch,
+        navigatorsOnly: true,
+        userTfChange: options.userTfChange === true,
+        params: { fromMs: request.fromMs, toMs: request.toMs, symbol: request.symbol },
+      });
+      return commitLiveNavigatorPack(result, request);
     } catch (err) {
-      console.warn('[Navigator] viewport pack failed', err);
+      if (err && (err.name === 'AbortError' || err.name === 'TimeoutError')) return false;
+      console.warn('[Navigator] island pack failed', err);
+      return false;
     }
+  }
+
+  function scheduleNavigatorIslandPack(options = {}) {
+    if (navigatorIslandPackTimer) clearTimeout(navigatorIslandPackTimer);
+    const delay = Number.isFinite(Number(options.delayMs))
+      ? Number(options.delayMs)
+      : NAVIGATOR_ISLAND_PACK_DEBOUNCE_MS;
+    navigatorIslandPackTimer = setTimeout(() => {
+      navigatorIslandPackTimer = null;
+      packLiveNavigatorsForIsland(options);
+    }, delay);
+  }
+
+  function scheduleNavigatorIslandWindow(options = {}) {
+    if (navigatorIslandPackTimer) clearTimeout(navigatorIslandPackTimer);
+    const delay = Number.isFinite(Number(options.delayMs))
+      ? Number(options.delayMs)
+      : NAVIGATOR_ISLAND_PACK_DEBOUNCE_MS;
+    navigatorIslandPackTimer = setTimeout(() => {
+      navigatorIslandPackTimer = null;
+      Promise.resolve(syncWorkspaceNavigatorDemand()).then(() => {
+        packLiveNavigatorsForIsland({ force: true, ...options });
+      });
+    }, delay);
   }
 
   /**
@@ -1907,6 +2018,12 @@
     const recoveryGeneration = options.recoveryGeneration;
     const recoveryReason = options.recoveryReason;
     const epoch = bumpProjectionEpoch();
+    if (options.userTfChange === true
+      && typeof API !== 'undefined'
+      && typeof API.abortLiveStateFetch === 'function') {
+      API.abortLiveStateFetch();
+      clearLiveNavigatorOverlay();
+    }
     if (!ChartAdapter.isInitialized('live') && !ChartAdapter.initLiveCharts()) {
       setTimeout(() => loadDashboard(options), 500);
       return;
@@ -1990,31 +2107,18 @@
       }
 
       await syncWorkspaceNavigatorDemand();
-      const navParams = navigatorViewportProjectionParams() || {};
-      const [columnar, stateResult] = await Promise.all([
-        API.fetchColumnarHistory({
-          tf: window.currentTf,
-          endTimeSec,
-          limit,
-          slots: resolveLiveSlotIds(),
-          rsxSettings: resolveLiveRsxSettings(),
-          symbol,
-          ...(typeof isSparseSecondChart === 'function' && isSparseSecondChart(window.currentTf)
-            ? { includeForming: !historyIsland }
-            : {}),
-        }),
-        API.fetchLiveState({ tf: window.currentTf, navigatorsOnly: true, params: navParams }),
-      ]);
+      const columnar = await API.fetchColumnarHistory({
+        tf: window.currentTf,
+        endTimeSec,
+        limit,
+        slots: resolveLiveSlotIds(),
+        rsxSettings: resolveLiveRsxSettings(),
+        symbol,
+        ...(typeof isSparseSecondChart === 'function' && isSparseSecondChart(window.currentTf)
+          ? { includeForming: !historyIsland }
+          : {}),
+      });
       if (!isCurrentEpoch(epoch)) return;
-
-      if (stateResult?.warmingUp) {
-        retrying = true;
-        setTimeout(() => loadDashboard(options), 2000);
-        return;
-      }
-      if (stateResult && !stateResult.warmingUp) {
-        liveNavigatorResult = stateResult.data || stateResult;
-      }
 
       if (columnar?.noData === true || columnar?.status === 'no_data') {
         console.warn('[Renaissance] history NO_DATA — keep previous island');
@@ -2036,6 +2140,7 @@
         commitPaired: true,
         windowMode: historyIsland ? 'history' : 'live',
       });
+      await syncWorkspaceNavigatorDemand();
       const histTimes = Array.isArray(columnar.times) ? columnar.times : [];
       const historyTipOpen = histTimes.length ? Number(histTimes[histTimes.length - 1]) : null;
       handoffDiag = { historyTipOpen, waiting: true };
@@ -2082,8 +2187,8 @@
       } finally {
         endDataUpdate();
       }
-      if (!navParams.fromMs) {
-        scheduleNavigatorViewportPack();
+      if (isCurrentEpoch(epoch)) {
+        await packLiveNavigatorsForIsland({ force: true });
       }
     } catch (err) {
       console.error('[Renaissance] loadDashboard failed:', err);
@@ -2171,7 +2276,6 @@
           if (id === 'primary' || id === 'live') {
             scheduleHistoryLoad(range);
             maybeReturnToLiveFromHistory(range);
-            scheduleNavigatorViewportPack();
             return;
           }
           if (typeof Workspace !== 'undefined' && typeof Workspace.noteHistoryNav === 'function') {

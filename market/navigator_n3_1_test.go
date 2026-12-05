@@ -247,6 +247,8 @@ func TestN31_DeferredCapTimerIdleAndCancel(t *testing.T) {
 
 	kl := n31Closed(20, 60_000)
 	atomic.StoreInt64(&now, time.Now().UnixMilli())
+	market.SetNavigatorLoadHistoryForTest(func(*exchange.BinanceExchange, string, string, int) []exchange.Kline { return nil })
+	defer market.SetNavigatorLoadHistoryForTest(nil)
 	frame := market.NewFrame(kl, "1m", market.ChaosConfig{})
 	rt := market.NewRuntime(map[string]*market.Frame{"1m": frame}, nil, nil, true, false, "BTCUSDT", "1m")
 	rt.SetNavigatorPanes(n31Panes())
@@ -291,6 +293,7 @@ func TestN31_DeferredCapTimerIdleAndCancel(t *testing.T) {
 	frame = market.NewFrame(kl, "1m", market.ChaosConfig{})
 	rt = market.NewRuntime(map[string]*market.Frame{"1m": frame}, nil, nil, true, false, "BTCUSDT", "1m")
 	rt.SetNavigatorPanes(n31Panes())
+	market.SetNavigatorLoadHistoryForTest(func(*exchange.BinanceExchange, string, string, int) []exchange.Kline { return nil })
 	_ = rt.SyncNavigatorWorkspace("1m")
 	atomic.StoreInt64(&now, closeT-5)
 	frame.UpdateKlineTick(bar, true)

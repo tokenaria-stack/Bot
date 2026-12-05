@@ -180,6 +180,16 @@ Navigator DTO times are ms until F3 `navigatorMsToChartSec`. Do not collapse cam
 
 **Navigator N3.1 ✅ frozen `df752c4`.** Operator 2026-12-04. Contract `docs/NAVIGATOR_N3_0_2_IMPLEMENTATION_CONTRACT.md`. Runtime notifies after `UpdateKlineTick` when Frame commit and Cap agree. Price streams bootstrap via `Execute` on Frame closed RAM, then live `Update` (not rolling `resolve`). Demand is holder refcount by stream identity; pin while demand &gt; 0; admission reject at 48 unique pinned identities. Epoch is owner-created (not `navigatorRetain.gen`). Deferred Cap timer at `CloseTime+1ms`; last-holder release, gap rebuild, and Runtime shutdown cancel outstanding timers. Timers are keyed `symbol|interval|openTime` (not interval-only; future MarketKey/venue/contract is out of this freeze). `reconcileRequired` streams are withheld from `PackLiveNavigators`. REST `/api/state?navigators=1` packs only (no ExtractDAG / ReplayDAG / resolve / Execute / Update). Primary FE sends `fromMs`/`toMs` from TimeCamera visible logical range (`timesSec` + `secToMs`). Demand POST `/api/navigator/demand` for hosted `ChartSlot` / `Workspace.uniqueTfs` TFs. Navigator UI `extraTFs` is **not** demand. **Do not reopen N2 / N2.1.** **Frozen exclusions:** extra-chart Navigator overlay paint; primary left-side trendline **manual visual** (wired, not visually verified); RSX/Wozduh live; archive backfill; HTF pack-on-live; N3.2 historical authority/healing. N3.2 is unauthorized.
 
+**Navigator Visual V1 (working tree, not frozen).** Primary Price overlay: `ChartAdapter.setNavigatorOverlay` attaches existing `TrendlinePrimitive` to `getPriceSeries` and a dedicated `createSeriesMarkers` sink (not Star `seriesMarkerSink`). Mapper no longer clips line starts to the first loaded candle. Background zones reuse the primitive. Bar colors deferred (legacy path mutated store). Extra-chart / RSX / Wozduh overlay, Price menu (V2), and operator visual verification (V3) remain later. N3.1 contracts unchanged.
+
+**Navigator Visual V1.1 ✅ frozen (this series).** Pack `fromMs`/`toMs` from the loaded ColumnarStore island (`timesSec[0]`…`timesSec[n-1]`), not TimeCamera. No Navigator GET on pan/zoom. Pack after TF `replaceMonolith`, history prepend/append, and closed-bar `isNewBar` (debounced). Stale responses rejected on `projectionEpoch` + symbol + tf + bounds. Handoff aborts GETs and clears overlay immediately. Honest limit: pack may still rewrite line starts to the first loaded bar. **V2 settings menu is not in this freeze.**
+
+**Navigator Visual V1.1.1–V1.1.2 ✅ frozen (this series).** Island commit allows tip `toMs` drift; rejects a later `fromMs`. Markers paint inside `TrendlinePrimitive`. Prepend/append force an island pack. Records: `docs/NAVIGATOR_VISUAL_V1_1_1.md`, `docs/NAVIGATOR_VISUAL_V1_1_2.md`.
+
+**Navigator Historical Bootstrap V1 ✅ frozen (this series).** Native Price catalog **1m, 3m, 5m, 15m, 30m, 1h** only. Server `policyN=3000`. One `LoadRAMHistory` per `symbol|interval|Price`. Two-snapshot Frame handoff. Gap rebuild uses the same loader. **10m** (derived) and **45m** are **not** in the catalog. **2h** stays Frame-based. No Navigator settings menu. Record: `docs/NAVIGATOR_HISTORICAL_BOOTSTRAP_AUDIT.md`.
+
+**Navigator rolling 9000-bar island window ✅ frozen (this series).** Demand POST `coverageFromMs`/`coverageToMs`. Execute and retained hist cap **9000** including warmup. Window **replaces** on island change. Live `Update` only if the window contains the Cap live tip; `BoundHistWindow` after Update. Unchanged or **contained** island demand does not Execute. Pending demand is the latest request (no overlap union). An empty pack does not clear a committed overlay. Max **3** expanded native TFs. GET pack-only. No hist worker. **N3.2 and historical prefetch are not authorized.**
+
 | Package | Answers | Must not |
 |---------|---------|----------|
 | `market` | What is happening? | Decide trades; import `server` |
@@ -430,11 +440,13 @@ Future strategies live under `decision/`. They consume market state without impo
 
 **POPULATION-LENS-UI-V1 ✅ frozen.** The inspection rail posts typed clauses to the evaluator. Chart marks are the current pass list inside the viewport. The selected Star stays the microscope. No learner.
 
+**STAR-LENS-STARTUP-VISIBILITY-1 ✅ frozen `aaa6d98`.** Page boot loads sources/catalog only. `evaluate()` is user-triggered. `showStars` defaults off. `star-population-display-v1` appearance prefs are unchanged.
+
 **LEGACY-CHART-TOGGLE-CLEANUP-V1 ✅ frozen.** Dead spike painter and toggle shims removed. Frame/wire Volume Spike facts stay dormant.
 
 **STAR-MICROSCOPE-SHELL-V1 ✅ frozen.** The rail header is the only Star navigator. Population/Lens stays collapsible underneath. Chart style prefs live in the microscope style menu. The timeframe toolbar has no Star strip. The dead indicator checkbox bar is gone.
 
-**STAR-CHART-VISUAL-DISPLAY-V1 ✅ frozen.** Population Stars are canvas Star4 (or chosen shape) on the 15m candle high/low. Path lines end at successor bar 96. Show and Save are unchanged.
+**STAR-CHART-VISUAL-DISPLAY-V1 ✅ frozen.** Population Stars are canvas Star4 (or chosen shape) on the 15m candle high/low. Path lines end at successor bar 96. Save is unchanged. Show defaults off and does not auto-run the lens.
 
 **POPULATION-LENS-DISPLAY-V2 ✅ frozen.** Population Stars are series markers on the 15m decision candle, green up and red down. The rail scrolls. Show is display only.
 
