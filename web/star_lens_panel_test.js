@@ -150,6 +150,7 @@ async function main() {
       { index: 3, decisionAt: 3500 },
     ];
     StarLens._setLastForTests({ pass: pass, population: 4, lensPass: 4 });
+    StarLens.setShowStars(true);
     StarLens.noteViewport();
     const marks = StarLens.getMarks();
     assert.deepStrictEqual(marks.map((m) => m.index), [1, 2]);
@@ -166,7 +167,54 @@ async function main() {
   await test('show off returns no marks while pass remains', () => {
     StarLens._resetForTests();
     StarLens.setShowStars(false);
+    StarLens._setLastForTests({ pass: [{ index: 1, decisionAt: 1500 }], population: 1, lensPass: 1 });
     assert.deepStrictEqual(StarLens.getMarks(), []);
+  });
+
+  await test('show defaults off and init does not evaluate', async () => {
+    let evals = 0;
+    StarLens._resetForTests();
+    assert.strictEqual(StarLens.getShowStars(), false);
+    StarLens.init({
+      visibleRangeMs: () => ({ from: 1000, to: 3000 }),
+      fetchSources: async () => ({ populations: [{ id: 'all', name: 'all', count: 1 }] }),
+      fetchEval: async () => {
+        evals += 1;
+        return { pass: [{ index: 0, decisionAt: 1500 }], population: 1, lensPass: 1 };
+      },
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.strictEqual(evals, 0);
+    assert.strictEqual(StarLens.getShowStars(), false);
+    StarLens._setLastForTests({ pass: [{ index: 0, decisionAt: 1500 }], population: 1, lensPass: 1 });
+    StarLens.noteViewport();
+    assert.deepStrictEqual(StarLens.getMarks(), []);
+    StarLens.setShowStars(true);
+    assert.strictEqual(StarLens.getMarks().length, 1);
+    StarLens.setShowStars(false);
+    assert.deepStrictEqual(StarLens.getMarks(), []);
+    const prevDoc = global.document;
+    global.document = { getElementById() { return null; } };
+    try {
+      await StarLens.evaluate();
+    } finally {
+      global.document = prevDoc;
+    }
+    assert.strictEqual(evals, 1);
+    assert.strictEqual(StarLens.getShowStars(), false);
+  });
+
+  await test('startup source load must not call evaluate', () => {
+    const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
+    assert.ok(src.includes("showStars: false"));
+    assert.ok(src.includes('data-show> Show stars on chart'));
+    assert.ok(!src.includes('data-show checked'));
+    const afterSources = src.split('fetchSources().then')[1];
+    assert.ok(afterSources);
+    const thenBody = afterSources.split('fetchCatalog()')[0];
+    assert.ok(!thenBody.includes('evaluate()'));
+    assert.ok(src.includes('if (state.showStars && !state.last)'));
   });
 
   await test('clear drops the selected star only', async () => {

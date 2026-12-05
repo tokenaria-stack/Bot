@@ -272,6 +272,16 @@ function main() {
     assert.ok(!lookup.includes('times.length - 1; i >= 0'));
   });
 
+  test('overlay and live chart refresh do not evaluate StarLens', () => {
+    const overlay = fs.readFileSync(path.join(__dirname, 'ui/star-research-overlay.js'), 'utf8');
+    const core = fs.readFileSync(path.join(__dirname, 'chart-core.js'), 'utf8');
+    const boot = fs.readFileSync(path.join(__dirname, 'boot.js'), 'utf8');
+    assert.ok(!overlay.includes('StarLens.evaluate'));
+    assert.ok(!core.includes('StarLens.evaluate'));
+    assert.ok(!boot.includes('StarLens.evaluate'));
+    assert.ok(core.includes('StarResearchOverlay.refresh'));
+  });
+
   console.log('star research overlay tests passed');
 }
 

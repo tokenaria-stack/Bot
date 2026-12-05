@@ -26,7 +26,7 @@ const StarLens = (() => {
     source: 'all',
     clauses: [],
     last: null,
-    showStars: true,
+    showStars: false,
     viewFrom: 0,
     viewTo: 0,
     seq: 0,
@@ -523,13 +523,13 @@ const StarLens = (() => {
     });
     root.innerHTML =
       '<details open><summary>Population / Lens</summary>' +
-      '<p class="star-lens-help">Lens is a temporary cut. Save keeps a named set. Show paints the current lens on the 15m chart.</p>' +
+      '<p class="star-lens-help">Lens is a temporary cut. Save keeps a named set. Show paints the current lens on the 15m chart. The chart stays empty until you turn Show on.</p>' +
       '<div class="star-lens-counts">' +
       '<div>Population <b data-count-pop>—</b></div>' +
       '<div>Lens <b data-count-lens>—</b></div>' +
       '<div>Chart view <b data-count-view>—</b></div>' +
       '<div data-count-mix></div></div>' +
-      '<label class="star-lens-row"><input type="checkbox" data-show checked> Show stars on chart</label>' +
+      '<label class="star-lens-row"><input type="checkbox" data-show> Show stars on chart</label>' +
       '<select data-source></select>' +
       '<div class="star-lens-catalog">' +
       '<p class="star-lens-help">Research coordinates. Labels are not saved. The Field ID is.</p>' +
@@ -594,7 +594,6 @@ const StarLens = (() => {
       sel.innerHTML = doc.populations.map((p) =>
         '<option value="' + p.id + '">' + p.name + ' (' + p.count + ')</option>').join('');
       state.source = sel.value || 'all';
-      evaluate();
     });
     fetchCatalog().then((doc) => {
       state.catalog = (doc && doc.coordinates) || [];
@@ -678,6 +677,10 @@ const StarLens = (() => {
       if (show) state.showStars = !!show.checked;
       if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-show') != null) {
         paint(root);
+        if (state.showStars && !state.last) {
+          evaluate();
+          return;
+        }
         if (typeof StarResearchOverlay !== 'undefined') StarResearchOverlay.refresh();
         return;
       }
@@ -726,7 +729,7 @@ const StarLens = (() => {
     state.source = 'all';
     state.clauses = [];
     state.last = null;
-    state.showStars = true;
+    state.showStars = false;
     state.seq = 0;
     state.viewFrom = 0;
     state.viewTo = 0;
@@ -754,6 +757,7 @@ const StarLens = (() => {
     histogramSvg,
     filterCatalog,
     setShowStars(on) { state.showStars = !!on; },
+    getShowStars() { return !!state.showStars; },
     _resetForTests,
     _setLastForTests,
   };
