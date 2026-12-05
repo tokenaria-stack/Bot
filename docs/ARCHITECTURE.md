@@ -192,7 +192,7 @@ Navigator DTO times are ms until F3 `navigatorMsToChartSec`. Do not collapse cam
 
 **Navigator 1s historical island ✅ frozen `5a65503`.** `NavigatorUsesPriceIsland` admits 1s without `NavigatorUsesHistoricalBootstrap`. Loader is `LoadMicroHistoryRange` (`micro_klines` ∪ Frame overlay). No REST 1s. No `CapKlineEndToLastClosed` (REST 5s grace). Sparse holes Update on live-tip; they do not native-gap rebuild. Gap reloads the published micro island. 1s is not counted in the 3 native extra-TF expansion cap.
 
-**Navigator 5s–45s derived island ✅ accepted (local, not pushed).** Fold `FoldSparseSecondParents` from 1s micro. Event-confirmed Closed only; no wall-clock Cap. Live notify on reducer `didClose`. Execute cap remains 9000 **child** bars. **2h+ not in this chapter.**
+**Navigator 5s–45s derived island ✅ accepted `967d4a6` (local, not pushed).** Fold `FoldSparseSecondParents` from 1s micro. Event-confirmed Closed only; no wall-clock Cap. Live notify on reducer `didClose`. Execute cap remains 9000 **child** bars. **2h+ not in this chapter.**
 
 | Package | Answers | Must not |
 |---------|---------|----------|

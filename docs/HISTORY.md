@@ -8,7 +8,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
-## Navigator 5s–45s derived island accepted (local)
+## Navigator 5s–45s derived island accepted `967d4a6` (local)
 
 - Fold 1s `micro_klines` via `FoldSparseSecondParents`. Closed children only. Live `processNavigatorAfterTick` on reducer `didClose`. Tests: `market/navigator_sparse_island_test.go`, `market/navigator_sparse_gap_test.go`. 2h+ out. Not pushed.
 

@@ -88,7 +88,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **Navigator 1s historical island ✅ frozen `5a65503`.** `micro_klines` ∪ Frame; not `LoadRAMHistoryRange`. Sparse live Update. Gap reloads the micro island.
 
-**Navigator 5s–45s derived island ✅ accepted (local).** 1s parent fold; event-confirmed close; 9000 child bars. Not origin-frozen until push. **2h+ not done.**
+**Navigator 5s–45s derived island ✅ accepted `967d4a6` (local, not pushed).** 1s parent fold; event-confirmed close; 9000 child bars. Not origin-frozen until push. **2h+ not done.**
 
 **NEXT (Navigator product, not prefetch):** native 2h+. Persistent Price Navigator ON/OFF that **stops demand/Execute/Update/pack/overlay**. Settings mapped to real Go fields. Explicit unsupported 10m/45m. **V2 prefetch still deferred.**
 

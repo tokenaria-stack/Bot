@@ -15,7 +15,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** REST/SQLite child store — **Reason:** no new market fact. Wall-clock Cap close — **Reason:** quiet forming would look closed. Putting 5s in `NavigatorUsesHistoricalBootstrap` — **Reason:** that loader is native klines.
 
-**Consequences:** Accepted locally. 2h+ unchanged. 24h micro prune still limits parent history.
+**Consequences:** Accepted `967d4a6` locally, not pushed. 2h+ unchanged. 24h micro prune still limits parent history.
 
 ## Navigator 1s historical island (Dec 2026)
 
