@@ -82,7 +82,13 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **STAR-LENS-STARTUP-VISIBILITY-1 ✅ frozen `aaa6d98`.** Boot must not `evaluate()` or paint population glyphs. Show defaults off. Appearance stays in `star-population-display-v1`. Do not persist Show-on.
 
-**Navigator historical island ✅ frozen `757b725`.** Native catalog 1m/3m/5m/15m/30m/1h, bootstrap 3000, rolling 9000, contained/live-tip skip Execute, latest pending only, empty pack does not wipe overlay. **10m and 45m excluded.** No settings menu. **N3.2 and prefetch unauthorized.** Extra-chart overlay and RSX/Wozduh Navigator remain later.
+**Navigator historical island ✅ frozen `757b725`.** Native catalog 1m/3m/5m/15m/30m/1h, bootstrap 3000, rolling 9000, contained/live-tip skip Execute, latest pending only, empty pack does not wipe overlay. **10m and 45m excluded.** **N3.2 unauthorized.** Extra-chart overlay and RSX/Wozduh Navigator remain later.
+
+**Historical Navigation V2 — Adjacent Island Prefetch.** Status: **Deferred, not authorized.** Audit: `docs/NAVIGATOR_HISTORICAL_V2_PREFETCH_AUDIT.md`. Reason: frozen synchronous island load is acceptable; prefetch adds concurrency, cancellation, candle/geometry sync, and a second working set. Revisit only when historical wait is a real product limit. Do not implement any V2 slice.
+
+**Navigator 1s historical island ✅ frozen (this series).** `micro_klines` ∪ Frame; not `LoadRAMHistoryRange`. Sparse live Update. Gap reloads the micro island. **5s–45s and 2h+ not frozen.**
+
+**NEXT (Navigator product, not prefetch):** derived 5s–45s island, then native 2h+. Persistent Price Navigator ON/OFF that **stops demand/Execute/Update/pack/overlay**. Settings mapped to real Go fields. Explicit unsupported 10m/45m. **V2 prefetch still deferred.**
 
 **LEGACY-CHART-TOGGLE-CLEANUP-V1 ✅ frozen.** Report `research/cleanup/LEGACY-CHART-TOGGLE-CLEANUP-V1.txt`. Presentation spike painter gone. Do not restore `.indicator-bar`. Do not delete Frame/wire Volume Spike facts in a UI chapter.
 

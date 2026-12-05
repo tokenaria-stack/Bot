@@ -230,7 +230,12 @@ func clipKlinesToOpenRange(ks []exchange.Kline, fromMs, toMs int64) []exchange.K
 func buildIslandSeries(rest *exchange.BinanceExchange, symbol, interval string, fromMs, toMs int64, specs []NavigatorStreamSpec, snap1 []exchange.Kline) []exchange.Kline {
 	warmup := NavigatorWarmupBars(specs)
 	loadFrom := warmupFromMs(fromMs, interval, warmup)
-	history := loadNavigatorHistoryRange(rest, symbol, interval, loadFrom, toMs, NavigatorMaxWindowBars)
+	var history []exchange.Kline
+	if exchange.IsLiveSecond(interval) {
+		history = loadNavigatorMicroRange(symbol, loadFrom, toMs, NavigatorMaxWindowBars)
+	} else {
+		history = loadNavigatorHistoryRange(rest, symbol, interval, loadFrom, toMs, NavigatorMaxWindowBars)
+	}
 	snap := clipKlinesToOpenRange(snap1, loadFrom, toMs)
 	merged := MergeNavigatorBootstrapSeries(history, snap, navigatorNowMs(), NavigatorMaxWindowBars)
 	return clipSeriesToLastN(merged, NavigatorMaxWindowBars)
@@ -238,10 +243,11 @@ func buildIslandSeries(rest *exchange.BinanceExchange, symbol, interval string, 
 
 // NavigatorNativePriceIsland replaces engines for the loaded chart island (≤9000 bars).
 func NavigatorNativePriceIsland(specs []NavigatorStreamSpec, rest *exchange.BinanceExchange, symbol, interval string, fromMs, toMs int64, snapFn func() []exchange.Kline) bool {
-	if !NavigatorUsesHistoricalBootstrap(interval) || len(specs) == 0 || fromMs <= 0 || toMs <= 0 {
+	if !NavigatorUsesPriceIsland(interval) || len(specs) == 0 || fromMs <= 0 || toMs <= 0 {
 		return false
 	}
-	if !admitIslandExpansion(symbol, interval) {
+	// 1s is a different source class; do not let native extra-TF expansion cap block it.
+	if !exchange.IsLiveSecond(interval) && !admitIslandExpansion(symbol, interval) {
 		return false
 	}
 	notePendingIsland(symbol, interval, fromMs, toMs)

@@ -447,7 +447,7 @@ func NavigatorLivePriceNative(symbol, interval string, panes map[string]Navigato
 		rebuild: rebuild,
 		rest:    rest,
 		snapFn:  snapFn,
-		native:  NavigatorUsesHistoricalBootstrap(interval) && snapFn != nil,
+		native:  NavigatorUsesPriceIsland(interval) && snapFn != nil,
 	})
 }
 
@@ -590,18 +590,21 @@ func applyLivePrice(spec NavigatorStreamSpec, k exchange.Kline, epoch uint64, ct
 		}
 		next, err := data.NextBarOpen(lastT, spec.Interval)
 		if err != nil || k.OpenTime != next {
-			if ctx.native {
+			if exchange.IsLiveSecond(spec.Interval) && k.OpenTime > lastT {
+				// Sparse 1s hole: engine hist is existing bars, not wall-clock seconds.
+			} else if ctx.native {
 				deleteBusy(key, busy)
 				return navigatorApplyNeedNativeGroup
-			}
-			closed := EligibleClosedNavigatorKlines(rebuild, navigatorNowMs())
-			if len(closed) == 0 {
+			} else {
+				closed := EligibleClosedNavigatorKlines(rebuild, navigatorNowMs())
+				if len(closed) == 0 {
+					deleteBusy(key, busy)
+					return NavigatorApplyNone
+				}
+				rebuildPriceSpec(spec, closed)
 				deleteBusy(key, busy)
-				return NavigatorApplyNone
+				return NavigatorApplyRebuilt
 			}
-			rebuildPriceSpec(spec, closed)
-			deleteBusy(key, busy)
-			return NavigatorApplyRebuilt
 		}
 		if math.IsNaN(h) || math.IsNaN(l) || math.IsNaN(c) {
 			deleteBusy(key, busy)

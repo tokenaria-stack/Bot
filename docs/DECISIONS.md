@@ -7,6 +7,26 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## Navigator 1s historical island (Dec 2026)
+
+**Context:** 1s chart already paged `micro_klines`; Navigator executed the live Frame ~9000 tip. Pack clipped to the FE island, so left-history had no lines. Native `LoadRAMHistoryRange` cannot see 1s.
+
+**Decision:** Admit 1s via `NavigatorUsesPriceIsland`. Load `LoadMicroHistoryRange` only. Merge Frame as Final overlay. Exclude forming with `EligibleClosedNavigatorKlines`. Live-tip sparse seconds `Update` as the next hist bar. Gap rebuild uses the published micro island. 1s is outside the 3 native extra-TF cap.
+
+**Rejected:** Adding 1s to `NavigatorUsesHistoricalBootstrap` — **Reason:** that loader is REST/`historical_klines`. Treating every missing second as `NeedNativeGroup` — **Reason:** rebuild storm. `CapKlineEndToLastClosed` on 1s — **Reason:** 5s REST grace.
+
+**Consequences:** Frozen this series. 24h micro prune is unchanged and not a product guarantee. 5s–45s and 2h+ remain later.
+
+## Historical Navigation V2 prefetch deferred (Dec 2026)
+
+**Context:** Island freeze works on native 1m–1h except 10m/45m. Left-edge candle prefetch already exists; Navigator still Execute-after-merge. A V2 design would stage candles and an unpublished candidate, then switch once.
+
+**Decision:** Do not implement V2. Keep the audit. Accept slower island load. Next Navigator work is reliability, Ind-menu ON/OFF (not running), and settings.
+
+**Rejected:** Building V2.0 now — **Reason:** extra concurrency and identity races on a frozen path. Expanding 9000 retain — **Reason:** not the wait the operator asked to remove.
+
+**Consequences:** Demand POST remains synchronous. Overlay can lag one prepend until Execute finishes. Empty-pack guard stays.
+
 ## Navigator rolling 9000-bar island window (Dec 2026)
 
 **Context:** Bootstrap 3000 left chart islands up to 9000 without geometry. Accumulating every visited region toward 50k was rejected. A lifetime 9000-from-live cutoff was also rejected.

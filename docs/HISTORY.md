@@ -8,6 +8,14 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## Navigator 1s historical island freeze (this series)
+
+- Demand island uses `micro_klines` ∪ Frame RAM. No REST. Sparse holes do not rebuild. Gap reloads the published island. Tests: `market/navigator_micro_island_test.go`, `market/navigator_micro_gap_test.go`. 5s–45s / 2h+ out.
+
+## Historical Navigation V2 parked (Dec 2026)
+
+- Adjacent-island prefetch designed, not implemented. Audit `docs/NAVIGATOR_HISTORICAL_V2_PREFETCH_AUDIT.md`. Deferred in OPEN_DEBTS. Island freeze `757b725` / tip `bf0cea2` unchanged.
+
 ## Navigator historical island + Visual V1 freeze `757b725`
 
 - Bootstrap 3000 native Price 1m/3m/5m/15m/30m/1h. Rolling 9000 island. Rebuild storm fixed (latest pending, contained skip). Operator confirmed history scroll on 1m–15m, 30m, 1h. 10m derived excluded. 45m not in catalog. No settings menu. Prefetch not authorized.

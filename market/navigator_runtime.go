@@ -64,14 +64,14 @@ func (m *Runtime) SyncNavigatorWorkspaceIsland(interval string, fromMs, toMs int
 	if frame == nil {
 		return nil
 	}
-	if NavigatorUsesHistoricalBootstrap(interval) {
+	if NavigatorUsesPriceIsland(interval) {
 		snapFn := func() []exchange.Kline { return m.snapshotNavigatorClosed(interval) }
 		if fromMs > 0 && toMs > 0 {
 			if NavigatorNativePriceIsland(specs, m.exchangeClient, m.symbol, interval, fromMs, toMs, snapFn) {
 				return nil
 			}
 		}
-		if len(missing) > 0 {
+		if NavigatorUsesHistoricalBootstrap(interval) && len(missing) > 0 {
 			if NavigatorNativePriceBootstrap(missing, m.exchangeClient, m.symbol, interval, snapFn, false) {
 				return nil
 			}
@@ -175,7 +175,7 @@ func (m *Runtime) notifyNavigatorPrice(tf string, frame *Frame, k exchange.Kline
 		epochs = m.snapshotNavigatorEpochs(tf)
 	}
 	rebuild := frame.ClosedNavigatorKlines()
-	if NavigatorUsesHistoricalBootstrap(tf) {
+	if NavigatorUsesPriceIsland(tf) {
 		snapFn := func() []exchange.Kline { return m.snapshotNavigatorClosed(tf) }
 		NavigatorLivePriceNative(m.symbol, tf, panes, k, epochs, rebuild, m.exchangeClient, snapFn)
 		return

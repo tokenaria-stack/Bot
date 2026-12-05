@@ -377,7 +377,7 @@ func TestV1_GapRebuildUsesSameLoaderNewEpoch(t *testing.T) {
 	}
 }
 
-func TestV1_2hAnd1sStayFramePath(t *testing.T) {
+func TestV1_2hStaysFramePath(t *testing.T) {
 	market.ResetNavigatorCacheForTest()
 	defer market.SetNavigatorLoadHistoryForTest(nil)
 	var loads atomic.Int64
@@ -385,31 +385,25 @@ func TestV1_2hAnd1sStayFramePath(t *testing.T) {
 		loads.Add(1)
 		return v1Closed(80, 60_000)
 	})
-	for _, tf := range []string{"2h", "1s"} {
-		step := int64(7200_000)
-		if tf == "1s" {
-			step = 1000
-		}
-		kl := v1Closed(20, step)
-		specs := market.NavigatorPriceSpecs("BTCUSDT", tf, n31Panes())
-		_ = market.NavigatorSyncHolder("tf:"+tf, []string{specs[0].Key})
-		market.NavigatorBootstrapPrice(specs, kl)
-		if market.NavigatorStreamN(specs[0].Key) != 20 {
-			t.Fatalf("%s n=%d", tf, market.NavigatorStreamN(specs[0].Key))
-		}
-		gap := kl[len(kl)-1]
-		gap.OpenTime = kl[len(kl)-1].OpenTime + step*3
-		gap.CloseTime = gap.OpenTime + step - 1
-		st := market.NavigatorLivePrice("BTCUSDT", tf, n31Panes(), gap, nil, kl)
-		if st[specs[0].Key] != market.NavigatorApplyRebuilt {
-			t.Fatalf("%s status=%v", tf, st[specs[0].Key])
-		}
-		if market.NavigatorStreamN(specs[0].Key) != 20 {
-			t.Fatalf("%s rebuild used unexpected n=%d", tf, market.NavigatorStreamN(specs[0].Key))
-		}
+	kl := v1Closed(20, 7200_000)
+	specs := market.NavigatorPriceSpecs("BTCUSDT", "2h", n31Panes())
+	_ = market.NavigatorSyncHolder("tf:2h", []string{specs[0].Key})
+	market.NavigatorBootstrapPrice(specs, kl)
+	if market.NavigatorStreamN(specs[0].Key) != 20 {
+		t.Fatalf("2h n=%d", market.NavigatorStreamN(specs[0].Key))
+	}
+	gap := kl[len(kl)-1]
+	gap.OpenTime = kl[len(kl)-1].OpenTime + 7200_000*3
+	gap.CloseTime = gap.OpenTime + 7200_000 - 1
+	st := market.NavigatorLivePrice("BTCUSDT", "2h", n31Panes(), gap, nil, kl)
+	if st[specs[0].Key] != market.NavigatorApplyRebuilt {
+		t.Fatalf("2h status=%v", st[specs[0].Key])
+	}
+	if market.NavigatorStreamN(specs[0].Key) != 20 {
+		t.Fatalf("2h rebuild used unexpected n=%d", market.NavigatorStreamN(specs[0].Key))
 	}
 	if loads.Load() != 0 {
-		t.Fatalf("excluded TFs loaded history %d times", loads.Load())
+		t.Fatalf("2h loaded native history %d times", loads.Load())
 	}
 }
 

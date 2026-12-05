@@ -82,9 +82,10 @@ type navigatorLayerCache struct {
 	bootstraps  atomic.Int64
 	rebuilds    atomic.Int64
 
-	sourceOps map[string]*sync.WaitGroup
-	histLoads atomic.Int64
-	islands   map[string]*navigatorIslandGroup
+	sourceOps  map[string]*sync.WaitGroup
+	histLoads  atomic.Int64
+	microLoads atomic.Int64
+	islands    map[string]*navigatorIslandGroup
 }
 
 var navCache = newNavigatorLayerCache()
@@ -121,6 +122,7 @@ func ResetNavigatorCacheForTest() {
 	navCache.resetN3Locked()
 	navCache.mu.Unlock()
 	navCache.histLoads.Store(0)
+	navCache.microLoads.Store(0)
 	navCache.hits.Store(0)
 	navCache.misses.Store(0)
 	navCache.executes.Store(0)
