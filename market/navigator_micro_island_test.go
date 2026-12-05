@@ -38,8 +38,8 @@ func TestMicroIsland_CatalogNotNativeBootstrap(t *testing.T) {
 	if !market.NavigatorUsesPriceIsland("1s") {
 		t.Fatal("1s must use price island")
 	}
-	if market.NavigatorUsesPriceIsland("5s") {
-		t.Fatal("5s is a later chapter")
+	if market.NavigatorUsesHistoricalBootstrap("5s") {
+		t.Fatal("5s must not use REST bootstrap")
 	}
 }
 

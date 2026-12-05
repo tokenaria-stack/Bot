@@ -401,6 +401,13 @@ func (a *Frame) ClosedNavigatorKlines() []exchange.Kline {
 	return EligibleClosedNavigatorKlines(ks, navigatorNowMs())
 }
 
+// EventClosedNavigatorKlines is lastCommitted bars without wall-clock Cap (sparse 5s–45s).
+func (a *Frame) EventClosedNavigatorKlines() []exchange.Kline {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.closedKlinesTailLocked(0)
+}
+
 // UpdateIndicators is retained for pipeline compatibility; AO is updated in the streaming path.
 func (a *Frame) UpdateIndicators() {}
 

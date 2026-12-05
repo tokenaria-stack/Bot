@@ -7,6 +7,16 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## Navigator 5s–45s derived island (Dec 2026)
+
+**Context:** Chart already folded 1s→5s–45s. Navigator used Frame RAM and never received child-close ticks (`fanoutSparseSeconds` skipped `processNavigatorAfterTick`).
+
+**Decision:** Same island as 1s, child series from `FoldSparseSecondParents`. No Cap on children. Live Update only on event-confirmed close. Parent 1s load may exceed 9000 rows; Execute stays ≤9000 children. Quiet buckets emit no child.
+
+**Rejected:** REST/SQLite child store — **Reason:** no new market fact. Wall-clock Cap close — **Reason:** quiet forming would look closed. Putting 5s in `NavigatorUsesHistoricalBootstrap` — **Reason:** that loader is native klines.
+
+**Consequences:** Accepted locally. 2h+ unchanged. 24h micro prune still limits parent history.
+
 ## Navigator 1s historical island (Dec 2026)
 
 **Context:** 1s chart already paged `micro_klines`; Navigator executed the live Frame ~9000 tip. Pack clipped to the FE island, so left-history had no lines. Native `LoadRAMHistoryRange` cannot see 1s.

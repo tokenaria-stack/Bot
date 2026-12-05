@@ -86,9 +86,11 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **Historical Navigation V2 — Adjacent Island Prefetch.** Status: **Deferred, not authorized.** Audit: `docs/NAVIGATOR_HISTORICAL_V2_PREFETCH_AUDIT.md`. Reason: frozen synchronous island load is acceptable; prefetch adds concurrency, cancellation, candle/geometry sync, and a second working set. Revisit only when historical wait is a real product limit. Do not implement any V2 slice.
 
-**Navigator 1s historical island ✅ frozen `5a65503`.** `micro_klines` ∪ Frame; not `LoadRAMHistoryRange`. Sparse live Update. Gap reloads the micro island. **5s–45s and 2h+ not frozen.**
+**Navigator 1s historical island ✅ frozen `5a65503`.** `micro_klines` ∪ Frame; not `LoadRAMHistoryRange`. Sparse live Update. Gap reloads the micro island.
 
-**NEXT (Navigator product, not prefetch):** derived 5s–45s island, then native 2h+. Persistent Price Navigator ON/OFF that **stops demand/Execute/Update/pack/overlay**. Settings mapped to real Go fields. Explicit unsupported 10m/45m. **V2 prefetch still deferred.**
+**Navigator 5s–45s derived island ✅ accepted (local).** 1s parent fold; event-confirmed close; 9000 child bars. Not origin-frozen until push. **2h+ not done.**
+
+**NEXT (Navigator product, not prefetch):** native 2h+. Persistent Price Navigator ON/OFF that **stops demand/Execute/Update/pack/overlay**. Settings mapped to real Go fields. Explicit unsupported 10m/45m. **V2 prefetch still deferred.**
 
 **LEGACY-CHART-TOGGLE-CLEANUP-V1 ✅ frozen.** Report `research/cleanup/LEGACY-CHART-TOGGLE-CLEANUP-V1.txt`. Presentation spike painter gone. Do not restore `.indicator-bar`. Do not delete Frame/wire Volume Spike facts in a UI chapter.
 

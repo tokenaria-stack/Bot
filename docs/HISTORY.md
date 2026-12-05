@@ -8,6 +8,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## Navigator 5s–45s derived island accepted (local)
+
+- Fold 1s `micro_klines` via `FoldSparseSecondParents`. Closed children only. Live `processNavigatorAfterTick` on reducer `didClose`. Tests: `market/navigator_sparse_island_test.go`, `market/navigator_sparse_gap_test.go`. 2h+ out. Not pushed.
+
 ## Navigator 1s historical island freeze `5a65503`
 
 - Demand island uses `micro_klines` ∪ Frame RAM. No REST. Sparse holes do not rebuild. Gap reloads the published island. Tests: `market/navigator_micro_island_test.go`, `market/navigator_micro_gap_test.go`. 5s–45s / 2h+ out.

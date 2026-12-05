@@ -231,6 +231,20 @@ func buildIslandSeries(rest *exchange.BinanceExchange, symbol, interval string, 
 	warmup := NavigatorWarmupBars(specs)
 	loadFrom := warmupFromMs(fromMs, interval, warmup)
 	var history []exchange.Kline
+	if exchange.IsSparseSecondChild(interval) {
+		history = LoadSparseSecondIslandSeries(symbol, interval, loadFrom, toMs, NavigatorMaxWindowBars)
+		snap := clipKlinesToOpenRange(snap1, loadFrom, toMs)
+		merged := history
+		if len(snap) > 0 {
+			if len(history) == 0 {
+				merged = snap
+			} else {
+				merged = exchange.MergeKlineSeries(history, snap, exchange.AuthoritySettled, exchange.AuthorityFinal)
+			}
+		}
+		merged = clipKlinesToOpenRange(merged, loadFrom, toMs)
+		return clipSeriesToLastN(merged, NavigatorMaxWindowBars)
+	}
 	if exchange.IsLiveSecond(interval) {
 		history = loadNavigatorMicroRange(symbol, loadFrom, toMs, NavigatorMaxWindowBars)
 	} else {
@@ -246,8 +260,8 @@ func NavigatorNativePriceIsland(specs []NavigatorStreamSpec, rest *exchange.Bina
 	if !NavigatorUsesPriceIsland(interval) || len(specs) == 0 || fromMs <= 0 || toMs <= 0 {
 		return false
 	}
-	// 1s is a different source class; do not let native extra-TF expansion cap block it.
-	if !exchange.IsLiveSecond(interval) && !admitIslandExpansion(symbol, interval) {
+	// 1s / 5s–45s are a different source class; do not let native extra-TF expansion cap block them.
+	if !exchange.IsLiveSecond(interval) && !exchange.IsSparseSecondChild(interval) && !admitIslandExpansion(symbol, interval) {
 		return false
 	}
 	notePendingIsland(symbol, interval, fromMs, toMs)

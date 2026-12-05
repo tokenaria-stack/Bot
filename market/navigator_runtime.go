@@ -93,6 +93,9 @@ func (m *Runtime) snapshotNavigatorClosed(interval string) []exchange.Kline {
 	if frame == nil {
 		return nil
 	}
+	if exchange.IsSparseSecondChild(interval) {
+		return frame.EventClosedNavigatorKlines()
+	}
 	return frame.ClosedNavigatorKlines()
 }
 

@@ -590,8 +590,8 @@ func applyLivePrice(spec NavigatorStreamSpec, k exchange.Kline, epoch uint64, ct
 		}
 		next, err := data.NextBarOpen(lastT, spec.Interval)
 		if err != nil || k.OpenTime != next {
-			if exchange.IsLiveSecond(spec.Interval) && k.OpenTime > lastT {
-				// Sparse 1s hole: engine hist is existing bars, not wall-clock seconds.
+			if (exchange.IsLiveSecond(spec.Interval) || exchange.IsSparseSecondChild(spec.Interval)) && k.OpenTime > lastT {
+				// Sparse hole: engine hist is existing bars, not wall-clock slots.
 			} else if ctx.native {
 				deleteBusy(key, busy)
 				return navigatorApplyNeedNativeGroup

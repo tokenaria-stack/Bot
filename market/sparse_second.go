@@ -105,6 +105,7 @@ func (m *Runtime) fanoutSparseSeconds(parent exchange.Kline) {
 		if didClose {
 			secondsHot.sparseClosed.Add(1)
 			frame.UpdateKlineTick(closed, true)
+			m.processNavigatorAfterTick(e.Name, frame)
 			if cb != nil {
 				secondsHot.onKlineBarCall.Add(1)
 				cb(e.Name, closed, true)
