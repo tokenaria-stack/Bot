@@ -15,7 +15,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** 50k retain — **Reason:** unbounded RAM. Lifetime 9000-from-live — **Reason:** deep-history islands would pack empty. Hist worker — **Reason:** operator wants delay visible on demand POST. Truncating `histTimes` without reindex — **Reason:** index poison.
 
-**Consequences:** Left edge of a full 9000 island has ~`SwingLength+PivotRight+1` (default Long 62) bars of incomplete pivots. Slide is not Execute-identical at the discarded left. Lines whose pivots sit outside the island cannot appear.
+**Consequences:** Frozen `757b725`. Left edge of a full 9000 island has ~`SwingLength+PivotRight+1` (default Long 62) bars of incomplete pivots. Slide is not Execute-identical at the discarded left. Lines whose pivots sit outside the island cannot appear. **10m** and **45m** are excluded. There is no Navigator settings menu.
 
 ## Navigator Historical Bootstrap V1 — native Price 1m–1h (Dec 2026)
 
@@ -25,7 +25,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** `interval <= 1h` — **Reason:** 2h is native and out of V1; use explicit IDs. Raising `FrameBootKlineLimit` — **Reason:** DAG boot cost. Per-layer `LoadRAMHistory` — **Reason:** triple I/O. Notify queue — **Reason:** two-snapshot handoff. Trimming `histTimes` — **Reason:** memory chapter later. N3.2 heal on correction — **Reason:** withhold only.
 
-**Consequences:** Working tree, not frozen. 1s/derived/2h+/oscillators unchanged. Pack still island-clipped. Memory grows with every live `Update` after 3000.
+**Consequences:** Frozen `757b725`. 1s/derived/2h+/oscillators unchanged. Pack still island-clipped. Live growth after 3000 is bounded by `BoundHistWindow` (9000).
 
 ## Navigator Historical Bootstrap — Frame 400 stays; separate Execute series (Dec 2026)
 
@@ -243,7 +243,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Keeping `coversRequested` as a display gate — **Reason:** it compared the wrong pair of bounds and hid 110 valid clipped lines. Prefetch — **Reason:** still not proven.
 
-**Consequences:** Island metadata is not on the wire. Diagnose coverage from `[NavigatorCoverage]` logs and pack line counts.
+**Consequences:** Frozen with island `757b725`. Island metadata is not on the wire. Diagnose coverage from `[NavigatorCoverage]` logs and pack line counts. Three layer calculations on one replacement are not three rebuilds.
 
 ---
 
@@ -255,7 +255,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Clearing localStorage to hide stars — **Reason:** that would wipe yellow-dot prefs. A new Run button — **Reason:** the lens form and Show already exist. Hiding the selected-star microscope with Show — **Reason:** that path is a deliberate star pick, not population boot paint.
 
-**Consequences:** Checking Show with no prior lens run evaluates once (explicit). Filter changes still evaluate while Show is off so the rail counts update without painting.
+**Consequences:** Frozen `aaa6d98`. Checking Show with no prior lens run evaluates once (explicit). Filter changes still evaluate while Show is off so the rail counts update without painting.
 
 ---
 

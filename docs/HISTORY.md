@@ -8,7 +8,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
-## Navigator historical island + Visual V1 freeze (this series)
+## Navigator historical island + Visual V1 freeze `757b725`
 
 - Bootstrap 3000 native Price 1m/3m/5m/15m/30m/1h. Rolling 9000 island. Rebuild storm fixed (latest pending, contained skip). Operator confirmed history scroll on 1m–15m, 30m, 1h. 10m derived excluded. 45m not in catalog. No settings menu. Prefetch not authorized.
 
