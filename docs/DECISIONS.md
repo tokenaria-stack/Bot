@@ -15,7 +15,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Adding 1s to `NavigatorUsesHistoricalBootstrap` — **Reason:** that loader is REST/`historical_klines`. Treating every missing second as `NeedNativeGroup` — **Reason:** rebuild storm. `CapKlineEndToLastClosed` on 1s — **Reason:** 5s REST grace.
 
-**Consequences:** Frozen this series. 24h micro prune is unchanged and not a product guarantee. 5s–45s and 2h+ remain later.
+**Consequences:** Frozen `5a65503`. 24h micro prune is unchanged and not a product guarantee. 5s–45s and 2h+ remain later.
 
 ## Historical Navigation V2 prefetch deferred (Dec 2026)
 

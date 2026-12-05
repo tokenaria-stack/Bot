@@ -190,7 +190,7 @@ Navigator DTO times are ms until F3 `navigatorMsToChartSec`. Do not collapse cam
 
 **Navigator rolling 9000-bar island window ✅ frozen `757b725`.** Demand POST `coverageFromMs`/`coverageToMs`. Execute and retained hist cap **9000** including warmup. Window **replaces** on island change. Live `Update` only if the window contains the Cap live tip; `BoundHistWindow` after Update. Unchanged or **contained** island demand does not Execute. Pending demand is the latest request (no overlap union). An empty pack does not clear a committed overlay. Max **3** expanded native TFs. GET pack-only. No hist worker. **N3.2 unauthorized.** **Historical Navigation V2 prefetch is deferred** (`docs/NAVIGATOR_HISTORICAL_V2_PREFETCH_AUDIT.md`).
 
-**Navigator 1s historical island ✅ frozen (this series).** `NavigatorUsesPriceIsland` admits 1s without `NavigatorUsesHistoricalBootstrap`. Loader is `LoadMicroHistoryRange` (`micro_klines` ∪ Frame overlay). No REST 1s. No `CapKlineEndToLastClosed` (REST 5s grace). Sparse holes Update on live-tip; they do not native-gap rebuild. Gap reloads the published micro island. 1s is not counted in the 3 native extra-TF expansion cap. **5s–45s and native 2h+ are not in this freeze.**
+**Navigator 1s historical island ✅ frozen `5a65503`.** `NavigatorUsesPriceIsland` admits 1s without `NavigatorUsesHistoricalBootstrap`. Loader is `LoadMicroHistoryRange` (`micro_klines` ∪ Frame overlay). No REST 1s. No `CapKlineEndToLastClosed` (REST 5s grace). Sparse holes Update on live-tip; they do not native-gap rebuild. Gap reloads the published micro island. 1s is not counted in the 3 native extra-TF expansion cap. **5s–45s and native 2h+ are not in this freeze.**
 
 | Package | Answers | Must not |
 |---------|---------|----------|
