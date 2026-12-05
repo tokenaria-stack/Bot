@@ -88,9 +88,13 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **Navigator 1s historical island ✅ frozen `5a65503`.** `micro_klines` ∪ Frame; not `LoadRAMHistoryRange`. Sparse live Update. Gap reloads the micro island.
 
-**Navigator 5s–45s derived island ✅ accepted `967d4a6` (local, not pushed).** 1s parent fold; event-confirmed close; 9000 child bars. Not origin-frozen until push. **2h+ not done.**
+**Navigator 5s–45s derived island ✅ accepted `967d4a6` (local, not pushed).** 1s parent fold; event-confirmed close; 9000 child bars. Not origin-frozen until push.
 
-**NEXT (Navigator product, not prefetch):** native 2h+. Persistent Price Navigator ON/OFF that **stops demand/Execute/Update/pack/overlay**. Settings mapped to real Go fields. Explicit unsupported 10m/45m. **V2 prefetch still deferred.**
+**Navigator native 2h–1d island ✅ accepted locally (not pushed, no freeze SHA).** Same native loader as 1m–1h. 1w/1M/3h out.
+
+**HTF archive prefix ✅ accepted locally (not pushed, no freeze SHA).** 12h min 2022-07-13 and 2h min 2022-03-24 were missing prefixes, not a 9000 cap. Left backfill after tail HIT + HasMore until genesis. Dense append refuses non-adjacent joins. Re-verify 2h/6h/12h on a running chart.
+
+**NEXT (Navigator product, not prefetch):** Persistent Price Navigator ON/OFF that **stops demand/Execute/Update/pack/overlay**. Settings mapped to real Go fields. Explicit unsupported 10m/45m. Audit 1w/1M calendar before any week/month island. **V2 prefetch still deferred.** Re-verify 2h/6h/12h on a running chart after left-page backfill.
 
 **LEGACY-CHART-TOGGLE-CLEANUP-V1 ✅ frozen.** Report `research/cleanup/LEGACY-CHART-TOGGLE-CLEANUP-V1.txt`. Presentation spike painter gone. Do not restore `.indicator-bar`. Do not delete Frame/wire Volume Spike facts in a UI chapter.
 

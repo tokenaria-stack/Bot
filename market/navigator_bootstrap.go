@@ -19,6 +19,12 @@ var navigatorHistoricalBootstrapIDs = map[string]struct{}{
 	"15m": {},
 	"30m": {},
 	"1h":  {},
+	"2h":  {},
+	"4h":  {},
+	"6h":  {},
+	"8h":  {},
+	"12h": {},
+	"1d":  {},
 }
 
 var navigatorLoadHistory = func(rest *exchange.BinanceExchange, symbol, interval string, n int) []exchange.Kline {
@@ -48,7 +54,8 @@ const (
 	navigatorTailRetry
 )
 
-// NavigatorUsesHistoricalBootstrap reports the V1 native Price catalog (not interval<=1h).
+// NavigatorUsesHistoricalBootstrap reports native Price intervals that use LoadRAMHistory / LoadRAMHistoryRange.
+// 1w/1M are native but calendar-boundary and are not admitted here.
 func NavigatorUsesHistoricalBootstrap(interval string) bool {
 	_, ok := navigatorHistoricalBootstrapIDs[interval]
 	return ok

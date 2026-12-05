@@ -7,6 +7,26 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## Native HTF missing prefix vs Navigator lasers (Dec 2026)
+
+**Context:** Screenshots showed 12h starting Jul 2022, a 6h empty band, and long Navigator rays. SQLite 12h/2h never had pre-2022 rows; 6h is continuous in SQLite. Ensure HIT only checked the last open. `hasMore` was false at the archive head. Dense append could glue a last-N-from-now chunk onto a detached island.
+
+**Decision:** Keep one history loader. On 2h–1d historical short HIT, Ensure the range ending at the previous bar of the archive head. `HasMore` is true until genesis. Refuse dense joins wider than 1.5 bars. Do not change Navigator math.
+
+**Rejected:** Raising the 9000 cap — **Reason:** 6h hole is ~months, not a cap. Painting through empty time as if candles existed — **Reason:** hides missing facts.
+
+**Consequences:** Accepted locally, not pushed, no freeze SHA. Operator must pan left (or reload after backfill) on 12h/2h. 6h hole needs a running-chart re-check.
+
+## Navigator native 2h–1d island (Dec 2026)
+
+**Context:** Binance USD-M already lists 2h/4h/6h/8h/12h/1d as native kline intervals. `LoadRAMHistoryRange` already pages them. Navigator admission stopped at 1h, so those TFs stayed on Frame RAM + Frame gap rebuild.
+
+**Decision:** Add the six IDs to `navigatorHistoricalBootstrapIDs`. Reuse Cap, NextBarOpen (fixed step), REST pages, 9000 island, live Update, range gap rebuild. Keep 1w/1M out until calendar-boundary audit.
+
+**Rejected:** New HTF loader or provider socket — **Reason:** the native path already owns these bars. Admitting 1w/1M with the same step Cap — **Reason:** Monday/1st, not Unix epoch floor.
+
+**Consequences:** Accepted locally, not pushed, no freeze SHA. 3h remains derived. 3 extra-TF expansion cap now counts 2h–1d as native.
+
 ## Navigator 5s–45s derived island (Dec 2026)
 
 **Context:** Chart already folded 1s→5s–45s. Navigator used Frame RAM and never received child-close ticks (`fanoutSparseSeconds` skipped `processNavigatorAfterTick`).
@@ -15,7 +35,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** REST/SQLite child store — **Reason:** no new market fact. Wall-clock Cap close — **Reason:** quiet forming would look closed. Putting 5s in `NavigatorUsesHistoricalBootstrap` — **Reason:** that loader is native klines.
 
-**Consequences:** Accepted `967d4a6` locally, not pushed. 2h+ unchanged. 24h micro prune still limits parent history.
+**Consequences:** Accepted `967d4a6` locally, not pushed. 24h micro prune still limits parent history.
 
 ## Navigator 1s historical island (Dec 2026)
 

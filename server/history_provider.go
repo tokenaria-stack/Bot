@@ -115,7 +115,8 @@ func (d *DashboardServer) GetWindow(ctx context.Context, q HistoryWindowQuery) (
 
 	hasMore := false
 	if len(merged) > 0 && spec.BinanceInterval != "" {
-		hasMore = d.sqliteHasBarsBefore(spec.BinanceInterval, exchange.ChartTimeSec(merged[0].OpenTime)*1000)
+		hasMore = d.sqliteHasBarsBefore(spec.BinanceInterval, exchange.ChartTimeSec(merged[0].OpenTime)*1000) ||
+			nativeArchiveContinuesLeft(spec.BinanceInterval, merged[0].OpenTime)
 	}
 
 	return HistoryWindow{Klines: merged, HasMore: hasMore}, true

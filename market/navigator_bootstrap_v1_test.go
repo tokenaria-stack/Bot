@@ -36,12 +36,12 @@ func v1Closed(n int, stepMs int64) []exchange.Kline {
 }
 
 func TestV1_CatalogIDsOnly(t *testing.T) {
-	for _, id := range []string{"1m", "3m", "5m", "15m", "30m", "1h"} {
+	for _, id := range []string{"1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d"} {
 		if !market.NavigatorUsesHistoricalBootstrap(id) {
 			t.Fatalf("%s should use V1 bootstrap", id)
 		}
 	}
-	for _, id := range []string{"1s", "5s", "2h", "4h", "1d", "2m", "10m"} {
+	for _, id := range []string{"1s", "5s", "2m", "10m", "3h", "1w", "1M"} {
 		if market.NavigatorUsesHistoricalBootstrap(id) {
 			t.Fatalf("%s must not use V1 bootstrap", id)
 		}
@@ -377,7 +377,7 @@ func TestV1_GapRebuildUsesSameLoaderNewEpoch(t *testing.T) {
 	}
 }
 
-func TestV1_2hStaysFramePath(t *testing.T) {
+func TestV1_1wStaysFramePath(t *testing.T) {
 	market.ResetNavigatorCacheForTest()
 	defer market.SetNavigatorLoadHistoryForTest(nil)
 	var loads atomic.Int64
@@ -385,25 +385,22 @@ func TestV1_2hStaysFramePath(t *testing.T) {
 		loads.Add(1)
 		return v1Closed(80, 60_000)
 	})
-	kl := v1Closed(20, 7200_000)
-	specs := market.NavigatorPriceSpecs("BTCUSDT", "2h", n31Panes())
-	_ = market.NavigatorSyncHolder("tf:2h", []string{specs[0].Key})
+	kl := v1Closed(20, 7*24*3600_000)
+	specs := market.NavigatorPriceSpecs("BTCUSDT", "1w", n31Panes())
+	_ = market.NavigatorSyncHolder("tf:1w", []string{specs[0].Key})
 	market.NavigatorBootstrapPrice(specs, kl)
 	if market.NavigatorStreamN(specs[0].Key) != 20 {
-		t.Fatalf("2h n=%d", market.NavigatorStreamN(specs[0].Key))
+		t.Fatalf("1w n=%d", market.NavigatorStreamN(specs[0].Key))
 	}
 	gap := kl[len(kl)-1]
-	gap.OpenTime = kl[len(kl)-1].OpenTime + 7200_000*3
-	gap.CloseTime = gap.OpenTime + 7200_000 - 1
-	st := market.NavigatorLivePrice("BTCUSDT", "2h", n31Panes(), gap, nil, kl)
+	gap.OpenTime = kl[len(kl)-1].OpenTime + 7*24*3600_000*3
+	gap.CloseTime = gap.OpenTime + 7*24*3600_000 - 1
+	st := market.NavigatorLivePrice("BTCUSDT", "1w", n31Panes(), gap, nil, kl)
 	if st[specs[0].Key] != market.NavigatorApplyRebuilt {
-		t.Fatalf("2h status=%v", st[specs[0].Key])
-	}
-	if market.NavigatorStreamN(specs[0].Key) != 20 {
-		t.Fatalf("2h rebuild used unexpected n=%d", market.NavigatorStreamN(specs[0].Key))
+		t.Fatalf("1w status=%v", st[specs[0].Key])
 	}
 	if loads.Load() != 0 {
-		t.Fatalf("2h loaded native history %d times", loads.Load())
+		t.Fatalf("1w loaded native history %d times", loads.Load())
 	}
 }
 

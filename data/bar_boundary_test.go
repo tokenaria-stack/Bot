@@ -201,7 +201,7 @@ func TestCapKlineEndToLastClosed_FixedBitIdentical(t *testing.T) {
 	t.Parallel()
 	nowMs := time.Now().UnixMilli()
 	settledNow := nowMs - KlineSettleGraceMs
-	for _, iv := range []string{"1m", "15m", "1h", "4h", "1d"} {
+	for _, iv := range []string{"1m", "15m", "1h", "2h", "4h", "6h", "8h", "12h", "1d"} {
 		step, err := IntervalDurationMs(iv)
 		if err != nil {
 			t.Fatal(err)

@@ -5,7 +5,7 @@ import (
 	"trading_bot/exchange"
 )
 
-// NavigatorUsesPriceIsland is native V1 catalog ∪ live 1s ∪ sparse 5s–45s. 2h+ stay out.
+// NavigatorUsesPriceIsland is native hist catalog (1m–1d except 1w/1M) ∪ live 1s ∪ sparse 5s–45s.
 func NavigatorUsesPriceIsland(interval string) bool {
 	return NavigatorUsesHistoricalBootstrap(interval) || exchange.IsLiveSecond(interval) || exchange.IsSparseSecondChild(interval)
 }

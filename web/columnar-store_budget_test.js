@@ -551,4 +551,30 @@ s6p.prependMonolith(s6pB, {
 assert(s6p.barCount() <= 100, `S6/P2: exploration stays at hard working-set (${s6p.barCount()})`);
 assert(s6p.firstTimeSec() <= s6pB.times[0], 'S6/P2: acquired LEFT kept under hard cap');
 
+const gapStore = new ColumnarStore();
+gapStore.setTfInterval(6 * 3600);
+gapStore.setDenseContinuity(true);
+gapStore.replaceMonolith({
+  times: [1_700_000_000],
+  candles: { open: [1], high: [1], low: [1], close: [1], volume: [1] },
+  plots: {},
+}, { commitPaired: true });
+const far = {
+  times: [1_700_000_000 + 90 * 24 * 3600],
+  candles: { open: [2], high: [2], low: [2], close: [2], volume: [2] },
+  plots: {},
+};
+const refused = gapStore.appendMonolith(far);
+assert(refused.added === 0 && refused.refusedNonAdjacent === true,
+  'dense append must refuse a multi-month skip');
+assert(gapStore.barCount() === 1, 'store unchanged after refused append');
+
+const adj = {
+  times: [1_700_000_000 + 6 * 3600],
+  candles: { open: [3], high: [3], low: [3], close: [3], volume: [3] },
+  plots: {},
+};
+const okAdj = gapStore.appendMonolith(adj);
+assert(okAdj.added === 1, 'adjacent 6h append allowed');
+
 console.log('columnar-store_budget_test: OK');

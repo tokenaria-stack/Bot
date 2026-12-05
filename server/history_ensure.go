@@ -251,6 +251,58 @@ func historyUnavailableResult(win HistoryWindow) historyDeliverResult {
 	return historyDeliverResult{Kind: historyDeliverNoData, Code: HistoryCodeNoData}
 }
 
+// nativeArchiveContinuesLeft is true when the oldest delivered bar is still after
+// USD-M genesis. SQLite having no older row is not proof the exchange has no bars.
+func nativeHTFNeedsLeftBackfill(interval string) bool {
+	switch interval {
+	case "2h", "4h", "6h", "8h", "12h", "1d":
+		return true
+	default:
+		return false
+	}
+}
+
+func nativeArchiveContinuesLeft(interval string, oldestOpenMs int64) bool {
+	if oldestOpenMs <= 0 || interval == "" {
+		return false
+	}
+	gen := exchange.BinanceFuturesGenesisMs
+	if aligned, err := data.CurrentBarOpen(gen, interval); err == nil {
+		gen = aligned
+	}
+	return oldestOpenMs > gen
+}
+
+// backfillNativeArchiveLeft REST-fills […, bar before archive head] when a tail HIT
+// hid a short/late SQLite prefix (12h from 2022-07-13, 2h from 2022-03-24).
+func (d *DashboardServer) backfillNativeArchiveLeft(ctx context.Context, q HistoryWindowQuery, win HistoryWindow) bool {
+	if d == nil || len(win.Klines) == 0 {
+		return false
+	}
+	interval := historySpecInterval(q.Spec)
+	if !nativeHTFNeedsLeftBackfill(interval) {
+		return false
+	}
+	want := d.historyWantBars(q.CandleLimit)
+	if want <= 0 || len(win.Klines) >= want {
+		return false
+	}
+	head := win.Klines[0].OpenTime
+	if !nativeArchiveContinuesLeft(interval, head) {
+		return false
+	}
+	prev, err := data.PreviousBarOpen(head, interval)
+	if err != nil || prev <= 0 {
+		return false
+	}
+	symbol := d.symbol
+	if symbol == "" {
+		symbol = "BTCUSDT"
+	}
+	ens := d.EnsureHistoryWindow(ctx, symbol, interval, prev, want)
+	return ens.Code == HistoryCodeOK && ens.Acquired > 0
+}
+
 func (d *DashboardServer) packIfHistoricalTailHit(win HistoryWindow, expectedLastOpen int64) historyDeliverResult {
 	if historyTailCoversEnd(win, expectedLastOpen) {
 		return historyDeliverResult{Kind: historyDeliverOK, Code: HistoryCodeOK, Win: win}
@@ -317,6 +369,16 @@ func (d *DashboardServer) deliverHistoryWindow(ctx context.Context, q HistoryWin
 		return historyDeliverResult{Kind: historyDeliverNoData, Code: HistoryCodeNoData, Err: err}
 	}
 	if historyTailCoversEnd(win, expected) {
+		if d.backfillNativeArchiveLeft(ctx, q, win) {
+			win2, ok2 := d.GetWindow(ctx, q)
+			if err := requestCtxErr(ctx); err != nil {
+				return historyDeliverResult{Kind: historyDeliverExchange, Err: err}
+			}
+			if !ok2 {
+				win2 = HistoryWindow{}
+			}
+			return d.packIfHistoricalTailHit(win2, expected)
+		}
 		return historyDeliverResult{Kind: historyDeliverOK, Code: HistoryCodeOK, Win: win}
 	}
 

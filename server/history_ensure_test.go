@@ -390,7 +390,11 @@ func TestDeliverHistoryWindow_Seam1hStaleThenUnavailable(t *testing.T) {
 func TestDeliverHistoryWindow_Seam4hExactHitNoREST(t *testing.T) {
 	d := histServer(t)
 	focus := int64(1_567_958_400_000) // 2019-09-08 16:00 4h open
-	histSave(t, "BTCUSDT", "4h", []int64{focus})
+	gen, err := data.CurrentBarOpen(exchange.BinanceFuturesGenesisMs, "4h")
+	if err != nil {
+		t.Fatal(err)
+	}
+	histSave(t, "BTCUSDT", "4h", []int64{gen, focus})
 	var fetches atomic.Int32
 	d.ensureFetch = func(symbol, interval string, fromMs, toMs int64) ([]exchange.Candle, error) {
 		fetches.Add(1)
@@ -887,6 +891,72 @@ func TestGetWindowSparseSecondContinuationReplaysUnresolvedBucket(t *testing.T) 
 	}
 	if win.ParentResumeAfterMs < resume {
 		t.Fatalf("watermark must advance, got %d", win.ParentResumeAfterMs)
+	}
+}
+
+func TestNativeArchiveContinuesLeft_HTF(t *testing.T) {
+	if nativeArchiveContinuesLeft("12h", exchange.BinanceFuturesGenesisMs) {
+		t.Fatal("genesis head must not continue left")
+	}
+	head := time.Date(2022, 7, 13, 12, 0, 0, 0, time.UTC).UnixMilli()
+	if !nativeArchiveContinuesLeft("12h", head) {
+		t.Fatal("12h 2022-07-13 must continue left toward genesis")
+	}
+	if !nativeArchiveContinuesLeft("2h", time.Date(2022, 3, 24, 14, 0, 0, 0, time.UTC).UnixMilli()) {
+		t.Fatal("2h 2022-03-24 must continue left")
+	}
+}
+
+func TestDeliverHistory_12hTailHitBackfillsLeftOfArchiveHead(t *testing.T) {
+	d := histServer(t)
+	head := time.Date(2022, 7, 13, 12, 0, 0, 0, time.UTC).UnixMilli()
+	step := int64(12 * 3600 * 1000)
+	histSave(t, "BTCUSDT", "12h", []int64{head})
+	var from atomic.Int64
+	d.ensureFetch = func(symbol, interval string, fromMs, toMs int64) ([]exchange.Candle, error) {
+		if interval != "12h" {
+			t.Fatalf("interval=%s", interval)
+		}
+		from.Store(fromMs)
+		out := make([]exchange.Candle, 4)
+		for i := 0; i < 4; i++ {
+			open := head - int64(4-i)*step
+			out[i] = exchange.Candle{
+				OpenTime: open, CloseTime: open + step - 1,
+				Open: 1, High: 2, Low: 1, Close: 1, Volume: 1,
+			}
+		}
+		return out, nil
+	}
+	q := histQueryTF("12h", head, 10)
+	res := d.deliverHistoryWindow(context.Background(), q)
+	if res.Kind != historyDeliverOK {
+		t.Fatalf("kind=%v code=%s err=%v", res.Kind, res.Code, res.Err)
+	}
+	if from.Load() == 0 {
+		t.Fatal("expected Ensure left of archive head")
+	}
+	if len(res.Win.Klines) < 2 {
+		t.Fatalf("after backfill n=%d", len(res.Win.Klines))
+	}
+	if res.Win.Klines[0].OpenTime >= head {
+		t.Fatalf("oldest=%d want < head %d", res.Win.Klines[0].OpenTime, head)
+	}
+}
+
+func TestGetWindow_12hHasMoreAtArchiveHead(t *testing.T) {
+	d := histServer(t)
+	head := time.Date(2022, 7, 13, 12, 0, 0, 0, time.UTC).UnixMilli()
+	histSave(t, "BTCUSDT", "12h", []int64{head})
+	win, ok := d.GetWindow(context.Background(), histQueryTF("12h", head, 10))
+	if !ok || len(win.Klines) == 0 {
+		t.Fatal("window")
+	}
+	if !win.HasMore {
+		t.Fatal("HasMore must stay true at 12h archive head until genesis")
+	}
+	if d.liveHistoryHasMore("BTCUSDT", "12h", win.Klines, 10, head) != true {
+		t.Fatal("liveHistoryHasMore")
 	}
 }
 

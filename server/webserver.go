@@ -1429,6 +1429,9 @@ func (d *DashboardServer) liveHistoryHasMore(symbol, interval string, klines []e
 			return true
 		}
 	}
+	if nativeArchiveContinuesLeft(interval, oldestMs) {
+		return true
+	}
 
 	intervalMs, err := data.IntervalDurationMs(interval)
 	if err != nil {

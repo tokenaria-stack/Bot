@@ -76,6 +76,21 @@ class ColumnarStore {
     this._denseContinuity = dense !== false;
   }
 
+  /**
+   * Dense native TFs: refuse to glue a chunk that skips more than 1.5 bars.
+   * Last-N windows from a far endTime must not create a mid-island hole.
+   */
+  _denseJoinOk(edgeSec, incomingSec, incomingAfter) {
+    if (this._denseContinuity === false) return true;
+    const iv = Number(this._intervalSec);
+    if (!(iv > 0)) return true;
+    const edge = Number(edgeSec);
+    const inc = Number(incomingSec);
+    if (!Number.isFinite(edge) || !Number.isFinite(inc)) return true;
+    const delta = incomingAfter ? (inc - edge) : (edge - inc);
+    return delta > 0 && delta <= iv * 1.5;
+  }
+
   /** Columnar times[] are Unix seconds (ChartTimeSec). No 1e12 unit guess. */
   static _normTimeSec(raw) {
     if (typeof chartTime === 'function') return chartTime(raw);
@@ -1262,6 +1277,11 @@ class ColumnarStore {
 
     if (indices.length === 0) return { added: 0 };
 
+    const lastIncoming = Number(incomingTimes[indices[indices.length - 1]]);
+    if (!this._denseJoinOk(anchorTime, lastIncoming, false)) {
+      return { added: 0, refusedNonAdjacent: true };
+    }
+
     const headBefore = Number.isFinite(Number(anchorTime)) ? Number(anchorTime) : null;
     const tipBefore = this.lastTimeSec();
 
@@ -1402,6 +1422,11 @@ class ColumnarStore {
     }
 
     if (indices.length === 0) return { added: 0 };
+
+    const firstIncoming = Number(incomingTimes[indices[0]]);
+    if (!this._denseJoinOk(tipTime, firstIncoming, true)) {
+      return { added: 0, refusedNonAdjacent: true };
+    }
 
     const headBefore = this.firstTimeSec();
     const tipBefore = Number.isFinite(Number(tipTime)) ? Number(tipTime) : this.lastTimeSec();
