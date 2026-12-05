@@ -8,17 +8,17 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
-## Native HTF history prefix + dense join accepted locally
+## Native HTF history prefix + dense join freeze `dac164d`
 
-- SQLite facts: 12h min 2022-07-13; 2h min 2022-03-24; 6h/4h/8h/1d internally continuous. Tail-only history HIT never REST-filled the missing prefix. HasMore now continues to genesis. 2h–1d left backfill on short historical HIT. Dense store refuses non-adjacent append/prepend. Not frozen. Charts not re-inspected after the fix.
+- SQLite facts: 12h min 2022-07-13; 2h min 2022-03-24; 6h/4h/8h/1d internally continuous. Tail-only history HIT never REST-filled the missing prefix. HasMore now continues to genesis. 2h–1d left backfill on short historical HIT. Dense store refuses non-adjacent append/prepend.
 
-## Navigator native 2h–1d island accepted locally
+## Navigator native 2h–1d island freeze `dac164d`
 
-- Admitted `2h` `4h` `6h` `8h` `12h` `1d` into `navigatorHistoricalBootstrapIDs`. Same `LoadRAMHistoryRange` / REST pages / Cap / NextBarOpen as 1m–1h. 1w/1M calendar out. Tests: `market/navigator_htf_island_test.go`. Not frozen.
+- Admitted `2h` `4h` `6h` `8h` `12h` `1d` into `navigatorHistoricalBootstrapIDs`. Same `LoadRAMHistoryRange` / REST pages / Cap / NextBarOpen as 1m–1h. 1w/1M calendar out. Tests: `market/navigator_htf_island_test.go`.
 
-## Navigator 5s–45s derived island accepted `967d4a6` (local)
+## Navigator 5s–45s derived island freeze `967d4a6`
 
-- Fold 1s `micro_klines` via `FoldSparseSecondParents`. Closed children only. Live `processNavigatorAfterTick` on reducer `didClose`. Tests: `market/navigator_sparse_island_test.go`, `market/navigator_sparse_gap_test.go`. 2h+ out. Not pushed.
+- Fold 1s `micro_klines` via `FoldSparseSecondParents`. Closed children only. Live `processNavigatorAfterTick` on reducer `didClose`. Tests: `market/navigator_sparse_island_test.go`, `market/navigator_sparse_gap_test.go`. Record `aa8a009`.
 
 ## Navigator 1s historical island freeze `5a65503`
 

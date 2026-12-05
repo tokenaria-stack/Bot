@@ -188,15 +188,15 @@ Navigator DTO times are ms until F3 `navigatorMsToChartSec`. Do not collapse cam
 
 **Navigator Historical Bootstrap V1 ✅ frozen `757b725`.** Native Price catalog started as **1m, 3m, 5m, 15m, 30m, 1h**. Server `policyN=3000`. One `LoadRAMHistory` per `symbol|interval|Price`. Two-snapshot Frame handoff. Gap rebuild uses the same loader. **10m** (derived) and **45m** are **not** in the catalog. No Navigator settings menu. Record: `docs/NAVIGATOR_HISTORICAL_BOOTSTRAP_AUDIT.md`.
 
-**Navigator native 2h–1d island ✅ accepted locally (not origin-frozen; no freeze SHA).** Same `LoadRAMHistory` / `LoadRAMHistoryRange` + `FetchClosedRangePages` + `CapKlineEndToLastClosed` as 1m–1h. Admitted IDs: **2h, 4h, 6h, 8h, 12h, 1d**. **1w/1M** stay out (calendar Monday / 1st). **3h** stays derived Frame. No new loader. Tests: `market/navigator_htf_island_test.go`.
+**Navigator native 2h–1d island ✅ frozen `dac164d`.** Same `LoadRAMHistory` / `LoadRAMHistoryRange` + `FetchClosedRangePages` + `CapKlineEndToLastClosed` as 1m–1h. Admitted IDs: **2h, 4h, 6h, 8h, 12h, 1d**. **1w/1M** stay out (calendar Monday / 1st). **3h** stays derived Frame. No new loader. Tests: `market/navigator_htf_island_test.go`.
 
-**Native HTF archive prefix ✅ accepted locally (not origin-frozen).** `/api/history` HasMore stays true while the oldest delivered bar is after USD-M genesis, even if SQLite has no older row. A historical tail HIT that is short of `wantBars` REST-fills left of the archive head (`backfillNativeArchiveLeft`) for 2h–1d only. Dense ColumnarStore append/prepend refuses a join larger than 1.5 bars. Do not treat missing chart candles as a Navigator math bug.
+**Native HTF archive prefix ✅ frozen `dac164d`.** `/api/history` HasMore stays true while the oldest delivered bar is after USD-M genesis, even if SQLite has no older row. A historical tail HIT that is short of `wantBars` REST-fills left of the archive head (`backfillNativeArchiveLeft`) for 2h–1d only. Dense ColumnarStore append/prepend refuses a join larger than 1.5 bars. Do not treat missing chart candles as a Navigator math bug.
 
 **Navigator rolling 9000-bar island window ✅ frozen `757b725`.** Demand POST `coverageFromMs`/`coverageToMs`. Execute and retained hist cap **9000** including warmup. Window **replaces** on island change. Live `Update` only if the window contains the Cap live tip; `BoundHistWindow` after Update. Unchanged or **contained** island demand does not Execute. Pending demand is the latest request (no overlap union). An empty pack does not clear a committed overlay. Max **3** expanded native TFs. GET pack-only. No hist worker. **N3.2 unauthorized.** **Historical Navigation V2 prefetch is deferred** (`docs/NAVIGATOR_HISTORICAL_V2_PREFETCH_AUDIT.md`).
 
 **Navigator 1s historical island ✅ frozen `5a65503`.** `NavigatorUsesPriceIsland` admits 1s without `NavigatorUsesHistoricalBootstrap`. Loader is `LoadMicroHistoryRange` (`micro_klines` ∪ Frame overlay). No REST 1s. No `CapKlineEndToLastClosed` (REST 5s grace). Sparse holes Update on live-tip; they do not native-gap rebuild. Gap reloads the published micro island. 1s is not counted in the 3 native extra-TF expansion cap.
 
-**Navigator 5s–45s derived island ✅ accepted `967d4a6` (local, not pushed).** Fold `FoldSparseSecondParents` from 1s micro. Event-confirmed Closed only; no wall-clock Cap. Live notify on reducer `didClose`. Execute cap remains 9000 **child** bars.
+**Navigator 5s–45s derived island ✅ frozen `967d4a6`.** Fold `FoldSparseSecondParents` from 1s micro. Event-confirmed Closed only; no wall-clock Cap. Live notify on reducer `didClose`. Execute cap remains 9000 **child** bars. Record `aa8a009`.
 
 | Package | Answers | Must not |
 |---------|---------|----------|

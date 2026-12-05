@@ -15,7 +15,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Raising the 9000 cap — **Reason:** 6h hole is ~months, not a cap. Painting through empty time as if candles existed — **Reason:** hides missing facts.
 
-**Consequences:** Accepted locally, not pushed, no freeze SHA. Operator must pan left (or reload after backfill) on 12h/2h. 6h hole needs a running-chart re-check.
+**Consequences:** Frozen `dac164d`. Operator must pan left (or reload after backfill) on 12h/2h. 6h hole needs a running-chart re-check.
 
 ## Navigator native 2h–1d island (Dec 2026)
 
@@ -25,7 +25,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** New HTF loader or provider socket — **Reason:** the native path already owns these bars. Admitting 1w/1M with the same step Cap — **Reason:** Monday/1st, not Unix epoch floor.
 
-**Consequences:** Accepted locally, not pushed, no freeze SHA. 3h remains derived. 3 extra-TF expansion cap now counts 2h–1d as native.
+**Consequences:** Frozen `dac164d`. 3h remains derived. 3 extra-TF expansion cap now counts 2h–1d as native.
 
 ## Navigator 5s–45s derived island (Dec 2026)
 
@@ -35,7 +35,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** REST/SQLite child store — **Reason:** no new market fact. Wall-clock Cap close — **Reason:** quiet forming would look closed. Putting 5s in `NavigatorUsesHistoricalBootstrap` — **Reason:** that loader is native klines.
 
-**Consequences:** Accepted `967d4a6` locally, not pushed. 24h micro prune still limits parent history.
+**Consequences:** Frozen `967d4a6`. Record `aa8a009`. 24h micro prune still limits parent history.
 
 ## Navigator 1s historical island (Dec 2026)
 
