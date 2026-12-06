@@ -188,7 +188,7 @@ const Workspace = (() => {
     grid.style.position = 'relative';
     grid.style.gridTemplateColumns = 'minmax(0, 1fr)';
     grid.style.gridTemplateRows = 'minmax(0, 1fr)';
-    grid.style.gridAutoRows = 'minmax(0, 1fr)';
+    grid.style.gridAutoRows = 'auto';
     grid.style.gap = '0px';
     grid.style.alignContent = 'stretch';
     grid.style.justifyItems = 'stretch';
@@ -211,7 +211,7 @@ const Workspace = (() => {
     grid.style.position = 'relative';
     grid.style.gridTemplateColumns = 'minmax(0, 1fr)';
     grid.style.gridTemplateRows = 'minmax(0, 1fr)';
-    grid.style.gridAutoRows = 'minmax(0, 1fr)';
+    grid.style.gridAutoRows = 'auto';
     grid.style.gap = '0px';
     grid.style.alignContent = 'stretch';
     grid.style.justifyItems = 'stretch';
@@ -911,7 +911,7 @@ const Workspace = (() => {
     }
   }
 
-  async function hydrate(slotId) {
+  async function hydrate(slotId, opts) {
     if (typeof API === 'undefined' || typeof API.fetchColumnarHistory !== 'function') return false;
     const mk = ChartSlot.marketKey(slotId);
     const store = MarketStore.get(mk.symbol, mk.timeframe);
@@ -950,7 +950,9 @@ const Workspace = (() => {
       } else if (typeof store.applyProjection === 'function') {
         store.applyProjection(columnar, { commitPaired: true, windowMode: 'live' });
       }
-      rt.scheduler.markDirty({ mode: 'full', viewport: 'fresh' });
+      if (!opts || opts.paint !== false) {
+        rt.scheduler.markDirty({ mode: 'full', viewport: 'fresh' });
+      }
       setLifecycle(slotId, 'waiting-live');
       return true;
     } catch {
@@ -1093,11 +1095,13 @@ const Workspace = (() => {
     if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.resizeSlot === 'function') {
       ChartAdapter.resizeSlot(id);
     }
-    await hydrate(id);
+    const ok = await hydrate(id, { paint: false });
     if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.resizeSlot === 'function') {
       ChartAdapter.resizeSlot(id);
     }
-    proposeSlotFreshLive(id);
+    if (ok && rt.scheduler && typeof rt.scheduler.markDirty === 'function') {
+      rt.scheduler.markDirty({ mode: 'full', viewport: 'fresh' });
+    }
     if (typeof window.subscribeWorkspaceTfs === 'function') window.subscribeWorkspaceTfs();
     syncSlotHeaders();
     return ChartSlot.timeframe(id);
@@ -1208,7 +1212,15 @@ const Workspace = (() => {
     }
     if (typeof window !== 'undefined' && !window.__workspaceGridResizeBound) {
       window.__workspaceGridResizeBound = true;
-      window.addEventListener('resize', () => applyLayout());
+      window.addEventListener('resize', () => {
+        // Single-chart: CSS already fills the board. Re-running applyLayout
+        // rewrites gridAutoRows and can split the board. Only resize the stack.
+        if (order.length <= 1) {
+          scheduleResizeAll();
+          return;
+        }
+        applyLayout();
+      });
     }
   }
 

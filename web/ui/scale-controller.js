@@ -446,6 +446,10 @@
       });
       stack.querySelectorAll('.chart-legend[data-pane]').forEach((el) => {
         const key = paneKeyFromScaleAttr(el.getAttribute('data-pane'));
+        if (key === 'price') {
+          el.style.top = '';
+          return;
+        }
         const band = byHost[key];
         if (!band || !Number.isFinite(band.top)) return;
         el.style.top = `${Math.round(band.top)}px`;

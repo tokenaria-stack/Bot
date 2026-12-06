@@ -54,7 +54,9 @@ test('extra timeframe does not use TimeframeController', () => {
   const extra = fn.slice(fn.indexOf('ChartSlot.setTimeframe(id'));
   assert.ok(!extra.includes('TimeframeController'));
   assert.ok(!extra.includes('currentTf'));
-  assert.ok(extra.includes('proposeSlotFreshLive'));
+  assert.ok(extra.includes("hydrate(id, { paint: false })"));
+  assert.ok(extra.includes("viewport: 'fresh'"));
+  assert.ok(!extra.includes('proposeSlotFreshLive(id)'));
   assert.ok(extra.includes('ChartAdapter.resizeSlot'));
 });
 
@@ -86,7 +88,8 @@ test('primary stack inside a slot has no 480px floor', () => {
 
 test('ChartAdapter.resizeSlot exists', () => {
   assert.ok(core.includes('resizeSlot(slotId)'));
-  assert.ok(core.includes('chart.applyOptions({ width: box.clientWidth, height: box.clientHeight })'));
+  assert.ok(core.includes('chartStackBox(host)'));
+  assert.ok(core.includes('applyChartSize(chart, box.clientWidth, box.clientHeight)'));
 });
 
 console.log('mtf_slot_mount_resize_tf_test ok');

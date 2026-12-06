@@ -40,6 +40,9 @@
   const RSX_SETTINGS_DEBOUNCE_MS = 200;
   /** Fingerprint of last server-applied live settings (Save no-ops when equal). */
   let rsxLastAppliedFingerprint = '';
+  let navSettingsSyncSeq = 0;
+  let navSettingsSyncTail = Promise.resolve();
+  let navLastAppliedFingerprint = '';
   /** @type {AbortController | null} */
   let rsxPostAbort = null;
   /** @type {AbortController | null} */
@@ -53,6 +56,27 @@
 
   function isCurrentEpoch(epoch) {
     return epoch === window.projectionEpoch;
+  }
+
+  function navigatorCalcFingerprint(payload) {
+    if (!payload || typeof payload !== 'object') return '';
+    const price = payload.price || {};
+    return JSON.stringify({
+      enabled: !!price.enabled,
+      trendType: price.trendType || '',
+      term: price.term || '',
+      useLong: price.useLong !== false,
+      useMedium: price.useMedium !== false,
+      useShort: price.useShort !== false,
+      longLen: Number(price.longLen) || 0,
+      mediumLen: Number(price.mediumLen) || 0,
+      shortLen: Number(price.shortLen) || 0,
+      momentumEnabled: !!price.momentumEnabled,
+      momentumBars: Number(price.momentumBars) || 0,
+      momentumPercent: Number(price.momentumPercent) || 0,
+      timeHoldEnabled: !!price.timeHoldEnabled,
+      timeHoldBars: Number(price.timeHoldBars) || 0,
+    });
   }
 
   function rsxSettingsFingerprint(settings) {
@@ -899,22 +923,52 @@
 
   let navigatorHeldTfs = new Set();
 
-  function workspaceNavigatorTimeframes() {
-    const tfs = new Set();
+  function workspaceNavigatorSlots() {
+    const slots = [];
     if (typeof ChartSlot !== 'undefined' && typeof ChartSlot.ids === 'function') {
       ChartSlot.ids().forEach((id) => {
-        const tf = typeof ChartSlot.timeframe === 'function' ? ChartSlot.timeframe(id) : '';
-        if (tf) tfs.add(String(tf));
+        let tf = typeof ChartSlot.timeframe === 'function' ? ChartSlot.timeframe(id) : '';
+        if (!tf && id === 'primary') tf = window.currentTf;
+        slots.push({ id, tf: String(tf || '') });
       });
+    } else if (window.currentTf) {
+      slots.push({ id: 'primary', tf: String(window.currentTf) });
     }
-    if (typeof Workspace !== 'undefined' && typeof Workspace.uniqueTfs === 'function') {
-      Workspace.uniqueTfs().forEach((tf) => {
-        if (tf) tfs.add(String(tf));
-      });
+    return slots;
+  }
+
+  function workspaceNavigatorTimeframes() {
+    const tfs = new Set();
+    if (typeof NavigatorPrefs !== 'undefined' && typeof NavigatorPrefs.demandTimeframes === 'function') {
+      NavigatorPrefs.demandTimeframes(workspaceNavigatorSlots()).forEach((tf) => tfs.add(tf));
+      return tfs;
     }
-    if (window.currentTf) tfs.add(String(window.currentTf));
+    workspaceNavigatorSlots().forEach((slot) => {
+      if (slot.tf) tfs.add(slot.tf);
+    });
     return tfs;
   }
+
+  function refreshIndicatorMenus() {
+    if (window.paneLayout && typeof window.paneLayout.mountIndMenu === 'function') {
+      window.paneLayout.mountIndMenu();
+    }
+    if (typeof ChartSlot === 'undefined' || typeof ChartSlot.ids !== 'function') return;
+    ChartSlot.ids().forEach((id) => {
+      if (id === 'primary' || id === ChartSlot.PRIMARY) return;
+      const section = document.querySelector(`[data-slot-id="${id}"]`);
+      if (!section) return;
+      const layout = (typeof Workspace !== 'undefined' && Workspace.paneLayoutFor)
+        ? Workspace.paneLayoutFor(id)
+        : null;
+      if (!layout || typeof layout.mountIndMenu !== 'function') return;
+      layout.mountIndMenu({
+        button: section.querySelector('[data-slot-ind]'),
+        menu: section.querySelector('[data-slot-ind-menu]'),
+      });
+    });
+  }
+  window.refreshIndicatorMenus = refreshIndicatorMenus;
 
   const navigatorPostedIsland = {};
 
@@ -960,6 +1014,10 @@
       }
     }
     navigatorHeldTfs = next;
+    refreshIndicatorMenus();
+    if (typeof NavigatorController !== 'undefined' && NavigatorController.syncPriceNavigatorLegend) {
+      NavigatorController.syncPriceNavigatorLegend();
+    }
   }
 
   function resolveLiveFactIds() {
@@ -1127,6 +1185,9 @@
       window.paneLayout.mountIndMenu();
       if (typeof LayoutController !== 'undefined' && LayoutController.attach) {
         LayoutController.attach(window.paneLayout);
+      }
+      if (typeof NavigatorController !== 'undefined' && NavigatorController.syncPriceNavigatorLegend) {
+        NavigatorController.syncPriceNavigatorLegend();
       }
     }
     return true;
@@ -1900,6 +1961,7 @@
 
   function clearLiveNavigatorOverlay() {
     liveNavigatorResult = null;
+    if (typeof window !== 'undefined') window.liveNavigatorResult = null;
     navigatorPackedIslandKey = null;
     if (typeof window !== 'undefined') window.navigatorPackedFromMs = null;
     if (navigatorIslandPackTimer) {
@@ -1923,6 +1985,7 @@
     const markN = price && Array.isArray(price.markers) ? price.markers.length : 0;
     if (liveNavigatorResult && lineN === 0 && markN === 0) return false;
     liveNavigatorResult = payload;
+    if (typeof window !== 'undefined') window.liveNavigatorResult = payload;
     navigatorPackedIslandKey = navigatorIslandIdentity(request);
     if (typeof window !== 'undefined') window.navigatorPackedFromMs = request.fromMs;
     if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.setNavigatorOverlay === 'function') {
@@ -2255,7 +2318,42 @@
       Workspace.applyLayout();
     });
     safeInit('UI layout', () => LayoutController.init());
-    safeInit('UI navigator', () => NavigatorController.init());
+    safeInit('UI navigator', () => {
+      NavigatorController.init();
+      if (typeof NavigatorController.onSettingsChanged === 'function'
+        && typeof API !== 'undefined'
+        && typeof API.postNavigatorSettings === 'function') {
+        NavigatorController.onSettingsChanged(() => {
+          const payload = NavigatorController.getNavigatorPayload('live');
+          const fp = navigatorCalcFingerprint(payload);
+          if (fp && fp === navLastAppliedFingerprint) {
+            return Promise.resolve();
+          }
+          const seq = ++navSettingsSyncSeq;
+          navSettingsSyncTail = navSettingsSyncTail.catch(() => {}).then(async () => {
+            if (seq !== navSettingsSyncSeq) return;
+            await API.postNavigatorSettings(payload);
+            if (seq !== navSettingsSyncSeq) return;
+            navLastAppliedFingerprint = fp;
+            await syncWorkspaceNavigatorDemand();
+            if (seq !== navSettingsSyncSeq) return;
+            const demanded = workspaceNavigatorTimeframes();
+            if (!demanded || demanded.size === 0) return;
+            if (typeof packLiveNavigatorsForIsland === 'function') {
+              await packLiveNavigatorsForIsland({ force: true });
+            }
+          }).then(() => {
+            if (typeof NavigatorController.syncPriceNavigatorLegend === 'function') {
+              NavigatorController.syncPriceNavigatorLegend();
+            }
+            if (typeof liveRenderScheduler !== 'undefined' && liveRenderScheduler) {
+              liveRenderScheduler.markDirty({ mode: 'indicators' });
+            }
+          });
+          return navSettingsSyncTail;
+        });
+      }
+    });
     (async () => {
       if (typeof LightweightCharts === 'undefined' || typeof ChartAdapter === 'undefined') {
         setTimeout(boot, 500);

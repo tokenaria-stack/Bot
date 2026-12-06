@@ -268,6 +268,8 @@ test('native panes: eye hide collapses overlay chrome and asks ChartAdapter', ()
     assert.strictEqual(dom.stack.style.gridTemplateRows, 'minmax(0, 1fr)');
     assert.strictEqual(dom.price.hidden, false);
     assert.strictEqual(dom.osc.hidden, false);
+    assert.strictEqual(dom.osc.style.gridRow, '1');
+    assert.strictEqual(dom.price.style.gridRow, '1');
     assert.strictEqual(dom.rsx.hidden, true);
     assert.strictEqual(dom.rsx.style.display, 'none');
     assert.strictEqual(calls.length, 1);

@@ -10,6 +10,7 @@ const NavigatorController = (() => {
   let openNavigatorPopupEl = null;
   let settingsChangedCallback = null;
   let settingsChangedTimer = null;
+  let activeSettingsSlotId = 'primary';
 
   const _dirtyState = {
     live: false,
@@ -211,8 +212,22 @@ const NavigatorController = (() => {
     }
   }
 
+  function listChartSlotIds() {
+    if (typeof ChartSlot !== 'undefined' && typeof ChartSlot.ids === 'function') {
+      return ChartSlot.ids();
+    }
+    return ['primary'];
+  }
+
+  function enginePriceEnabled() {
+    if (typeof NavigatorPrefs !== 'undefined' && typeof NavigatorPrefs.anyEnabled === 'function') {
+      return NavigatorPrefs.anyEnabled(listChartSlotIds());
+    }
+    return false;
+  }
+
   function navigatorPaneEnabledFlag(pane, priceUI) {
-    if (pane === 'price') return priceUI.targetPrice !== false;
+    if (pane === 'price') return enginePriceEnabled();
     if (pane === 'rsx') return !!priceUI.targetRSX;
     if (pane === 'wozduh') return !!priceUI.targetWozduh;
     return false;
@@ -234,7 +249,7 @@ const NavigatorController = (() => {
       return navigatorSettingsToAPI(
         defaultNavigatorPaneSettings(safePane),
         source,
-        safePane === 'price',
+        safePane === 'price' ? enginePriceEnabled() : false,
       );
     }
   }
@@ -277,16 +292,7 @@ const NavigatorController = (() => {
     if (!group || group.dataset.mtfBuilt === '1') return;
     group.dataset.mtfBuilt = '1';
     const body = group.querySelector('.mtf-sync-body') || group;
-    const labels = MTF_SYNC_QUICK_PERIODS.map((tf) => {
-      const label = tf === '1d' ? '1D' : tf.toUpperCase();
-      return `<label><input type="checkbox" id="chk-sync-${tf}" class="mtf-sync-chk" data-tf="${tf}" /> Синхронизировать ${label} Тренд</label>`;
-    }).join('');
-    const heading = body.querySelector('h4');
-    if (heading) {
-      heading.insertAdjacentHTML('afterend', labels);
-    } else {
-      body.innerHTML = `<h4>Синхронизация ТФ (MTF)</h4>${labels}`;
-    }
+    return;
   }
 
   function initMtfSyncCheckboxes() {
@@ -338,7 +344,7 @@ const NavigatorController = (() => {
           console.error('[UI] Navigator auto-update failed:', err);
         });
       }
-    }, 500);
+    }, 200);
   }
 
   function flushSettingsChanged() {
@@ -394,8 +400,10 @@ const NavigatorController = (() => {
 
       try {
         commitPaneSettings(pane);
-
-        renderChartLegends('live');
+        persistSlotPresentation(popup);
+        persistMarkerStylesFromPopup(popup);
+        syncPriceNavigatorLegend();
+        applyLivePresentation();
 
         popup.hidden = true;
         if (openNavigatorPopupEl === popup) openNavigatorPopupEl = null;
@@ -409,6 +417,65 @@ const NavigatorController = (() => {
         console.error('[UI] Navigator popup Ok failed:', err);
       }
     }, true);
+
+    document.addEventListener('click', (event) => {
+      const btn = event.target.closest('.btn-cancel');
+      if (!btn) return;
+      const popup = btn.closest('.navigator-popup, .popup-container');
+      if (!popup) return;
+      event.preventDefault();
+      event.stopPropagation();
+      popup.hidden = true;
+      if (openNavigatorPopupEl === popup) openNavigatorPopupEl = null;
+    }, true);
+  }
+
+  function persistSlotPresentation(popup) {
+    if (typeof NavigatorPrefs === 'undefined') return;
+    const slotId = popup?.dataset?.settingsSlot || activeSettingsSlotId || 'primary';
+    const hhll = getNavPopupField(popup, 'hhll') || NavigatorPrefs.HHLL_NONE;
+    const cur = NavigatorPrefs.loadSlotPref(slotId);
+    NavigatorPrefs.saveSlotPref(slotId, {
+      enabled: cur.enabled,
+      hhll,
+      markerStyles: readMarkerStylesFromPopup(popup),
+    });
+  }
+
+  function readMarkerStylesFromPopup(popup) {
+    const base = (typeof NavigatorPrefs !== 'undefined')
+      ? NavigatorPrefs.defaultMarkerStyles()
+      : {};
+    if (!popup) return base;
+    ['hhll', 'prevH', 'prevL', 'wickBreak', 'closeBreak'].forEach((kind) => {
+      const vis = popup.querySelector(`[data-style-vis="${kind}"]`);
+      const color = popup.querySelector(`[data-style-color="${kind}"]`);
+      const size = popup.querySelector(`[data-style-size="${kind}"]`);
+      base[kind] = {
+        visible: vis ? !!vis.checked : true,
+        color: color && color.value ? color.value : (base[kind] && base[kind].color) || '#ffffff',
+        size: size ? Number(size.value) : (base[kind] && base[kind].size) || 3,
+      };
+    });
+    return base;
+  }
+
+  function persistMarkerStylesFromPopup(popup) {
+    persistSlotPresentation(popup);
+  }
+
+  function applyMarkerStylesToPopup(popup, styles) {
+    if (!popup || !styles) return;
+    Object.keys(styles).forEach((kind) => {
+      const st = styles[kind];
+      if (!st) return;
+      const vis = popup.querySelector(`[data-style-vis="${kind}"]`);
+      const color = popup.querySelector(`[data-style-color="${kind}"]`);
+      const size = popup.querySelector(`[data-style-size="${kind}"]`);
+      if (vis) vis.checked = st.visible !== false;
+      if (color) color.value = st.color || '#ffffff';
+      if (size) size.value = String(st.size || 3);
+    });
   }
 
   function getWrapForPane(context, pane) {
@@ -427,16 +494,16 @@ const NavigatorController = (() => {
     return chartLegendState[context][pane][legendId];
   }
 
-  function toggleLegendVisibility(context, pane, legendId) {
+  function toggleLegendVisibility(context, pane, legendId, slotId) {
     const state = ensureLegendVisibilityState(context, pane, legendId);
     state.visible = !state.visible;
-    ChartAdapter.setLegendVisibility(context, pane, legendId, state.visible, ChartAdapter.getChartType());
-    if (legendId === 'trendlines') {
-      const paneSettings = loadNavigatorPaneSettings(pane, context);
-      paneSettings.linesVisible = state.visible;
-      saveNavigatorPaneSettings(pane, paneSettings, context);
+    if (legendId === 'trendlines' && typeof NavigatorPrefs !== 'undefined') {
+      NavigatorPrefs.saveSlotPref(slotId || activeSettingsSlotId || 'primary', {
+        visible: state.visible,
+      });
+      applyLivePresentation();
     }
-    renderChartLegends(context);
+    syncPriceNavigatorLegend();
   }
 
   function hideAllPopups() {
@@ -484,64 +551,126 @@ const NavigatorController = (() => {
       </div>`;
   }
 
+  function navigatorAvailabilityCopy(slotId) {
+    const tf = (typeof ChartSlot !== 'undefined' && ChartSlot.timeframe)
+      ? ChartSlot.timeframe(slotId)
+      : (typeof window !== 'undefined' ? window.currentTf : '');
+    const supported = typeof NavigatorPrefs !== 'undefined'
+      ? NavigatorPrefs.isNavigatorTfSupported(tf)
+      : true;
+    const pref = typeof NavigatorPrefs !== 'undefined'
+      ? NavigatorPrefs.loadSlotPref(slotId)
+      : { enabled: false };
+    if (!supported) {
+      return {
+        supported: false,
+        text: `Navigator is unavailable on ${tf || 'this timeframe'}. Your saved preference is kept and will apply when this chart returns to a supported timeframe.`,
+        prefOn: !!pref.enabled,
+      };
+    }
+    return {
+      supported: true,
+      text: pref.enabled
+        ? 'Navigator is enabled for this chart slot.'
+        : 'Navigator is off for this chart slot (first-run default is Off).',
+      prefOn: !!pref.enabled,
+    };
+  }
+
   function buildNavigatorPopupHTML(pane) {
-    const showTargets = pane === 'price';
     const p = pane;
     return `
     <div class="navigator-popup__header">
-      <span>Trendlines — ${pane.toUpperCase()}</span>
+      <span>Navigator Settings</span>
       <button type="button" class="navigator-popup__close" aria-label="Close">×</button>
     </div>
+    <div class="navigator-popup__tabs" role="tablist">
+      <button type="button" class="navigator-tab is-active" data-nav-tab="inputs">Inputs</button>
+      <button type="button" class="navigator-tab" data-nav-tab="style">Style</button>
+      <button type="button" class="navigator-tab" data-nav-tab="availability">Availability</button>
+    </div>
     <div class="navigator-popup__body" data-nav-pane="${p}">
-      ${buildNavigatorMTFPeriodsHTML()}
-      ${showTargets ? `
-      <div class="setting-row">
-        <label class="menu-row"><input type="checkbox" data-nav-field="targetPrice" /> Price</label>
-        <label class="menu-row"><input type="checkbox" data-nav-field="targetRSX" /> RSX</label>
-        <label class="menu-row"><input type="checkbox" data-nav-field="targetWozduh" /> Wozduh</label>
-      </div>` : ''}
-      <div class="setting-row">
-        <label>Trend Type</label>
-        <select data-nav-field="trendType"><option value="Wicks">Wicks</option><option value="Body">Body</option></select>
-      </div>
-      <div class="setting-row">
-        <label>Periods</label>
-        <div class="term-row"><label><input type="checkbox" data-nav-field="useLong" /> Long</label><input type="number" data-nav-field="longLen" min="3" max="500" /></div>
-        <div class="term-row"><label><input type="checkbox" data-nav-field="useMedium" /> Medium</label><input type="number" data-nav-field="mediumLen" min="3" max="500" /></div>
-        <div class="term-row"><label><input type="checkbox" data-nav-field="useShort" /> Short</label><input type="number" data-nav-field="shortLen" min="3" max="500" /></div>
-      </div>
-      <div class="setting-row">
-        <label>Term</label>
-        <select data-nav-field="term"><option value="Long">Long</option><option value="Medium">Medium</option><option value="Short">Short</option></select>
-      </div>
-      <div class="setting-row">
-        <label>HH/LL</label>
-        <select data-nav-field="hhll">
-          <option value="None">None</option>
-          <option value="Only">Only HH/LL</option>
-          <option value="Previous">HH/LL &amp; previous H/L</option>
-        </select>
-      </div>
-      <div class="setting-row">
-        <label class="menu-row"><input type="checkbox" data-nav-field="momentumEnabled" /> Momentum Break</label>
-        <div class="inline-pair">
-          <input type="number" data-nav-field="momentumPercent" min="0" step="1" title="% of ATR" placeholder="% ATR" />
-          <input type="number" data-nav-field="momentumBars" min="1" step="1" title="ATR Bars" placeholder="ATR bars" />
+      <section class="navigator-tab-panel" data-nav-panel="inputs">
+        <div class="setting-row">
+          <label>Trend Type</label>
+          <select data-nav-field="trendType"><option value="Wicks">Wicks</option><option value="Body">Body</option></select>
         </div>
-      </div>
-      <div class="setting-row">
-        <label class="menu-row"><input type="checkbox" data-nav-field="timeHoldEnabled" /> Time Hold Filter</label>
-        <input type="number" data-nav-field="timeHoldBars" min="1" step="1" title="Hold bars" />
-      </div>
-      <div class="setting-row">
-        <label class="menu-row"><input type="checkbox" data-nav-field="backgroundColor" /> Background Color</label>
-        <label class="menu-row"><input type="checkbox" data-nav-field="barColor" /> Bar Color</label>
-      </div>
+        <div class="setting-row">
+          <label>Lengths <button type="button" class="nav-info" data-tip="length" aria-label="About Length">i</button></label>
+          <div class="term-row"><label><input type="checkbox" data-nav-field="useLong" /> Long <button type="button" class="nav-info" data-tip="long" aria-label="About Long">i</button></label><input type="number" data-nav-field="longLen" min="3" max="500" /></div>
+          <div class="term-row"><label><input type="checkbox" data-nav-field="useMedium" /> Medium <button type="button" class="nav-info" data-tip="medium" aria-label="About Medium">i</button></label><input type="number" data-nav-field="mediumLen" min="3" max="500" /></div>
+          <div class="term-row"><label><input type="checkbox" data-nav-field="useShort" /> Short <button type="button" class="nav-info" data-tip="short" aria-label="About Short">i</button></label><input type="number" data-nav-field="shortLen" min="3" max="500" /></div>
+        </div>
+        <div class="setting-row">
+          <label>Term <button type="button" class="nav-info" data-tip="term" aria-label="About Term">i</button></label>
+          <select data-nav-field="term"><option value="Long">Long</option><option value="Medium">Medium</option><option value="Short">Short</option></select>
+        </div>
+        <div class="setting-row">
+          <label class="menu-row"><input type="checkbox" data-nav-field="momentumEnabled" /> Momentum <button type="button" class="nav-info" data-tip="momentum" aria-label="About Momentum">i</button></label>
+          <div class="inline-pair">
+            <input type="number" data-nav-field="momentumPercent" min="0" step="1" title="% of ATR" placeholder="% ATR" />
+            <input type="number" data-nav-field="momentumBars" min="1" step="1" title="ATR Bars" placeholder="ATR bars" />
+          </div>
+        </div>
+        <div class="setting-row">
+          <label class="menu-row"><input type="checkbox" data-nav-field="timeHoldEnabled" /> Time Hold <button type="button" class="nav-info" data-tip="timeHold" aria-label="About Time Hold">i</button></label>
+          <input type="number" data-nav-field="timeHoldBars" min="1" step="1" title="Hold bars" />
+        </div>
+      </section>
+      <section class="navigator-tab-panel" data-nav-panel="style" hidden>
+        <div class="setting-row">
+          <label class="menu-row"><input type="checkbox" data-nav-field="linesVisible" /> Trendlines</label>
+        </div>
+        <div class="setting-row">
+          <label class="menu-row"><input type="checkbox" data-nav-field="backgroundVisible" /> Background</label>
+        </div>
+        <div class="setting-row">
+          <label>HH/LL</label>
+          <select data-nav-field="hhll">
+            <option value="None">None</option>
+            <option value="Only">Only HH/LL</option>
+            <option value="Previous">HH/LL &amp; previous H/L</option>
+          </select>
+        </div>
+        <div class="setting-row nav-marker-style" data-marker-style="hhll">
+          <label>HH/LL labels</label>
+          <label class="menu-row"><input type="checkbox" data-style-vis="hhll" checked /> Show</label>
+          <input type="color" data-style-color="hhll" value="#ffffff" />
+          <input type="number" data-style-size="hhll" min="6" max="16" step="1" value="9" title="Text size" />
+        </div>
+        <div class="setting-row nav-marker-style" data-marker-style="prevH">
+          <label>Previous High</label>
+          <label class="menu-row"><input type="checkbox" data-style-vis="prevH" checked /> Show</label>
+          <input type="color" data-style-color="prevH" value="#ffffff" />
+          <input type="number" data-style-size="prevH" min="1" max="8" step="1" value="2" title="Dot size" />
+        </div>
+        <div class="setting-row nav-marker-style" data-marker-style="prevL">
+          <label>Previous Low</label>
+          <label class="menu-row"><input type="checkbox" data-style-vis="prevL" checked /> Show</label>
+          <input type="color" data-style-color="prevL" value="#ffffff" />
+          <input type="number" data-style-size="prevL" min="1" max="8" step="1" value="2" title="Dot size" />
+        </div>
+        <div class="setting-row nav-marker-style" data-marker-style="wickBreak">
+          <label>Wick break</label>
+          <label class="menu-row"><input type="checkbox" data-style-vis="wickBreak" checked /> Show</label>
+          <input type="color" data-style-color="wickBreak" value="#ff5d00" />
+          <input type="number" data-style-size="wickBreak" min="1" max="8" step="1" value="3" title="Dot size" />
+        </div>
+        <div class="setting-row nav-marker-style" data-marker-style="closeBreak">
+          <label>Close break</label>
+          <label class="menu-row"><input type="checkbox" data-style-vis="closeBreak" checked /> Show</label>
+          <input type="color" data-style-color="closeBreak" value="#d1d4dc" />
+          <input type="number" data-style-size="closeBreak" min="1" max="8" step="1" value="3" title="Dot size" />
+        </div>
+      </section>
+      <section class="navigator-tab-panel" data-nav-panel="availability" hidden>
+        <p class="navigator-availability-copy" data-nav-availability></p>
+      </section>
     </div>
     <div class="navigator-popup__footer">
-      <button type="button" class="btn-reset">Reset</button>
-      <button type="button" class="btn-save-default">Save as Default</button>
-      <button type="button" class="btn-ok">Ok</button>
+      <button type="button" class="btn-reset">Defaults</button>
+      <button type="button" class="btn-cancel">Cancel</button>
+      <button type="button" class="btn-ok">OK</button>
     </div>`;
   }
 
@@ -559,7 +688,16 @@ const NavigatorController = (() => {
     setNavPopupField(popup, 'useShort', settings.useShort, 'checkbox');
     setNavPopupField(popup, 'shortLen', settings.shortLen ?? 10);
     setNavPopupField(popup, 'term', settings.term || 'Long');
-    setNavPopupField(popup, 'hhll', settings.hhll || 'None');
+    const slotId = popup.dataset.settingsSlot || activeSettingsSlotId || 'primary';
+    const hhll = (typeof NavigatorPrefs !== 'undefined')
+      ? NavigatorPrefs.hhllMode(slotId)
+      : (settings.hhll || 'None');
+    setNavPopupField(popup, 'hhll', hhll);
+    setNavPopupField(popup, 'linesVisible', settings.linesVisible !== false, 'checkbox');
+    setNavPopupField(popup, 'backgroundVisible', settings.backgroundVisible !== false, 'checkbox');
+    if (typeof NavigatorPrefs !== 'undefined') {
+      applyMarkerStylesToPopup(popup, NavigatorPrefs.loadSlotPref(slotId).markerStyles);
+    }
     setNavPopupField(popup, 'momentumEnabled', settings.momentumEnabled, 'checkbox');
     setNavPopupField(popup, 'momentumPercent', settings.momentumPercent ?? 100);
     setNavPopupField(popup, 'momentumBars', settings.momentumBars ?? 14);
@@ -602,13 +740,15 @@ const NavigatorController = (() => {
       shortLen: num('shortLen', base.shortLen ?? 10),
       term: getNavPopupField(popup, 'term') || 'Long',
       hhll: getNavPopupField(popup, 'hhll') || 'None',
+      linesVisible: chk('linesVisible', base.linesVisible !== false),
+      backgroundVisible: chk('backgroundVisible', base.backgroundVisible !== false),
       momentumEnabled: chk('momentumEnabled', !!base.momentumEnabled),
       momentumPercent: flt('momentumPercent', base.momentumPercent ?? 100),
       momentumBars: num('momentumBars', base.momentumBars ?? 14),
       timeHoldEnabled: chk('timeHoldEnabled', !!base.timeHoldEnabled),
       timeHoldBars: num('timeHoldBars', base.timeHoldBars ?? 2),
-      backgroundColor: chk('backgroundColor', !!base.backgroundColor),
-      barColor: chk('barColor', !!base.barColor),
+      backgroundColor: chk('backgroundVisible', base.backgroundVisible !== false),
+      barColor: false,
     };
   }
 
@@ -626,9 +766,81 @@ const NavigatorController = (() => {
         popup.hidden = true;
         if (openNavigatorPopupEl === popup) openNavigatorPopupEl = null;
       });
+      popup.querySelectorAll('.navigator-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const id = tab.getAttribute('data-nav-tab');
+          popup.querySelectorAll('.navigator-tab').forEach((t) => {
+            t.classList.toggle('is-active', t === tab);
+          });
+          popup.querySelectorAll('.navigator-tab-panel').forEach((panel) => {
+            panel.hidden = panel.getAttribute('data-nav-panel') !== id;
+          });
+        });
+      });
       popup.addEventListener('mousedown', (e) => e.stopPropagation());
+      popup.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          popup.querySelector('.btn-ok')?.click();
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          popup.hidden = true;
+          if (openNavigatorPopupEl === popup) openNavigatorPopupEl = null;
+        }
+      });
+      bindNavigatorLiveFields(popup, pane);
+      bindNavigatorTips(popup);
     }
     bindNavigatorPopupActions(popup, pane);
+  }
+
+  function bindNavigatorLiveFields(popup, pane) {
+    const calcSel = '[data-nav-field="trendType"], [data-nav-field="useLong"], [data-nav-field="longLen"], [data-nav-field="useMedium"], [data-nav-field="mediumLen"], [data-nav-field="useShort"], [data-nav-field="shortLen"], [data-nav-field="term"], [data-nav-field="momentumEnabled"], [data-nav-field="momentumPercent"], [data-nav-field="momentumBars"], [data-nav-field="timeHoldEnabled"], [data-nav-field="timeHoldBars"]';
+    popup.querySelectorAll(calcSel).forEach((el) => {
+      el.addEventListener('input', () => {
+        commitPaneSettings(pane);
+        notifySettingsChanged();
+      });
+      el.addEventListener('change', () => {
+        commitPaneSettings(pane);
+        notifySettingsChanged();
+      });
+    });
+    const presSel = '[data-nav-field="hhll"], [data-nav-field="linesVisible"], [data-nav-field="backgroundVisible"], [data-style-vis], [data-style-color], [data-style-size]';
+    popup.querySelectorAll(presSel).forEach((el) => {
+      const run = () => {
+        persistSlotPresentation(popup);
+        applyLivePresentation();
+      };
+      el.addEventListener('input', run);
+      el.addEventListener('change', run);
+    });
+  }
+
+  function bindNavigatorTips(popup) {
+    popup.querySelectorAll('.nav-info').forEach((btn) => {
+      const key = btn.getAttribute('data-tip');
+      const text = NAV_TIPS[key] || '';
+      btn.title = text;
+      btn.setAttribute('aria-label', text);
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        let tip = popup.querySelector('.nav-tip-bubble');
+        if (!tip) {
+          tip = document.createElement('div');
+          tip.className = 'nav-tip-bubble';
+          popup.appendChild(tip);
+        }
+        tip.textContent = text;
+        tip.hidden = false;
+        const r = btn.getBoundingClientRect();
+        const pr = popup.getBoundingClientRect();
+        tip.style.left = Math.max(8, r.left - pr.left) + 'px';
+        tip.style.top = (r.bottom - pr.top + 4) + 'px';
+      });
+    });
   }
 
   function bindNavigatorPopupActions(popup, pane) {
@@ -641,7 +853,23 @@ const NavigatorController = (() => {
     });
 
     popup.querySelector('.btn-reset')?.addEventListener('click', () => {
-      applyNavigatorSettingsToPopup(popup, loadNavigatorDefaults(pane));
+      const slotId = popup.dataset.settingsSlot || activeSettingsSlotId || 'primary';
+      applyNavigatorSettingsToPopup(popup, defaultNavigatorPaneSettings(pane));
+      setNavPopupField(popup, 'hhll', 'None');
+      if (typeof NavigatorPrefs !== 'undefined') {
+        NavigatorPrefs.saveSlotPref(slotId, {
+          hhll: 'None',
+          markerStyles: NavigatorPrefs.defaultMarkerStyles(),
+        });
+        applyMarkerStylesToPopup(popup, NavigatorPrefs.defaultMarkerStyles());
+      }
+      refreshAvailabilityCopy(popup, slotId);
+      if (typeof window !== 'undefined' && typeof window.subscribeWorkspaceTfs === 'function') {
+        window.subscribeWorkspaceTfs();
+      }
+      if (typeof window !== 'undefined' && typeof window.refreshIndicatorMenus === 'function') {
+        window.refreshIndicatorMenus();
+      }
     });
   }
 
@@ -698,8 +926,16 @@ const NavigatorController = (() => {
     });
   }
 
-  function openNavigatorPopup(pane, anchorEl) {
+  function refreshAvailabilityCopy(popup, slotId) {
+    const el = popup?.querySelector('[data-nav-availability]');
+    if (!el) return;
+    el.textContent = navigatorAvailabilityCopy(slotId || 'primary').text;
+  }
+
+  function openNavigatorPopup(pane, anchorEl, slotId) {
+    activeSettingsSlotId = slotId || activeSettingsSlotId || 'primary';
     const popup = ensureNavigatorPopup(pane);
+    popup.dataset.settingsSlot = activeSettingsSlotId;
     if (openNavigatorPopupEl === popup && popup && !popup.hidden) {
       hideAllPopups();
       return;
@@ -710,13 +946,14 @@ const NavigatorController = (() => {
     if (typeof WozduhController !== 'undefined') WozduhController.hideMenus();
     if (typeof RiskController !== 'undefined') RiskController.hideMenu();
 
-    if (!popup.querySelector('[data-nav-field="trendType"]')) {
+    if (!popup.querySelector('[data-nav-tab="inputs"]')) {
       popup.dataset.actionsBound = '';
       popup.dataset.chromeBound = '';
       popup.innerHTML = buildNavigatorPopupHTML(pane);
       bindNavigatorPopupChrome(popup, pane);
     }
     applyNavigatorSettingsToPopup(popup, loadNavigatorPaneSettings(pane, getContext()));
+    refreshAvailabilityCopy(popup, activeSettingsSlotId);
 
     const saved = loadNavigatorPopupPos(pane);
     if (saved?.x != null && saved?.y != null) {
@@ -735,29 +972,32 @@ const NavigatorController = (() => {
     openNavigatorPopupEl = popup;
   }
 
-  function renderLegendItem(context, pane, def, isChild = false) {
+  function renderLegendItem(context, pane, def, isChild = false, slotId) {
     const state = ensureLegendVisibilityState(context, pane, def.id);
     const hiddenClass = state.visible ? '' : ' legend-item--hidden';
     const eyeClass = state.visible ? '' : ' legend-btn--off';
     const hasGear = def.kind === 'wozduh' || def.kind === 'rsx' || def.id === 'trendlines';
+    const legendSlotId = slotId || 'primary';
 
     const item = document.createElement('div');
     item.className = `legend-item${isChild ? ' legend-item--child' : ''}${hiddenClass}`;
     item.dataset.legend = def.id;
+    item.dataset.slotId = legendSlotId;
     item.innerHTML = `
     <span class="legend-name">${def.label}</span>
     <button type="button" class="legend-btn legend-eye${eyeClass}" title="Toggle visibility">👁️</button>
     ${hasGear ? '<button type="button" class="legend-btn legend-gear" title="Settings">⚙️</button>' : ''}`;
 
     item.querySelector('.legend-eye')?.addEventListener('click', (e) => {
+      e.preventDefault();
       e.stopPropagation();
-      toggleLegendVisibility(context, pane, def.id);
+      toggleLegendVisibility(context, pane, def.id, legendSlotId);
     });
 
     item.querySelector('.legend-gear')?.addEventListener('click', (e) => {
       e.stopPropagation();
       if (def.id === 'trendlines') {
-        openNavigatorPopup(pane, e.currentTarget);
+        openNavigatorPopup(pane, e.currentTarget, legendSlotId);
         return;
       }
       const wrap = getWrapForPane(context, pane);
@@ -785,34 +1025,133 @@ const NavigatorController = (() => {
   }
 
   function renderChartLegends(context) {
-    document.querySelectorAll(`.chart-legend[data-context="${context}"]`).forEach((legendEl) => {
-      const pane = legendEl.dataset.pane;
-      legendEl.innerHTML = '';
-      const defs = CHART_LEGEND_DEFS[pane] || [];
-      defs.forEach((def) => {
-        legendEl.appendChild(renderLegendItem(context, pane, def, false));
-      });
-
-      if (NAVIGATOR_PANES.includes(pane)) {
-        const tlDef = { id: 'trendlines', label: 'TLine', kind: 'trendlines' };
-        const tlState = loadNavigatorPaneSettings(pane, context);
-        chartLegendState[context][pane].trendlines = { visible: tlState.linesVisible !== false };
-        legendEl.appendChild(renderLegendItem(context, pane, tlDef, false));
-      }
-    });
+    syncPriceNavigatorLegend();
+    void context;
   }
 
   function initLegends() {
-    ['price', 'rsx', 'wozduh'].forEach((pane) => {
-      const popup = ensureNavigatorPopup(pane);
-      applyNavigatorSettingsToPopup(popup, loadNavigatorPaneSettings(pane, 'live'));
-    });
-    renderChartLegends('live');
+    syncPriceNavigatorLegend();
   }
+
+  function slotIdFromLegend(legendEl) {
+    const host = legendEl && legendEl.closest && legendEl.closest('[data-slot-id]');
+    if (host && host.getAttribute('data-slot-id')) {
+      return (typeof ChartSlot !== 'undefined' && ChartSlot.resolveId)
+        ? ChartSlot.resolveId(host.getAttribute('data-slot-id'))
+        : host.getAttribute('data-slot-id');
+    }
+    return 'primary';
+  }
+
+  const PRICE_NAV_LEGEND_SEL = '[data-pane-host="price"] > .chart-legend[data-pane="price"]';
+
+  function priceNavigatorLegendElements(root) {
+    const doc = root || (typeof document !== 'undefined' ? document : null);
+    if (!doc || typeof doc.querySelectorAll !== 'function') return [];
+    return Array.from(doc.querySelectorAll(PRICE_NAV_LEGEND_SEL));
+  }
+
+  function applyNavLegendItemState(item, pref, supported, tf) {
+    if (!item) return;
+    const on = pref.visible !== false;
+    item.classList.toggle('legend-item--hidden', !on);
+    item.querySelector('.legend-eye')?.classList.toggle('legend-btn--off', !on);
+    if (!supported) {
+      item.classList.add('legend-item--unavailable');
+      item.title = 'Navigator is unavailable on ' + (tf || 'this timeframe');
+    } else {
+      item.classList.remove('legend-item--unavailable');
+      item.removeAttribute('title');
+    }
+  }
+
+  function syncPriceNavigatorLegend() {
+    if (typeof document === 'undefined') return;
+    priceNavigatorLegendElements().forEach((legendEl) => {
+      const slotId = slotIdFromLegend(legendEl);
+      const pref = (typeof NavigatorPrefs !== 'undefined')
+        ? NavigatorPrefs.loadSlotPref(slotId)
+        : { enabled: false, visible: true };
+      const existing = legendEl.querySelectorAll('[data-legend="trendlines"]');
+      if (!pref.enabled) {
+        existing.forEach((n) => n.remove());
+        return;
+      }
+      const slotTf = (typeof ChartSlot !== 'undefined' && ChartSlot.timeframe)
+        ? ChartSlot.timeframe(slotId)
+        : '';
+      const tf = slotTf || (typeof window !== 'undefined' ? window.currentTf : '');
+      const supported = !tf
+        || typeof NavigatorPrefs === 'undefined'
+        || NavigatorPrefs.isNavigatorTfSupported(tf);
+      const context = legendEl.dataset.context || 'live';
+      if (!chartLegendState[context]) chartLegendState[context] = { price: {}, wozduh: {}, rsx: {} };
+      if (!chartLegendState[context].price) chartLegendState[context].price = {};
+      chartLegendState[context].price.trendlines = { visible: pref.visible !== false };
+      let item = existing[0] || null;
+      for (let i = 1; i < existing.length; i++) existing[i].remove();
+      if (!item) {
+        item = renderLegendItem(context, 'price', { id: 'trendlines', label: 'Nav', kind: 'trendlines' }, false, slotId);
+        legendEl.appendChild(item);
+      }
+      applyNavLegendItemState(item, pref, supported, tf);
+    });
+  }
+
+  function applyLivePresentation() {
+    if (typeof ChartAdapter === 'undefined' || typeof ChartAdapter.setNavigatorOverlay !== 'function') return;
+    const enabled = typeof NavigatorPrefs !== 'undefined' && NavigatorPrefs.isEnabled
+      ? NavigatorPrefs.isEnabled('primary')
+      : true;
+    if (!enabled) {
+      ChartAdapter.setNavigatorOverlay('primary', null);
+      return;
+    }
+    const result = (typeof window !== 'undefined') ? window.liveNavigatorResult : null;
+    if (!result) return;
+    ChartAdapter.setNavigatorOverlay('primary', result);
+  }
+
+  function decorateOverlay(args) {
+    const slotId = (args && args.slotId) || activeSettingsSlotId || 'primary';
+    const pref = (typeof NavigatorPrefs !== 'undefined')
+      ? NavigatorPrefs.loadSlotPref(slotId)
+      : { hhll: 'None', markerStyles: {} };
+    const settings = loadNavigatorPaneSettings('price', getContext());
+    const overlayOn = typeof NavigatorPrefs === 'undefined' || NavigatorPrefs.isVisible(slotId);
+    let lines = args && args.lines ? args.lines.slice() : [];
+    lines = filterNavigatorLinesByTerm(lines, 'price');
+    let markers = args && args.markers ? args.markers : [];
+    if (typeof NavigatorPrefs !== 'undefined' && NavigatorPrefs.filterMarkersForDisplay) {
+      markers = NavigatorPrefs.filterMarkersForDisplay(markers, pref);
+    } else {
+      markers = filterNavigatorMarkersByHHLL(markers, 'price', slotId);
+    }
+    if (!overlayOn) {
+      lines = [];
+      markers = [];
+    }
+    return {
+      lines,
+      markers,
+      linesVisible: overlayOn && settings.linesVisible !== false,
+      backgroundVisible: overlayOn && settings.backgroundVisible !== false && Array.isArray(args && args.zones) && args.zones.length > 0,
+    };
+  }
+
+  const NAV_TIPS = {
+    long: 'Long layer: swing length (default 60) finds larger structures. Uses solid trendlines. Less sensitive to small swings.',
+    medium: 'Medium layer: swing length (default 30) finds intermediate structures. Uses dashed trendlines.',
+    short: 'Short layer: swing length (default 10) finds local structures. Uses dotted trendlines and reacts sooner.',
+    length: 'Length is the swing lookback for that layer (LuxAlgo left+right pivot window). Larger values skip smaller pivots. It is a bar count, not a time duration.',
+    term: 'Term selects which layer’s trend-history the engine reports. It does not hide other enabled layers on the chart.',
+    momentum: 'Optional close-break filter. Bars is the ATR period. Percent is the minimum true-range vs ATR (TR >= ATR × Percent/100) required before a close through the line counts as a break. Off = no extra filter. Does not change HH/LL detection.',
+    timeHold: 'Optional close-break confirmation. After a close through the line, price must stay through it for this many bars. If it reverts earlier, the pending break is cancelled. Off = break on the first qualifying close. Does not change HH/LL detection.',
+  };
 
   function init() {
     initPopupOkHandlers();
-    initMtfSyncCheckboxes();
+    syncPriceNavigatorLegend();
   }
 
   function filterNavigatorLinesByTerm(lines, pane) {
@@ -828,15 +1167,15 @@ const NavigatorController = (() => {
     });
   }
 
-  function filterNavigatorMarkersByHHLL(markers, pane) {
-    const mode = loadNavigatorPaneSettings(pane, getContext()).hhll || 'None';
-    if (mode === 'None') return [];
-    if (mode === 'Only') {
-      return (markers || []).filter((m) => {
-        const type = String(m.type || m.text || '').trim();
-        return type === 'HH' || type === 'LL';
-      });
+  function filterNavigatorMarkersByHHLL(markers, pane, slotId) {
+    const slot = slotId || activeSettingsSlotId || 'primary';
+    const mode = (typeof NavigatorPrefs !== 'undefined')
+      ? NavigatorPrefs.hhllMode(slot)
+      : (loadNavigatorPaneSettings(pane, getContext()).hhll || 'None');
+    if (typeof NavigatorPrefs !== 'undefined' && NavigatorPrefs.filterMarkersByHHLL) {
+      return NavigatorPrefs.filterMarkersByHHLL(markers, mode);
     }
+    if (mode === 'None') return [];
     return markers || [];
   }
 
@@ -849,7 +1188,10 @@ const NavigatorController = (() => {
       const type = String(m.type || m.text || '').trim();
       const confirmedAt = navigatorMsToChartSec(m.confirmedAt);
       const layer = m.layer || '';
-      if (type === 'HH') {
+      const kind = (typeof NavigatorPrefs !== 'undefined' && NavigatorPrefs.markerKind)
+        ? NavigatorPrefs.markerKind(m)
+        : type;
+      if (kind === 'HH') {
         markers.push({
           time,
           confirmedAt,
@@ -857,11 +1199,10 @@ const NavigatorController = (() => {
           position: 'aboveBar',
           shape: 'circle',
           text: 'HH',
-          color: (typeof ChartTheme !== 'undefined')
-            ? ChartTheme.navMarkerColor('HH', m.color)
-            : (m.color || '#089981'),
+          color: '#ffffff',
+          size: 0,
         });
-      } else if (type === 'LL') {
+      } else if (kind === 'LL') {
         markers.push({
           time,
           confirmedAt,
@@ -869,20 +1210,17 @@ const NavigatorController = (() => {
           position: 'belowBar',
           shape: 'circle',
           text: 'LL',
-          color: (typeof ChartTheme !== 'undefined')
-            ? ChartTheme.navMarkerColor('LL', m.color)
-            : (m.color || '#f23645'),
+          color: '#ffffff',
+          size: 0,
         });
-      } else if (type === 'WickBreak') {
+      } else if (kind === 'Prev') {
         markers.push({
           time,
           confirmedAt,
           layer,
           position: 'inBar',
           shape: 'circle',
-          color: (typeof ChartTheme !== 'undefined')
-            ? ChartTheme.navMarkerColor('WickBreak', m.color)
-            : (m.color || '#ff5d00'),
+          color: '#ffffff',
           size: 1,
         });
       }
@@ -951,6 +1289,11 @@ const NavigatorController = (() => {
     renderChartLegends,
     hideAllPopups,
     openNavigatorPopup,
+    syncPriceNavigatorLegend,
+    priceNavigatorLegendElements,
+    PRICE_NAV_LEGEND_SEL,
+    decorateOverlay,
+    applyLivePresentation,
     consumeDirtyState: () => {
       const isDirty = _dirtyState.live;
       _dirtyState.live = false;

@@ -575,18 +575,28 @@ function mapNavigatorMarkersForChart(markers, candles) {
     };
     if (type === 'HH') {
       out.position = 'aboveBar';
-      out.shape = 'circle';
+      out.kind = 'HH';
       out.text = 'HH';
     } else if (type === 'LL') {
       out.position = 'belowBar';
-      out.shape = 'circle';
+      out.kind = 'LL';
       out.text = 'LL';
+    } else if (type === 'PrevH') {
+      out.position = 'inBar';
+      out.kind = 'PrevH';
+      out.shape = 'circle';
+    } else if (type === 'PrevL') {
+      out.position = 'inBar';
+      out.kind = 'PrevL';
+      out.shape = 'circle';
     } else if (type === 'WickBreak' || type === 'CloseBreak') {
       out.position = 'inBar';
+      out.kind = type;
       out.shape = 'circle';
       out.size = 1;
     } else {
       out.position = 'inBar';
+      out.kind = type;
       out.shape = 'circle';
     }
     return out;

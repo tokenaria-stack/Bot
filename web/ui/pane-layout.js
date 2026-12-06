@@ -480,8 +480,116 @@
       });
     }
 
+    function resolveIndSlotId(menuEl) {
+      const host = menuEl && menuEl.closest && menuEl.closest('[data-slot-id]');
+      const raw = host && host.getAttribute('data-slot-id');
+      if (raw && typeof ChartSlot !== 'undefined' && typeof ChartSlot.resolveId === 'function') {
+        return ChartSlot.resolveId(raw);
+      }
+      if (raw) return String(raw);
+      if (typeof ChartSlot !== 'undefined' && ChartSlot.PRIMARY) return ChartSlot.PRIMARY;
+      return 'primary';
+    }
+
+    function slotTimeframe(slotId) {
+      if (typeof ChartSlot !== 'undefined' && typeof ChartSlot.timeframe === 'function') {
+        const tf = ChartSlot.timeframe(slotId);
+        if (tf) return String(tf);
+      }
+      if (slotId === 'primary' && typeof window !== 'undefined' && window.currentTf) {
+        return String(window.currentTf);
+      }
+      return '';
+    }
+
+    function appendIndGear(row, title, onClick) {
+      const gear = document.createElement('button');
+      gear.type = 'button';
+      gear.className = 'ind-menu-gear';
+      gear.title = title;
+      gear.setAttribute('aria-label', title);
+      gear.textContent = '⚙';
+      gear.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        onClick(ev.currentTarget);
+      });
+      row.appendChild(gear);
+    }
+
+    function appendIndRow(menuEl, opts) {
+      const row = document.createElement('div');
+      row.className = 'setting-row ind-menu-row' + (opts.unavailable ? ' ind-menu-row--unavailable' : '');
+      const label = document.createElement('label');
+      label.className = 'ind-menu-label';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      if (opts.hostId) input.setAttribute('data-pane-host', opts.hostId);
+      if (opts.dataName) input.setAttribute(opts.dataName, opts.dataValue || '1');
+      input.checked = !!opts.checked;
+      input.disabled = !!opts.disabled;
+      input.addEventListener('change', () => {
+        if (typeof opts.onChange === 'function') opts.onChange(input.checked);
+      });
+      label.appendChild(input);
+      const name = document.createElement('span');
+      name.className = 'ind-menu-name';
+      name.textContent = opts.title;
+      label.appendChild(name);
+      const hint = document.createElement('span');
+      hint.className = 'ind-menu-hint';
+      hint.textContent = opts.hint ? ('· ' + opts.hint) : '';
+      label.appendChild(hint);
+      row.appendChild(label);
+      if (opts.unavailable && opts.unavailableText) {
+        const note = document.createElement('div');
+        note.className = 'ind-menu-unavailable';
+        note.textContent = opts.unavailableText;
+        row.appendChild(note);
+      }
+      if (typeof opts.onGear === 'function') {
+        appendIndGear(row, opts.gearTitle || (opts.title + ' settings'), opts.onGear);
+      }
+      menuEl.appendChild(row);
+    }
+
+    function openRsxSettingsFromInd(anchor, menuEl) {
+      const slotRoot = menuEl.closest('[data-slot-id]') || document;
+      const wrap = slotRoot.querySelector('.rsx-wrap') || document.querySelector('.rsx-wrap');
+      if (!wrap) return;
+      if (typeof WozduhController !== 'undefined') WozduhController.hideMenus();
+      if (typeof RiskController !== 'undefined') RiskController.hideMenu();
+      if (typeof NavigatorController !== 'undefined' && NavigatorController.hideAllPopups) {
+        NavigatorController.hideAllPopups();
+      }
+      const settings = wrap.querySelector('.indicator-settings-menu');
+      if (!settings) return;
+      const willOpen = settings.hidden;
+      if (typeof hideRsxSettingsMenus === 'function') hideRsxSettingsMenus();
+      if (willOpen && typeof openFloatingMenu === 'function') openFloatingMenu(settings, anchor);
+    }
+
+    function openWozduhSettingsFromInd(anchor, menuEl) {
+      const slotRoot = menuEl.closest('[data-slot-id]') || document;
+      const wrap = slotRoot.querySelector('.osc-wrap, .wozduh-wrap') || document.querySelector('.osc-wrap');
+      if (!wrap || typeof WozduhController === 'undefined') return;
+      if (typeof hideRsxSettingsMenus === 'function') hideRsxSettingsMenus();
+      if (typeof RiskController !== 'undefined') RiskController.hideMenu();
+      if (typeof NavigatorController !== 'undefined' && NavigatorController.hideAllPopups) {
+        NavigatorController.hideAllPopups();
+      }
+      const settings = typeof WozduhController.getSettingsMenu === 'function'
+        ? WozduhController.getSettingsMenu(wrap)
+        : wrap.querySelector('.wozduh-settings-menu');
+      if (!settings) return;
+      const willOpen = settings.hidden;
+      WozduhController.hideMenus();
+      if (willOpen && typeof openFloatingMenu === 'function') openFloatingMenu(settings, anchor);
+    }
+
     /**
-     * Fill #ind-menu (or given el) with checkboxes from catalog. Idempotent rebuild.
+     * Fill #ind-menu (or given el) with Navigator overlay + RSX/Wozduh panes.
+     * Idempotent rebuild. Duplicate checkboxes never create extra instances.
      * @param {{ button?: HTMLElement|null, menu?: HTMLElement|null }} [els]
      */
     function mountIndMenu(els = {}) {
@@ -493,31 +601,72 @@
         || document.getElementById('ind-menu');
       if (!menu) return;
 
+      const slotId = resolveIndSlotId(menu);
+      const tf = slotTimeframe(slotId);
+      const navSupported = typeof NavigatorPrefs !== 'undefined'
+        && typeof NavigatorPrefs.isNavigatorTfSupported === 'function'
+        ? NavigatorPrefs.isNavigatorTfSupported(tf)
+        : true;
+      const navPref = typeof NavigatorPrefs !== 'undefined'
+        ? NavigatorPrefs.loadSlotPref(slotId)
+        : { enabled: false, hhll: 'None' };
+
       menu.replaceChildren();
-      if (!catalog.length) {
-        const empty = document.createElement('div');
-        empty.className = 'setting-row ind-menu-empty';
-        empty.textContent = 'No indicators';
-        menu.appendChild(empty);
-      } else {
-        for (const entry of catalog) {
-          const row = document.createElement('div');
-          row.className = 'setting-row';
-          const label = document.createElement('label');
-          label.className = 'ind-menu-label';
-          const input = document.createElement('input');
-          input.type = 'checkbox';
-          input.setAttribute('data-pane-host', entry.hostId);
-          input.checked = isVisible(entry.hostId);
-          input.addEventListener('change', () => {
-            setVisible(entry.hostId, input.checked);
-          });
-          label.appendChild(input);
-          label.appendChild(document.createTextNode(` ${entry.title}`));
-          row.appendChild(label);
-          menu.appendChild(row);
-        }
-      }
+      appendIndRow(menu, {
+        title: 'Navigator',
+        hint: 'Overlay',
+        dataName: 'data-nav-enabled',
+        dataValue: slotId,
+        checked: !!navPref.enabled,
+        disabled: !navSupported,
+        unavailable: !navSupported,
+        unavailableText: tf
+          ? ('Navigator is unavailable on ' + tf)
+          : 'Navigator is unavailable on this timeframe',
+        onChange: (checked) => {
+          if (typeof NavigatorPrefs !== 'undefined') {
+            NavigatorPrefs.saveSlotPref(slotId, { enabled: checked, hhll: navPref.hhll });
+          }
+          if (typeof window !== 'undefined' && typeof window.subscribeWorkspaceTfs === 'function') {
+            window.subscribeWorkspaceTfs();
+          }
+          if (typeof NavigatorController !== 'undefined' && NavigatorController.notifySettingsChanged) {
+            NavigatorController.notifySettingsChanged();
+          }
+          if (typeof liveRenderScheduler !== 'undefined' && liveRenderScheduler) {
+            liveRenderScheduler.markDirty({ mode: 'indicators' });
+          }
+          if (typeof NavigatorController !== 'undefined') {
+            if (NavigatorController.syncPriceNavigatorLegend) NavigatorController.syncPriceNavigatorLegend();
+            if (NavigatorController.applyLivePresentation) NavigatorController.applyLivePresentation();
+          }
+        },
+        onGear: (anchor) => {
+          if (typeof NavigatorController !== 'undefined' && NavigatorController.openNavigatorPopup) {
+            NavigatorController.openNavigatorPopup('price', anchor, slotId);
+          }
+        },
+        gearTitle: 'Navigator settings',
+      });
+
+      const byHost = new Map((catalog || []).map((e) => [e.hostId, e]));
+      ['rsx', 'wozduh'].forEach((hostId) => {
+        const entry = byHost.get(hostId) || {
+          hostId,
+          title: hostId === 'rsx' ? 'RSX' : 'Wozduh',
+        };
+        appendIndRow(menu, {
+          title: entry.title,
+          hint: 'Pane',
+          hostId,
+          checked: isVisible(hostId),
+          onChange: (checked) => setVisible(hostId, checked),
+          onGear: hostId === 'rsx'
+            ? (anchor) => openRsxSettingsFromInd(anchor, menu)
+            : (anchor) => openWozduhSettingsFromInd(anchor, menu),
+          gearTitle: entry.title + ' settings',
+        });
+      });
 
       if (button && !indMenuBound) {
         indMenuBound = true;

@@ -1,0 +1,108 @@
+/**
+ * Chapter 1 — Navigator legend lifecycle, settings apply, marker styles.
+ * Run: node web/navigator_ui_reliability_test.js
+ */
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const NavigatorPrefs = require('./ui/navigator-prefs.js');
+
+function test(name, fn) {
+  fn();
+  console.log('OK', name);
+}
+
+const ctrl = fs.readFileSync(path.join(__dirname, 'ui/navigator-controller.js'), 'utf8');
+const boot = fs.readFileSync(path.join(__dirname, 'boot.js'), 'utf8');
+const rsx = fs.readFileSync(path.join(__dirname, 'boot.js'), 'utf8');
+const plugin = fs.readFileSync(path.join(__dirname, 'trendline_plugin.js'), 'utf8');
+const core = fs.readFileSync(path.join(__dirname, 'chart-core.js'), 'utf8');
+
+test('legend syncs on init without OK', () => {
+  assert.ok(ctrl.includes('function syncPriceNavigatorLegend'));
+  assert.ok(ctrl.includes('function init()'));
+  assert.ok(/function init\(\) \{[\s\S]*syncPriceNavigatorLegend\(\)/.test(ctrl));
+  assert.ok(boot.includes('NavigatorController.syncPriceNavigatorLegend'));
+  assert.ok(!ctrl.includes("legendEl.innerHTML = ''"));
+});
+
+test('settings debounce matches RSX 200ms and pack after POST', () => {
+  assert.ok(rsx.includes('RSX_SETTINGS_DEBOUNCE_MS = 200'));
+  assert.ok(ctrl.includes('}, 200);'));
+  assert.ok(boot.includes('packLiveNavigatorsForIsland({ force: true })'));
+  assert.ok(boot.includes('navigatorCalcFingerprint'));
+  assert.ok(ctrl.includes("e.key === 'Enter'"));
+});
+
+test('presentation path does not require POST', () => {
+  assert.ok(ctrl.includes('bindNavigatorLiveFields'));
+  assert.ok(ctrl.includes('applyLivePresentation'));
+  assert.ok(ctrl.includes('data-style-vis'));
+});
+
+test('HH/LL painter draws text not only circles', () => {
+  assert.ok(plugin.includes('fillText'));
+  assert.ok(plugin.includes("kind === 'HH'"));
+  assert.ok(core.includes('decorateOverlay'));
+});
+
+test('marker styles persist independently per slot', () => {
+  const s = {
+    _m: new Map(),
+    getItem(k) { return this._m.has(k) ? this._m.get(k) : null; },
+    setItem(k, v) { this._m.set(k, String(v)); },
+  };
+  NavigatorPrefs.saveSlotPref('primary', {
+    enabled: true,
+    hhll: 'Previous',
+    markerStyles: { hhll: { visible: true, color: '#abcabc', size: 8 } },
+  }, s);
+  NavigatorPrefs.saveSlotPref('slot-2', {
+    enabled: true,
+    hhll: 'Only',
+    markerStyles: { hhll: { visible: true, color: '#ffffff', size: 9 } },
+  }, s);
+  const a = NavigatorPrefs.loadSlotPref('primary', s);
+  const b = NavigatorPrefs.loadSlotPref('slot-2', s);
+  assert.strictEqual(a.markerStyles.hhll.color, '#abcabc');
+  assert.strictEqual(b.markerStyles.hhll.color, '#ffffff');
+  assert.strictEqual(a.hhll, 'Previous');
+  assert.strictEqual(b.hhll, 'Only');
+});
+
+test('display filter keeps wick independent of HH/LL None', () => {
+  const markers = [
+    { type: 'HH', text: 'HH' },
+    { type: 'PrevH' },
+    { type: 'WickBreak' },
+    { type: 'CloseBreak' },
+  ];
+  const none = NavigatorPrefs.filterMarkersForDisplay(markers, {
+    hhll: 'None',
+    markerStyles: NavigatorPrefs.defaultMarkerStyles(),
+  });
+  assert.deepStrictEqual(none.map((m) => m.type), ['WickBreak', 'CloseBreak']);
+  const only = NavigatorPrefs.filterMarkersForDisplay(markers, {
+    hhll: 'Only',
+    markerStyles: NavigatorPrefs.defaultMarkerStyles(),
+  });
+  assert.ok(only.some((m) => m.type === 'HH'));
+  assert.ok(!only.some((m) => m.type === 'PrevH'));
+  const prev = NavigatorPrefs.filterMarkersForDisplay(markers, {
+    hhll: 'Previous',
+    markerStyles: NavigatorPrefs.defaultMarkerStyles(),
+  });
+  assert.ok(prev.some((m) => m.type === 'PrevH'));
+  assert.ok(prev.some((m) => m.type === 'HH'));
+});
+
+test('tooltips describe engine filters not generic jargon', () => {
+  assert.ok(ctrl.includes('TR >= ATR'));
+  assert.ok(ctrl.includes('pending break'));
+  assert.ok(ctrl.includes('data-tip="momentum"'));
+  assert.ok(ctrl.includes('class="nav-info"'));
+});
+
+console.log('navigator_ui_reliability_test: ALL PASS');

@@ -94,7 +94,11 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **HTF archive prefix ✅ frozen `dac164d`.** 12h min 2022-07-13 and 2h min 2022-03-24 were missing prefixes, not a 9000 cap. Left backfill after tail HIT + HasMore until genesis. Dense append refuses non-adjacent joins. Re-verify 2h/6h/12h on a running chart.
 
-**NEXT (Navigator product, not prefetch):** Persistent Price Navigator ON/OFF that **stops demand/Execute/Update/pack/overlay**. Settings mapped to real Go fields. Explicit unsupported 10m/45m. Audit 1w/1M calendar before any week/month island. **V2 prefetch still deferred.** Re-verify 2h/6h/12h on a running chart after left-page backfill.
+**CHROME-ZOOM-STACK-OWNER-1 ✅ frozen.** Operator verified: Chrome full-screen / reduced-view no longer leaves an empty board under the price chart. Size owner is `#charts-stack` client box → `chart.resize`. Single-chart `window.resize` only `resizeSlot`s. Single/max `gridAutoRows` is `auto`, not a second `1fr`. Do not observe `#workspace-grid` for chart size. Do not treat that hole as an extra LWC pane. SHA recorded after push.
+
+**Indicator Menu & Navigator Settings Chapter 1 (working tree, not frozen).** Legend restore, RSX-like 200ms calc apply + pack, PrevH/PrevL engine markers, Style controls. **15m incident repair in working tree:** eye visibility is per-slot `visible`; OK/presentation must not paint a null pack; settings POST does not own demand. **Chapter 2 MTF Period selector not started.** Extra-chart overlay still V1 no-op.
+
+**NEXT (Navigator product, not prefetch):** Audit 1w/1M calendar before any week/month island. Extra-chart Navigator overlay. Previous H/L marker contract if product still wants dots.
 
 **LEGACY-CHART-TOGGLE-CLEANUP-V1 ✅ frozen.** Report `research/cleanup/LEGACY-CHART-TOGGLE-CLEANUP-V1.txt`. Presentation spike painter gone. Do not restore `.indicator-bar`. Do not delete Frame/wire Volume Spike facts in a UI chapter.
 
@@ -134,7 +138,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **Navigator N2 ✅ frozen `5f9591e` / `8169d0c`.** **Navigator N2.1 ✅ frozen `0c1013f`.** **Navigator N3.1 ✅ frozen `df752c4`.** Do not reopen N2/N2.1. Do not expand N3.1 into RSX/Wozduh live, archive backfill, extra-chart overlay paint, or claim visual verification of left-side trendlines. Outstanding presentation: extra-chart Navigator overlay; primary viewport visual. Identity scan remains O(N). **N3.2 unauthorized** until a new approval: historical authority and healing only (committed-bar corrections, authoritative series reconcile, rebuild affected streams + new epoch, equivalence vs clean replay). Oscillator live DAG-DEMAND join remaining. Archive backfill later. HTF pack-on-live open.
 
-**Navigator Visual V1 (working tree).** Primary Price overlay wiring is in (`setNavigatorOverlay` + `TrendlinePrimitive` + v5 markers; mapper left-clip removed). Not frozen; not visually verified (V3). **NEXT visual:** V2 Price Navigator menu / settings POST. Deferred: bar colors on the price series; extra-chart overlay (V4); RSX/Wozduh menus (V5). Do not start V2 until asked.
+**Navigator Visual V1 (working tree).** Primary Price overlay wiring is in (`setNavigatorOverlay` + `TrendlinePrimitive` + v5 markers; mapper left-clip removed). Extra-chart overlay still V1 no-op. Bar colors deferred.
 
 **Navigator Visual V1.1 (working tree).** Loaded-island pack + TF/stale-response lifecycle + price horz crosshair color. Not frozen.
 

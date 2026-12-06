@@ -2657,18 +2657,41 @@
     return true;
   }
 
+  function paneSync() {
+    return (typeof NativePaneSync !== 'undefined') ? NativePaneSync : null;
+  }
+
   function applyChartSize(chart, width, height) {
-    if (!chart) return;
+    if (!chart) return false;
     const w = Math.round(Number(width) || 0);
     const h = Math.round(Number(height) || 0);
-    if (w <= 0 || h <= 0) return;
+    if (w <= 0 || h <= 0) return false;
+    const sync = paneSync();
+    if (sync && typeof sync.usableChartBox === 'function' && !sync.usableChartBox(w, h)) {
+      return false;
+    }
     if (typeof chart.resize === 'function') {
       chart.resize(w, h, true);
-      return;
+      return true;
     }
     if (typeof chart.applyOptions === 'function') {
       chart.applyOptions({ width: w, height: h });
+      return true;
     }
+    return false;
+  }
+
+  function reconcileSlotPanes(state) {
+    const sync = paneSync();
+    if (!sync || !state) return null;
+    const chart = slotChart(state);
+    const result = sync.reconcileLivePanes(chart, state.panes);
+    if (state._paneMax && state._paneMax.id && state.panes[state._paneMax.id]) {
+      applyNativePaneMaximizeLayout(state.panes, state._paneMax.id);
+    } else if (typeof sync.restoreDefaultStretches === 'function') {
+      sync.restoreDefaultStretches(state.panes, NATIVE_PANE_STRETCH);
+    }
+    return result;
   }
 
   function requestNativeControlLayout(ctx) {
@@ -2682,17 +2705,31 @@
     }
   }
 
+  /**
+   * Sole size owner for chart.resize: the .charts-stack that hosts the
+   * price wrap. Not #workspace-grid (parent can be taller than the stack
+   * when auto-rows split) and not the LWC host (library pins inline px).
+   */
+  function chartStackBox(host) {
+    if (host && typeof host.closest === 'function') {
+      const stack = host.closest('.charts-stack');
+      if (stack) return stack;
+    }
+    return host;
+  }
+
   function bindResize(host, chart, disposers, slotId) {
     if (!host || !chart) return;
-    const ro = new ResizeObserver((entries) => {
-      const rect = entries[0]?.contentRect;
-      if (!rect || rect.width <= 0 || rect.height <= 0) return;
-      applyChartSize(chart, rect.width, rect.height);
+    const box = chartStackBox(host) || host;
+    const ro = new ResizeObserver(() => {
+      const w = box.clientWidth;
+      const h = box.clientHeight;
+      if (!applyChartSize(chart, w, h)) return;
       refreshRulerOverlay();
       refreshDrawingOverlay();
       requestNativeControlLayout(slotId);
     });
-    ro.observe(host);
+    ro.observe(box);
     disposers.push(() => ro.disconnect());
   }
 
@@ -3567,9 +3604,23 @@
       return [];
     }
     const primitive = ensurePriceNavigatorPrimitive(state);
-    const lines = mapPriceNavigatorLines(dto, candles);
+    let lines = mapPriceNavigatorLines(dto, candles);
     const zones = mapPriceNavigatorZones(dto);
-    const markers = mapPriceNavigatorMarkers(dto, candles);
+    let markers = mapPriceNavigatorMarkers(dto, candles);
+    let visLines = true;
+    let visBg = zones.length > 0;
+    if (typeof window !== 'undefined' && window.NavigatorController
+      && typeof window.NavigatorController.decorateOverlay === 'function') {
+      const decorated = window.NavigatorController.decorateOverlay({
+        dto, lines, zones, markers, slotId: state && state.slotId,
+      });
+      if (decorated) {
+        if (Array.isArray(decorated.lines)) lines = decorated.lines;
+        if (Array.isArray(decorated.markers)) markers = decorated.markers;
+        if (typeof decorated.linesVisible === 'boolean') visLines = decorated.linesVisible;
+        if (typeof decorated.backgroundVisible === 'boolean') visBg = decorated.backgroundVisible;
+      }
+    }
     if (primitive) {
       primitive.setData(lines);
       if (typeof primitive.setBackgroundZones === 'function') {
@@ -3578,9 +3629,9 @@
       if (typeof primitive.setMarkers === 'function') {
         primitive.setMarkers(markers);
       }
-      if (typeof primitive.setLinesVisible === 'function') primitive.setLinesVisible(true);
+      if (typeof primitive.setLinesVisible === 'function') primitive.setLinesVisible(visLines);
       if (typeof primitive.setBackgroundVisible === 'function') {
-        primitive.setBackgroundVisible(zones.length > 0);
+        primitive.setBackgroundVisible(visBg);
       }
     }
     recordPriceNavigatorCoverage(state, dto, candles, lines, markers);
@@ -3633,10 +3684,9 @@
       }
       const hostId = id === PRIMARY ? 'price-chart' : ('price-chart-' + id);
       const host = typeof document !== 'undefined' ? document.getElementById(hostId) : null;
-      const stack = host && host.closest ? host.closest('.charts-stack') : null;
-      const box = stack || host;
+      const box = chartStackBox(host) || host;
       if (!box || box.clientWidth <= 0 || box.clientHeight <= 0) return false;
-      applyChartSize(chart, box.clientWidth, box.clientHeight);
+      if (!applyChartSize(chart, box.clientWidth, box.clientHeight)) return false;
       requestNativeControlLayout(id);
       return true;
     },
@@ -3697,6 +3747,23 @@
       if (id !== PRIMARY) return;
       const state = slotState(id);
       if (!state) return;
+      const slotTf = (typeof ChartSlot !== 'undefined' && typeof ChartSlot.timeframe === 'function')
+        ? ChartSlot.timeframe(id)
+        : '';
+      const tf = slotTf || window.currentTf || '';
+      const prefsOn = typeof NavigatorPrefs === 'undefined'
+        || typeof NavigatorPrefs.isEnabled !== 'function'
+        || NavigatorPrefs.isEnabled(id);
+      if (!prefsOn) {
+        applyPriceNavigatorOverlay(state, null, candles);
+        return;
+      }
+      if (tf && typeof NavigatorPrefs !== 'undefined'
+        && typeof NavigatorPrefs.isNavigatorTfSupported === 'function'
+        && !NavigatorPrefs.isNavigatorTfSupported(tf)) {
+        applyPriceNavigatorOverlay(state, null, candles);
+        return;
+      }
       applyPriceNavigatorOverlay(state, result, candles);
     },
 
@@ -3851,8 +3918,17 @@
 
       const showOsc = (hostId) => {
         if (state.panes[hostId]) return;
-        if (typeof chart.addPane !== 'function') return;
-        const pane = chart.addPane(true);
+        const listed = (typeof chart.panes === 'function') ? (chart.panes() || []) : [];
+        const used = new Set();
+        ['price', 'wozduh', 'rsx'].forEach((id) => {
+          if (state.panes[id]) used.add(state.panes[id]);
+        });
+        let pane = listed.find((p) => p && !used.has(p)) || null;
+        if (!pane) {
+          if (listed.length >= 3) return;
+          if (typeof chart.addPane !== 'function') return;
+          pane = chart.addPane(true);
+        }
         const want = hostId === 'wozduh' ? 1 : (state.panes.wozduh ? 2 : 1);
         if (pane && typeof pane.moveTo === 'function') {
           try { pane.moveTo(want); } catch { /* */ }
@@ -3922,6 +3998,7 @@
         if (!state.panes[state._paneMax.id]) state._paneMax = null;
         else applyNativePaneMaximizeLayout(state.panes, state._paneMax.id);
       }
+      reconcileSlotPanes(state);
       requestNativeControlLayout(ctx);
       return true;
     },
@@ -4320,6 +4397,9 @@
 
     paneIdAtClient,
     toggleNativePaneMaximize,
+    reconcileNativePanes(context) {
+      return reconcileSlotPanes(slotState(context));
+    },
     nativePaneMaximizeId(slotId) {
       const st = slotState(slotId);
       return (st && st._paneMax && st._paneMax.id) || null;

@@ -226,14 +226,24 @@
       const y = priceToPixel(series, price);
       if (!isValidEndpoint(x, y)) return;
       if (x < -8 || x > canvasWidth + 8) return;
-      const r = m.position === 'inBar' ? 3 : 4;
-      let py = y;
-      if (m.position === 'aboveBar') py = y - 8;
-      if (m.position === 'belowBar') py = y + 8;
-      ctx.beginPath();
+      const kind = String(m.kind || m.type || '').trim();
+      const color = m.color || '#ffffff';
       ctx.globalAlpha = 1;
-      ctx.fillStyle = m.color || '#ff5d00';
-      ctx.arc(x, py, r, 0, Math.PI * 2);
+      if (kind === 'HH' || kind === 'LL' || m.text === 'HH' || m.text === 'LL') {
+        const label = m.text || kind;
+        const fontPx = Math.max(7, Number(m.size) || 9);
+        ctx.font = fontPx + 'px Inter, sans-serif';
+        ctx.fillStyle = color;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = kind === 'LL' || m.position === 'belowBar' ? 'top' : 'bottom';
+        const ty = (kind === 'LL' || m.position === 'belowBar') ? y + 3 : y - 3;
+        ctx.fillText(label, x, ty);
+        return;
+      }
+      const r = Math.max(1, Number(m.size) || (m.position === 'inBar' ? 2 : 3));
+      ctx.beginPath();
+      ctx.fillStyle = color;
+      ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
     });
   }

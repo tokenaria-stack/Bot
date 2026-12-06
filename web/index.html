@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=4.6.0-m2b" />
+  <link rel="stylesheet" href="/style.css?v=4.6.2-stack-owner" />
   <style>
     :root {
       --tv-bg: #131722;
@@ -836,6 +836,8 @@
     .charts-stack[data-lwc-panes="1"] .osc-wrap,
     .charts-stack[data-lwc-panes="1"] .rsx-wrap {
       z-index: 2;
+      grid-row: 1 !important;
+      grid-column: 1 !important;
       height: auto;
       min-height: 0;
       overflow: visible;
@@ -1222,6 +1224,7 @@
         </div>
         <div class="indicator-settings-menu indicator-settings-menu--floating" data-float-direction="up" hidden>
           <div class="indicator-settings-menu__drag-handle" title="Drag to move">⋮⋮⋮</div>
+          <p class="rsx-global-notice">RSX calculation settings — applies to all charts</p>
           <div class="setting-row">
             <label>RSX Length:</label>
             <input type="number" class="rsx-length-input" min="3" max="100" step="1" value="14" />
@@ -1291,216 +1294,14 @@
     </div>
   </div>
 
-  <!-- Trendlines navigator popups (DOM must match app.js selectors: .navigator-popup, .btn-ok, [data-nav-field]) -->
-  <div id="popup-price" class="popup-container navigator-popup" data-pane="price" hidden>
-    <div class="navigator-popup__header">
-      <span>Trendlines — PRICE</span>
-      <button type="button" class="navigator-popup__close" aria-label="Close">×</button>
-    </div>
-    <div class="navigator-popup__body" data-nav-pane="price">
-      <div class="setting-row">
-        <label>Periods (MTF)</label>
-        <div class="period-checkboxes" data-nav-field="periods">
-          <label><input type="checkbox" value="1m" /> 1m</label>
-          <label><input type="checkbox" value="3m" /> 3m</label>
-          <label><input type="checkbox" value="5m" /> 5m</label>
-          <label><input type="checkbox" value="15m" /> 15m</label>
-          <label><input type="checkbox" value="30m" /> 30m</label>
-          <label><input type="checkbox" value="1h" /> 1h</label>
-          <label><input type="checkbox" value="4h" /> 4h</label>
-          <label><input type="checkbox" value="1d" /> 1d</label>
-          <label><input type="checkbox" value="1w" /> 1w</label>
-        </div>
-      </div>
-      <div class="menu-group" id="trendlines-sync-group">
-        <h4>Синхронизация ТФ (MTF)</h4>
-      </div>
-      <div class="setting-row">
-        <label class="menu-row"><input type="checkbox" data-nav-field="targetPrice" checked /> Price</label>
-        <label class="menu-row"><input type="checkbox" data-nav-field="targetRSX" /> RSX</label>
-        <label class="menu-row"><input type="checkbox" data-nav-field="targetWozduh" /> Wozduh</label>
-      </div>
-      <div class="setting-row">
-        <label>Trend Type</label>
-        <select data-nav-field="trendType"><option value="Wicks">Wicks</option><option value="Body">Body</option></select>
-      </div>
-      <div class="setting-row">
-        <label>Periods</label>
-        <div class="term-row"><label><input type="checkbox" data-nav-field="useLong" checked /> Long</label><input type="number" data-nav-field="longLen" min="3" max="500" value="60" /></div>
-        <div class="term-row"><label><input type="checkbox" data-nav-field="useMedium" checked /> Medium</label><input type="number" data-nav-field="mediumLen" min="3" max="500" value="30" /></div>
-        <div class="term-row"><label><input type="checkbox" data-nav-field="useShort" checked /> Short</label><input type="number" data-nav-field="shortLen" min="3" max="500" value="10" /></div>
-      </div>
-      <div class="setting-row">
-        <label>Term</label>
-        <select data-nav-field="term"><option value="Long">Long</option><option value="Medium">Medium</option><option value="Short">Short</option></select>
-      </div>
-      <div class="setting-row">
-        <label>HH/LL</label>
-        <select data-nav-field="hhll">
-          <option value="None">None</option>
-          <option value="Only">Only HH/LL</option>
-          <option value="Previous">HH/LL &amp; previous H/L</option>
-        </select>
-      </div>
-      <div class="setting-row">
-        <label class="menu-row"><input type="checkbox" data-nav-field="momentumEnabled" /> Momentum Break</label>
-        <div class="inline-pair">
-          <input type="number" data-nav-field="momentumPercent" min="0" step="1" value="100" title="% of ATR" placeholder="% ATR" />
-          <input type="number" data-nav-field="momentumBars" min="1" step="1" value="14" title="ATR Bars" placeholder="ATR bars" />
-        </div>
-      </div>
-      <div class="setting-row">
-        <label class="menu-row"><input type="checkbox" data-nav-field="timeHoldEnabled" /> Time Hold Filter</label>
-        <input type="number" data-nav-field="timeHoldBars" min="1" step="1" value="2" title="Hold bars" />
-      </div>
-      <div class="setting-row">
-        <label class="menu-row"><input type="checkbox" data-nav-field="backgroundColor" /> Background Color</label>
-        <label class="menu-row"><input type="checkbox" data-nav-field="barColor" /> Bar Color</label>
-      </div>
-    </div>
-    <div class="navigator-popup__footer">
-      <button type="button" class="btn-reset">Reset</button>
-      <button type="button" class="btn-save-default">Save as Default</button>
-      <button type="button" class="btn-ok">Ok</button>
-    </div>
-  </div>
-
-  <div id="popup-rsx" class="popup-container navigator-popup" data-pane="rsx" hidden>
-    <div class="navigator-popup__header">
-      <span>Trendlines — RSX</span>
-      <button type="button" class="navigator-popup__close" aria-label="Close">×</button>
-    </div>
-    <div class="navigator-popup__body" data-nav-pane="rsx">
-      <div class="setting-row">
-        <label>Periods (MTF)</label>
-        <div class="period-checkboxes" data-nav-field="periods">
-          <label><input type="checkbox" value="1m" /> 1m</label>
-          <label><input type="checkbox" value="3m" /> 3m</label>
-          <label><input type="checkbox" value="5m" /> 5m</label>
-          <label><input type="checkbox" value="15m" /> 15m</label>
-          <label><input type="checkbox" value="30m" /> 30m</label>
-          <label><input type="checkbox" value="1h" /> 1h</label>
-          <label><input type="checkbox" value="4h" /> 4h</label>
-          <label><input type="checkbox" value="1d" /> 1d</label>
-          <label><input type="checkbox" value="1w" /> 1w</label>
-        </div>
-      </div>
-      <div class="setting-row">
-        <label>Trend Type</label>
-        <select data-nav-field="trendType"><option value="Wicks">Wicks</option><option value="Body">Body</option></select>
-      </div>
-      <div class="setting-row">
-        <label>Periods</label>
-        <div class="term-row"><label><input type="checkbox" data-nav-field="useLong" checked /> Long</label><input type="number" data-nav-field="longLen" min="3" max="500" value="60" /></div>
-        <div class="term-row"><label><input type="checkbox" data-nav-field="useMedium" checked /> Medium</label><input type="number" data-nav-field="mediumLen" min="3" max="500" value="30" /></div>
-        <div class="term-row"><label><input type="checkbox" data-nav-field="useShort" checked /> Short</label><input type="number" data-nav-field="shortLen" min="3" max="500" value="10" /></div>
-      </div>
-      <div class="setting-row">
-        <label>Term</label>
-        <select data-nav-field="term"><option value="Long">Long</option><option value="Medium">Medium</option><option value="Short">Short</option></select>
-      </div>
-      <div class="setting-row">
-        <label>HH/LL</label>
-        <select data-nav-field="hhll">
-          <option value="None">None</option>
-          <option value="Only">Only HH/LL</option>
-          <option value="Previous">HH/LL &amp; previous H/L</option>
-        </select>
-      </div>
-      <div class="setting-row">
-        <label class="menu-row"><input type="checkbox" data-nav-field="momentumEnabled" /> Momentum Break</label>
-        <div class="inline-pair">
-          <input type="number" data-nav-field="momentumPercent" min="0" step="1" value="100" title="% of ATR" placeholder="% ATR" />
-          <input type="number" data-nav-field="momentumBars" min="1" step="1" value="14" title="ATR Bars" placeholder="ATR bars" />
-        </div>
-      </div>
-      <div class="setting-row">
-        <label class="menu-row"><input type="checkbox" data-nav-field="timeHoldEnabled" /> Time Hold Filter</label>
-        <input type="number" data-nav-field="timeHoldBars" min="1" step="1" value="2" title="Hold bars" />
-      </div>
-      <div class="setting-row">
-        <label class="menu-row"><input type="checkbox" data-nav-field="backgroundColor" /> Background Color</label>
-        <label class="menu-row"><input type="checkbox" data-nav-field="barColor" /> Bar Color</label>
-      </div>
-    </div>
-    <div class="navigator-popup__footer">
-      <button type="button" class="btn-reset">Reset</button>
-      <button type="button" class="btn-save-default">Save as Default</button>
-      <button type="button" class="btn-ok">Ok</button>
-    </div>
-  </div>
-
-  <div id="popup-wozduh" class="popup-container navigator-popup" data-pane="wozduh" hidden>
-    <div class="navigator-popup__header">
-      <span>Trendlines — WOZDUH</span>
-      <button type="button" class="navigator-popup__close" aria-label="Close">×</button>
-    </div>
-    <div class="navigator-popup__body" data-nav-pane="wozduh">
-      <div class="setting-row">
-        <label>Periods (MTF)</label>
-        <div class="period-checkboxes" data-nav-field="periods">
-          <label><input type="checkbox" value="1m" /> 1m</label>
-          <label><input type="checkbox" value="3m" /> 3m</label>
-          <label><input type="checkbox" value="5m" /> 5m</label>
-          <label><input type="checkbox" value="15m" /> 15m</label>
-          <label><input type="checkbox" value="30m" /> 30m</label>
-          <label><input type="checkbox" value="1h" /> 1h</label>
-          <label><input type="checkbox" value="4h" /> 4h</label>
-          <label><input type="checkbox" value="1d" /> 1d</label>
-          <label><input type="checkbox" value="1w" /> 1w</label>
-        </div>
-      </div>
-      <div class="setting-row">
-        <label>Trend Type</label>
-        <select data-nav-field="trendType"><option value="Wicks">Wicks</option><option value="Body">Body</option></select>
-      </div>
-      <div class="setting-row">
-        <label>Periods</label>
-        <div class="term-row"><label><input type="checkbox" data-nav-field="useLong" checked /> Long</label><input type="number" data-nav-field="longLen" min="3" max="500" value="60" /></div>
-        <div class="term-row"><label><input type="checkbox" data-nav-field="useMedium" checked /> Medium</label><input type="number" data-nav-field="mediumLen" min="3" max="500" value="30" /></div>
-        <div class="term-row"><label><input type="checkbox" data-nav-field="useShort" checked /> Short</label><input type="number" data-nav-field="shortLen" min="3" max="500" value="10" /></div>
-      </div>
-      <div class="setting-row">
-        <label>Term</label>
-        <select data-nav-field="term"><option value="Long">Long</option><option value="Medium">Medium</option><option value="Short">Short</option></select>
-      </div>
-      <div class="setting-row">
-        <label>HH/LL</label>
-        <select data-nav-field="hhll">
-          <option value="None">None</option>
-          <option value="Only">Only HH/LL</option>
-          <option value="Previous">HH/LL &amp; previous H/L</option>
-        </select>
-      </div>
-      <div class="setting-row">
-        <label class="menu-row"><input type="checkbox" data-nav-field="momentumEnabled" /> Momentum Break</label>
-        <div class="inline-pair">
-          <input type="number" data-nav-field="momentumPercent" min="0" step="1" value="100" title="% of ATR" placeholder="% ATR" />
-          <input type="number" data-nav-field="momentumBars" min="1" step="1" value="14" title="ATR Bars" placeholder="ATR bars" />
-        </div>
-      </div>
-      <div class="setting-row">
-        <label class="menu-row"><input type="checkbox" data-nav-field="timeHoldEnabled" /> Time Hold Filter</label>
-        <input type="number" data-nav-field="timeHoldBars" min="1" step="1" value="2" title="Hold bars" />
-      </div>
-      <div class="setting-row">
-        <label class="menu-row"><input type="checkbox" data-nav-field="backgroundColor" /> Background Color</label>
-        <label class="menu-row"><input type="checkbox" data-nav-field="barColor" /> Bar Color</label>
-      </div>
-    </div>
-    <div class="navigator-popup__footer">
-      <button type="button" class="btn-reset">Reset</button>
-      <button type="button" class="btn-save-default">Save as Default</button>
-      <button type="button" class="btn-ok">Ok</button>
-    </div>
-  </div>
+  <div id="popup-price" class="popup-container navigator-popup" data-pane="price" hidden></div>
 
   <script src="https://unpkg.com/lightweight-charts@5.3.0/dist/lightweight-charts.standalone.production.js"></script>
   <script src="/lwc-v5-series.js?v=1.0.0-ch1"></script>
   <script src="/chart-theme.js?v=3.4.1-no-spike-paint"></script>
-  <script src="/trendline_plugin.js?v=3.1.1-nav-v1"></script>
+  <script src="/trendline_plugin.js?v=3.2.0-nav-ch1"></script>
   <script src="/config.js?v=3.9.1-price-series-style-1-1" defer></script>
-  <script src="/mappers.js?v=3.7.3-nav-v1-1" defer></script>
+  <script src="/mappers.js?v=3.8.0-nav-ch1" defer></script>
   <script src="/ui/scale-contribution.js?v=1.0.0" defer></script>
   <script src="/channel-series.js?v=1.1.0-wozduh-visual-1" defer></script>
   <script src="/rsx-stroke-color.js?v=1.0-rsx-stroke-1" defer></script>
@@ -1515,8 +1316,8 @@
   <script src="/ui/market-store.js?v=1.0.0-chart-slot-key-1" defer></script>
   <script src="/chart-compositor.js?v=4.42.1-nav-v1" defer></script>
   <script src="/render-scheduler.js?v=3.8.0-delta-catchup-1"></script>
-  <script src="/ui/workspace.js?v=1.8.1-last-row-grip" defer></script>
-  <script src="/ui/scale-controller.js?v=4.3.9-step3" defer></script>
+  <script src="/ui/workspace.js?v=1.8.2-stack-owner" defer></script>
+  <script src="/ui/scale-controller.js?v=4.4.0-chrome-zoom" defer></script>
   <script src="/ui/time-camera.js?v=1.8.0-mtf-workspace-1" defer></script>
   <script src="/ui/crosshair-controller.js?v=1.2.0" defer></script>
   <script src="/ui/interaction-controller.js?v=1.5.0-mtf-4" defer></script>
@@ -1528,14 +1329,16 @@
   <script src="/wozduh-extreme-bands.js?v=1.5.3-host-remove" defer></script>
   <script src="/wozduh-crossovers.js?v=1.1.3-host-remove" defer></script>
   <script src="/rsx-scale-lines.js?v=1.3.3-host-remove" defer></script>
-  <script src="/chart-core.js?v=5.17.1-nav-v1-1" defer></script>
+  <script src="/native-pane-sync.js?v=1.0.0-pane-sync" defer></script>
+  <script src="/chart-core.js?v=5.22.0-stack-owner" defer></script>
   <script src="/ui/viewport-manager.js?v=4.5.0-mtf-workspace-1" defer></script>
   <script src="/api.js?v=3.5.1-nav-v1-1" defer></script>
   <script src="/ws.js?v=4.8.0-slots-by-tf" defer></script>
   <script src="/timeline-recovery.js?v=1.1.0-state-1" defer></script>
   <script src="/ui/tabs-controller.js?v=3.2.0" defer></script>
   <script src="/ui/strategy-controller.js?v=3.1.0" defer></script>
-  <script src="/ui/navigator-controller.js?v=3.1.0" defer></script>
+  <script src="/ui/navigator-prefs.js?v=1.1.0-nav-ch1" defer></script>
+  <script src="/ui/navigator-controller.js?v=3.3.0-nav-ch1" defer></script>
   <script src="/ui/wozduh-controller.js?v=4.0.0" defer></script>
   <script src="/ui/risk-controller.js?v=3.1.0" defer></script>
   <script src="/ui/timeframe-controller.js?v=3.8.0-vis-1" defer></script>
@@ -1545,8 +1348,8 @@
   <script src="/ui/settings-renderer.js?v=4.6.0-m2cd" defer></script>
   <script src="/ui/toolbar-controller.js?v=4.7.0-hide-draw-1" defer></script>
   <script src="/ui/legend-renderer.js?v=4.3.1-step3" defer></script>
-  <script src="/ui/layout-controller.js?v=5.2.0-mtf-5" defer></script>
-  <script src="/ui/pane-layout.js?v=1.4.0" defer></script>
+  <script src="/ui/layout-controller.js?v=5.3.1-stack-owner" defer></script>
+  <script src="/ui/pane-layout.js?v=1.5.0-ind-menu" defer></script>
   <script src="/ui/star-research.js?v=1.0.5-wozduh-click-bind" defer></script>
   <script src="/ui/star-population-display.js?v=1.0.1-star-style-menu" defer></script>
   <script src="/ui/star-research-overlay.js?v=1.0.6-overlay-viewport" defer></script>
@@ -1556,6 +1359,6 @@
   <script src="/ui/star-inspection-panel.js?v=1.0.14-tool-dock" defer></script>
   <script src="/ui/tool-dock.js?v=1.0.1-tool-dock" defer></script>
   <script src="/ui/star-lens-panel.js?v=1.0.11-startup-vis" defer></script>
-  <script src="/boot.js?v=5.5.3-nav-v1-1" defer></script>
+  <script src="/boot.js?v=5.7.0-nav-ch1" defer></script>
 </body>
 </html>

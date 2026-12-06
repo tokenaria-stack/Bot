@@ -552,6 +552,10 @@
       if (typeof ChartAdapter !== 'undefined' && ChartAdapter.getChart) {
         chart = ChartAdapter.getChart(context === 'live' ? 'live' : context);
       }
+      if (chart && typeof chart.resize === 'function') {
+        chart.resize(box.clientWidth, box.clientHeight, true);
+        return;
+      }
       if (chart && typeof chart.applyOptions === 'function') {
         chart.applyOptions({ width: box.clientWidth, height: box.clientHeight });
       }

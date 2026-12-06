@@ -95,7 +95,7 @@ test('toggle maximize/restore keeps cols and 1-col row heights', () => {
 });
 
 test('same-slot click restores; cache bumped', () => {
-  assert.ok(html.includes('workspace.js?v=1.8.1-last-row-grip'));
+  assert.ok(html.includes('workspace.js?v=1.8.2-stack-owner'));
   ChartSlot._resetForTests();
   Workspace._resetForTests();
   assert.strictEqual(Workspace.maximize('missing'), false);

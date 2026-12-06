@@ -8,6 +8,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## CHROME-ZOOM-STACK-OWNER-1 freeze
+
+- Chrome full-screen / reduced-view left an empty board under the time axis. Size owner is `#charts-stack`. Single-chart window resize does not rewrite `gridAutoRows` to a second `1fr`. Operator verified. SHA recorded after push.
+
 ## Native HTF history prefix + dense join freeze `dac164d`
 
 - SQLite facts: 12h min 2022-07-13; 2h min 2022-03-24; 6h/4h/8h/1d internally continuous. Tail-only history HIT never REST-filled the missing prefix. HasMore now continues to genesis. 2h–1d left backfill on short historical HIT. Dense store refuses non-adjacent append/prepend.

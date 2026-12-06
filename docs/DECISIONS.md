@@ -7,6 +7,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## CHROME-ZOOM-STACK-OWNER-1 — chart height after Chrome window-mode (Dec 2026)
+
+**Context:** Boot layout was correct. Clicking Chrome full-screen / reduced-view left the price chart in the upper half of the board with an empty region under the time axis. Three earlier repairs (orphan `removePane`, ResizeObserver on `#workspace-grid`, absolute osc/rsx wraps) moved the hole instead of filling the stack.
+
+**Decision:** One size owner: `.charts-stack` client box → `chart.resize(w,h,true)`. Single-chart `window.resize` only `resizeSlot`s; it does not re-run workspace `applyLayout`. Single/max `gridAutoRows` is `auto`. Overlay Woz/RSX stay on stack row 1. Operator verified the empty region is gone.
+
+**Rejected:** Treating the hole as an extra LWC pane — **Reason:** time axis sat above the empty region. Sizing from `#workspace-grid` — **Reason:** parent can be taller than the stack when auto-rows split. `100dvh` / `position:absolute` overlays — **Reason:** CSS crutches, not ownership.
+
+**Consequences:** Frozen after commit+push of this chapter. Do not reopen except a real regression. Indicator Menu Chapter 1 is not this freeze.
+
+---
+
 ## Native HTF missing prefix vs Navigator lasers (Dec 2026)
 
 **Context:** Screenshots showed 12h starting Jul 2022, a 6h empty band, and long Navigator rays. SQLite 12h/2h never had pre-2022 rows; 6h is continuous in SQLite. Ensure HIT only checked the last open. `hasMore` was false at the archive head. Dense append could glue a last-N-from-now chunk onto a detached island.
