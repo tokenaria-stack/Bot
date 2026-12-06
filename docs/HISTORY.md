@@ -8,9 +8,9 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
-## CHROME-ZOOM-STACK-OWNER-1 freeze
+## CHROME-ZOOM-STACK-OWNER-1 freeze `be441bb`
 
-- Chrome full-screen / reduced-view left an empty board under the time axis. Size owner is `#charts-stack`. Single-chart window resize does not rewrite `gridAutoRows` to a second `1fr`. Operator verified. SHA recorded after push.
+- Chrome full-screen / reduced-view left an empty board under the time axis. Size owner is `#charts-stack`. Single-chart window resize does not rewrite `gridAutoRows` to a second `1fr`. Operator verified.
 
 ## Native HTF history prefix + dense join freeze `dac164d`
 

@@ -94,7 +94,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **HTF archive prefix ✅ frozen `dac164d`.** 12h min 2022-07-13 and 2h min 2022-03-24 were missing prefixes, not a 9000 cap. Left backfill after tail HIT + HasMore until genesis. Dense append refuses non-adjacent joins. Re-verify 2h/6h/12h on a running chart.
 
-**CHROME-ZOOM-STACK-OWNER-1 ✅ frozen.** Operator verified: Chrome full-screen / reduced-view no longer leaves an empty board under the price chart. Size owner is `#charts-stack` client box → `chart.resize`. Single-chart `window.resize` only `resizeSlot`s. Single/max `gridAutoRows` is `auto`, not a second `1fr`. Do not observe `#workspace-grid` for chart size. Do not treat that hole as an extra LWC pane. SHA recorded after push.
+**CHROME-ZOOM-STACK-OWNER-1 ✅ frozen `be441bb`.** Operator verified: Chrome full-screen / reduced-view no longer leaves an empty board under the price chart. Size owner is `#charts-stack` client box → `chart.resize`. Single-chart `window.resize` only `resizeSlot`s. Single/max `gridAutoRows` is `auto`, not a second `1fr`. Do not observe `#workspace-grid` for chart size. Do not treat that hole as an extra LWC pane.
 
 **Indicator Menu & Navigator Settings Chapter 1 (working tree, not frozen).** Legend restore, RSX-like 200ms calc apply + pack, PrevH/PrevL engine markers, Style controls. **15m incident repair in working tree:** eye visibility is per-slot `visible`; OK/presentation must not paint a null pack; settings POST does not own demand. **Chapter 2 MTF Period selector not started.** Extra-chart overlay still V1 no-op.
 

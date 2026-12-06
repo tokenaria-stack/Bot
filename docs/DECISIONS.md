@@ -15,7 +15,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Treating the hole as an extra LWC pane — **Reason:** time axis sat above the empty region. Sizing from `#workspace-grid` — **Reason:** parent can be taller than the stack when auto-rows split. `100dvh` / `position:absolute` overlays — **Reason:** CSS crutches, not ownership.
 
-**Consequences:** Frozen after commit+push of this chapter. Do not reopen except a real regression. Indicator Menu Chapter 1 is not this freeze.
+**Consequences:** Frozen `be441bb`. Do not reopen except a real regression. Indicator Menu Chapter 1 is not this freeze.
 
 ---
 
