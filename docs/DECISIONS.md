@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** A new menu manager — **Reason:** RSX/Wozduh already use `FloatingMenu`. Routing Navigator through `FloatingMenu.open` — **Reason:** wrong positioning. Leaving `i` inside activating labels — **Reason:** empty-row click opened a tip.
 
-**Consequences:** Frozen this chapter only. Chapter 1 calc/legend/15m repair and Chapter 2 MTF Period selector are not this freeze.
+**Consequences:** Frozen `201c61a`. Chapter 1 calc/legend/15m repair and Chapter 2 MTF Period selector are not this freeze.
 
 ---
 

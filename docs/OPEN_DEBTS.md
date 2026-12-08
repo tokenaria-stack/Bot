@@ -97,7 +97,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **HTF archive prefix ✅ frozen `dac164d`.** 12h min 2022-07-13 and 2h min 2022-03-24 were missing prefixes, not a 9000 cap. Left backfill after tail HIT + HasMore until genesis. Dense append refuses non-adjacent joins. Re-verify 2h/6h/12h on a running chart.
 
-**NAVIGATOR-SETTINGS-MENU-INTERACT-1 ✅ frozen.** Operator accepted. Default cursor on `.nav-info`; tip show/hide/switch; outside chart click confirms like OK; empty menu click never opens a tip. Not Chapter 1 freeze. Not Chapter 2.
+**NAVIGATOR-SETTINGS-MENU-INTERACT-1 ✅ frozen `201c61a`.** Operator accepted. Default cursor on `.nav-info`; tip show/hide/switch; outside chart click confirms like OK; empty menu click never opens a tip. Not Chapter 1 freeze. Not Chapter 2.
 
 **CHROME-ZOOM-STACK-OWNER-1 ✅ frozen `be441bb`.** Operator verified: Chrome full-screen / reduced-view no longer leaves an empty board under the price chart. Size owner is `#charts-stack` client box → `chart.resize`. Single-chart `window.resize` only `resizeSlot`s. Single/max `gridAutoRows` is `auto`, not a second `1fr`. Do not observe `#workspace-grid` for chart size. Do not treat that hole as an extra LWC pane.
 

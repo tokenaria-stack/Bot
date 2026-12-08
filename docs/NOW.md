@@ -9,8 +9,8 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | (update after freeze commit) |
-| Freeze baseline | `NAVIGATOR-SETTINGS-MENU-INTERACT-1` (this freeze). Prior: `CHROME-ZOOM-STACK-OWNER-1` = `be441bb`. |
+| **HEAD** | `201c61a` — *Record freeze SHA 201c61a* (same commit family). |
+| Freeze baseline | `NAVIGATOR-SETTINGS-MENU-INTERACT-1` = `201c61a`. Prior: `CHROME-ZOOM-STACK-OWNER-1` = `be441bb`. |
 
 ## Frozen (do not reopen)
 

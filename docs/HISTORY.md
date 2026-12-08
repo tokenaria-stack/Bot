@@ -10,9 +10,9 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
-## NAVIGATOR-SETTINGS-MENU-INTERACT-1 freeze
+## NAVIGATOR-SETTINGS-MENU-INTERACT-1 freeze `201c61a`
 
-- Navigator settings: default cursor on `i`; click tip lifecycle; chart outside click confirms like OK; empty menu click only dismisses an open tip (label `preventDefault`). Operator accepted. SHA recorded after commit.
+- Navigator settings: default cursor on `i`; click tip lifecycle; chart outside click confirms like OK; empty menu click only dismisses an open tip (label `preventDefault`). Operator accepted.
 
 ## Project Memory & Documentation Lifecycle (docs only, working tree)
 
