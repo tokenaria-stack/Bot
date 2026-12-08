@@ -21,11 +21,11 @@ const FloatingMenu = (() => {
       const target = event.target;
       if (!(target instanceof Element)) return;
       const toClose = [];
-      document.querySelectorAll('.indicator-settings-menu:not([hidden])').forEach((menu) => {
+      document.querySelectorAll('.indicator-settings-menu:not([hidden]), .navigator-popup:not([hidden])').forEach((menu) => {
         if (menu.contains(target)) return;
         const anchor = anchors.get(menu);
         if (anchor && (anchor === target || anchor.contains(target))) return;
-        if (target.closest?.('.settings-toggle-btn, .wozduh-settings-toggle, .rsx-settings-toggle')) {
+        if (target.closest?.('.settings-toggle-btn, .wozduh-settings-toggle, .rsx-settings-toggle, .legend-gear')) {
           // Gear click handles its own toggle.
           return;
         }
@@ -36,7 +36,13 @@ const FloatingMenu = (() => {
       void (async () => {
         for (const menu of toClose) {
           try {
-            if (beforeOutsideClose) await beforeOutsideClose(menu);
+            if (menu.matches?.('.navigator-popup')
+              && typeof window !== 'undefined'
+              && window.NavigatorController?.confirmOutsideClose) {
+              await window.NavigatorController.confirmOutsideClose(menu);
+            } else if (beforeOutsideClose) {
+              await beforeOutsideClose(menu);
+            }
           } catch (err) {
             console.warn('[FloatingMenu] beforeOutsideClose failed:', err);
           }

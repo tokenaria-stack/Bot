@@ -399,20 +399,9 @@ const NavigatorController = (() => {
       event.stopPropagation();
 
       try {
-        commitPaneSettings(pane);
-        persistSlotPresentation(popup);
-        persistMarkerStylesFromPopup(popup);
-        syncPriceNavigatorLegend();
-        applyLivePresentation();
-
-        popup.hidden = true;
-        if (openNavigatorPopupEl === popup) openNavigatorPopupEl = null;
-
-        if (getContext() === 'live') {
-          flushSettingsChanged().catch((err) => {
-            console.error('[UI] Navigator Ok pipeline failed:', err);
-          });
-        }
+        confirmAndHideNavigatorPopup(popup).catch((err) => {
+          console.error('[UI] Navigator Ok pipeline failed:', err);
+        });
       } catch (err) {
         console.error('[UI] Navigator popup Ok failed:', err);
       }
@@ -425,8 +414,7 @@ const NavigatorController = (() => {
       if (!popup) return;
       event.preventDefault();
       event.stopPropagation();
-      popup.hidden = true;
-      if (openNavigatorPopupEl === popup) openNavigatorPopupEl = null;
+      hideNavigatorPopup(popup);
     }, true);
   }
 
@@ -506,11 +494,42 @@ const NavigatorController = (() => {
     syncPriceNavigatorLegend();
   }
 
+  function hideNavigatorTips(popup) {
+    popup?.querySelectorAll?.('.nav-tip-bubble').forEach((tip) => {
+      tip.hidden = true;
+    });
+  }
+
+  function hideNavigatorPopup(popup) {
+    hideNavigatorTips(popup);
+    if (popup) popup.hidden = true;
+    if (openNavigatorPopupEl === popup) openNavigatorPopupEl = null;
+  }
+
   function hideAllPopups() {
     document.querySelectorAll('.navigator-popup').forEach((el) => {
-      el.hidden = true;
+      hideNavigatorPopup(el);
     });
     openNavigatorPopupEl = null;
+  }
+
+  function confirmAndHideNavigatorPopup(popup) {
+    if (!popup) return Promise.resolve();
+    const pane = popup.id?.replace('popup-', '') || popup.dataset.pane || '';
+    if (!pane) {
+      hideNavigatorPopup(popup);
+      return Promise.resolve();
+    }
+    commitPaneSettings(pane);
+    persistSlotPresentation(popup);
+    persistMarkerStylesFromPopup(popup);
+    syncPriceNavigatorLegend();
+    applyLivePresentation();
+    hideNavigatorPopup(popup);
+    if (getContext() === 'live') {
+      return flushSettingsChanged();
+    }
+    return Promise.resolve();
   }
 
   function readNavigatorPeriodsFromPopup(popup) {
@@ -763,8 +782,7 @@ const NavigatorController = (() => {
       const header = popup.querySelector('.navigator-popup__header');
       if (header) initNavigatorPopupDrag(popup, header, pane);
       popup.querySelector('.navigator-popup__close')?.addEventListener('click', () => {
-        popup.hidden = true;
-        if (openNavigatorPopupEl === popup) openNavigatorPopupEl = null;
+        hideNavigatorPopup(popup);
       });
       popup.querySelectorAll('.navigator-tab').forEach((tab) => {
         tab.addEventListener('click', () => {
@@ -785,12 +803,24 @@ const NavigatorController = (() => {
         }
         if (e.key === 'Escape') {
           e.preventDefault();
-          popup.hidden = true;
-          if (openNavigatorPopupEl === popup) openNavigatorPopupEl = null;
+          hideNavigatorPopup(popup);
         }
       });
       bindNavigatorLiveFields(popup, pane);
       bindNavigatorTips(popup);
+      popup.addEventListener('click', (e) => {
+        if (e.target.closest?.('.nav-tip-bubble')) return;
+        if (e.target.closest?.('.nav-info')) return;
+        const label = e.target.closest?.('label');
+        if (label?.querySelector?.('.nav-info')) {
+          const first = label.querySelector('input, select, textarea, button');
+          if (first && first.classList.contains('nav-info')) {
+            e.preventDefault();
+          }
+        }
+        const tip = popup.querySelector('.nav-tip-bubble');
+        if (tip && !tip.hidden) hideNavigatorTips(popup);
+      });
     }
     bindNavigatorPopupActions(popup, pane);
   }
@@ -822,7 +852,7 @@ const NavigatorController = (() => {
     popup.querySelectorAll('.nav-info').forEach((btn) => {
       const key = btn.getAttribute('data-tip');
       const text = NAV_TIPS[key] || '';
-      btn.title = text;
+      btn.removeAttribute('title');
       btn.setAttribute('aria-label', text);
       btn.addEventListener('click', (e) => {
         e.preventDefault();
@@ -833,6 +863,11 @@ const NavigatorController = (() => {
           tip.className = 'nav-tip-bubble';
           popup.appendChild(tip);
         }
+        if (!tip.hidden && tip.dataset.tip === key) {
+          tip.hidden = true;
+          return;
+        }
+        tip.dataset.tip = key;
         tip.textContent = text;
         tip.hidden = false;
         const r = btn.getBoundingClientRect();
@@ -969,7 +1004,11 @@ const NavigatorController = (() => {
     }
 
     popup.hidden = false;
+    hideNavigatorTips(popup);
     openNavigatorPopupEl = popup;
+    if (typeof FloatingMenu !== 'undefined' && FloatingMenu.bindAll) {
+      FloatingMenu.bindAll();
+    }
   }
 
   function renderLegendItem(context, pane, def, isChild = false, slotId) {
@@ -1288,6 +1327,7 @@ const NavigatorController = (() => {
     flushSettingsChanged,
     renderChartLegends,
     hideAllPopups,
+    confirmOutsideClose: confirmAndHideNavigatorPopup,
     openNavigatorPopup,
     syncPriceNavigatorLegend,
     priceNavigatorLegendElements,

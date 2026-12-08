@@ -1,5 +1,7 @@
 # History (Completed Phases)
 
+**On demand.** Do not load this file at chat start.
+
 **SSOT for:** what was done in the past.  
 **Read only on request** (regression archaeology, "how did we fix X?").  
 Do **not** load this file for routine feature work — use `ARCHITECTURE.md` + `OPEN_DEBTS.md`.
@@ -7,6 +9,14 @@ Do **not** load this file for routine feature work — use `ARCHITECTURE.md` + `
 Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it. This file is the English condensed canon.
 
 ---
+
+## NAVIGATOR-SETTINGS-MENU-INTERACT-1 freeze
+
+- Navigator settings: default cursor on `i`; click tip lifecycle; chart outside click confirms like OK; empty menu click only dismisses an open tip (label `preventDefault`). Operator accepted. SHA recorded after commit.
+
+## Project Memory & Documentation Lifecycle (docs only, working tree)
+
+- Repo is long-term memory; chat is temporary. Lifecycle law in jeweler-protocol. Write routing unchanged in the role rule. Cursor `state.vscdb` monitoring in `docs/AI_CONTEXT_AUDIT.md`. New chat still reads HANDOFF + NOW only. No application or research code.
 
 ## CHROME-ZOOM-STACK-OWNER-1 freeze `be441bb`
 

@@ -686,7 +686,7 @@
   color: var(--tv-muted);
   font-size: 0.58rem;
   font-weight: 700;
-  cursor: help;
+  cursor: default;
   vertical-align: middle;
   padding: 0;
   line-height: 1;

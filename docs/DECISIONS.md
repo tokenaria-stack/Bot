@@ -1,9 +1,35 @@
 # Architectural Decisions (ADR-lite)
 
+**On demand.** Do not load this file at chat start. Search the heading for the decision.
+
 **SSOT for:** why key choices exist.  
 Keep this lean. Add a record only when a decision will be re-argued later.
 
 Format per entry: Context → Decision → Rejected (with Reason) → Consequences.
+
+---
+
+## NAVIGATOR-SETTINGS-MENU-INTERACT-1 — Navigator settings cursor, tips, outside close (Dec 2026)
+
+**Context:** Navigator settings used `.navigator-popup`, not `.indicator-settings-menu`. `i` used `cursor: help`. Tips never hid. Empty-row clicks on full-width labels (`Lengths`, `Term`) activated the nested `i` button. Operator verified tips after the label fix.
+
+**Decision:** Default cursor on `.nav-info`; click-controlled tip with no native `title`. Extend existing `FloatingMenu` outside-click to `.navigator-popup` and confirm via the OK path (`commitPaneSettings` + presentation persist + `flushSettingsChanged`). Do not call `FloatingMenu.open` (Navigator keeps its own position/drag). Cancel only hides. Empty menu click hides an open tip only; `preventDefault` on labels whose first control is `.nav-info`.
+
+**Rejected:** A new menu manager — **Reason:** RSX/Wozduh already use `FloatingMenu`. Routing Navigator through `FloatingMenu.open` — **Reason:** wrong positioning. Leaving `i` inside activating labels — **Reason:** empty-row click opened a tip.
+
+**Consequences:** Frozen this chapter only. Chapter 1 calc/legend/15m repair and Chapter 2 MTF Period selector are not this freeze.
+
+---
+
+## Project Memory & Documentation Lifecycle (Dec 2026)
+
+**Context:** Agents re-read large docs, duplicated facts, and treated chat as memory. Cursor `state.vscdb` growth is local disk, not model context.
+
+**Decision:** Repo is long-term memory. Lifecycle law in existing `jeweler-protocol.mdc` only (no extra always-on rule). Write keywords stay in the role rule. Disk procedure in `docs/AI_CONTEXT_AUDIT.md`. New chat still reads HANDOFF + NOW only.
+
+**Rejected:** A fourth always-on `.mdc` — **Reason:** more always-injected tokens. Auto vacuum/GC of Cursor SQLite — **Reason:** operator-owned disk; new chat does not shrink the DB. Copying ARCHITECTURE into handoffs — **Reason:** two sources of truth.
+
+**Consequences:** Docs/rules only. Not frozen. Do not touch Cursor databases without explicit operator approval.
 
 ---
 
