@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## PARKED-WORK-INVENTORY-1 (partial land)
+
+- MTF tests only `5d39c99`. Docs OS (rules, HANDOFF, AGENTS, AI_CONTEXT_AUDIT, README Chapter 1 status). Tool-dock and drawing-sync not in this line.
+
 ## TOOLBAR-TF-STYLE-CHROME-1 freeze `f8f5ef4`
 
 - Top chrome inner scroller (no visible bar). Caret-only TF/style menus; 2px cluster gaps; full-control hover; fixed-position dropdowns. Operator accepted.

@@ -245,7 +245,46 @@ Canonical names: `Frame`, `Runtime`, `streaming` / `snapshot`, `ForecastEvidence
 
 ---
 
+## Project Memory & Documentation Lifecycle
+
+The repository is the authoritative long-term memory. Chat history is temporary working context. A new conversation must be able to continue from git + these docs without prior chats.
+
+**MUST:** one fact, one owner. Link; do not copy. Update a document when verified project knowledge changes, not after every prompt. Prefer concise factual records over transcripts. Never claim done without evidence (tests, git, operator check). Distinguish **implemented** / **tested** / **accepted** / **frozen**. Preserve accepted and rejected rationale in `DECISIONS.md`.
+
+Owners (do not duplicate bodies across these files):
+
+- `docs/AGENT_HANDOFF.md` — new-agent orientation and what to read
+- `docs/NOW.md` — current state, restrictions, NEXT
+- `docs/ARCHITECTURE.md` — system design (task sections only)
+- `docs/DECISIONS.md` — accepted/rejected + why
+- `docs/OPEN_DEBTS.md` — debts, deferred work, freeze catalog
+- `docs/HISTORY.md` — closed milestones
+- `MEMORY.md` — compact index
+- Role rule — `save` / `accepted` / `freeze` write routing
+- `docs/AI_CONTEXT_AUDIT.md` — context-load policy and Cursor disk monitoring
+
+**Before a substantial task:** new conversation only — HANDOFF then NOW, then stop. Identify the owning SSOT; read matching sections; inspect git. Same chat later: do not reread HANDOFF/NOW or the whole library.
+
+**During work:** keep scratch notes in the chat. Do not rewrite docs for trivial edits. Record decisions when accepted. Leave unresolved questions unresolved.
+
+**After a meaningful milestone:** verify implementation and tests; reconcile git; update only the owners that changed; HISTORY for a closed milestone; NOW if status or NEXT changed. Label implemented vs tested vs accepted vs frozen honestly.
+
+**End of a development chapter:** short handoff in NOW (remaining work, next authorized task). Start a fresh chat when this session is too long or noisy. A new chat does **not** shrink Cursor’s local database.
+
+**Cursor storage (local disk, not model context / RAM):**
+
+- NEVER delete chats, vacuum/GC/compact/reset Cursor SQLite, or delete Cursor storage/archives unless the operator explicitly approves that action.
+- NEVER assume a new chat reduces `state.vscdb` size.
+- NEVER sacrifice project files or git work to reclaim Cursor disk.
+- NEVER run automatic cleanup or background GC scripts.
+- Procedure: `docs/AI_CONTEXT_AUDIT.md` (weekly size check). File size on disk ≠ tokens in the model.
+
+---
+
 ## Directive
 
-Before writing code: read this protocol, then `docs/ARCHITECTURE.md` for current structure.
+This file is always-on law. Do **not** also load `docs/ARCHITECTURE.md` in full at chat start.
+For a new conversation: `docs/AGENT_HANDOFF.md` + `docs/NOW.md`. Then stop.
+Load architecture, decisions, debts, or history **only** for the current task (targeted sections).
+Do not copy complete technical documents into handoffs.
 Work like a surgeon: localize the problem, fix it in the owning layer, keep signals isolated.

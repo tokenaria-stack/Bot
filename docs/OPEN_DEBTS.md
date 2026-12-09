@@ -8,7 +8,27 @@ Update this file when a debt opens, closes, or changes priority.
 
 **Current status:** [`docs/NOW.md`](NOW.md) (new-chat SSOT). This file is the named-debt register. Search a debt by id; do not ingest this whole file at chat start.
 
+## PARKED-WORK-INVENTORY-1 (open, Dec 10 2026)
+
+Inspected working tree vs HEAD `f106724` (`TOOLBAR-TF-STYLE-CHROME-1`). **Do not mix into `TRENDLINE-NAVIGATOR-LIFECYCLE-1`.** No delete without operator approval. Classification is inventory only — not a commit.
+
+| Class | Bundle | Files / notes |
+|-------|--------|----------------|
+| **Implemented, needs freeze** | Memory/docs OS | Dirty: `jeweler-protocol.mdc`, `senior-quant-architect.mdc`, `mcp-on-request.mdc`, `README.md`. Untracked: `AGENTS.md`, `docs/AGENT_HANDOFF.md`, `docs/AI_CONTEXT_AUDIT.md`. `MEMORY.md` already landed in `4b97103`. Coherent; operator has been running on it. README still says Chapter 1 “in the tree not frozen” — stale vs `98a7b7c`. |
+| **Implemented, needs freeze** | Drawing sync Ch5 | Dirty: `drawing-controller.js`, `toolbar-controller.js`, `drawing_persist_test.js`, `drawing_projection_test.js`. Report: `research/cleanup/CHAPTER-5-DRAWING-SYNC-IMPLEMENTATION-V1.txt` (untracked). `chart-core.js` already has `paintSlotDrawings` / `toggleDrawOnAllCharts` (`f242383`). **`index.html` has no `sync-drawings-btn`** — tests would fail until chrome is wired. Extra-slot create/edit still out of slice. |
+| **Implemented, needs freeze** | Tool-dock closed at boot | Dirty: `tool-dock.js`, `star-inspection-panel.js` (`hidden`), `tool_dock_shell_test.js`. Tiny, tested in node source-assert. |
+| **Landed `5d39c99`** | MTF compositor tests | `m2_b_extra_stack_test.js`, `rsx_pane_autoscale_owner_test.js`, `m2_step2_tf_stale_series_test.js`, `primary_tf_replace_hidden_ddr_test.js`. |
+| **Implemented, needs freeze** | RSX menu notice | Dirty: `rsx-controller.js` one notice paragraph. Coupled to Chapter 1 UI, not Navigator engines. |
+| **Research** | Star stop / outcome | Untracked Go: `forecast/star_{capture,outcome,stop}.go` + tests; `market/star_{outcome_dataset,sl_buffer_compare,sl_outcome,stop}_cert_test.go`, `market/star_stop_test.go`. JSON: `research/starstop/*.json` + `populations/` (4 files). Reports: `STAR-STOP-1`, `STAR-SL-*`, `STAR-OUTCOME-*`, `STOP-RESEARCH-*`, `STAR-STATE-*`, `STAR-STATIC-*`. Certified under env flags; not a live trading consumer. |
+| **Research** | Cleanup audits | Untracked `research/cleanup/*AUDIT*` plus TV REA, Wozduh, Socket, Falcon, Qdrant, Marker, Score-wire, Artifact-index. Dirty SHA line in `RESEARCH-METRIC-UI-CORRECTION-V1.txt`. Historical snapshots (e.g. GIT-STATE 2026-11-30) — keep as archaeology, do not treat as current status. |
+| **Obsolete status (docs only)** | Chapter 1 / 15m “still dirty” | `navigator_incident_15m_test.js` is in `98a7b7c`. No Chapter 1 files remain dirty except possibly the RSX notice. NOW/OPEN_DEBTS/README still say 15m repair is uncommitted — **stale**. |
+| **Unfinished** | Drawing chrome | Sync policy in controller without toolbar button in `index.html`. |
+| **Unfinished** | Extra-chart Navigator, Ch2 MTF Period, 1w/1M | Not in this working tree. |
+
+**Not obsolete without approval:** any research JSON, Star Go, drawing-controller.
+
 ---
+
 
 ## Chart freeze
 
@@ -105,7 +125,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **CHROME-ZOOM-STACK-OWNER-1 ✅ frozen `be441bb`.** Operator verified: Chrome full-screen / reduced-view no longer leaves an empty board under the price chart. Size owner is `#charts-stack` client box → `chart.resize`. Single-chart `window.resize` only `resizeSlot`s. Single/max `gridAutoRows` is `auto`, not a second `1fr`. Do not observe `#workspace-grid` for chart size. Do not treat that hole as an extra LWC pane.
 
-**Indicator Menu & Navigator Settings Chapter 1 (working tree, not frozen).** Legend restore, RSX-like 200ms calc apply + pack, PrevH/PrevL engine markers, Style controls. **15m incident repair in working tree:** eye visibility is per-slot `visible`; OK/presentation must not paint a null pack; settings POST does not own demand. **Chapter 2 MTF Period selector not started.** Extra-chart overlay still V1 no-op.
+**Indicator Menu & Navigator Settings Chapter 1 (not a freeze tag).** Engine/legend/15m eye+null-pack tests landed in `98a7b7c`. Remaining dirty: RSX global-settings notice. **Chapter 2 MTF Period selector not started.** Extra-chart overlay still V1 no-op.
 
 **NEXT (Navigator product, not prefetch):** Wait for a new operator task. Later options: extra-chart overlay; 1w/1M calendar audit before any week/month island. Do not mix parked drawing/Star.
 

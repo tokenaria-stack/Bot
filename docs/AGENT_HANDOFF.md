@@ -1,0 +1,66 @@
+# Agent handoff
+
+Start here in a **new** conversation. Do not load architecture, decisions, or history in full unless the task needs them.
+
+## What this is
+
+Institutional streaming-first market analysis for Binance USD-M futures. Primary goal: deterministic `market.Frame` / `Runtime`. Trading opinion is `decision/` and is not on the live wire.
+
+## Authoritative files
+
+| Subject | SSOT |
+|---------|------|
+| Engineering law | `.cursor/rules/jeweler-protocol.mdc` |
+| English, memory, freeze keywords | `.cursor/rules/senior-quant-architect.mdc` |
+| Browser / MCP | `.cursor/rules/mcp-on-request.mdc` |
+| Portable pointers | `AGENTS.md` |
+| **NOW / NEXT / frozen / parked / dirty** | `docs/NOW.md` |
+| Named debts | `docs/OPEN_DEBTS.md` (search; not a start-of-chat read) |
+| How the system is built | `docs/ARCHITECTURE.md` |
+| Why a choice exists | `docs/DECISIONS.md` |
+| Closed chapters | `docs/HISTORY.md` |
+| Human landing | `README.md` |
+| Index | `MEMORY.md` |
+| Context-load policy + Cursor disk | `docs/AI_CONTEXT_AUDIT.md` |
+
+One fact, one file. Link; do not copy. Chat is not long-term memory.
+
+## Mandatory new-chat read
+
+1. This file.
+2. `docs/NOW.md`.
+3. Laws are already injected (jeweler protocol). Do not re-read it unless you need a specific invariant.
+
+Then stop. Identify the user’s task. Open **only** matching sections. Do not reread this file or `NOW.md` for a later task in the same chat.
+
+## Read only when the task needs it
+
+| Task | Open |
+|------|------|
+| Named debt / freeze catalog line | `OPEN_DEBTS.md` (search the id; not the whole file) |
+| Import DAG, Frame, live path, pane size | Relevant `ARCHITECTURE.md` section |
+| “Why not X?” / rejected approach | `DECISIONS.md` heading search |
+| Old freeze SHA / what shipped | `HISTORY.md` heading search |
+| Indicator math | Owning package + tests, not this folder |
+
+## Working state
+
+- `git status`, `git log -1`, `git rev-parse HEAD` vs `origin/<branch>`.
+- HEAD is the tip. A freeze SHA (e.g. `be441bb`) may be an ancestor of HEAD.
+- Dirty and untracked files are unfinished or parked unless `docs/NOW.md` / the freeze catalog says frozen **and** that path is committed.
+- Do not stash, reset, clean, checkout, commit, or push unless the user asks.
+
+## Progress
+
+After a meaningful milestone: verify tests and git; write the owning SSOT (`save` / `accepted` / `freeze` in the role rule). Label implemented / tested / accepted / frozen honestly. Do not enlarge `MEMORY.md`. Do not paste ARCHITECTURE/DECISIONS/HISTORY into this file.
+
+End of a chapter: remaining work + next authorized task in `docs/NOW.md`. Start a fresh chat when this session is too long; that does not shrink Cursor storage (see `docs/AI_CONTEXT_AUDIT.md`).
+
+## First-message template
+
+```
+Read docs/AGENT_HANDOFF.md and docs/NOW.md.
+English only. Do not start Chapter 2 / MTF Period selector.
+Do not touch parked drawing, Star, or research. Do not stash or reset dirty files.
+No browser/MCP. No commit/push unless I ask.
+```

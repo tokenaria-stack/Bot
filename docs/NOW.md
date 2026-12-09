@@ -28,9 +28,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## Implemented, not frozen
 
-**Indicator Menu & Navigator Settings Chapter 1.** Partly in `be441bb`; more may remain dirty. Scope in the tree: legend restore, RSX-like 200ms calc apply + pack, PrevH/PrevL engine markers, Style controls. **15m incident repair (working tree, not certified):** eye visibility is per-slot `visible`; OK/presentation must not paint a null pack; settings POST does not own demand.
-
-Do not treat Chapter 1 as frozen. Do not resolve “what is still dirty vs parked” by guessing; `git status` owns the file list.
+**Indicator Menu & Navigator Settings Chapter 1.** Engine/legend/15m eye+null-pack tests are in `98a7b7c` (not still sitting dirty). Chapter 1 as a product freeze is still **not** tagged. Dirty leftover: RSX global-settings notice only. Chapter 2 MTF Period not started.
 
 ## Not started
 
@@ -41,11 +39,11 @@ Do not treat Chapter 1 as frozen. Do not resolve “what is still dirty vs parke
 
 ## NEXT
 
-**Default: wait.** `TOOLBAR-TF-STYLE-CHROME-1` is frozen. The operator chooses the next bot improvement. Do not start extra-chart overlay, Chapter 2 MTF Period, or 1w/1M islands unless asked. Do not mix parked drawing / Star / research into that change.
+**PARKED-WORK-INVENTORY-1.** MTF tests landed `5d39c99`. Docs OS in this commit family. Next bundle: tool-dock closed at boot, then drawing-sync (button still missing). Star research stays research. Navigator lifecycle stays frozen. Do not start extra-chart overlay, Chapter 2, or 1w/1M unless asked.
 
-## Parked (do not touch without permission)
+## Parked (classified, not abandoned)
 
-Drawing, Star / tool-dock, toolbar leftovers, `forecast/` + `research/starstop/`, cleanup audits, and other dirty/untracked files that are not the asked task. **Do not stash, reset, clean, checkout, commit, or push** unless asked.
+See **PARKED-WORK-INVENTORY-1**. Do not stash/reset/delete. Do not mix into Navigator freeze commits. **Do not commit** a bundle until the operator names it.
 
 ## Restrictions
 

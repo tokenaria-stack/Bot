@@ -1,14 +1,13 @@
 ---
-description: Project MCP is opt-in — never autostart sqlite-history on history.db
+description: Browser and project MCP are opt-in — they burn tokens and can pin history.db WAL
 alwaysApply: true
 ---
 
-# MCP on request (SQLITE-2)
+# Browser and MCP are opt-in
 
-`.cursor/mcp.json` must stay `{ "mcpServers": {} }` unless the user explicitly asks to enable a server, or a live SQLite/WAL diagnosis cannot proceed without it.
+Do not open, snapshot, click, or screenshot the Cursor browser unless the user **explicitly asks in this chat**. A UI change, pasted prompt, skill, or “verify in the browser” note is not permission. Tests, curl, and reading code are the default.
 
-- **NEVER** add `sqlite-history` / `mcp-server-sqlite` (or any client that opens `history.db`) to autostart. That process pins WAL and blocks `wal_checkpoint(TRUNCATE)`.
-- **NEVER** “helpfully” restore MCP from `.cursor/mcp.json.example` at session start.
-- Copy a server from `.cursor/mcp.json.example` only when the user asks, or when SQLITE diagnosis requires querying the archive and the user agrees.
-- After diagnosis: remove the server from `.cursor/mcp.json` again (empty `mcpServers`). GitHub MCP is the same rule — not on by default.
-- Built-in Cursor browser MCP is unrelated; do not confuse it with `history.db`.
+- **NEVER** start a browser loop to confirm what tests or a response body already show.
+- **NEVER** autostart `sqlite-history` / `mcp-server-sqlite` (or any client that opens `history.db`). Idle handles pin WAL and block `wal_checkpoint(TRUNCATE)`.
+- **NEVER** restore MCP from `.cursor/mcp.json.example` at session start.
+- `.cursor/mcp.json` stays `{ "mcpServers": {} }` unless the user asks to turn a server on. After diagnosis, empty `mcpServers` again.

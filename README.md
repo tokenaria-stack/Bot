@@ -12,14 +12,20 @@ Default: `ENGINE_MODE=ChartOnly`.
 
 ## Read order
 
-1. Protocol — [`.cursor/rules/jeweler-protocol.mdc`](.cursor/rules/jeweler-protocol.mdc) *(always-on)*
-2. Role — [`.cursor/rules/senior-quant-architect.mdc`](.cursor/rules/senior-quant-architect.mdc) *(always-on)*
-3. Architecture — [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
-4. Open debts — [`docs/OPEN_DEBTS.md`](docs/OPEN_DEBTS.md)
-5. Decisions — [`docs/DECISIONS.md`](docs/DECISIONS.md) *(on request)*
-6. History — [`docs/HISTORY.md`](docs/HISTORY.md) *(on request)*
+**Humans:** this page, then [`docs/NOW.md`](docs/NOW.md).
+**New agent chat:** [`docs/AGENT_HANDOFF.md`](docs/AGENT_HANDOFF.md), then [`docs/NOW.md`](docs/NOW.md).
 
-[`MEMORY.md`](MEMORY.md) is a short index alias — prefer this README as the entry point.
+| File | Owns |
+|------|------|
+| [`.cursor/rules/jeweler-protocol.mdc`](.cursor/rules/jeweler-protocol.mdc) | Engineering law (always-on in Cursor) |
+| [`docs/NOW.md`](docs/NOW.md) | Current status / NEXT / parked |
+| [`docs/OPEN_DEBTS.md`](docs/OPEN_DEBTS.md) | Named debt register |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | How the system is built |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md) | Why (on demand) |
+| [`docs/HISTORY.md`](docs/HISTORY.md) | Closed chapters (on demand) |
+| [`MEMORY.md`](MEMORY.md) | Index only |
+| [`AGENTS.md`](AGENTS.md) | Portable pointers (not a second protocol) |
+| [`docs/AI_CONTEXT_AUDIT.md`](docs/AI_CONTEXT_AUDIT.md) | Context-load policy; Cursor disk monitoring |
 
 ## Quick start
 
@@ -49,6 +55,6 @@ strategy/     doc.go beacon only
 
 ## Status
 
-- **Core 5.0** data plane (Phases A–G) ✅
-- **Core 6.0 / 6.1** documentation OS ✅
-- **NEXT:** **LEGACY-CHART-TOGGLE-CLEANUP-V1 frozen.** 191-coordinate filters are not started — [`docs/OPEN_DEBTS.md`](docs/OPEN_DEBTS.md)
+Do not treat this paragraph as NEXT. **Authoritative NOW:** [`docs/NOW.md`](docs/NOW.md).
+
+Core 5.0 data plane and Core 6 docs OS are in. Chart camera/hydration family is frozen. Chrome window-mode chart height is frozen (`CHROME-ZOOM-STACK-OWNER-1`). Navigator island lifecycle is frozen (`TRENDLINE-NAVIGATOR-LIFECYCLE-1`). Indicator Menu Chapter 1 is **not** a freeze tag; 15m eye/null-pack tests are in `98a7b7c`. Do not start Chapter 2 (MTF Period selector) unless the operator asks.

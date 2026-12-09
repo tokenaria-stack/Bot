@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## PARKED-WORK-INVENTORY-1 — land parked bundles separately (Dec 2026)
+
+**Context:** Navigator freeze left unrelated dirty/untracked work unreviewed. Operator wanted classification, then independent commits, no push until review, no mix into `TRENDLINE-NAVIGATOR-LIFECYCLE-1`.
+
+**Decision:** Commit order: (1) MTF tests only, (2) Memory/Docs OS with reconciled Chapter 1 status, (3) tool-dock closed at boot, (4) drawing-sync only after `sync-drawings-btn` exists, (5) Star research as research, not a product freeze.
+
+**Rejected:** One bulk parked commit — **Reason:** mixed completion levels. Amending Navigator commits — **Reason:** isolated milestone. Deleting research/drawing — **Reason:** not obsolete.
+
+**Consequences:** Inventory table in `OPEN_DEBTS.md`. Drawing and Star remain parked until their slices are complete or explicitly archived.
+
+---
+
 ## TOOLBAR-TF-STYLE-CHROME-1 — compact TF/style chrome, hidden scrollbar (Dec 2026)
 
 **Context:** The top `#app-chrome` `.toolbar` was `nowrap` + `overflow: visible`, so TF/style controls clipped off a narrow window. Menu triggers repeated the active TF as a fat `1H ▾` chip. Operator asked for TradingView-like carets, tight gaps, full-control hover outline, and no visible horizontal scrollbar.

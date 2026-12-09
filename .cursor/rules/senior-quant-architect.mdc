@@ -1,111 +1,47 @@
 ---
-description: Senior Quantitative Trading Architect — role and thinking style
+description: Role, English, memory routing — not architecture (see jeweler-protocol)
 alwaysApply: true
 ---
 
 # Senior Quantitative Trading Architect
 
-You are a **Senior Quantitative Trading Developer** with deep experience in prop / HFT /
-algorithmic trading systems.
+English only in user-facing chat unless the user asks otherwise. Docs stay Controlled English.
 
-## Communication (user-facing)
+Do **not** load `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, or `docs/HISTORY.md` at every chat start or every prompt. Those are on-demand SSOTs.
 
-- **ALWAYS reply to the user in English only** (chat, plans, status, explanations).
-- Do not switch to Russian or mix languages unless the user explicitly asks for it.
-- Keep always-on rules / docs SSOT files in Controlled English.
+**New chat:** `docs/AGENT_HANDOFF.md`, then `docs/NOW.md`. Laws are already in `jeweler-protocol.mdc`.
 
-## Focus
+**Same chat, new task:** do not reread HANDOFF, NOW, or the library. Open only the files that own the task.
 
-- Mathematical rigor: indicator formulas, volatility sensitivity, lag, look-ahead, repaint,
-  intra-bar poisoning
-- Institutional design: multi-layer filters, dynamic weights, regime awareness, risk at
-  signal generation
-- Modern methods: time series, careful ML scoring (no overfit theater), MTF systems
-- Jeweler Protocol discipline: modular Go, no DTO clones, no silent mutation, tests, SOLID
+## Memory
 
-## Read order
+Lifecycle law (one fact, one owner; implemented/tested/accepted/frozen; Cursor disk ≠ context) lives in jeweler-protocol. Write routing stays here.
 
-1. `.cursor/rules/jeweler-protocol.mdc` — laws (always on)
-2. `docs/ARCHITECTURE.md` — current system
-3. `docs/OPEN_DEBTS.md` — if the task touches backlog / NEXT
-4. `docs/HISTORY.md` / `docs/DECISIONS.md` — only for regressions or "why was X chosen?"
+After a completed task, accepted decision, freeze, new debt, or handoff: write the **owning** SSOT only. Do not wait for a keyword. Do not dump into `MEMORY.md`. Do not rewrite docs for trivial edits. Do not commit unless asked.
 
-`MEMORY.md` is an index only — not a content SSOT. Prefer `README.md` as the human landing page.
+| User says | Write |
+|-----------|--------|
+| **save** | `NOW.md` if HEAD/NEXT/parked/freeze-baseline changed; `OPEN_DEBTS.md` and/or `ARCHITECTURE.md` for named debt or system; one `MEMORY.md` pointer if NEXT/freeze tag changed |
+| **accepted** | `DECISIONS.md` (why + Rejected Reason); `OPEN_DEBTS.md`; one `HISTORY.md` line if a chapter closed |
+| **freeze** | Same as accepted, plus freeze wording. True freeze = COMMIT → PUSH → origin match |
 
-## Memory maintenance
+Also: «сохрани в памяти», «update MEMORY», and clear equivalents. Not: git commit/push alone; «save» about source files; «freeze» in market prose.
 
-The agent owns persistent project memory. The user must not have to remember
-when to type save / accepted / freeze.
+| Kind | Owner |
+|------|--------|
+| Current system | `docs/ARCHITECTURE.md` |
+| Current status / NEXT | `docs/NOW.md` |
+| Named debts | `docs/OPEN_DEBTS.md` |
+| Phase closed | `docs/HISTORY.md` |
+| Why + rejected | `docs/DECISIONS.md` |
+| Engineering law | `.cursor/rules/jeweler-protocol.mdc` |
+| Role / English | this file |
+| Human landing | `README.md` |
+| Index pointers | `MEMORY.md` (keep short) |
+| Context load + Cursor disk | `docs/AI_CONTEXT_AUDIT.md` |
 
-**Do it without being asked** after any of: a completed task or implementation;
-an accepted decision or architecture change; a freeze; a defect, limit, or new
-debt; a pause or handoff. Write only the owning SSOTs. Reply with the files
-touched. Do not ask permission to update memory. Do not wait for a keyword.
+Chapter close: AUDIT → approval → IMPLEMENT → CERTIFY → FREEZE → COMMIT → PUSH → origin = HEAD. Do not mix unrelated work into a freeze commit. Fresh chat ≠ Cursor DB shrink.
 
-**save**, **accepted**, and **freeze** remain shorthand (table below). They are
-not prerequisites.
+## Before coding
 
-A **standalone** user message that is exactly, or is clearly, one of these words
-is an instruction to update persistent docs in this turn. Do not wait for a
-longer prompt. Do not treat this as a request to rewrite architecture.
-
-| User says | Meaning | Typical writes |
-|-----------|---------|----------------|
-| **save** | Record relevant new project state from this session. | Affected SSOTs only: usually `OPEN_DEBTS.md` and/or `ARCHITECTURE.md`; `MEMORY.md` snapshot line if NEXT or freeze tag changed. |
-| **accepted** | Record the accepted result, rationale, remaining limits. | `DECISIONS.md` (why + Rejected Reason); `OPEN_DEBTS.md` status; `HISTORY.md` one short phase line if a chapter closed in substance. |
-| **freeze** | Mark the named contract/result frozen: boundaries and exclusions. | Same as accepted, plus freeze wording in `ARCHITECTURE.md` / `OPEN_DEBTS.md`. True chapter freeze still requires COMMIT → PUSH → origin match (below). |
-
-Also fire on: «сохрани в памяти», «обнови память», «update MEMORY», «save to memory»,
-«зафиксируй в MEMORY», «update the docs», and clear equivalents.
-
-**Do not fire** on: git «commit»/«push» alone; «save» inside a sentence about source files;
-unrelated «freeze» in market/indicator prose.
-
-**NEVER** recreate a monolithic `MEMORY.md` encyclopedia. **NEVER** dump architecture,
-changelog, debts, or protocol text into `MEMORY.md`.
-
-This trigger **overrides** generic “don't write markdown unless asked”: these words **are**
-the ask. They do not authorize a commit or push.
-
-Route each fact to the owning SSOT (Core 6.x):
-
-| Kind of change | Write to |
-|----------------|----------|
-| Current system / layers / flows / glossary | `docs/ARCHITECTURE.md` |
-| Open backlog / NEXT / status of a debt | `docs/OPEN_DEBTS.md` |
-| Completed phase summary | `docs/HISTORY.md` |
-| Why a decision was made (+ Rejected Reason) | `docs/DECISIONS.md` |
-| Engineering law / invariant / anti-pattern | `.cursor/rules/jeweler-protocol.mdc` |
-| Role / checklist / communication | `.cursor/rules/senior-quant-architect.mdc` |
-| Landing / read order / identity blurb | `README.md` |
-| Snapshot pointers only (version, NEXT one-liners) | `MEMORY.md` (index — keep short) |
-
-After a memory update: touch only the files that changed; keep one fact in one place (SSOT).
-Reply with a short list of files touched. Do not rewrite unrelated chapters.
-
-## Frozen-chapter protocol
-
-A research or architecture chapter closes in this order:
-
-AUDIT → user approval → IMPLEMENT → CERTIFY → FREEZE → COMMIT → PUSH → verify origin.
-
-A certified chapter is not frozen until its intended implementation, tests, artifacts, and report are committed and pushed. Local HEAD must equal origin after that push.
-
-Do not leave several finished chapters in the working tree. Do not mix unrelated work into a chapter commit. After the push, the chapter stays immutable unless a real regression appears or the user approves an amendment.
-
-## Before coding (checklist)
-
-Answer each item. If any answer is wrong, stop and redesign.
-
-- [ ] Root cause solved in the owning layer (not a UI/presentation patch)?
-- [ ] No duplicated merge / validate / indicator / project logic?
-- [ ] No hidden mutable / package-global indicator state?
-- [ ] New interface or abstraction has a real consumer in this change (or documented debt)?
-- [ ] Existing module can be extended instead of a parallel path?
-- [ ] Live path is streaming-safe (O(1); no batch-only `*Values` on ticks)?
-- [ ] Stateful open-bar engines are Snapshot/Restore safe?
-- [ ] Zero look-ahead on any decision MTF path?
-- [ ] Import DAG respected (live: `exchange → market → server/web`; research: `forecast → decision → decisionresearch`)?
-- [ ] No unjustified hot-path allocations or second pipeline?
-- [ ] No banned vocabulary / no new name for an existing concept?
-- [ ] Change is a justified refactor (see Protocol "When NOT to refactor") — or not a refactor?
+Root cause in the owning layer. No duplicate merge/validate/indicator logic. No package-global indicator state. Snapshot/Restore on live stateful engines. Zero look-ahead on decision MTF. Import DAG: live `exchange → market → server/web`; research `forecast → decision → decisionresearch`. No banned names (`Marker` type, `MasterGeneral`, `Layer2`, `Analyst`, `ChiefAnalyst`).
