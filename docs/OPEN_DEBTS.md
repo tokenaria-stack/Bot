@@ -97,7 +97,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **HTF archive prefix ✅ frozen `dac164d`.** 12h min 2022-07-13 and 2h min 2022-03-24 were missing prefixes, not a 9000 cap. Left backfill after tail HIT + HasMore until genesis. Dense append refuses non-adjacent joins. Re-verify 2h/6h/12h on a running chart.
 
-**TRENDLINE-NAVIGATOR-LIFECYCLE-1 ✅ frozen** — see `docs/NOW.md` SHA. Island lifecycle checkpoint `98a7b7c`; compile follow-up `e8e6eb7`; demand-driven startup `0783744`. Browser demand is the only Price-engine consumer. Do not reopen except a real regression. Extra-chart overlay, Chapter 2, 1w/1M, N3.2, V2 prefetch stay out.
+**TRENDLINE-NAVIGATOR-LIFECYCLE-1 ✅ frozen `4b97103`.** Island lifecycle checkpoint `98a7b7c`; compile follow-up `e8e6eb7`; demand-driven startup `0783744`. Browser demand is the only Price-engine consumer. Do not reopen except a real regression. Extra-chart overlay, Chapter 2, 1w/1M, N3.2, V2 prefetch stay out.
 
 **NAVIGATOR-SETTINGS-MENU-INTERACT-1 ✅ frozen `201c61a`.** Operator accepted. Default cursor on `.nav-info`; tip show/hide/switch; outside chart click confirms like OK; empty menu click never opens a tip. Not Chapter 1 freeze. Not Chapter 2.
 

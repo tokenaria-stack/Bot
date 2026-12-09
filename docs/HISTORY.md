@@ -10,7 +10,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
-## TRENDLINE-NAVIGATOR-LIFECYCLE-1 freeze
+## TRENDLINE-NAVIGATOR-LIFECYCLE-1 freeze `4b97103`
 
 - Price Navigator island lifecycle (`98a7b7c`), unused-import compile (`e8e6eb7`), browser-demand startup only (`0783744`). Operator accepted; no further Trend Navigator refactor in this chapter.
 

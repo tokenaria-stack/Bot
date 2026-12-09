@@ -9,8 +9,8 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | *(this freeze commit)* — `TRENDLINE-NAVIGATOR-LIFECYCLE-1`. |
-| Freeze baseline | `TRENDLINE-NAVIGATOR-LIFECYCLE-1` (this HEAD). Prior: `NAVIGATOR-SETTINGS-MENU-INTERACT-1` = `201c61a`. |
+| **HEAD** | `4b97103` — `TRENDLINE-NAVIGATOR-LIFECYCLE-1`. |
+| Freeze baseline | `TRENDLINE-NAVIGATOR-LIFECYCLE-1` = `4b97103`. Prior: `NAVIGATOR-SETTINGS-MENU-INTERACT-1` = `201c61a`. |
 
 ## Frozen (do not reopen)
 
