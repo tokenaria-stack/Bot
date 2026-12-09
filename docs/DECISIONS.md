@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## TRENDLINE-NAVIGATOR-LIFECYCLE-1 — island lifecycle, demand-driven startup (Dec 2026)
+
+**Context:** Primary Price Navigator overlay worked, but island load, TF replace, Ind OFF/ON, and boot still mixed engine lifecycle with `TRADING_TIMEFRAME` and BindMaster. Checkpoint `98a7b7c` had an unused `log` import. Operator verified browser behavior and accepted the indicator.
+
+**Decision:** Keep `98a7b7c` as the Trendline island checkpoint (CloseBreak/PrevH-L, demand-driven pack, latest-pending schedule). Follow with `e8e6eb7` (import only) so that checkpoint family compiles. Admit Price engines only from `/api/navigator/demand` after chart history is installed; `SetNavigatorPanes` / `BindMaster` do not `SyncNavigatorWorkspace(TRADING_TIMEFRAME)`. Live ticks already no-op when `NavigatorDemandCount == 0`. There is no `decision`/`forecast`/`strategy` Navigator consumer today; a future trading reader uses the existing demand holders, not a new coordinator.
+
+**Rejected:** Amending `98a7b7c` — **Reason:** preserve the original checkpoint. Eager TRADING_TIMEFRAME bootstrap — **Reason:** 3000-bar Execute at ChartOnly/Live boot with no browser. A fake Live demand holder — **Reason:** no caller (Rule 6). Pagination / REST-page engine work in this freeze — **Reason:** operator stop; later task if needed.
+
+**Consequences:** Frozen at the docs-freeze SHA in NOW. Do not reopen except a real regression. Extra-chart overlay, Chapter 2 MTF Period, 1w/1M islands, N3.2, Historical V2 prefetch remain out. Parked drawing/Star/docs stay uncommitted.
+
+---
+
 ## NAVIGATOR-SETTINGS-MENU-INTERACT-1 — Navigator settings cursor, tips, outside close (Dec 2026)
 
 **Context:** Navigator settings used `.navigator-popup`, not `.indicator-settings-menu`. `i` used `cursor: help`. Tips never hid. Empty-row clicks on full-width labels (`Lengths`, `Term`) activated the nested `i` button. Operator verified tips after the label fix.

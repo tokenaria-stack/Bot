@@ -1,5 +1,7 @@
 # Architecture (Current System)
 
+**Do not load this entire file at chat start.** New chat: `docs/AGENT_HANDOFF.md` + `docs/NOW.md`. Open **one section** that matches the task.
+
 **SSOT for:** how the system works **today**.  
 **Not SSOT for:** engineering laws (→ `jeweler-protocol.mdc`), Working Set guarantees (→ `WORKING_SET_CONTRACT.md`), Cache Lifetime guarantees (→ `CACHE_LIFETIME_CONTRACT.md`), history (→ `HISTORY.md`), why-decisions (→ `DECISIONS.md`), backlog (→ `OPEN_DEBTS.md`).
 
@@ -30,21 +32,23 @@ Fix C–G retained. Patch 2 (live-delta throttle) is **not** active. Remaining l
 
 | Document | Owns |
 |----------|------|
-| `.cursor/rules/jeweler-protocol.mdc` | Engineering laws (always-on) |
-| `.cursor/rules/senior-quant-architect.mdc` | Role / thinking style (always-on) |
+| `.cursor/rules/jeweler-protocol.mdc` | Engineering laws + memory lifecycle (always-on) |
+| `.cursor/rules/senior-quant-architect.mdc` | Role / English / write-routing keywords (always-on) |
+| `docs/AGENT_HANDOFF.md` | New-chat orientation (not architecture) |
+| `docs/NOW.md` | Current status / NEXT / parked |
 | `docs/ARCHITECTURE.md` | Current architecture + **Core Ownership Model** |
 | `docs/WORKING_SET_CONTRACT.md` | Working Set law (VIEW ↔ store ↔ paint) |
 | `docs/CACHE_LIFETIME_CONTRACT.md` | Cache Lifetime law (CL-01…CL-07) |
-| `docs/OPEN_DEBTS.md` | Open backlog / NEXT |
+| `docs/OPEN_DEBTS.md` | Named debts / freeze catalog |
 | `docs/HISTORY.md` | Completed phases (on request) |
 | `docs/DECISIONS.md` | Why key choices were made (on request) |
+| `docs/AI_CONTEXT_AUDIT.md` | Context-load policy + Cursor disk monitoring |
 | `docs/PINE_INDICATOR_SOURCES.md` | Pine/TV indicator source notes |
 | `MEMORY.md` | Index only |
 | `README.md` | Landing: what / build / links |
 | `docs/archive/` | Closed Track B / S5–S6 / acceptance **process** files (not default reading) |
 
-Memory-update routing: Role `.cursor/rules/senior-quant-architect.mdc` → **Memory maintenance**.
-Agents write affected SSOTs after meaningful work. **save** / **accepted** / **freeze** are shortcuts.
+Memory lifecycle: jeweler-protocol. Keyword write routing: role rule. Agents write affected SSOTs after meaningful work. **save** / **accepted** / **freeze** are shortcuts.
 
 ---
 
@@ -178,7 +182,9 @@ Navigator DTO times are ms until F3 `navigatorMsToChartSec`. Do not collapse cam
 
 **Navigator N2.1 ✅ frozen `0c1013f`.** Each layer stream retains its `NavigatorEngine`. Same fingerprint → neither Execute nor Update. Exact one-bar prefix → existing `Update` once. Anything else, including eviction → `Execute`. Per-stream `streamBusy` serializes the full miss transition; waiters retry and reread retained state. `streamBusy` is an in-flight gate (deleted before unlock), not a second LRU. HTF increment only when the strict-before eligible HTF series is that same one-bar prefix. Identity scan stays O(N). No Frame / Star Lens.
 
-**Navigator N3.1 ✅ frozen `df752c4`.** Operator 2026-12-04. Contract `docs/NAVIGATOR_N3_0_2_IMPLEMENTATION_CONTRACT.md`. Runtime notifies after `UpdateKlineTick` when Frame commit and Cap agree. Price streams bootstrap via `Execute` on Frame closed RAM, then live `Update` (not rolling `resolve`). Demand is holder refcount by stream identity; pin while demand &gt; 0; admission reject at 48 unique pinned identities. Epoch is owner-created (not `navigatorRetain.gen`). Deferred Cap timer at `CloseTime+1ms`; last-holder release, gap rebuild, and Runtime shutdown cancel outstanding timers. Timers are keyed `symbol|interval|openTime` (not interval-only; future MarketKey/venue/contract is out of this freeze). `reconcileRequired` streams are withheld from `PackLiveNavigators`. REST `/api/state?navigators=1` packs only (no ExtractDAG / ReplayDAG / resolve / Execute / Update). Primary FE sends `fromMs`/`toMs` from TimeCamera visible logical range (`timesSec` + `secToMs`). Demand POST `/api/navigator/demand` for hosted `ChartSlot` / `Workspace.uniqueTfs` TFs. Navigator UI `extraTFs` is **not** demand. **Do not reopen N2 / N2.1.** **Frozen exclusions:** extra-chart Navigator overlay paint; primary left-side trendline **manual visual** (wired, not visually verified); RSX/Wozduh live; archive backfill; HTF pack-on-live; N3.2 historical authority/healing. N3.2 is unauthorized.
+**Navigator N3.1 ✅ frozen `df752c4`.** Operator 2026-12-04. Contract `docs/NAVIGATOR_N3_0_2_IMPLEMENTATION_CONTRACT.md`. Runtime notifies after `UpdateKlineTick` when Frame commit and Cap agree. Price streams bootstrap via `Execute` on Frame closed RAM, then live `Update` (not rolling `resolve`). Demand is holder refcount by stream identity; pin while demand &gt; 0; admission reject at 48 unique pinned identities. Epoch is owner-created (not `navigatorRetain.gen`). Deferred Cap timer at `CloseTime+1ms`; last-holder release, gap rebuild, and Runtime shutdown cancel outstanding timers. Timers are keyed `symbol|interval|openTime` (not interval-only; future MarketKey/venue/contract is out of this freeze). `reconcileRequired` streams are withheld from `PackLiveNavigators`. REST `/api/state?navigators=1` packs only (no ExtractDAG / ReplayDAG / resolve / Execute / Update). Primary FE sends `fromMs`/`toMs` from TimeCamera visible logical range (`timesSec` + `secToMs`). Demand POST `/api/navigator/demand` for hosted `ChartSlot` / `Workspace.uniqueTfs` TFs after chart history is installed. `SetNavigatorPanes` / `BindMaster` do not admit `TRADING_TIMEFRAME`. Live with no browser does not run Price engines; `decision`/`forecast` do not consume them. Navigator UI `extraTFs` is **not** demand. **Do not reopen N2 / N2.1.** **Frozen exclusions:** extra-chart Navigator overlay paint; primary left-side trendline **manual visual** (wired, not visually verified); RSX/Wozduh live; archive backfill; HTF pack-on-live; N3.2 historical authority/healing. N3.2 is unauthorized.
+
+**TRENDLINE-NAVIGATOR-LIFECYCLE-1 ✅ frozen.** Island CloseBreak/PrevH-L, demand-driven pack, latest-pending schedule (`98a7b7c`); compile `e8e6eb7`; startup only from browser demand (`0783744`). Operator accepted primary Price overlay. Extra-chart overlay remains V1 no-op.
 
 **Navigator Visual V1 (working tree, not frozen).** Primary Price overlay: `ChartAdapter.setNavigatorOverlay` attaches existing `TrendlinePrimitive` to `getPriceSeries` and a dedicated `createSeriesMarkers` sink (not Star `seriesMarkerSink`). Mapper no longer clips line starts to the first loaded candle. Background zones reuse the primitive. Bar colors deferred (legacy path mutated store). Extra-chart overlay remains V1 no-op. N3.1 contracts unchanged.
 

@@ -9,10 +9,12 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `201c61a` — *Record freeze SHA 201c61a* (same commit family). |
-| Freeze baseline | `NAVIGATOR-SETTINGS-MENU-INTERACT-1` = `201c61a`. Prior: `CHROME-ZOOM-STACK-OWNER-1` = `be441bb`. |
+| **HEAD** | *(this freeze commit)* — `TRENDLINE-NAVIGATOR-LIFECYCLE-1`. |
+| Freeze baseline | `TRENDLINE-NAVIGATOR-LIFECYCLE-1` (this HEAD). Prior: `NAVIGATOR-SETTINGS-MENU-INTERACT-1` = `201c61a`. |
 
 ## Frozen (do not reopen)
+
+**TRENDLINE-NAVIGATOR-LIFECYCLE-1** (operator accepted): Price Navigator island lifecycle, compile follow-up, demand-driven startup. Do not reopen except a real regression.
 
 **NAVIGATOR-SETTINGS-MENU-INTERACT-1** (operator accepted): Navigator settings cursor, tooltip lifecycle, outside-click OK confirm. Do not reopen except a real regression.
 
@@ -37,13 +39,7 @@ Do not treat Chapter 1 as frozen. Do not resolve “what is still dirty vs parke
 
 ## NEXT
 
-**Default: wait.** The operator chooses **one**:
-
-1. Finish or freeze Chapter 1, **or**
-2. Extra-chart Navigator overlay, **or**
-3. 1w/1M calendar audit (prerequisite to any week/month island)
-
-Not all three. Prerequisites: explicit operator ask; do not mix parked drawing / Star / research into that change; do not start Chapter 2 as a side effect.
+**Default: wait.** Trend Navigator is frozen. The operator chooses the next bot improvement. Do not start extra-chart overlay, Chapter 2 MTF Period, or 1w/1M islands unless asked. Do not mix parked drawing / Star / research into that change.
 
 ## Parked (do not touch without permission)
 

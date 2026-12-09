@@ -97,13 +97,15 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **HTF archive prefix ✅ frozen `dac164d`.** 12h min 2022-07-13 and 2h min 2022-03-24 were missing prefixes, not a 9000 cap. Left backfill after tail HIT + HasMore until genesis. Dense append refuses non-adjacent joins. Re-verify 2h/6h/12h on a running chart.
 
+**TRENDLINE-NAVIGATOR-LIFECYCLE-1 ✅ frozen** — see `docs/NOW.md` SHA. Island lifecycle checkpoint `98a7b7c`; compile follow-up `e8e6eb7`; demand-driven startup `0783744`. Browser demand is the only Price-engine consumer. Do not reopen except a real regression. Extra-chart overlay, Chapter 2, 1w/1M, N3.2, V2 prefetch stay out.
+
 **NAVIGATOR-SETTINGS-MENU-INTERACT-1 ✅ frozen `201c61a`.** Operator accepted. Default cursor on `.nav-info`; tip show/hide/switch; outside chart click confirms like OK; empty menu click never opens a tip. Not Chapter 1 freeze. Not Chapter 2.
 
 **CHROME-ZOOM-STACK-OWNER-1 ✅ frozen `be441bb`.** Operator verified: Chrome full-screen / reduced-view no longer leaves an empty board under the price chart. Size owner is `#charts-stack` client box → `chart.resize`. Single-chart `window.resize` only `resizeSlot`s. Single/max `gridAutoRows` is `auto`, not a second `1fr`. Do not observe `#workspace-grid` for chart size. Do not treat that hole as an extra LWC pane.
 
 **Indicator Menu & Navigator Settings Chapter 1 (working tree, not frozen).** Legend restore, RSX-like 200ms calc apply + pack, PrevH/PrevL engine markers, Style controls. **15m incident repair in working tree:** eye visibility is per-slot `visible`; OK/presentation must not paint a null pack; settings POST does not own demand. **Chapter 2 MTF Period selector not started.** Extra-chart overlay still V1 no-op.
 
-**NEXT (Navigator product, not prefetch):** Audit 1w/1M calendar before any week/month island. Extra-chart Navigator overlay. Previous H/L marker contract if product still wants dots.
+**NEXT (Navigator product, not prefetch):** Wait for a new operator task. Later options: extra-chart overlay; 1w/1M calendar audit before any week/month island. Do not mix parked drawing/Star.
 
 **LEGACY-CHART-TOGGLE-CLEANUP-V1 ✅ frozen.** Report `research/cleanup/LEGACY-CHART-TOGGLE-CLEANUP-V1.txt`. Presentation spike painter gone. Do not restore `.indicator-bar`. Do not delete Frame/wire Volume Spike facts in a UI chapter.
 

@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## TRENDLINE-NAVIGATOR-LIFECYCLE-1 freeze
+
+- Price Navigator island lifecycle (`98a7b7c`), unused-import compile (`e8e6eb7`), browser-demand startup only (`0783744`). Operator accepted; no further Trend Navigator refactor in this chapter.
+
 ## NAVIGATOR-SETTINGS-MENU-INTERACT-1 freeze `201c61a`
 
 - Navigator settings: default cursor on `i`; click tip lifecycle; chart outside click confirms like OK; empty menu click only dismisses an open tip (label `preventDefault`). Operator accepted.
