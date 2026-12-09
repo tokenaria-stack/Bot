@@ -898,11 +898,11 @@ func defaultLiveNavigatorPanes() map[string]market.NavigatorUISettings {
 	return market.DefaultLiveNavigatorPanes()
 }
 
-// BindMaster wires live execution for navigator-driven MTF updates.
+// BindMaster wires the live Runtime. Navigator Price engines are admitted
+// only by browser demand (handleNavigatorDemand), not by TRADING_TIMEFRAME.
 func (d *DashboardServer) BindMaster(m *market.Runtime) {
 	d.master = m
 	d.syncMasterNavigatorPanes()
-	d.syncNavigatorDemand(d.tradingTimeframe)
 }
 
 func (d *DashboardServer) syncNavigatorDemand(tf string) {

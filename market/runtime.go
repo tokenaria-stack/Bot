@@ -161,7 +161,6 @@ func (m *Runtime) SetNavigatorPanes(panes map[string]NavigatorUISettings) {
 	}
 	m.navMu.Unlock()
 	m.rebuildMTFTrackerIfReady()
-	_ = m.SyncNavigatorWorkspace(m.TradingTimeframe())
 }
 
 func (m *Runtime) rebuildMTFTrackerIfReady() {

@@ -404,6 +404,26 @@ func TestV1_1wStaysFramePath(t *testing.T) {
 	}
 }
 
+func TestV1_SetNavigatorPanesDoesNotEagerBootstrap(t *testing.T) {
+	market.ResetNavigatorCacheForTest()
+	defer market.SetNavigatorLoadHistoryForTest(nil)
+	var loads atomic.Int64
+	market.SetNavigatorLoadHistoryForTest(func(*exchange.BinanceExchange, string, string, int) []exchange.Kline {
+		loads.Add(1)
+		return v1Closed(120, 60_000)
+	})
+	frame := market.NewFrame(v1Closed(20, 60_000), "1m", market.ChaosConfig{})
+	rt := market.NewRuntime(map[string]*market.Frame{"1m": frame}, nil, nil, true, false, "BTCUSDT", "1m")
+	rt.SetNavigatorPanes(n31Panes())
+	if loads.Load() != 0 {
+		t.Fatalf("eager hist loads=%d", loads.Load())
+	}
+	specs := market.NavigatorPriceSpecs("BTCUSDT", "1m", n31Panes())
+	if market.NavigatorHasStream(specs[0].Key) {
+		t.Fatal("stream admitted without workspace demand")
+	}
+}
+
 func TestV1_RuntimeSyncUsesNativePolicy(t *testing.T) {
 	market.ResetNavigatorCacheForTest()
 	defer market.SetNavigatorLoadHistoryForTest(nil)
