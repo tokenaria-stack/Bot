@@ -2,7 +2,6 @@ package market
 
 import (
 	"errors"
-	"log"
 	"math"
 	"strings"
 	"sync"
