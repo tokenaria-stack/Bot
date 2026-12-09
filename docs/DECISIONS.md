@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** `overflow-x` on `.toolbar` itself — **Reason:** CSS overflow-x:auto forces overflow-y auto and clips absolute menus. Keeping the labeled current-TF chip — **Reason:** duplicates `.tf-btn.active`. Visible scrollbar — **Reason:** operator rejected. Restoring Candles/Bars/Line text — **Reason:** PRICE-SERIES-STYLE-1.1 freeze.
 
-**Consequences:** Frozen this chapter. Do not reopen TimeCamera, `#charts-stack` resize, or Chapter 2 MTF Period. Parked drawing/Star/research stay uncommitted.
+**Consequences:** Frozen `f8f5ef4`. Do not reopen TimeCamera, `#charts-stack` resize, or Chapter 2 MTF Period. Parked drawing/Star/research stay uncommitted.
 
 ---
 

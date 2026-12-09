@@ -10,9 +10,9 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
-## TOOLBAR-TF-STYLE-CHROME-1 freeze
+## TOOLBAR-TF-STYLE-CHROME-1 freeze `f8f5ef4`
 
-- Top chrome inner scroller (no visible bar). Caret-only TF/style menus; 2px cluster gaps; full-control hover; fixed-position dropdowns. Operator accepted. SHA in NOW after push.
+- Top chrome inner scroller (no visible bar). Caret-only TF/style menus; 2px cluster gaps; full-control hover; fixed-position dropdowns. Operator accepted.
 
 ## TRENDLINE-NAVIGATOR-LIFECYCLE-1 freeze `4b97103`
 

@@ -9,8 +9,8 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | freeze commit for `TOOLBAR-TF-STYLE-CHROME-1` (SHA filled after push). |
-| Freeze baseline | `TOOLBAR-TF-STYLE-CHROME-1` (this chapter). Prior: `TRENDLINE-NAVIGATOR-LIFECYCLE-1` = `4b97103`. |
+| **HEAD** | `f8f5ef4` — `TOOLBAR-TF-STYLE-CHROME-1`. |
+| Freeze baseline | `TOOLBAR-TF-STYLE-CHROME-1` = `f8f5ef4`. Prior: `TRENDLINE-NAVIGATOR-LIFECYCLE-1` = `4b97103`. |
 
 ## Frozen (do not reopen)
 
