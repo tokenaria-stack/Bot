@@ -4,7 +4,7 @@
  */
 const ToolDock = (() => {
   const WIDTH = 40;
-  let researchOpen = true;
+  let researchOpen = false;
   let root = null;
 
   function isOpen() {
@@ -55,7 +55,7 @@ const ToolDock = (() => {
     root.id = 'tool-dock';
     root.setAttribute('aria-label', 'Tools');
     root.innerHTML =
-      '<button type="button" class="tool-dock-btn is-open" data-tool="research" title="Research" aria-pressed="true" aria-label="Research">' +
+      '<button type="button" class="tool-dock-btn" data-tool="research" title="Research" aria-pressed="false" aria-label="Research">' +
       '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
       '<rect x="4" y="5" width="10" height="14" rx="1"></rect>' +
       '<path d="M16 8h4M16 12h4M16 16h4"></path>' +
@@ -74,7 +74,7 @@ const ToolDock = (() => {
   }
 
   function _resetForTests() {
-    researchOpen = true;
+    researchOpen = false;
     root = null;
   }
 

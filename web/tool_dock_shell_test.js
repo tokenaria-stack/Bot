@@ -19,6 +19,13 @@ function test(name, fn) {
   console.log('ok', name);
 }
 
+test('research panel starts closed', () => {
+  assert.ok(dockSrc.includes('let researchOpen = false'));
+  assert.ok(dockSrc.includes('aria-pressed="false"'));
+  assert.ok(panelSrc.includes('root.hidden = true'));
+  assert.ok(html.includes('tool-dock.js?v=1.0.2-dock-closed'));
+});
+
 test('one research tool, no second Ind, no panel OS', () => {
   assert.ok(html.includes('tool-dock.js'));
   assert.ok(dockSrc.includes('data-tool="research"'));
@@ -42,7 +49,7 @@ test('geometry is chart | research | dock', () => {
 test('chartInset is dock only when closed, dock plus panel when open', () => {
   Dock._resetForTests();
   assert.strictEqual(Dock.WIDTH, 40);
-  assert.strictEqual(Dock.isOpen(), true);
+  assert.strictEqual(Dock.isOpen(), false);
   assert.strictEqual(Dock.chartInset(), 40);
 
   const panel = {

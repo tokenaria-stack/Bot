@@ -280,6 +280,7 @@ const StarInspection = (() => {
     if (!host) return;
     root = document.createElement('aside');
     root.id = 'star-inspection';
+    root.hidden = true;
     root.innerHTML =
       '<div class="star-inspection-resize" data-star-resize></div>' +
       '<div class="star-inspection-bar">' +
