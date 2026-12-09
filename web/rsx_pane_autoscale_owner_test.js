@@ -93,8 +93,8 @@ test('C. compositor refreshes RSX chrome after DDR setData, not on ticks', () =>
     compositor.indexOf('  _flushFull(storeData, snapshot, intent) {'),
     compositor.indexOf('  _flushPrepend(storeData, snapshot, intent) {'),
   );
-  const ddrAt = full.indexOf('this._applyDdrPlots(snapshot)');
-  const chromeAt = full.indexOf('ChartAdapter.refreshOscillatorPaneChrome()');
+  const ddrAt = full.indexOf('this._applyDdrPlots(snapshot');
+  const chromeAt = full.indexOf('ChartAdapter.refreshOscillatorPaneChrome(');
   assert.ok(ddrAt >= 0 && chromeAt > ddrAt);
   const delta = compositor.slice(
     compositor.indexOf('  _flushDelta(intent) {'),

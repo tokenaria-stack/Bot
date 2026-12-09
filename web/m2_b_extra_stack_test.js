@@ -31,7 +31,7 @@ test('initSlot builds full native panes not priceOnly', () => {
 test('extra compositor uses that slot DDRFactory not primary-only return', () => {
   const src = read('chart-compositor.js');
   assert.ok(src.includes('_ddrFactory()'));
-  const apply = src.slice(src.indexOf('_applyDdrPlots(snapshot)'));
+  const apply = src.slice(src.indexOf('_applyDdrPlots(snapshot'));
   assert.ok(!apply.slice(0, 400).includes("id !== 'primary'"));
   assert.ok(apply.includes('factory.hydrateFromColumnar'));
 });
