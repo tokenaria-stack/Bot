@@ -27,9 +27,13 @@
   let liveHistoryScrollArmed = false;
 
   let liveNavigatorResult = null;
-  let navigatorIslandPackTimer = null;
   let navigatorPackedIslandKey = null;
-  const NAVIGATOR_ISLAND_PACK_DEBOUNCE_MS = 80;
+  let navigatorIslandJobInFlight = false;
+  let navigatorIslandJobPending = null;
+  let navigatorDemandInFlight = false;
+  let navigatorRecoveryInFlight = false;
+  let navigatorRecoveryIdent = '';
+  let navigatorLastPackNeedsRecovery = false;
   let liveHydrationOrchestrator = null;
   /** Monotonic token: only the latest RSX settings sync may commit store + paint. */
   let rsxSettingsSyncSeq = 0;
@@ -65,6 +69,7 @@
       enabled: !!price.enabled,
       trendType: price.trendType || '',
       term: price.term || '',
+      closeBreakTerm: price.closeBreakTerm || '',
       useLong: price.useLong !== false,
       useMedium: price.useMedium !== false,
       useShort: price.useShort !== false,
@@ -915,9 +920,24 @@
     WS.subscribe(tf, tf, slots, facts, extra, slotsByTf);
   }
 
-  function subscribeWorkspaceTfs() {
+  function clearNavigatorDisabledState() {
+    navigatorRecoveryIdent = '';
+    navigatorLastPackNeedsRecovery = false;
+    clearLiveNavigatorOverlay();
+  }
+
+  async function subscribeWorkspaceTfs() {
     wsSubscribeTf(window.currentTf);
-    syncWorkspaceNavigatorDemand();
+    await syncWorkspaceNavigatorDemand();
+    const demanded = workspaceNavigatorTimeframes();
+    if (!demanded || demanded.size === 0) {
+      clearNavigatorDisabledState();
+      return;
+    }
+    if (typeof packLiveNavigatorsForIsland === 'function') {
+      await packLiveNavigatorsForIsland({ force: true });
+      await recoverNavigatorOverlayIfBlank();
+    }
   }
   window.subscribeWorkspaceTfs = subscribeWorkspaceTfs;
 
@@ -971,6 +991,7 @@
   window.refreshIndicatorMenus = refreshIndicatorMenus;
 
   const navigatorPostedIsland = {};
+  const navigatorPublishedCoverage = {};
 
   function navigatorIslandCoverage(tf) {
     const params = navigatorLoadedIslandParams();
@@ -979,44 +1000,70 @@
     return { fromMs: params.fromMs, toMs: params.toMs };
   }
 
+  function navigatorPublishedCovers(tf, cov) {
+    const published = navigatorPublishedCoverage[tf];
+    if (!published || !cov) return false;
+    return cov.fromMs >= published.fromMs && cov.toMs <= published.toMs;
+  }
+
   function navigatorShouldPostIsland(tf, cov) {
     if (!cov) return null;
+    if (navigatorPublishedCovers(tf, cov)) return null;
+    const published = navigatorPublishedCoverage[tf];
     const prev = navigatorPostedIsland[tf];
-    if (!prev) return cov;
-    if (cov.fromMs === prev.fromMs && cov.toMs === prev.toMs) return null;
-    const hist = liveColumnarStore && liveColumnarStore.windowMode === 'history';
-    if (hist) return cov;
-    if (cov.fromMs < prev.fromMs) return cov;
-    if (cov.toMs < prev.fromMs || cov.fromMs > prev.toMs) return cov;
-    return null;
+    if (published && prev && prev.fromMs === cov.fromMs && prev.toMs === cov.toMs) return null;
+    return cov;
+  }
+
+  function rememberNavigatorDemandCoverage(tf, cov, res) {
+    if (!res || res.ok === false) return;
+    const sFirst = Number(res.seriesFirst);
+    const sLast = Number(res.seriesLast);
+    const published = (Number.isFinite(sFirst) && sFirst > 0 && Number.isFinite(sLast) && sLast > 0)
+      ? { fromMs: sFirst, toMs: sLast }
+      : null;
+    const islandOK = res.island === true;
+    if (islandOK && published) {
+      navigatorPublishedCoverage[tf] = published;
+      navigatorPostedIsland[tf] = cov || published;
+    }
   }
 
   async function syncWorkspaceNavigatorDemand() {
     if (typeof API === 'undefined' || typeof API.syncNavigatorDemand !== 'function') return;
-    const next = workspaceNavigatorTimeframes();
-    for (const tf of navigatorHeldTfs) {
-      if (!next.has(tf)) {
-        try {
-          await API.syncNavigatorDemand(tf, false);
-        } catch (err) {
-          console.warn('[Navigator] demand release failed', tf, err);
+    navigatorDemandInFlight = true;
+    try {
+      const next = workspaceNavigatorTimeframes();
+      for (const tf of navigatorHeldTfs) {
+        if (!next.has(tf)) {
+          try {
+            await API.syncNavigatorDemand(tf, false);
+          } catch (err) {
+            console.warn('[Navigator] demand release failed', tf, err);
+          }
+          delete navigatorPostedIsland[tf];
+          delete navigatorPublishedCoverage[tf];
         }
-        delete navigatorPostedIsland[tf];
       }
-    }
-    for (const tf of next) {
-      try {
-        const cov = navigatorShouldPostIsland(tf, navigatorIslandCoverage(tf));
-        await API.syncNavigatorDemand(tf, true, cov);
-        if (cov) navigatorPostedIsland[tf] = cov;
-      } catch (err) {
-        console.warn('[Navigator] demand sync failed', tf, err);
+      for (const tf of next) {
+        try {
+          const cov = navigatorShouldPostIsland(tf, navigatorIslandCoverage(tf));
+          let res = await API.syncNavigatorDemand(tf, true, cov);
+          if (cov && res && res.ok !== false && res.island === false) {
+            res = await API.syncNavigatorDemand(tf, true, cov);
+          }
+          rememberNavigatorDemandCoverage(tf, cov, res);
+        } catch (err) {
+          console.warn('[Navigator] demand sync failed', tf, err);
+        }
       }
-    }
-    navigatorHeldTfs = next;
-    refreshIndicatorMenus();
-    if (typeof NavigatorController !== 'undefined' && NavigatorController.syncPriceNavigatorLegend) {
-      NavigatorController.syncPriceNavigatorLegend();
+      navigatorHeldTfs = next;
+      refreshIndicatorMenus();
+      if (typeof NavigatorController !== 'undefined' && NavigatorController.syncPriceNavigatorLegend) {
+        NavigatorController.syncPriceNavigatorLegend();
+      }
+    } finally {
+      navigatorDemandInFlight = false;
     }
   }
 
@@ -1964,10 +2011,7 @@
     if (typeof window !== 'undefined') window.liveNavigatorResult = null;
     navigatorPackedIslandKey = null;
     if (typeof window !== 'undefined') window.navigatorPackedFromMs = null;
-    if (navigatorIslandPackTimer) {
-      clearTimeout(navigatorIslandPackTimer);
-      navigatorIslandPackTimer = null;
-    }
+    navigatorIslandJobPending = null;
     if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.setNavigatorOverlay === 'function') {
       ChartAdapter.setNavigatorOverlay('primary', null);
     }
@@ -1977,19 +2021,32 @@
     const matchFn = (typeof window !== 'undefined' && window.Mappers && window.Mappers.navigatorPackCommitMatches)
       || (typeof navigatorPackCommitMatches === 'function' ? navigatorPackCommitMatches : null);
     const current = navigatorLoadedIslandParams();
-    if (!matchFn || !matchFn(request, current)) return false;
-    if (result?.warmingUp) return false;
+    if (!matchFn || !matchFn(request, current)) {
+      navigatorLastPackNeedsRecovery = true;
+      return false;
+    }
+    if (result?.warmingUp) {
+      navigatorLastPackNeedsRecovery = true;
+      return false;
+    }
     const payload = result?.data || result || null;
     const price = payload && payload.navigators && payload.navigators.price;
+    const packStatus = String(price && price.packStatus || '').toLowerCase();
     const lineN = price && Array.isArray(price.lines) ? price.lines.length : 0;
     const markN = price && Array.isArray(price.markers) ? price.markers.length : 0;
-    if (liveNavigatorResult && lineN === 0 && markN === 0) return false;
+    if (!packStatus || packStatus === 'incomplete' || packStatus === 'failed') {
+      navigatorLastPackNeedsRecovery = true;
+      return false;
+    }
+    const readyEmpty = packStatus === 'ready' && lineN === 0 && markN === 0;
+    navigatorLastPackNeedsRecovery = false;
+    navigatorRecoveryIdent = '';
     liveNavigatorResult = payload;
-    if (typeof window !== 'undefined') window.liveNavigatorResult = payload;
+    if (typeof window !== 'undefined') window.liveNavigatorResult = liveNavigatorResult;
     navigatorPackedIslandKey = navigatorIslandIdentity(request);
     if (typeof window !== 'undefined') window.navigatorPackedFromMs = request.fromMs;
     if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.setNavigatorOverlay === 'function') {
-      ChartAdapter.setNavigatorOverlay('primary', liveNavigatorResult);
+      ChartAdapter.setNavigatorOverlay('primary', readyEmpty ? null : liveNavigatorResult);
     }
     if (typeof window !== 'undefined' && window.__navigatorCoverageV111) {
       window.__navigatorCoverageV111.restPack.fromMs = request.fromMs;
@@ -2009,7 +2066,10 @@
   async function packLiveNavigatorsForIsland(options = {}) {
     if (typeof API === 'undefined' || typeof API.fetchLiveState !== 'function') return false;
     const request = navigatorLoadedIslandParams();
-    if (!request) return false;
+    if (!request) {
+      navigatorLastPackNeedsRecovery = true;
+      return false;
+    }
     const ident = navigatorIslandIdentity(request);
     if (!options.force && ident && ident === navigatorPackedIslandKey && liveNavigatorResult) {
       return true;
@@ -2025,34 +2085,76 @@
       });
       return commitLiveNavigatorPack(result, request);
     } catch (err) {
+      navigatorLastPackNeedsRecovery = true;
       if (err && (err.name === 'AbortError' || err.name === 'TimeoutError')) return false;
       console.warn('[Navigator] island pack failed', err);
       return false;
     }
   }
 
+  async function recoverNavigatorOverlayIfBlank() {
+    if (navigatorRecoveryInFlight || navigatorDemandInFlight) return false;
+    if (window.isLoadingHistory) return false;
+    const demanded = workspaceNavigatorTimeframes();
+    if (!demanded || demanded.size === 0) return false;
+    if (liveNavigatorResult) return false;
+    if (!navigatorLastPackNeedsRecovery) return false;
+    const params = navigatorLoadedIslandParams();
+    if (!params) return false;
+    const ident = navigatorIslandIdentity(params);
+    if (!ident || ident === navigatorRecoveryIdent) return false;
+    navigatorRecoveryInFlight = true;
+    navigatorRecoveryIdent = ident;
+    try {
+      await syncWorkspaceNavigatorDemand();
+      const current = navigatorLoadedIslandParams();
+      if (!current) return false;
+      if (String(current.tf) !== String(params.tf) || String(current.symbol) !== String(params.symbol)) {
+        return false;
+      }
+      const curIdent = navigatorIslandIdentity(current);
+      if (curIdent !== ident) return false;
+      if (!workspaceNavigatorTimeframes().size) return false;
+      return await packLiveNavigatorsForIsland({ force: true });
+    } finally {
+      navigatorRecoveryInFlight = false;
+    }
+  }
+
   function scheduleNavigatorIslandPack(options = {}) {
-    if (navigatorIslandPackTimer) clearTimeout(navigatorIslandPackTimer);
-    const delay = Number.isFinite(Number(options.delayMs))
-      ? Number(options.delayMs)
-      : NAVIGATOR_ISLAND_PACK_DEBOUNCE_MS;
-    navigatorIslandPackTimer = setTimeout(() => {
-      navigatorIslandPackTimer = null;
-      packLiveNavigatorsForIsland(options);
-    }, delay);
+    enqueueNavigatorIslandJob('pack', options);
   }
 
   function scheduleNavigatorIslandWindow(options = {}) {
-    if (navigatorIslandPackTimer) clearTimeout(navigatorIslandPackTimer);
-    const delay = Number.isFinite(Number(options.delayMs))
-      ? Number(options.delayMs)
-      : NAVIGATOR_ISLAND_PACK_DEBOUNCE_MS;
-    navigatorIslandPackTimer = setTimeout(() => {
-      navigatorIslandPackTimer = null;
-      Promise.resolve(syncWorkspaceNavigatorDemand()).then(() => {
-        packLiveNavigatorsForIsland({ force: true, ...options });
-      });
-    }, delay);
+    enqueueNavigatorIslandJob('window', { force: true, ...options });
+  }
+
+  function enqueueNavigatorIslandJob(kind, options) {
+    navigatorIslandJobPending = { kind, options };
+    if (navigatorIslandJobInFlight) return;
+    pumpNavigatorIslandJob();
+  }
+
+  async function pumpNavigatorIslandJob() {
+    if (navigatorIslandJobInFlight) return;
+    const job = navigatorIslandJobPending;
+    if (!job) return;
+    navigatorIslandJobPending = null;
+    navigatorIslandJobInFlight = true;
+    try {
+      if (job.kind === 'window') {
+        await syncWorkspaceNavigatorDemand();
+        await packLiveNavigatorsForIsland({ force: true, ...job.options });
+        await recoverNavigatorOverlayIfBlank();
+      } else {
+        await packLiveNavigatorsForIsland(job.options);
+      }
+    } finally {
+      navigatorIslandJobInFlight = false;
+    }
+    if (navigatorIslandJobPending) {
+      pumpNavigatorIslandJob();
+    }
   }
 
   /**
@@ -2169,7 +2271,6 @@
         });
       }
 
-      await syncWorkspaceNavigatorDemand();
       const columnar = await API.fetchColumnarHistory({
         tf: window.currentTf,
         endTimeSec,
@@ -2251,7 +2352,13 @@
         endDataUpdate();
       }
       if (isCurrentEpoch(epoch)) {
-        await packLiveNavigatorsForIsland({ force: true });
+        const demanded = workspaceNavigatorTimeframes();
+        if (demanded && demanded.size > 0) {
+          await packLiveNavigatorsForIsland({ force: true });
+          await recoverNavigatorOverlayIfBlank();
+        } else {
+          clearNavigatorDisabledState();
+        }
       }
     } catch (err) {
       console.error('[Renaissance] loadDashboard failed:', err);
@@ -2335,13 +2442,7 @@
             await API.postNavigatorSettings(payload);
             if (seq !== navSettingsSyncSeq) return;
             navLastAppliedFingerprint = fp;
-            await syncWorkspaceNavigatorDemand();
-            if (seq !== navSettingsSyncSeq) return;
-            const demanded = workspaceNavigatorTimeframes();
-            if (!demanded || demanded.size === 0) return;
-            if (typeof packLiveNavigatorsForIsland === 'function') {
-              await packLiveNavigatorsForIsland({ force: true });
-            }
+            await subscribeWorkspaceTfs();
           }).then(() => {
             if (typeof NavigatorController.syncPriceNavigatorLegend === 'function') {
               NavigatorController.syncPriceNavigatorLegend();

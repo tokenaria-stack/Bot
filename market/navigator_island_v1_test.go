@@ -142,6 +142,15 @@ func TestIsland_ChunkedPrependCoalesce(t *testing.T) {
 	if loads.Load() > 3 {
 		t.Fatalf("loads=%d", loads.Load())
 	}
+	n := market.NavigatorStreamN(specs[0].Key)
+	rows := market.InspectNavigatorCoverage("BTCUSDT", "1m")
+	if len(rows) == 0 {
+		t.Fatal("expected coverage after coalesced island")
+	}
+	wantLast := final[len(final)-1].OpenTime
+	if rows[0].HistLast != wantLast {
+		t.Fatalf("joined waiter histLast=%d n=%d want last=%d (latest pending window)", rows[0].HistLast, n, wantLast)
+	}
 }
 
 func TestIsland_HistoryOnlyNoLiveUpdate(t *testing.T) {

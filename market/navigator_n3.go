@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log"
 	"math"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -474,7 +475,7 @@ func navigatorLivePrice(symbol, interval string, panes map[string]NavigatorUISet
 			needGroup = true
 		}
 	}
-	if needGroup && ctx.native {
+	if needGroup && (ctx.native || navigatorHasPublishedIsland(symbol, interval)) {
 		// Gap vs first-demand: bump epoch when any demanded stream already existed.
 		for _, spec := range demanded {
 			if NavigatorHasStream(spec.Key) {
@@ -592,7 +593,7 @@ func applyLivePrice(spec NavigatorStreamSpec, k exchange.Kline, epoch uint64, ct
 		if err != nil || k.OpenTime != next {
 			if (exchange.IsLiveSecond(spec.Interval) || exchange.IsSparseSecondChild(spec.Interval)) && k.OpenTime > lastT {
 				// Sparse hole: engine hist is existing bars, not wall-clock slots.
-			} else if ctx.native {
+			} else if ctx.native || navigatorHasPublishedIsland(spec.Symbol, spec.Interval) {
 				deleteBusy(key, busy)
 				return navigatorApplyNeedNativeGroup
 			} else {
@@ -713,46 +714,92 @@ func PackLiveNavigators(symbol, interval string, panes map[string]NavigatorUISet
 			continue
 		}
 		specs := NavigatorPriceSpecs(symbol, interval, map[string]NavigatorUISettings{"price": ui})
-		dto := NavigatorResultDTO{}
+		dto := NavigatorResultDTO{PackStatus: NavigatorPackReady}
 		var termHist []int
-		term := ui.Term
-		if term == "" {
-			term = "Long"
-		}
+		term := normalizeNavigatorTerm(ui.Term)
+		closeBreakTerm := normalizeNavigatorTerm(ui.CloseBreakTerm)
 		navCache.mu.Lock()
+		_, _, _, seriesLast, islandOK := islandPublishedLocked(symbol, interval)
+		incomplete := false
+		covered := 0
 		for _, spec := range specs {
 			st, ok := navCache.streams[spec.Key]
-			if !ok || st == nil || st.reconcileRequired {
+			if !ok || st == nil || st.reconcileRequired || st.engine == nil {
+				incomplete = true
 				continue
 			}
 			can := cloneCanonical(st.can)
 			can = tagCanonicalLayer(can, spec.Layer)
 			dto.Lines = append(dto.Lines, can.Lines...)
-			dto.Markers = append(dto.Markers, can.Markers...)
-			if stringsEqualFoldTerm(term, spec.Layer) {
+			keepStruct := stringsEqualFoldTerm(term, spec.Layer)
+			keepClose := stringsEqualFoldTerm(closeBreakTerm, spec.Layer)
+			dto.Markers = appendNavigatorLayerMarkers(dto.Markers, can.Markers, keepStruct, keepClose)
+			if keepStruct {
 				termHist = can.TrendHistory
 				dto.barTimes = append([]int64(nil), can.BarTimes...)
 			}
+			if navigatorEngineCoverageIncompleteLocked(st, fromMs, toMs, seriesLast, islandOK) {
+				incomplete = true
+			}
+			covered++
 		}
 		navCache.mu.Unlock()
+		if len(specs) > 0 && (incomplete || covered < len(specs)) {
+			dto.PackStatus = NavigatorPackIncomplete
+		}
 		dto.trendHistory = termHist
 		dto = tagNavigatorResultInterval(dto, interval)
 		dto.Lines = ClipNavigatorLinesToTimeRange(dto.Lines, fromMs, toMs)
 		dto.Markers = clipNavigatorMarkersToTimeRange(dto.Markers, fromMs, toMs)
 		out[pane] = dto
-		if pane == "price" {
-			packEarliest, packLatest, packN := navigatorLineAnchorRange(dto.Lines)
-			rows := InspectNavigatorCoverage(symbol, interval)
-			histN, histFirst, histLast := 0, int64(0), int64(0)
-			if len(rows) > 0 {
-				histN, histFirst, histLast = rows[0].HistN, rows[0].HistFirst, rows[0].HistLast
-			}
-			log.Printf("[NavigatorCoverage] %s %s frameBoot=%d histN=%d histFirst=%d histLast=%d rebuilds=%d packFrom=%d packTo=%d packLines=%d packEarliest=%d packLatest=%d",
-				symbol, interval, FrameBootKlineLimit, histN, histFirst, histLast, navCache.rebuilds.Load(),
-				fromMs, toMs, packN, packEarliest, packLatest)
-		}
 	}
 	return out
+}
+
+func navigatorHasPublishedIsland(symbol, interval string) bool {
+	if symbol == "" || interval == "" {
+		return false
+	}
+	_, _, ok := NavigatorGroupIsland(symbol, interval)
+	return ok
+}
+
+func navigatorEngineCoverageIncompleteLocked(st *navigatorRetain, fromMs, toMs, seriesLast int64, islandOK bool) bool {
+	if st == nil || st.engine == nil {
+		return true
+	}
+	if fromMs <= 0 && toMs <= 0 {
+		return false
+	}
+	ht := st.engine.histTimes
+	if len(ht) == 0 {
+		return true
+	}
+	histFirst, histLast := ht[0], ht[len(ht)-1]
+	if fromMs > 0 && histFirst > fromMs {
+		return true
+	}
+	requiredLast := toMs
+	if islandOK && seriesLast > 0 {
+		if requiredLast <= 0 || requiredLast > seriesLast {
+			requiredLast = seriesLast
+		}
+	}
+	if requiredLast > 0 && histLast < requiredLast {
+		return true
+	}
+	return false
+}
+
+func normalizeNavigatorTerm(term string) string {
+	switch strings.ToLower(strings.TrimSpace(term)) {
+	case "medium":
+		return "Medium"
+	case "short":
+		return "Short"
+	default:
+		return "Long"
+	}
 }
 
 func stringsEqualFoldTerm(term, layer string) bool {

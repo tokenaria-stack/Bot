@@ -957,7 +957,17 @@ func (d *DashboardServer) handleNavigatorDemand(w http.ResponseWriter, r *http.R
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, map[string]any{"ok": true, "tf": tf, "hold": true})
+	fromMs, toMs, seriesFirst, seriesLast, islandOK := market.NavigatorIslandPublished(d.master.TradingSymbol(), tf)
+	writeJSON(w, map[string]any{
+		"ok":          true,
+		"tf":          tf,
+		"hold":        true,
+		"island":      islandOK,
+		"fromMs":      fromMs,
+		"toMs":        toMs,
+		"seriesFirst": seriesFirst,
+		"seriesLast":  seriesLast,
+	})
 }
 
 func (d *DashboardServer) syncMasterNavigatorPanes() {
@@ -1007,7 +1017,6 @@ func (d *DashboardServer) handleNavigatorSettings(w http.ResponseWriter, r *http
 		panes := market.ResolveNavigatorPanes(req.Navigators, market.NavigatorUISettings{})
 		d.setLiveNavigatorPanes(panes)
 		d.syncMasterNavigatorPanes()
-		d.syncNavigatorDemand(d.tradingTimeframe)
 		writeJSON(w, map[string]any{"navigators": d.getLiveNavigatorPanes()})
 		return
 	default:

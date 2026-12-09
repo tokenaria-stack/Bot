@@ -15,6 +15,8 @@ type navigatorIslandGroup struct {
 	fromMs, toMs int64
 	pendingFrom  int64
 	pendingTo    int64
+	seriesFirst  int64
+	seriesLast   int64
 	liveTip      bool
 	expanded     bool
 }
@@ -72,13 +74,26 @@ func NavigatorDropIsland(symbol, interval string) {
 }
 
 func NavigatorGroupIsland(symbol, interval string) (fromMs, toMs int64, ok bool) {
+	fromMs, toMs, _, _, ok = navigatorIslandPublished(symbol, interval)
+	return fromMs, toMs, ok
+}
+
+func NavigatorIslandPublished(symbol, interval string) (fromMs, toMs, seriesFirst, seriesLast int64, ok bool) {
+	return navigatorIslandPublished(symbol, interval)
+}
+
+func navigatorIslandPublished(symbol, interval string) (fromMs, toMs, seriesFirst, seriesLast int64, ok bool) {
 	navCache.mu.Lock()
 	defer navCache.mu.Unlock()
+	return islandPublishedLocked(symbol, interval)
+}
+
+func islandPublishedLocked(symbol, interval string) (fromMs, toMs, seriesFirst, seriesLast int64, ok bool) {
 	g := navCache.islands[navigatorSourceOpKey(symbol, interval)]
 	if g == nil || (g.fromMs == 0 && g.toMs == 0) {
-		return 0, 0, false
+		return 0, 0, 0, 0, false
 	}
-	return g.fromMs, g.toMs, true
+	return g.fromMs, g.toMs, g.seriesFirst, g.seriesLast, true
 }
 
 func expandedNativeTFCountLocked() int {
@@ -134,7 +149,7 @@ func takePendingIsland(symbol, interval string) (fromMs, toMs int64) {
 	return fromMs, toMs
 }
 
-func publishIslandMeta(symbol, interval string, fromMs, toMs int64, liveTip, expanded bool) {
+func publishIslandMeta(symbol, interval string, fromMs, toMs, seriesFirst, seriesLast int64, liveTip, expanded bool) {
 	op := navigatorSourceOpKey(symbol, interval)
 	navCache.mu.Lock()
 	defer navCache.mu.Unlock()
@@ -148,8 +163,16 @@ func publishIslandMeta(symbol, interval string, fromMs, toMs int64, liveTip, exp
 	}
 	g.fromMs, g.toMs = fromMs, toMs
 	g.pendingFrom, g.pendingTo = fromMs, toMs
+	g.seriesFirst, g.seriesLast = seriesFirst, seriesLast
 	g.liveTip = liveTip
 	g.expanded = expanded
+}
+
+func islandSeriesOpenBounds(series []exchange.Kline) (first, last int64) {
+	if len(series) == 0 {
+		return 0, 0
+	}
+	return series[0].OpenTime, series[len(series)-1].OpenTime
 }
 
 func islandUnchanged(symbol, interval string, fromMs, toMs int64) bool {
@@ -172,6 +195,29 @@ func islandUnchanged(symbol, interval string, fromMs, toMs int64) bool {
 		}
 	}
 	return false
+}
+
+func navigatorStreamsCoverPublishedIsland(specs []NavigatorStreamSpec, symbol, interval string) bool {
+	if len(specs) == 0 {
+		return false
+	}
+	navCache.mu.Lock()
+	defer navCache.mu.Unlock()
+	_, _, seriesFirst, seriesLast, ok := islandPublishedLocked(symbol, interval)
+	if !ok || seriesFirst <= 0 || seriesLast <= 0 {
+		return false
+	}
+	for _, spec := range specs {
+		st := navCache.streams[spec.Key]
+		if st == nil || st.reconcileRequired || st.engine == nil {
+			return false
+		}
+		ht := st.engine.histTimes
+		if len(ht) == 0 || ht[0] > seriesFirst || ht[len(ht)-1] < seriesLast {
+			return false
+		}
+	}
+	return true
 }
 
 func clipSeriesToLastN(ks []exchange.Kline, n int) []exchange.Kline {
@@ -265,17 +311,8 @@ func NavigatorNativePriceIsland(specs []NavigatorStreamSpec, rest *exchange.Bina
 		return false
 	}
 	notePendingIsland(symbol, interval, fromMs, toMs)
-	if islandUnchanged(symbol, interval, fromMs, toMs) {
-		all := true
-		for _, s := range specs {
-			if !NavigatorHasStream(s.Key) {
-				all = false
-				break
-			}
-		}
-		if all {
-			return true
-		}
+	if islandUnchanged(symbol, interval, fromMs, toMs) && navigatorStreamsCoverPublishedIsland(specs, symbol, interval) {
+		return true
 	}
 	keys := make([]string, len(specs))
 	for i, s := range specs {
@@ -283,14 +320,44 @@ func NavigatorNativePriceIsland(specs []NavigatorStreamSpec, rest *exchange.Bina
 	}
 	release, joined := beginNavigatorSourceOp(navigatorSourceOpKey(symbol, interval), keys)
 	if joined {
-		all := true
-		for _, s := range specs {
-			if !NavigatorHasStream(s.Key) {
-				all = false
-				break
-			}
+		return finishNativeIslandAfterJoin(specs, rest, symbol, interval, fromMs, toMs, snapFn)
+	}
+	defer release()
+	return runNativePriceIslandHandoff(specs, rest, symbol, interval, snapFn)
+}
+
+func nativeIslandCoversRequest(specs []NavigatorStreamSpec, symbol, interval string, fromMs, toMs int64) bool {
+	if !navigatorStreamsCoverPublishedIsland(specs, symbol, interval) {
+		return false
+	}
+	_, _, _, seriesLast, ok := navigatorIslandPublished(symbol, interval)
+	if !ok || seriesLast <= 0 {
+		return false
+	}
+	if toMs > 0 && seriesLast < toMs {
+		next, err := data.NextBarOpen(seriesLast, interval)
+		if err != nil || toMs > next {
+			return false
 		}
-		return all
+	}
+	_ = fromMs
+	return true
+}
+
+func finishNativeIslandAfterJoin(specs []NavigatorStreamSpec, rest *exchange.BinanceExchange, symbol, interval string, fromMs, toMs int64, snapFn func() []exchange.Kline) bool {
+	if pFrom, pTo := takePendingIsland(symbol, interval); pFrom > 0 && pTo > 0 {
+		fromMs, toMs = pFrom, pTo
+	}
+	if nativeIslandCoversRequest(specs, symbol, interval, fromMs, toMs) {
+		return true
+	}
+	keys := make([]string, len(specs))
+	for i, s := range specs {
+		keys[i] = s.Key
+	}
+	release, joined := beginNavigatorSourceOp(navigatorSourceOpKey(symbol, interval), keys)
+	if joined {
+		return nativeIslandCoversRequest(specs, symbol, interval, fromMs, toMs)
 	}
 	defer release()
 	return runNativePriceIslandHandoff(specs, rest, symbol, interval, snapFn)
@@ -353,7 +420,8 @@ func runNativePriceIslandHandoff(specs []NavigatorStreamSpec, rest *exchange.Bin
 		}
 		publishNativeCandidates(cands, true)
 		tagIslandOnStreams(specs, fromMs, toMs, liveTip)
-		publishIslandMeta(symbol, interval, fromMs, toMs, liveTip, true)
+		sFirst, sLast := islandSeriesOpenBounds(series)
+		publishIslandMeta(symbol, interval, fromMs, toMs, sFirst, sLast, liveTip, true)
 		return true
 	}
 	return false
@@ -383,7 +451,7 @@ func runNativeGapOrBootstrap(specs []NavigatorStreamSpec, rest *exchange.Binance
 		}
 		release, joined := beginNavigatorSourceOp(navigatorSourceOpKey(symbol, interval), keys)
 		if joined {
-			return true
+			return finishNativeIslandAfterJoin(specs, rest, symbol, interval, from, to, snapFn)
 		}
 		defer release()
 		return runNativePriceIslandHandoff(specs, rest, symbol, interval, snapFn)

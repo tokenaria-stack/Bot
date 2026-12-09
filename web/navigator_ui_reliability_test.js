@@ -72,18 +72,40 @@ test('marker styles persist independently per slot', () => {
   assert.strictEqual(b.hhll, 'Only');
 });
 
+test('legacy closeBreak styles migrate to independent long/short colors', () => {
+  const migrated = NavigatorPrefs.normalizeMarkerStyles({
+    closeBreak: { visible: true, color: '#d1d4dc', size: 4 },
+    hhll: { visible: true, color: '#ffffff', size: 9 },
+  });
+  assert.strictEqual(migrated.closeBreak.visible, true);
+  assert.strictEqual(migrated.closeBreak.size, 4);
+  assert.strictEqual(migrated.closeBreakLong.color, '#22c1c3');
+  assert.strictEqual(migrated.closeBreakShort.color, '#a855f7');
+  assert.strictEqual(migrated.closeBreakLong.size, 4);
+  assert.strictEqual(migrated.hhll.color, '#ffffff');
+});
+
 test('display filter keeps wick independent of HH/LL None', () => {
   const markers = [
     { type: 'HH', text: 'HH' },
     { type: 'PrevH' },
     { type: 'WickBreak' },
     { type: 'CloseBreak' },
+    { type: 'CloseBreakLong' },
   ];
   const none = NavigatorPrefs.filterMarkersForDisplay(markers, {
     hhll: 'None',
     markerStyles: NavigatorPrefs.defaultMarkerStyles(),
   });
-  assert.deepStrictEqual(none.map((m) => m.type), ['WickBreak', 'CloseBreak']);
+  assert.deepStrictEqual(none.map((m) => m.type), ['WickBreak']);
+  const shown = NavigatorPrefs.defaultMarkerStyles();
+  shown.closeBreak.visible = true;
+  const withBreak = NavigatorPrefs.filterMarkersForDisplay(markers, {
+    hhll: 'None',
+    markerStyles: shown,
+  });
+  assert.ok(withBreak.some((m) => m.type === 'CloseBreak'));
+  assert.ok(withBreak.some((m) => m.type === 'CloseBreakLong'));
   const only = NavigatorPrefs.filterMarkersForDisplay(markers, {
     hhll: 'Only',
     markerStyles: NavigatorPrefs.defaultMarkerStyles(),

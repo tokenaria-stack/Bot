@@ -142,7 +142,7 @@ test('14 previous H/L uses engine Prev markers only, not WickBreak', () => {
 test('15 Go payload distinguishes PrevH/PrevL from WickBreak', () => {
   const go = fs.readFileSync(path.join(__dirname, '../market/trendline_navigator.go'), 'utf8');
   assert.ok(go.includes('Type: "Label"'));
-  assert.ok(go.includes('Type: "WickBreak"'));
+  assert.ok(go.includes('NavigatorMarkerWickBreak'));
   assert.ok(go.includes('NavigatorMarkerPrevH'));
   assert.ok(go.includes('NavigatorMarkerPrevL'));
 });

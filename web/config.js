@@ -63,6 +63,7 @@ function defaultNavigatorPaneSettings(pane = 'price') {
     useShort: true,
     shortLen: 10,
     term: 'Long',
+    closeBreakTerm: 'Long',
     hhll: 'None',
     momentumEnabled: false,
     momentumBars: 14,

@@ -187,6 +187,58 @@ func TestNavigatorEngine_lowerLowCreatesBearLine(t *testing.T) {
 	}
 }
 
+func TestNavigatorEngine_prevHPrevLDistinctFromHHLLAndBreaks(t *testing.T) {
+	t.Parallel()
+
+	highs := []float64{60, 61, 62, 63, 64, 65, 100, 95, 90, 88, 92, 96, 110, 108, 105}
+	lows := []float64{58, 57, 56, 50, 52, 54, 70, 68, 65, 55, 58, 62, 80, 78, 76}
+	engine := market.NewNavigatorEngine(market.NavigatorSettings{SwingLength: 2, PivotRight: 1})
+	engine.Execute(highs, lows, highs, nil)
+
+	var prevH, hh int
+	hhIdx := map[int]bool{}
+	for _, m := range engine.Markers {
+		if m.Type == "Label" && m.Text == "HH" {
+			hh++
+			hhIdx[m.Index] = true
+		}
+	}
+	for _, m := range engine.Markers {
+		if m.Type == market.NavigatorMarkerPrevH {
+			prevH++
+			if hhIdx[m.Index] {
+				t.Fatalf("PrevH must not sit on the HH bar: %+v", m)
+			}
+		}
+	}
+	if hh < 1 {
+		t.Fatalf("expected HH label, markers=%+v", engine.Markers)
+	}
+	if prevH < 1 {
+		t.Fatalf("expected PrevH companion of HH at prior pivot, markers=%+v", engine.Markers)
+	}
+	dto := engine.GetResultDTO()
+	var dtoPrev, dtoHH int
+	for _, m := range dto.Markers {
+		if m.Type == market.NavigatorMarkerPrevH {
+			dtoPrev++
+			if m.Time == 0 && m.Index == 0 {
+				t.Fatalf("PrevH DTO missing location: %+v", m)
+			}
+		}
+		if m.Type == "HH" || (m.Type == "Label" && m.Text == "HH") {
+			dtoHH++
+		}
+		if m.Type == market.NavigatorMarkerWickBreak &&
+			(m.Type == market.NavigatorMarkerPrevH || m.Type == market.NavigatorMarkerPrevL) {
+			t.Fatal("WickBreak must not be aliased as PrevH/PrevL")
+		}
+	}
+	if dtoHH < 1 || dtoPrev < 1 {
+		t.Fatalf("DTO must export HH and PrevH, got hh=%d prevH=%d markers=%+v", dtoHH, dtoPrev, dto.Markers)
+	}
+}
+
 func TestNavigatorEngine_bearCloseBreakCompletesLine(t *testing.T) {
 	t.Parallel()
 
@@ -516,16 +568,37 @@ func TestNavigatorTimeHold_confirmsAfterBars(t *testing.T) {
 	}
 
 	engine.Update(81, 79.6, 81.4, breakTimes[breakIdx+1], breakIdx+1)
-	if engine.Active == nil || engine.Active.Bullish || !engine.Active.IsActive {
-		t.Fatal("bear line should still be pending after one hold bar")
-	}
-
-	engine.Update(81, 79.7, 81.6, breakTimes[breakIdx+2], breakIdx+2)
 	if engine.Active != nil && engine.Active.IsActive && !engine.Active.Bullish {
-		t.Fatal("bear line should complete after time hold bars elapsed")
+		t.Fatal("bear line should complete after two consecutive closes including the first")
 	}
 	if len(engine.CompletedLines) == 0 {
 		t.Fatal("expected completed line after time hold confirmation")
+	}
+
+	one := runNavigatorThroughBar(market.NavigatorSettings{
+		SwingLength:     2,
+		PivotRight:      1,
+		TimeHoldEnabled: true,
+		TimeHoldBars:    1,
+	}, highs, lows, closes, breakIdx-1)
+	one.Update(81, 79.5, 81.2, breakTimes[breakIdx], breakIdx)
+	if one.Active != nil && one.Active.IsActive && !one.Active.Bullish {
+		t.Fatal("Time Hold 1 should confirm on the initial close-beyond bar")
+	}
+	gotLong := false
+	for _, m := range one.Markers {
+		if m.Type == market.NavigatorMarkerCloseBreakLong {
+			gotLong = true
+			if m.Color != "#22c1c3" {
+				t.Fatalf("potential long CloseBreak color = %s", m.Color)
+			}
+		}
+		if m.Type == market.NavigatorMarkerCloseBreak {
+			t.Fatal("engine must emit directional CloseBreak types")
+		}
+	}
+	if !gotLong {
+		t.Fatal("bear-line break should emit CloseBreakLong")
 	}
 }
 

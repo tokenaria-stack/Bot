@@ -119,6 +119,7 @@ const NavigatorController = (() => {
       source: resolvedSource,
       trendType: s.trendType || 'Wicks',
       term: s.term || 'Long',
+      closeBreakTerm: s.closeBreakTerm || 'Long',
       useLong: s.useLong !== false,
       useMedium: s.useMedium !== false,
       useShort: s.useShort !== false,
@@ -435,14 +436,15 @@ const NavigatorController = (() => {
       ? NavigatorPrefs.defaultMarkerStyles()
       : {};
     if (!popup) return base;
-    ['hhll', 'prevH', 'prevL', 'wickBreak', 'closeBreak'].forEach((kind) => {
+    ['hhll', 'prevH', 'prevL', 'wickBull', 'wickBear', 'closeBreak', 'closeBreakLong', 'closeBreakShort'].forEach((kind) => {
       const vis = popup.querySelector(`[data-style-vis="${kind}"]`);
       const color = popup.querySelector(`[data-style-color="${kind}"]`);
       const size = popup.querySelector(`[data-style-size="${kind}"]`);
+      const prev = base[kind] || {};
       base[kind] = {
-        visible: vis ? !!vis.checked : true,
-        color: color && color.value ? color.value : (base[kind] && base[kind].color) || '#ffffff',
-        size: size ? Number(size.value) : (base[kind] && base[kind].size) || 3,
+        visible: vis ? !!vis.checked : (prev.visible !== false),
+        color: color && color.value ? color.value : prev.color || '#ffffff',
+        size: size ? Number(size.value) : (Number(prev.size) > 0 ? Number(prev.size) : 3),
       };
     });
     return base;
@@ -621,8 +623,12 @@ const NavigatorController = (() => {
           <div class="term-row"><label><input type="checkbox" data-nav-field="useShort" /> Short <button type="button" class="nav-info" data-tip="short" aria-label="About Short">i</button></label><input type="number" data-nav-field="shortLen" min="3" max="500" /></div>
         </div>
         <div class="setting-row">
-          <label>Term <button type="button" class="nav-info" data-tip="term" aria-label="About Term">i</button></label>
+          <label>Term HH/LL <button type="button" class="nav-info" data-tip="term" aria-label="About Term HH/LL">i</button></label>
           <select data-nav-field="term"><option value="Long">Long</option><option value="Medium">Medium</option><option value="Short">Short</option></select>
+        </div>
+        <div class="setting-row">
+          <label>Term Close Break <button type="button" class="nav-info" data-tip="closeBreakTerm" aria-label="About Term Close Break">i</button></label>
+          <select data-nav-field="closeBreakTerm"><option value="Long">Long</option><option value="Medium">Medium</option><option value="Short">Short</option></select>
         </div>
         <div class="setting-row">
           <label class="menu-row"><input type="checkbox" data-nav-field="momentumEnabled" /> Momentum <button type="button" class="nav-info" data-tip="momentum" aria-label="About Momentum">i</button></label>
@@ -669,17 +675,30 @@ const NavigatorController = (() => {
           <input type="color" data-style-color="prevL" value="#ffffff" />
           <input type="number" data-style-size="prevL" min="1" max="8" step="1" value="2" title="Dot size" />
         </div>
-        <div class="setting-row nav-marker-style" data-marker-style="wickBreak">
-          <label>Wick break</label>
-          <label class="menu-row"><input type="checkbox" data-style-vis="wickBreak" checked /> Show</label>
-          <input type="color" data-style-color="wickBreak" value="#ff5d00" />
-          <input type="number" data-style-size="wickBreak" min="1" max="8" step="1" value="3" title="Dot size" />
+        <div class="setting-row nav-marker-style" data-marker-style="wickBull">
+          <label>Wick break (bull)</label>
+          <label class="menu-row"><input type="checkbox" data-style-vis="wickBull" checked /> Show</label>
+          <input type="color" data-style-color="wickBull" value="#085def" />
+          <input type="number" data-style-size="wickBull" min="1" max="8" step="1" value="3" title="Dot size" />
+        </div>
+        <div class="setting-row nav-marker-style" data-marker-style="wickBear">
+          <label>Wick break (bear)</label>
+          <label class="menu-row"><input type="checkbox" data-style-vis="wickBear" checked /> Show</label>
+          <input type="color" data-style-color="wickBear" value="#ff5d00" />
+          <input type="number" data-style-size="wickBear" min="1" max="8" step="1" value="3" title="Dot size" />
         </div>
         <div class="setting-row nav-marker-style" data-marker-style="closeBreak">
           <label>Close break</label>
-          <label class="menu-row"><input type="checkbox" data-style-vis="closeBreak" checked /> Show</label>
-          <input type="color" data-style-color="closeBreak" value="#d1d4dc" />
+          <label class="menu-row"><input type="checkbox" data-style-vis="closeBreak" /> Show</label>
           <input type="number" data-style-size="closeBreak" min="1" max="8" step="1" value="3" title="Dot size" />
+        </div>
+        <div class="setting-row nav-marker-style" data-marker-style="closeBreakLong">
+          <label>Downtrend broken (potential long)</label>
+          <input type="color" data-style-color="closeBreakLong" value="#22c1c3" />
+        </div>
+        <div class="setting-row nav-marker-style" data-marker-style="closeBreakShort">
+          <label>Uptrend broken (potential short)</label>
+          <input type="color" data-style-color="closeBreakShort" value="#a855f7" />
         </div>
       </section>
       <section class="navigator-tab-panel" data-nav-panel="availability" hidden>
@@ -707,6 +726,7 @@ const NavigatorController = (() => {
     setNavPopupField(popup, 'useShort', settings.useShort, 'checkbox');
     setNavPopupField(popup, 'shortLen', settings.shortLen ?? 10);
     setNavPopupField(popup, 'term', settings.term || 'Long');
+    setNavPopupField(popup, 'closeBreakTerm', settings.closeBreakTerm || 'Long');
     const slotId = popup.dataset.settingsSlot || activeSettingsSlotId || 'primary';
     const hhll = (typeof NavigatorPrefs !== 'undefined')
       ? NavigatorPrefs.hhllMode(slotId)
@@ -758,6 +778,7 @@ const NavigatorController = (() => {
       useShort: chk('useShort', base.useShort !== false),
       shortLen: num('shortLen', base.shortLen ?? 10),
       term: getNavPopupField(popup, 'term') || 'Long',
+      closeBreakTerm: getNavPopupField(popup, 'closeBreakTerm') || 'Long',
       hhll: getNavPopupField(popup, 'hhll') || 'None',
       linesVisible: chk('linesVisible', base.linesVisible !== false),
       backgroundVisible: chk('backgroundVisible', base.backgroundVisible !== false),
@@ -826,7 +847,7 @@ const NavigatorController = (() => {
   }
 
   function bindNavigatorLiveFields(popup, pane) {
-    const calcSel = '[data-nav-field="trendType"], [data-nav-field="useLong"], [data-nav-field="longLen"], [data-nav-field="useMedium"], [data-nav-field="mediumLen"], [data-nav-field="useShort"], [data-nav-field="shortLen"], [data-nav-field="term"], [data-nav-field="momentumEnabled"], [data-nav-field="momentumPercent"], [data-nav-field="momentumBars"], [data-nav-field="timeHoldEnabled"], [data-nav-field="timeHoldBars"]';
+    const calcSel = '[data-nav-field="trendType"], [data-nav-field="useLong"], [data-nav-field="longLen"], [data-nav-field="useMedium"], [data-nav-field="mediumLen"], [data-nav-field="useShort"], [data-nav-field="shortLen"], [data-nav-field="term"], [data-nav-field="closeBreakTerm"], [data-nav-field="momentumEnabled"], [data-nav-field="momentumPercent"], [data-nav-field="momentumBars"], [data-nav-field="timeHoldEnabled"], [data-nav-field="timeHoldBars"]';
     popup.querySelectorAll(calcSel).forEach((el) => {
       el.addEventListener('input', () => {
         commitPaneSettings(pane);
@@ -1183,9 +1204,10 @@ const NavigatorController = (() => {
     medium: 'Medium layer: swing length (default 30) finds intermediate structures. Uses dashed trendlines.',
     short: 'Short layer: swing length (default 10) finds local structures. Uses dotted trendlines and reacts sooner.',
     length: 'Length is the swing lookback for that layer (LuxAlgo left+right pivot window). Larger values skip smaller pivots. It is a bar count, not a time duration.',
-    term: 'Term selects which layer’s trend-history the engine reports. It does not hide other enabled layers on the chart.',
+    term: 'Term HH/LL selects which layer reports HH/LL, companion previous H/L, and bar/background. Enabled Long/Medium/Short still draw their own trendlines and wick-break dots.',
+    closeBreakTerm: 'Term Close Break selects which enabled trendline layer displays Close Break markers. Other enabled layers continue to draw their own trendlines and Wick Break markers. If that length is off, no Close Break dots are substituted from another length.',
     momentum: 'Optional close-break filter. Bars is the ATR period. Percent is the minimum true-range vs ATR (TR >= ATR × Percent/100) required before a close through the line counts as a break. Off = no extra filter. Does not change HH/LL detection.',
-    timeHold: 'Optional close-break confirmation. After a close through the line, price must stay through it for this many bars. If it reverts earlier, the pending break is cancelled. Off = break on the first qualifying close. Does not change HH/LL detection.',
+    timeHold: 'Optional close-break confirmation. Count consecutive closes beyond the line, including the first close-beyond bar. Time Hold = 3 confirms on the third consecutive close. If price returns to the original side, the pending break is cancelled. Off = break on the first qualifying close. Does not change HH/LL detection.',
   };
 
   function init() {

@@ -39,8 +39,11 @@
   function defaultMarkerStyle(kind) {
     if (kind === 'hhll') return { visible: true, color: '#ffffff', size: 9 };
     if (kind === 'prevH' || kind === 'prevL') return { visible: true, color: '#ffffff', size: 2 };
-    if (kind === 'wickBreak') return { visible: true, color: '#ff5d00', size: 3 };
-    if (kind === 'closeBreak') return { visible: true, color: '#d1d4dc', size: 3 };
+    if (kind === 'wickBull') return { visible: true, color: '#085def', size: 3 };
+    if (kind === 'wickBear' || kind === 'wickBreak') return { visible: true, color: '#ff5d00', size: 3 };
+    if (kind === 'closeBreak') return { visible: false, color: '#22c1c3', size: 3 };
+    if (kind === 'closeBreakLong') return { visible: false, color: '#22c1c3', size: 3 };
+    if (kind === 'closeBreakShort') return { visible: false, color: '#a855f7', size: 3 };
     return { visible: true, color: '#ffffff', size: 3 };
   }
 
@@ -49,8 +52,11 @@
       hhll: defaultMarkerStyle('hhll'),
       prevH: defaultMarkerStyle('prevH'),
       prevL: defaultMarkerStyle('prevL'),
-      wickBreak: defaultMarkerStyle('wickBreak'),
+      wickBull: defaultMarkerStyle('wickBull'),
+      wickBear: defaultMarkerStyle('wickBear'),
       closeBreak: defaultMarkerStyle('closeBreak'),
+      closeBreakLong: defaultMarkerStyle('closeBreakLong'),
+      closeBreakShort: defaultMarkerStyle('closeBreakShort'),
     };
   }
 
@@ -58,8 +64,9 @@
     const d = defaultMarkerStyle(kind);
     if (!raw || typeof raw !== 'object') return d;
     const size = Number(raw.size);
+    const hasVis = Object.prototype.hasOwnProperty.call(raw, 'visible');
     return {
-      visible: raw.visible !== false,
+      visible: hasVis ? raw.visible !== false : d.visible,
       color: typeof raw.color === 'string' && raw.color.trim() ? raw.color.trim() : d.color,
       size: Number.isFinite(size) && size > 0 ? size : d.size,
     };
@@ -68,12 +75,16 @@
   function normalizeMarkerStyles(raw) {
     const d = defaultMarkerStyles();
     if (!raw || typeof raw !== 'object') return d;
+    const legacyWick = raw.wickBreak;
     return {
       hhll: normalizeMarkerStyle(raw.hhll, 'hhll'),
       prevH: normalizeMarkerStyle(raw.prevH, 'prevH'),
       prevL: normalizeMarkerStyle(raw.prevL, 'prevL'),
-      wickBreak: normalizeMarkerStyle(raw.wickBreak, 'wickBreak'),
+      wickBull: normalizeMarkerStyle(raw.wickBull || (legacyWick ? { visible: legacyWick.visible, size: legacyWick.size, color: '#085def' } : null), 'wickBull'),
+      wickBear: normalizeMarkerStyle(raw.wickBear || legacyWick, 'wickBear'),
       closeBreak: normalizeMarkerStyle(raw.closeBreak, 'closeBreak'),
+      closeBreakLong: normalizeMarkerStyle(raw.closeBreakLong || (raw.closeBreak ? { size: raw.closeBreak.size, color: '#22c1c3' } : null), 'closeBreakLong'),
+      closeBreakShort: normalizeMarkerStyle(raw.closeBreakShort || (raw.closeBreak ? { size: raw.closeBreak.size, color: '#a855f7' } : null), 'closeBreakShort'),
     };
   }
 
@@ -196,7 +207,15 @@
     if (type === 'Label' && (text === 'HH' || text === 'LL')) return text;
     if (type === 'PrevH' || text === 'PrevH' || text === 'H' && type === 'PrevH') return 'PrevH';
     if (type === 'PrevL' || text === 'PrevL') return 'PrevL';
+    if (type === 'WickBreakBull' || type === 'WickBreakBear') return type;
+    if (type === 'CloseBreakLong' || type === 'CloseBreakShort') return type;
     if (isPreviousHLMarker(marker)) return type === 'PrevL' ? 'PrevL' : 'PrevH';
+    if (type === 'WickBreak') {
+      const c = String(marker.color || '').toLowerCase();
+      if (c === '#085def') return 'WickBreakBull';
+      if (c === '#ff5d00') return 'WickBreakBear';
+      return 'WickBreak';
+    }
     return type;
   }
 
@@ -235,15 +254,29 @@
       if (k === 'HH' || k === 'LL') return mode !== HHLL_NONE && styles.hhll.visible !== false;
       if (k === 'PrevH') return mode === HHLL_PREVIOUS && styles.prevH.visible !== false;
       if (k === 'PrevL' || k === 'Prev') return mode === HHLL_PREVIOUS && styles.prevL.visible !== false;
-      if (k === 'WickBreak') return styles.wickBreak.visible !== false;
-      if (k === 'CloseBreak') return styles.closeBreak.visible !== false;
+      if (k === 'WickBreakBull') return styles.wickBull.visible !== false;
+      if (k === 'WickBreakBear') return styles.wickBear.visible !== false;
+      if (k === 'WickBreak') {
+        const bull = String(x.color || '').toLowerCase() === '#085def';
+        return (bull ? styles.wickBull : styles.wickBear).visible !== false;
+      }
+      if (k === 'CloseBreak' || k === 'CloseBreakLong' || k === 'CloseBreakShort') {
+        return styles.closeBreak.visible === true;
+      }
       return false;
     }).map((x) => {
       const k = markerKind(x);
-      let st = styles.wickBreak;
+      let st = styles.wickBear;
       if (k === 'HH' || k === 'LL') st = styles.hhll;
       else if (k === 'PrevH') st = styles.prevH;
       else if (k === 'PrevL' || k === 'Prev') st = styles.prevL;
+      else if (k === 'WickBreakBull') st = styles.wickBull;
+      else if (k === 'WickBreakBear') st = styles.wickBear;
+      else if (k === 'WickBreak') {
+        st = String(x.color || '').toLowerCase() === '#085def' ? styles.wickBull : styles.wickBear;
+      }
+      else if (k === 'CloseBreakLong') st = Object.assign({}, styles.closeBreak, { color: styles.closeBreakLong.color });
+      else if (k === 'CloseBreakShort') st = Object.assign({}, styles.closeBreak, { color: styles.closeBreakShort.color });
       else if (k === 'CloseBreak') st = styles.closeBreak;
       return Object.assign({}, x, {
         color: st.color,

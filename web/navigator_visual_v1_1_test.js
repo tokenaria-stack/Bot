@@ -66,10 +66,11 @@ async function main() {
     assert.ok(appendBlock.includes('scheduleNavigatorIslandWindow({ force: true })'));
   });
 
-  await test('6. new closed candle (isNewBar) schedules one debounced pack', () => {
+  await test('6. new closed candle (isNewBar) schedules one latest-only pack', () => {
     assert.ok(boot.includes('appendResult.isNewBar === true'));
-    assert.ok(boot.includes('NAVIGATOR_ISLAND_PACK_DEBOUNCE_MS'));
+    assert.ok(boot.includes('enqueueNavigatorIslandJob'));
     assert.ok(boot.includes('scheduleNavigatorIslandPack()'));
+    assert.ok(!boot.includes('NAVIGATOR_ISLAND_PACK_DEBOUNCE_MS'));
   });
 
   await test('7. forming-bar ticks do not trigger packing', () => {
@@ -80,6 +81,13 @@ async function main() {
 
   await test('8. unchanged island skips duplicate GET', () => {
     assert.ok(boot.includes('ident === navigatorPackedIslandKey && liveNavigatorResult'));
+  });
+
+  await test('8b. live right expansion posts coverage beyond published engines', () => {
+    assert.ok(boot.includes('function navigatorShouldPostIsland'));
+    assert.ok(boot.includes('function navigatorPublishedCovers'));
+    assert.ok(boot.includes('navigatorPublishedCoverage'));
+    assert.ok(boot.includes('navigatorIslandJobPending'));
   });
 
   await test('9–11. request identity includes symbol, tf, fromMs, toMs, epoch', () => {
@@ -164,10 +172,31 @@ async function main() {
     assert.ok(boot.includes('await packLiveNavigatorsForIsland({ force: true })'));
     assert.ok(!boot.includes('Promise.all(['));
     assert.ok(boot.includes('await API.fetchColumnarHistory'));
+    const load = boot.slice(boot.indexOf('async function loadDashboard'), boot.indexOf('window.seekHistoryIsland'));
+    const monolith = load.indexOf('replaceMonolith(columnar');
+    const demand = load.indexOf('await syncWorkspaceNavigatorDemand()');
+    assert.ok(demand > monolith);
+    assert.ok(!load.slice(0, monolith).includes('syncWorkspaceNavigatorDemand'));
+  });
+
+  await test('14b. one bounded idle recovery after incomplete pack with blank overlay', () => {
+    assert.ok(boot.includes('async function recoverNavigatorOverlayIfBlank'));
+    assert.ok(boot.includes('ident === navigatorRecoveryIdent'));
+    assert.ok(boot.includes('navigatorRecoveryInFlight'));
+    assert.ok(boot.includes('navigatorLastPackNeedsRecovery'));
+    const schedule = boot.slice(
+      boot.indexOf('function scheduleNavigatorIslandWindow'),
+      boot.indexOf('function returnToLive'),
+    );
+    assert.ok(schedule.includes('await recoverNavigatorOverlayIfBlank()'));
+    assert.ok(boot.includes('if (navigatorIslandJobInFlight) return'));
+    assert.ok(boot.includes('if (navigatorIslandJobPending)'));
+    assert.ok(!boot.includes('NAVIGATOR_ISLAND_PACK_DEBOUNCE_MS'));
   });
 
   await test('15b. empty pack cannot clear a committed overlay', () => {
-    assert.ok(boot.includes('liveNavigatorResult && lineN === 0 && markN === 0'));
+    assert.ok(boot.includes("!packStatus || packStatus === 'incomplete' || packStatus === 'failed'"));
+    assert.ok(boot.includes("packStatus === 'ready' && lineN === 0 && markN === 0"));
     assert.ok(!boot.includes('navigatorPackIslandMatches'));
     assert.ok(!apiSrc.includes('__navigatorDemandMeta'));
   });

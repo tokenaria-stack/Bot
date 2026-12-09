@@ -23,6 +23,7 @@ function memoryStorage() {
 }
 
 const ctrl = fs.readFileSync(path.join(__dirname, 'ui/navigator-controller.js'), 'utf8');
+const pane = fs.readFileSync(path.join(__dirname, 'ui/pane-layout.js'), 'utf8');
 const boot = fs.readFileSync(path.join(__dirname, 'boot.js'), 'utf8');
 const core = fs.readFileSync(path.join(__dirname, 'chart-core.js'), 'utf8');
 const server = fs.readFileSync(path.join(__dirname, '../server/webserver.go'), 'utf8');
@@ -86,8 +87,34 @@ test('calc POST is sequenced and skips duplicate fingerprints', () => {
   assert.ok(boot.includes('navSettingsSyncSeq'));
   assert.ok(boot.includes('fp === navLastAppliedFingerprint'));
   assert.ok(boot.includes('if (seq !== navSettingsSyncSeq) return;'));
-  assert.ok(boot.includes('await syncWorkspaceNavigatorDemand()'));
+  assert.ok(boot.includes('await API.postNavigatorSettings(payload)'));
+  assert.ok(boot.includes('await subscribeWorkspaceTfs()'));
   assert.ok(boot.includes('demanded.size === 0'));
+});
+
+test('Ind enable packs after demand even if calc fingerprint is unchanged', () => {
+  const sub = boot.slice(boot.indexOf('async function subscribeWorkspaceTfs'), boot.indexOf('window.subscribeWorkspaceTfs'));
+  assert.ok(sub.includes('await syncWorkspaceNavigatorDemand()'));
+  assert.ok(sub.includes('packLiveNavigatorsForIsland({ force: true })'));
+  assert.ok(sub.includes('recoverNavigatorOverlayIfBlank()'));
+  assert.ok(boot.includes('rememberNavigatorDemandCoverage'));
+  assert.ok(boot.includes('res.island === true'));
+  const onChange = pane.slice(pane.indexOf('onChange: (checked) =>'), pane.indexOf('onGear:'));
+  assert.ok(onChange.includes('flushSettingsChanged'));
+  assert.ok(onChange.includes('subscribeWorkspaceTfs'));
+  assert.ok(onChange.indexOf('flushSettingsChanged') < onChange.indexOf('subscribeWorkspaceTfs'));
+});
+
+test('loadDashboard demands Navigator only after replaceMonolith', () => {
+  const load = boot.slice(boot.indexOf('async function loadDashboard'), boot.indexOf('window.seekHistoryIsland'));
+  const fetchHist = load.indexOf('await API.fetchColumnarHistory');
+  const monolith = load.indexOf('replaceMonolith(columnar');
+  const demand = load.indexOf('await syncWorkspaceNavigatorDemand()');
+  assert.ok(fetchHist >= 0 && monolith > fetchHist);
+  assert.ok(demand > monolith);
+  assert.ok(load.includes('await recoverNavigatorOverlayIfBlank()'));
+  const preSwap = load.slice(0, monolith);
+  assert.ok(!preSwap.includes('syncWorkspaceNavigatorDemand'));
 });
 
 test('Defaults must not disable the slot', () => {
@@ -97,7 +124,10 @@ test('Defaults must not disable the slot', () => {
 });
 
 test('empty pack still refuses to replace a committed result', () => {
-  assert.ok(boot.includes('liveNavigatorResult && lineN === 0 && markN === 0'));
+  assert.ok(boot.includes("!packStatus || packStatus === 'incomplete' || packStatus === 'failed'"));
+  assert.ok(boot.includes("packStatus === 'ready' && lineN === 0 && markN === 0"));
+  assert.ok(boot.includes("setNavigatorOverlay('primary', readyEmpty ? null : liveNavigatorResult)"));
+  assert.ok(boot.includes('clearNavigatorDisabledState'));
 });
 
 test('15m TF gate uses slot tf or currentTf, empty tf is not unsupported', () => {

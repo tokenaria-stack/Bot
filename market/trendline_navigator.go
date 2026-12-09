@@ -24,6 +24,9 @@ const (
 	navigatorColorBear     = "#f23645"
 	navigatorColorWickBull = "#085def"
 	navigatorColorWickBear = "#ff5d00"
+	navigatorColorHHLL            = "#ffffff"
+	navigatorColorCloseBreakLong  = "#22c1c3"
+	navigatorColorCloseBreakShort = "#a855f7"
 )
 
 // ChartPoint is a bar index, Unix open time (ms), and price anchor (Pine chart.point).
@@ -157,6 +160,7 @@ type NavigatorResultDTO struct {
 	Markers         []NavigatorMarkerDTO `json:"markers"`
 	BarColors       map[int64]string     `json:"barColors,omitempty"`
 	BackgroundZones []NavigatorZoneDTO   `json:"backgroundZones,omitempty"`
+	PackStatus      string               `json:"packStatus,omitempty"`
 
 	trendHistory []int
 	barTimes     []int64
@@ -170,17 +174,18 @@ func NavigatorTrendHistoryForTest(dto NavigatorResultDTO) []int {
 // NavigatorUISettings controls multi-engine navigator runs from API/backtest UI.
 // JSON keys must match web/app.js navigatorSettingsToAPI() / getNavigatorSettingsFromUI().
 type NavigatorUISettings struct {
-	Enabled   bool     `json:"enabled"`
-	Source    string   `json:"source"`    // Price, RSX, Wozduh
-	TrendType string   `json:"trendType"` // Wicks, Body
-	Term      string   `json:"term"`      // Long, Medium, Short — trend source for bar/background
-	Periods   []string `json:"periods"`   // MTF sync targets (e.g. 4h, 1d); empty = chart TF only
-	UseLong   bool     `json:"useLong"`
-	LongLen   int      `json:"longLen"`
-	UseMedium bool     `json:"useMedium"`
-	MediumLen int      `json:"mediumLen"`
-	UseShort  bool     `json:"useShort"`
-	ShortLen  int      `json:"shortLen"`
+	Enabled        bool     `json:"enabled"`
+	Source         string   `json:"source"`         // Price, RSX, Wozduh
+	TrendType      string   `json:"trendType"`      // Wicks, Body
+	Term           string   `json:"term"`           // Long, Medium, Short — HH/LL + prev H/L + bar/background
+	CloseBreakTerm string   `json:"closeBreakTerm"` // Long, Medium, Short — CloseBreak overlay layer only
+	Periods        []string `json:"periods"`        // MTF sync targets (e.g. 4h, 1d); empty = chart TF only
+	UseLong        bool     `json:"useLong"`
+	LongLen        int      `json:"longLen"`
+	UseMedium      bool     `json:"useMedium"`
+	MediumLen      int      `json:"mediumLen"`
+	UseShort       bool     `json:"useShort"`
+	ShortLen       int      `json:"shortLen"`
 
 	MomentumEnabled bool    `json:"momentumEnabled"`
 	MomentumBars    int     `json:"momentumBars"`
@@ -243,10 +248,8 @@ func runNavigatorLayers(highs, lows, closes []float64, barTimes []int64, ui Navi
 
 	out := NavigatorResultDTO{barTimes: barTimes}
 	var termHist []int
-	term := ui.Term
-	if term == "" {
-		term = "Long"
-	}
+	term := normalizeNavigatorTerm(ui.Term)
+	closeBreakTerm := normalizeNavigatorTerm(ui.CloseBreakTerm)
 
 	runLayer := func(layerID string, swingLen int, style string) {
 		if swingLen < 1 {
@@ -257,9 +260,10 @@ func runNavigatorLayers(highs, lows, closes []float64, barTimes []int64, ui Navi
 		can := navCache.resolve(stream, seriesFP, highs, lows, closes, barTimes, navigatorEngineSettings(ui, swingLen, style, trendType))
 		can = tagCanonicalLayer(can, layerID)
 		out.Lines = append(out.Lines, can.Lines...)
-		out.Markers = append(out.Markers, can.Markers...)
-		if strings.EqualFold(term, layerID) || (term == "Long" && layerID == NavigatorLayerLong) ||
-			(term == "Medium" && layerID == NavigatorLayerMedium) || (term == "Short" && layerID == NavigatorLayerShort) {
+		keepStruct := stringsEqualFoldTerm(term, layerID)
+		keepClose := stringsEqualFoldTerm(closeBreakTerm, layerID)
+		out.Markers = appendNavigatorLayerMarkers(out.Markers, can.Markers, keepStruct, keepClose)
+		if keepStruct {
 			termHist = can.TrendHistory
 		}
 	}
@@ -287,6 +291,33 @@ func runNavigatorLayers(highs, lows, closes []float64, barTimes []int64, ui Navi
 	}
 	out.trendHistory = termHist
 	return tagNavigatorResultInterval(out, interval), termHist
+}
+
+func navigatorStructureMarker(t string) bool {
+	switch t {
+	case "HH", "LL", NavigatorMarkerLabel, NavigatorMarkerPrevH, NavigatorMarkerPrevL:
+		return true
+	default:
+		return false
+	}
+}
+
+func navigatorCloseBreakMarker(t string) bool {
+	return t == NavigatorMarkerCloseBreak || t == NavigatorMarkerCloseBreakLong || t == NavigatorMarkerCloseBreakShort
+}
+
+func appendNavigatorLayerMarkers(dst, src []NavigatorMarkerDTO, keepStructure, keepCloseBreak bool) []NavigatorMarkerDTO {
+	for i := range src {
+		t := src[i].Type
+		if navigatorStructureMarker(t) && !keepStructure {
+			continue
+		}
+		if navigatorCloseBreakMarker(t) && !keepCloseBreak {
+			continue
+		}
+		dst = append(dst, src[i])
+	}
+	return dst
 }
 
 func tagNavigatorResultInterval(dto NavigatorResultDTO, interval string) NavigatorResultDTO {
@@ -438,6 +469,8 @@ func normalizeNavigatorUISettings(ui NavigatorUISettings) NavigatorUISettings {
 	if ui.ShortLen <= 0 {
 		ui.ShortLen = navigatorDefaultShortLen
 	}
+	ui.Term = normalizeNavigatorTerm(ui.Term)
+	ui.CloseBreakTerm = normalizeNavigatorTerm(ui.CloseBreakTerm)
 	return ui
 }
 
@@ -1239,11 +1272,18 @@ func (e *NavigatorEngine) handlePivotHigh(n int, highData, closeData []float64, 
 
 	if e.Trend < 1 {
 		if e.isHigherHigh(x, v, n) {
+			if e.PrevPH.Valid() {
+				e.Markers = append(e.Markers, TrendlineMarker{
+					Index: e.PrevPH.Index, Time: e.PrevPH.Time, Price: e.PrevPH.Price,
+					Text: "●", Color: navigatorColorHHLL, Type: NavigatorMarkerPrevH,
+					ConfirmedIndex: n, ConfirmedTime: e.barTime(n),
+				})
+			}
 			e.Trend = 1
 			e.deactivateActive(n, NavigatorEndReplaced)
 			e.Active = e.newBullLine(e.PrevPL, n)
 			e.Markers = append(e.Markers, TrendlineMarker{
-				Index: x, Time: e.barTime(x), Price: v, Text: "HH", Color: e.Settings.BullColor, Type: "Label",
+				Index: x, Time: e.barTime(x), Price: v, Text: "HH", Color: navigatorColorHHLL, Type: "Label",
 				ConfirmedIndex: n, ConfirmedTime: e.barTime(n),
 			})
 		} else if e.hasActiveBear() {
@@ -1251,7 +1291,7 @@ func (e *NavigatorEngine) handlePivotHigh(n int, highData, closeData []float64, 
 		}
 	}
 
-	e.PrevPH = ChartPoint{Index: x, Price: v}
+	e.PrevPH = ChartPoint{Index: x, Time: e.barTime(x), Price: v}
 }
 
 func (e *NavigatorEngine) handlePivotLow(n int, lowData, closeData []float64, left, right int) {
@@ -1262,11 +1302,18 @@ func (e *NavigatorEngine) handlePivotLow(n int, lowData, closeData []float64, le
 
 	if e.Trend > -1 {
 		if e.isLowerLow(x, v, n) {
+			if e.PrevPL.Valid() {
+				e.Markers = append(e.Markers, TrendlineMarker{
+					Index: e.PrevPL.Index, Time: e.PrevPL.Time, Price: e.PrevPL.Price,
+					Text: "●", Color: navigatorColorHHLL, Type: NavigatorMarkerPrevL,
+					ConfirmedIndex: n, ConfirmedTime: e.barTime(n),
+				})
+			}
 			e.Trend = -1
 			e.deactivateActive(n, NavigatorEndReplaced)
 			e.Active = e.newBearLine(e.PrevPH, n)
 			e.Markers = append(e.Markers, TrendlineMarker{
-				Index: x, Time: e.barTime(x), Price: v, Text: "LL", Color: e.Settings.BearColor, Type: "Label",
+				Index: x, Time: e.barTime(x), Price: v, Text: "LL", Color: navigatorColorHHLL, Type: "Label",
 				ConfirmedIndex: n, ConfirmedTime: e.barTime(n),
 			})
 		} else if e.hasActiveBull() {
@@ -1274,7 +1321,7 @@ func (e *NavigatorEngine) handlePivotLow(n int, lowData, closeData []float64, le
 		}
 	}
 
-	e.PrevPL = ChartPoint{Index: x, Price: v}
+	e.PrevPL = ChartPoint{Index: x, Time: e.barTime(x), Price: v}
 }
 
 // pivotSwingFloorBar returns the oldest bar index still included in LuxAlgo chH/chL scan
@@ -1397,7 +1444,7 @@ func (e *NavigatorEngine) processBearPivot(n, x int, v, c float64, idxBack int, 
 	if c < priceLin {
 		if tl.Slope != 0 {
 			e.Markers = append(e.Markers, TrendlineMarker{
-				Index: x, Time: e.barTime(x), Price: priceLin, Text: "●", Color: e.Settings.WickBearColor, Type: "WickBreak",
+				Index: x, Time: e.barTime(x), Price: priceLin, Text: "●", Color: e.Settings.WickBearColor, Type: NavigatorMarkerWickBreak,
 				ConfirmedIndex: n, ConfirmedTime: e.barTime(n),
 			})
 		}
@@ -1430,7 +1477,7 @@ func (e *NavigatorEngine) processBullPivot(n, x int, v, c float64, idxBack int, 
 	if c > priceLin {
 		if tl.Slope != 0 {
 			e.Markers = append(e.Markers, TrendlineMarker{
-				Index: x, Time: e.barTime(x), Price: priceLin, Text: "●", Color: e.Settings.WickBullColor, Type: "WickBreak",
+				Index: x, Time: e.barTime(x), Price: priceLin, Text: "●", Color: e.Settings.WickBullColor, Type: NavigatorMarkerWickBreak,
 				ConfirmedIndex: n, ConfirmedTime: e.barTime(n),
 			})
 		}
@@ -1517,11 +1564,7 @@ func (e *NavigatorEngine) checkBearCloseBreak(n int, high, low, closePrice float
 	if !e.passesMomentumFilter(n, high, low) {
 		return
 	}
-	if e.Settings.TimeHoldEnabled && e.Settings.TimeHoldBars > 0 {
-		e.startPendingBreakout(e.Active, navigatorPendingBear)
-		return
-	}
-	e.deactivateActive(n, NavigatorEndCloseBreak)
+	e.confirmOrHoldCloseBreak(n, navigatorPendingBear)
 }
 
 func (e *NavigatorEngine) checkBullCloseBreak(n int, high, low, closePrice float64) {
@@ -1534,8 +1577,17 @@ func (e *NavigatorEngine) checkBullCloseBreak(n int, high, low, closePrice float
 	if !e.passesMomentumFilter(n, high, low) {
 		return
 	}
+	e.confirmOrHoldCloseBreak(n, navigatorPendingBull)
+}
+
+func (e *NavigatorEngine) confirmOrHoldCloseBreak(n int, pendingType string) {
 	if e.Settings.TimeHoldEnabled && e.Settings.TimeHoldBars > 0 {
-		e.startPendingBreakout(e.Active, navigatorPendingBull)
+		e.startPendingBreakout(e.Active, pendingType)
+		e.HoldCounter = 1
+		if e.HoldCounter >= e.Settings.TimeHoldBars {
+			e.clearPending()
+			e.deactivateActive(n, NavigatorEndCloseBreak)
+		}
 		return
 	}
 	e.deactivateActive(n, NavigatorEndCloseBreak)
@@ -1675,9 +1727,15 @@ func (e *NavigatorEngine) deactivateActive(n int, reason string) {
 	e.Active.EndReason = reason
 	if reason == NavigatorEndCloseBreak {
 		price := linePriceAtIndex(e.Active, n)
+		kind := NavigatorMarkerCloseBreakLong
+		color := navigatorColorCloseBreakLong
+		if e.Active.Bullish {
+			kind = NavigatorMarkerCloseBreakShort
+			color = navigatorColorCloseBreakShort
+		}
 		e.Markers = append(e.Markers, TrendlineMarker{
 			Index: n, Time: e.barTime(n), Price: sanitizeFloat(price),
-			Text: NavigatorMarkerCloseBreak, Color: e.Active.Color, Type: NavigatorMarkerCloseBreak,
+			Text: kind, Color: color, Type: kind,
 			ConfirmedIndex: n, ConfirmedTime: e.barTime(n),
 		})
 	}

@@ -627,19 +627,24 @@
           if (typeof NavigatorPrefs !== 'undefined') {
             NavigatorPrefs.saveSlotPref(slotId, { enabled: checked, hhll: navPref.hhll });
           }
-          if (typeof window !== 'undefined' && typeof window.subscribeWorkspaceTfs === 'function') {
-            window.subscribeWorkspaceTfs();
-          }
-          if (typeof NavigatorController !== 'undefined' && NavigatorController.notifySettingsChanged) {
-            NavigatorController.notifySettingsChanged();
-          }
-          if (typeof liveRenderScheduler !== 'undefined' && liveRenderScheduler) {
-            liveRenderScheduler.markDirty({ mode: 'indicators' });
-          }
-          if (typeof NavigatorController !== 'undefined') {
-            if (NavigatorController.syncPriceNavigatorLegend) NavigatorController.syncPriceNavigatorLegend();
-            if (NavigatorController.applyLivePresentation) NavigatorController.applyLivePresentation();
-          }
+          Promise.resolve().then(async () => {
+            if (typeof NavigatorController !== 'undefined'
+              && typeof NavigatorController.flushSettingsChanged === 'function') {
+              await NavigatorController.flushSettingsChanged();
+            }
+            if (typeof window !== 'undefined' && typeof window.subscribeWorkspaceTfs === 'function') {
+              await window.subscribeWorkspaceTfs();
+            }
+            if (typeof NavigatorController !== 'undefined') {
+              if (NavigatorController.syncPriceNavigatorLegend) NavigatorController.syncPriceNavigatorLegend();
+              if (NavigatorController.applyLivePresentation) NavigatorController.applyLivePresentation();
+            }
+            if (typeof liveRenderScheduler !== 'undefined' && liveRenderScheduler) {
+              liveRenderScheduler.markDirty({ mode: 'indicators' });
+            }
+          }).catch((err) => {
+            console.warn('[Navigator] demand after Ind toggle failed', err);
+          });
         },
         onGear: (anchor) => {
           if (typeof NavigatorController !== 'undefined' && NavigatorController.openNavigatorPopup) {

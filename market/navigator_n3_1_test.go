@@ -350,7 +350,12 @@ func TestN31_PackClipAndNoFabrication(t *testing.T) {
 	if len(outside["price"].Lines) != 0 {
 		t.Fatalf("fabricated %d", len(outside["price"].Lines))
 	}
-	_ = full
+	if outside["price"].PackStatus != market.NavigatorPackIncomplete {
+		t.Fatalf("outside window packStatus=%q want incomplete", outside["price"].PackStatus)
+	}
+	if full["price"].PackStatus != market.NavigatorPackReady {
+		t.Fatalf("unbounded packStatus=%q want ready", full["price"].PackStatus)
+	}
 }
 
 func TestN31_OscillatorNotAutoEnabled(t *testing.T) {
@@ -415,6 +420,9 @@ func TestN31_ReconcileRequiredWithholdsPack(t *testing.T) {
 		t.Fatal("close advanced")
 	}
 	packed := market.PackLiveNavigators("BTCUSDT", "1m", panes, 0, 0)
+	if packed["price"].PackStatus != market.NavigatorPackIncomplete {
+		t.Fatalf("heal packStatus=%q want incomplete", packed["price"].PackStatus)
+	}
 	if len(packed["price"].Lines) == staleN && staleN > 0 {
 		t.Fatal("published stale canonical DTO")
 	}

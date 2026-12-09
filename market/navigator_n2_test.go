@@ -112,7 +112,9 @@ func TestN2_CloseBreakNotOnReplaceOrExpire(t *testing.T) {
 	e.Active = &market.Trendline{X1: 0, Y1: 10, X2: 1, Y2: 10, IsActive: true, Bullish: true, Color: "#089981"}
 	e.DeactivateBullForTest()
 	for _, m := range e.GetResultDTO().Markers {
-		if m.Type == market.NavigatorMarkerCloseBreak {
+		if m.Type == market.NavigatorMarkerCloseBreak ||
+			m.Type == market.NavigatorMarkerCloseBreakLong ||
+			m.Type == market.NavigatorMarkerCloseBreakShort {
 			t.Fatalf("replacement/test deactivate emitted CloseBreak")
 		}
 	}

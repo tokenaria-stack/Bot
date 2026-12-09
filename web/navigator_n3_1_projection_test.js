@@ -28,7 +28,7 @@ test('workspace extra-chart TFs register and release Navigator demand', () => {
   assert.ok(boot.includes('function syncWorkspaceNavigatorDemand'));
   assert.ok(boot.includes('function workspaceNavigatorTimeframes'));
   assert.ok(boot.includes('ChartSlot.ids'));
-  assert.ok(boot.includes('Workspace.uniqueTfs'));
+  assert.ok(boot.includes('NavigatorPrefs.demandTimeframes'));
   assert.ok(boot.includes('API.syncNavigatorDemand(tf, false)'));
   assert.ok(boot.includes('function subscribeWorkspaceTfs'));
   assert.ok(boot.includes('syncWorkspaceNavigatorDemand'));

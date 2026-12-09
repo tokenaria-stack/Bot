@@ -21,7 +21,17 @@ const (
 	NavigatorEndExpired    = "expired"
 	NavigatorEndCloseBreak = "close_break"
 
-	NavigatorMarkerCloseBreak = "CloseBreak"
+	NavigatorMarkerCloseBreak      = "CloseBreak"
+	NavigatorMarkerCloseBreakLong  = "CloseBreakLong"
+	NavigatorMarkerCloseBreakShort = "CloseBreakShort"
+
+	NavigatorPackReady       = "ready"
+	NavigatorPackIncomplete  = "incomplete"
+	NavigatorPackFailed      = "failed"
+	NavigatorMarkerPrevH      = "PrevH"
+	NavigatorMarkerPrevL      = "PrevL"
+	NavigatorMarkerWickBreak  = "WickBreak"
+	NavigatorMarkerLabel      = "Label"
 )
 
 // navigatorCanonical is the unclipped calculation result for one layer.

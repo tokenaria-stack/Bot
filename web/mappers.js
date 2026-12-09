@@ -589,9 +589,13 @@ function mapNavigatorMarkersForChart(markers, candles) {
       out.position = 'inBar';
       out.kind = 'PrevL';
       out.shape = 'circle';
-    } else if (type === 'WickBreak' || type === 'CloseBreak') {
+    } else if (type === 'WickBreak' || type === 'WickBreakBull' || type === 'WickBreakBear'
+      || type === 'CloseBreak' || type === 'CloseBreakLong' || type === 'CloseBreakShort') {
       out.position = 'inBar';
-      out.kind = type;
+      const c = String(color).toLowerCase();
+      out.kind = type === 'WickBreak' && c === '#085def' ? 'WickBreakBull'
+        : type === 'WickBreak' && c === '#ff5d00' ? 'WickBreakBear'
+        : type;
       out.shape = 'circle';
       out.size = 1;
     } else {
