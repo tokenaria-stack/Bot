@@ -57,5 +57,18 @@ assert.ok(!toolbar.includes('volatilityRegime'));
 assert.ok(!toolbar.includes('timeframe-label'));
 assert.ok(!tf.includes('timeframe-label'));
 assert.ok(html.includes('flex-wrap: nowrap'));
+assert.ok(html.includes('id="toolbar-scroll"'));
+assert.ok(html.includes('overflow-x: auto'));
+assert.ok(header.indexOf('id="toolbar-scroll"') < header.indexOf('id="tf-bar"'));
+assert.ok(header.indexOf('</div>') && header.includes('id="sandbox-badge"'));
+assert.ok(header.indexOf('id="toolbar-scroll"') < header.indexOf('id="sandbox-badge"'));
+assert.ok(!html.includes('id="tf-current-btn">1m ▾'));
+assert.ok(html.includes('class="toolbar-caret"'));
+assert.ok(!tf.includes('textContent = `${tfLabel(activeTf)} ▾`'));
+assert.ok(tf.includes('pinDropdownToTrigger'));
+assert.ok(html.includes('scrollbar-width: none'));
+assert.ok(html.includes('.toolbar-scroll::-webkit-scrollbar'));
+assert.ok(html.includes('width: 16px'));
+assert.ok(html.includes('height: 28px'));
 
 console.log('top_toolbar_cleanup_test: ALL PASS');

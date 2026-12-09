@@ -9,10 +9,12 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `4b97103` — `TRENDLINE-NAVIGATOR-LIFECYCLE-1`. |
-| Freeze baseline | `TRENDLINE-NAVIGATOR-LIFECYCLE-1` = `4b97103`. Prior: `NAVIGATOR-SETTINGS-MENU-INTERACT-1` = `201c61a`. |
+| **HEAD** | freeze commit for `TOOLBAR-TF-STYLE-CHROME-1` (SHA filled after push). |
+| Freeze baseline | `TOOLBAR-TF-STYLE-CHROME-1` (this chapter). Prior: `TRENDLINE-NAVIGATOR-LIFECYCLE-1` = `4b97103`. |
 
 ## Frozen (do not reopen)
+
+**TOOLBAR-TF-STYLE-CHROME-1** (operator accepted): Hidden-scrollbar `#toolbar-scroll`; caret-only TF/style menus; 2px gaps; full-control hover; fixed dropdowns. Do not restore labeled `1H ▾`, a visible chrome scrollbar, or Candles/Bars/Line text. Do not reopen except a real regression.
 
 **TRENDLINE-NAVIGATOR-LIFECYCLE-1** (operator accepted): Price Navigator island lifecycle, compile follow-up, demand-driven startup. Do not reopen except a real regression.
 
@@ -39,7 +41,7 @@ Do not treat Chapter 1 as frozen. Do not resolve “what is still dirty vs parke
 
 ## NEXT
 
-**Default: wait.** Trend Navigator is frozen. The operator chooses the next bot improvement. Do not start extra-chart overlay, Chapter 2 MTF Period, or 1w/1M islands unless asked. Do not mix parked drawing / Star / research into that change.
+**Default: wait.** `TOOLBAR-TF-STYLE-CHROME-1` is frozen. The operator chooses the next bot improvement. Do not start extra-chart overlay, Chapter 2 MTF Period, or 1w/1M islands unless asked. Do not mix parked drawing / Star / research into that change.
 
 ## Parked (do not touch without permission)
 

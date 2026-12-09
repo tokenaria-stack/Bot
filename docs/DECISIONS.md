@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## TOOLBAR-TF-STYLE-CHROME-1 — compact TF/style chrome, hidden scrollbar (Dec 2026)
+
+**Context:** The top `#app-chrome` `.toolbar` was `nowrap` + `overflow: visible`, so TF/style controls clipped off a narrow window. Menu triggers repeated the active TF as a fat `1H ▾` chip. Operator asked for TradingView-like carets, tight gaps, full-control hover outline, and no visible horizontal scrollbar.
+
+**Decision:** Inner `#toolbar-scroll` (`overflow-x: auto`, scrollbar hidden). SANDBOX stays outside the scroller. `#tf-current-btn` / `#price-style-current` are caret-only; active TF and style stay on favorite chips. Cluster `gap: 2px` (same as `.workspace-cols`). Caret 16×28; style favs 22×28; hover/open uses full border+fill. Open menus pin `position: fixed` from `getBoundingClientRect` and re-pin on scroll/resize. `priceSeries` / PRICE-SERIES-STYLE-1.1 unchanged.
+
+**Rejected:** `overflow-x` on `.toolbar` itself — **Reason:** CSS overflow-x:auto forces overflow-y auto and clips absolute menus. Keeping the labeled current-TF chip — **Reason:** duplicates `.tf-btn.active`. Visible scrollbar — **Reason:** operator rejected. Restoring Candles/Bars/Line text — **Reason:** PRICE-SERIES-STYLE-1.1 freeze.
+
+**Consequences:** Frozen this chapter. Do not reopen TimeCamera, `#charts-stack` resize, or Chapter 2 MTF Period. Parked drawing/Star/research stay uncommitted.
+
+---
+
 ## TRENDLINE-NAVIGATOR-LIFECYCLE-1 — island lifecycle, demand-driven startup (Dec 2026)
 
 **Context:** Primary Price Navigator overlay worked, but island load, TF replace, Ind OFF/ON, and boot still mixed engine lifecycle with `TRADING_TIMEFRAME` and BindMaster. Checkpoint `98a7b7c` had an unused `log` import. Operator verified browser behavior and accepted the indicator.

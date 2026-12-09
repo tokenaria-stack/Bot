@@ -151,11 +151,59 @@ const PriceStyleController = (() => {
     return { color: linePaint.color, lineWidth: linePaint.lineWidth };
   }
 
+  function pinDropdownToTrigger(dd, trigger) {
+    if (!dd || !trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    dd.style.position = 'fixed';
+    dd.style.right = 'auto';
+    dd.style.bottom = 'auto';
+    dd.style.top = `${rect.bottom + 4}px`;
+    dd.style.left = `${Math.max(8, rect.left)}px`;
+    dd.style.zIndex = '20001';
+    const menuW = dd.offsetWidth || 168;
+    const maxLeft = window.innerWidth - menuW - 8;
+    if (rect.left > maxLeft) {
+      dd.style.left = `${Math.max(8, maxLeft)}px`;
+    }
+  }
+
+  function clearDropdownPin(dd) {
+    if (!dd) return;
+    dd.style.position = '';
+    dd.style.left = '';
+    dd.style.top = '';
+    dd.style.right = '';
+    dd.style.bottom = '';
+    dd.style.zIndex = '';
+  }
+
+  function bindToolbarScrollPin() {
+    if (typeof window === 'undefined' || window.__priceStyleDropdownScrollPinBound) return;
+    window.__priceStyleDropdownScrollPinBound = true;
+    const scroller = document.getElementById('toolbar-scroll');
+    const reposition = () => {
+      const dd = document.getElementById('price-style-dropdown');
+      const btn = document.getElementById('price-style-current');
+      if (!dd || dd.hidden || !dd.classList.contains('open')) return;
+      pinDropdownToTrigger(dd, btn);
+    };
+    scroller?.addEventListener('scroll', reposition, { passive: true });
+    window.addEventListener('resize', reposition);
+  }
+
   function setDropdownOpen(open) {
     const dd = document.getElementById('price-style-dropdown');
+    const btn = document.getElementById('price-style-current');
     if (!dd) return;
     dd.hidden = !open;
     dd.classList.toggle('open', open);
+    if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) {
+      bindToolbarScrollPin();
+      pinDropdownToTrigger(dd, btn);
+    } else {
+      clearDropdownPin(dd);
+    }
   }
 
   function glyphHtml(id) {
@@ -164,13 +212,11 @@ const PriceStyleController = (() => {
 
   function syncCurrentButton() {
     const btn = document.getElementById('price-style-current');
-    const glyph = btn?.querySelector?.('.price-style-glyph');
     const entry = catalogEntry(currentStyle) || catalogEntry(DEFAULT_STYLE);
-    if (glyph) glyph.innerHTML = glyphHtml(entry.id);
     if (btn) {
       const title = entry.label;
-      btn.title = title;
-      btn.setAttribute?.('aria-label', `Chart style: ${title}`);
+      btn.title = `Chart style (${title})`;
+      btn.setAttribute?.('aria-label', `Chart style, current ${title}`);
     }
   }
 

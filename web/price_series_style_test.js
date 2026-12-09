@@ -95,6 +95,8 @@ test('E. toolbar dropped Reload and labeled type buttons; favorites live on the 
   assert.ok(!html.includes('chart-type-group'));
   assert.ok(html.includes('price-style-bar'));
   assert.ok(html.includes('price-style-favorites'));
+  assert.ok(!html.includes('price-style-glyph'));
+  assert.ok(html.includes('id="price-style-current"'));
   assert.ok(!html.includes('id="price-style-favs"'));
   assert.ok(!toolbar.includes('setChartType'));
   assert.ok(!toolbar.includes('btn-clear-cache'));

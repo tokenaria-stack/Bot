@@ -64,17 +64,71 @@ const TimeframeController = (() => {
     return currentTf;
   }
 
+  function pinDropdownToTrigger(dd, trigger) {
+    if (!dd || !trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    dd.style.position = 'fixed';
+    dd.style.right = 'auto';
+    dd.style.bottom = 'auto';
+    dd.style.top = `${rect.bottom + 4}px`;
+    dd.style.left = `${Math.max(8, rect.left)}px`;
+    dd.style.zIndex = '20001';
+    const menuW = dd.offsetWidth || 280;
+    const maxLeft = window.innerWidth - menuW - 8;
+    if (rect.left > maxLeft) {
+      dd.style.left = `${Math.max(8, maxLeft)}px`;
+    }
+  }
+
+  function clearDropdownPin(dd) {
+    if (!dd) return;
+    dd.style.position = '';
+    dd.style.left = '';
+    dd.style.top = '';
+    dd.style.right = '';
+    dd.style.bottom = '';
+    dd.style.zIndex = '';
+  }
+
+  function bindToolbarScrollPin() {
+    if (typeof window === 'undefined' || window.__tfDropdownScrollPinBound) return;
+    window.__tfDropdownScrollPinBound = true;
+    const scroller = document.getElementById('toolbar-scroll');
+    const reposition = () => {
+      const dd = document.getElementById('tf-dropdown');
+      const btn = document.getElementById('tf-current-btn');
+      if (!dd || dd.hidden || !dd.classList.contains('open')) return;
+      pinDropdownToTrigger(dd, btn);
+    };
+    scroller?.addEventListener('scroll', reposition, { passive: true });
+    window.addEventListener('resize', reposition);
+  }
+
   function setTfDropdownOpen(open) {
     const dd = document.getElementById('tf-dropdown');
+    const btn = document.getElementById('tf-current-btn');
     if (!dd) return;
     dd.hidden = !open;
     dd.classList.toggle('open', open);
+    if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) {
+      bindToolbarScrollPin();
+      pinDropdownToTrigger(dd, btn);
+    } else {
+      clearDropdownPin(dd);
+    }
+  }
+
+  function syncIntervalTrigger() {
+    const tfBtn = document.getElementById('tf-current-btn');
+    if (!tfBtn) return;
+    const label = tfLabel(getActiveTf());
+    tfBtn.title = `Intervals (${label})`;
+    tfBtn.setAttribute('aria-label', `Intervals, current ${label}`);
   }
 
   function syncToolbar() {
-    const activeTf = getActiveTf();
-    const tfBtn = document.getElementById('tf-current-btn');
-    if (tfBtn) tfBtn.textContent = `${tfLabel(activeTf)} ▾`;
+    syncIntervalTrigger();
     renderTfBar();
     renderTfMenu();
   }
@@ -95,8 +149,7 @@ const TimeframeController = (() => {
       btn.dataset.tf = id;
       favEl.appendChild(btn);
     });
-    const tfBtn = document.getElementById('tf-current-btn');
-    if (tfBtn) tfBtn.textContent = `${tfLabel(activeTf)} ▾`;
+    syncIntervalTrigger();
   }
 
   function renderTfMenu() {

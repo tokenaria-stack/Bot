@@ -100,7 +100,7 @@
     .toolbar {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       padding: 0 10px;
       height: 36px;
       border-bottom: 1px solid var(--tv-border);
@@ -109,7 +109,31 @@
       flex-wrap: nowrap;
       position: relative;
       z-index: 20;
-      overflow: visible;
+      min-width: 0;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    .toolbar-scroll {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      flex-wrap: nowrap;
+      scrollbar-width: none;
+    }
+
+    .toolbar-scroll::-webkit-scrollbar {
+      display: none;
+      height: 0;
+    }
+
+    .toolbar-scroll > * {
+      flex-shrink: 0;
     }
 
     .toolbar-symbol {
@@ -122,7 +146,7 @@
     .tf-bar {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 2px;
       position: relative;
       z-index: 9999;
       overflow: visible;
@@ -140,15 +164,37 @@
       overflow: visible;
     }
 
-    .tf-current-btn {
-      background: rgba(41,98,255,0.25);
-      border: 1px solid var(--tv-accent);
-      color: #fff;
-      font-size: 0.78rem;
-      font-weight: 600;
-      padding: 4px 10px;
+    .tf-current-btn,
+    .price-style-current {
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      min-width: 16px;
+      height: 28px;
+      padding: 0;
+      flex-shrink: 0;
+      background: transparent;
+      border: 1px solid transparent;
       border-radius: 4px;
+      color: var(--tv-muted);
       cursor: pointer;
+    }
+
+    .tf-current-btn:hover,
+    .price-style-current:hover,
+    .tf-current-btn[aria-expanded="true"],
+    .price-style-current[aria-expanded="true"] {
+      color: #fff;
+      background: rgba(255,255,255,0.08);
+      border-color: var(--tv-muted);
+    }
+
+    .toolbar-caret {
+      font-size: 0.7rem;
+      line-height: 1;
+      pointer-events: none;
     }
 
     .tf-dropdown {
@@ -249,32 +295,6 @@
       z-index: 10000;
     }
 
-    .price-style-current {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      background: rgba(41,98,255,0.25);
-      border: 1px solid var(--tv-accent);
-      color: #fff;
-      padding: 3px 7px;
-      border-radius: 4px;
-      cursor: pointer;
-      min-width: 36px;
-      height: 26px;
-    }
-
-    .price-style-current .price-style-glyph {
-      display: inline-flex;
-      width: 14px;
-      height: 14px;
-    }
-
-    .price-style-caret {
-      font-size: 0.65rem;
-      line-height: 1;
-      opacity: 0.85;
-    }
-
     .price-style-dropdown {
       position: absolute;
       top: calc(100% + 4px);
@@ -294,7 +314,7 @@
     .price-style-bar {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 2px;
       position: relative;
       z-index: 9999;
     }
@@ -306,20 +326,26 @@
     }
 
     .price-style-fav {
+      box-sizing: border-box;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 24px;
-      height: 22px;
+      width: 22px;
+      height: 28px;
       padding: 0;
       border: 1px solid transparent;
-      border-radius: 3px;
+      border-radius: 4px;
       background: transparent;
       color: var(--tv-muted);
       cursor: pointer;
     }
 
-    .price-style-fav:hover,
+    .price-style-fav:hover {
+      color: #fff;
+      border-color: var(--tv-muted);
+      background: rgba(255,255,255,0.08);
+    }
+
     .price-style-fav.active {
       color: #fff;
       border-color: var(--tv-accent);
@@ -414,19 +440,21 @@
 
     .tf-btn {
       background: transparent;
-      border: none;
+      border: 1px solid transparent;
       color: var(--tv-muted);
       font-size: 0.78rem;
       font-weight: 600;
-      padding: 4px 8px;
+      height: 28px;
+      padding: 0 4px;
       border-radius: 4px;
       cursor: pointer;
-      transition: background 0.15s, color 0.15s;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
     }
 
     .tf-btn:hover:not(:disabled) {
-      background: rgba(255,255,255,0.06);
+      background: rgba(255,255,255,0.08);
       color: var(--tv-text);
+      border-color: var(--tv-muted);
     }
 
     .tf-btn.active {
@@ -1091,6 +1119,7 @@
   <div id="app-container">
   <header class="app-chrome" id="app-chrome">
   <div class="toolbar">
+    <div class="toolbar-scroll" id="toolbar-scroll">
     <div class="command-tabs tabs-nav">
       <button type="button" class="tab-btn active" data-tab="tab-live">Live</button>
     </div>
@@ -1100,7 +1129,9 @@
     <div class="tf-bar" id="tf-bar">
       <div class="tf-favorites" id="tf-favorites"></div>
       <div class="tf-picker">
-        <button type="button" class="tf-current-btn" id="tf-current-btn">1m ▾</button>
+        <button type="button" class="tf-current-btn" id="tf-current-btn" title="Intervals" aria-label="Intervals" aria-expanded="false" aria-haspopup="true">
+          <span class="toolbar-caret" aria-hidden="true">▾</span>
+        </button>
         <div class="tf-dropdown" id="tf-dropdown" hidden>
           <div class="tf-custom">
             <input id="tf-custom-input" type="text" placeholder="Add custom interval (e.g. 35m, 200 ticks)" />
@@ -1114,9 +1145,8 @@
     <div class="price-style-bar" id="price-style-bar">
       <div class="price-style-favorites" id="price-style-favorites"></div>
       <div class="price-style-picker" id="price-style-picker">
-        <button type="button" class="price-style-current" id="price-style-current" title="Candles" aria-label="Chart style: Candles">
-          <span class="price-style-glyph" aria-hidden="true"></span>
-          <span class="price-style-caret" aria-hidden="true">▾</span>
+        <button type="button" class="price-style-current" id="price-style-current" title="Chart style" aria-label="Chart style" aria-expanded="false" aria-haspopup="true">
+          <span class="toolbar-caret" aria-hidden="true">▾</span>
         </button>
         <div class="price-style-dropdown" id="price-style-dropdown" hidden>
           <div id="price-style-menu"></div>
@@ -1136,7 +1166,7 @@
       <button type="button" class="matrix-btn" data-workspace-cols="2">2</button>
       <button type="button" class="matrix-btn" data-workspace-cols="3">3</button>
     </span>
-    <div class="command-spacer"></div>
+    </div>
     <span id="sandbox-badge" class="sandbox-badge">SANDBOX</span>
   </div>
   </header>

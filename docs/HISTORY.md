@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## TOOLBAR-TF-STYLE-CHROME-1 freeze
+
+- Top chrome inner scroller (no visible bar). Caret-only TF/style menus; 2px cluster gaps; full-control hover; fixed-position dropdowns. Operator accepted. SHA in NOW after push.
+
 ## TRENDLINE-NAVIGATOR-LIFECYCLE-1 freeze `4b97103`
 
 - Price Navigator island lifecycle (`98a7b7c`), unused-import compile (`e8e6eb7`), browser-demand startup only (`0783744`). Operator accepted; no further Trend Navigator refactor in this chapter.
