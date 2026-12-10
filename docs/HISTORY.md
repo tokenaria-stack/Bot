@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## PROJECT-MEMORY-CLEANUP-1
+
+- Removed cleanup reports whose conclusions already have a `HISTORY.md` heading (Falcon, Qdrant, Socket, Score wire, and the matching one-off freezes). Left Star, stop, drawing, MTF, and LWC notes in place. Deleted the stale untracked `GIT-STATE-AUDIT-2026-11-30.txt`.
+
 ## SVP-PHASE-2-UI-1 freeze (local, not pushed)
 
 - Operator accepted three named session boxes with Go VAP inside. Commit subject `Freeze SVP Phase 2 UI`. Windows parent `6ac1555`. Not on origin until a later push approval.

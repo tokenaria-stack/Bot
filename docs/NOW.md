@@ -50,6 +50,7 @@ See **PARKED-WORK-INVENTORY-1**. Do not stash/reset/delete. Do not mix into Navi
 ## Restrictions
 
 - English in user chat. No browser / MCP unless asked. Empty project `mcpServers`.
+- Before a commit, inspect the task diff only. Do not re-open cleanup reports or the full debt register unless that task depends on them.
 - Do not delete Cursor chats or mutate Cursor SQLite unless the operator approves that action (`docs/AI_CONTEXT_AUDIT.md`).
 - Do not reopen frozen chart/Navigator families except a real regression.
 - HTF prefix freeze still notes: re-verify 2h/6h/12h on a **running** chart (not done in this status file).
