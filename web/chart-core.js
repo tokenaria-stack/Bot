@@ -3442,6 +3442,9 @@
     if (typeof RsxScaleLines !== 'undefined' && typeof RsxScaleLines.refresh === 'function') {
       RsxScaleLines.refresh(state._lastRealCandleTime, state.panes && state.panes.rsx);
     }
+    if (resolveSlotId(state.slotId) === PRIMARY && typeof SvpController !== 'undefined' && SvpController.onChart) {
+      SvpController.onChart(state, 'history');
+    }
     if (resolveSlotId(state.slotId) === PRIMARY) {
       refreshRulerOverlay();
       if (typeof StarResearchOverlay !== 'undefined' && typeof StarResearchOverlay.refresh === 'function') {
@@ -3494,6 +3497,9 @@
     if (isNewBar) {
       state._lastRealCandleTime = candle.time;
       refreshDecorationFromState(state);
+      if (resolveSlotId(state.slotId) === PRIMARY && typeof SvpController !== 'undefined' && SvpController.onChart) {
+        SvpController.onChart(state, 'close');
+      }
     }
   }
 
@@ -4350,6 +4356,29 @@
       const low = Number(lows[idx]);
       if (!Number.isFinite(high) || !Number.isFinite(low)) return null;
       return { high, low };
+    },
+
+    /**
+     * Prepared SVP occurrences. The chart paints them; it does not bin volume.
+     * An empty list clears the overlay.
+     */
+    setSessionProfiles(sessions, style) {
+      const state = primaryState();
+      const series = state && state.priceSeries;
+      if (!series || typeof series.attachPrimitive !== 'function') return false;
+      if (typeof SvpPrimitive === 'undefined') return false;
+      if (!state._svpPrimitive || state._svpPrimitiveSeries !== series) {
+        const primitive = new SvpPrimitive();
+        try {
+          series.attachPrimitive(primitive);
+        } catch {
+          return false;
+        }
+        state._svpPrimitive = primitive;
+        state._svpPrimitiveSeries = series;
+      }
+      state._svpPrimitive.setData(Array.isArray(sessions) ? sessions : [], style || null);
+      return true;
     },
 
     /** Same price series. A replaced series (style swap) is attached again. */

@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## SVP-PHASE-2-UI-1 freeze (local, not pushed)
+
+- Operator accepted three named session boxes with Go VAP inside. Commit subject `Freeze SVP Phase 2 UI`. Windows parent `6ac1555`. Not on origin until a later push approval.
+
 ## PARKED-WORK-INVENTORY-1 (partial land)
 
 - MTF tests only `5d39c99`. Docs OS (rules, HANDOFF, AGENTS, AI_CONTEXT_AUDIT, README Chapter 1 status). Tool-dock and drawing-sync not in this line.

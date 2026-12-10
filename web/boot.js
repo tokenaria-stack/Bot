@@ -2407,6 +2407,10 @@
       RsxController.onSettingsChanged(() => scheduleRsxSettingsSync('live'));
       if (window.FloatingMenu?.setBeforeOutsideClose) {
         FloatingMenu.setBeforeOutsideClose(async (menu) => {
+          if (menu?.id === 'svp-settings' && window.SvpController?.commitDialog) {
+            window.SvpController.commitDialog();
+            return;
+          }
           if (!menu?.closest?.('.rsx-wrap')) return;
           await flushRsxSettingsSync('live');
         });

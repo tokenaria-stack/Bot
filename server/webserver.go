@@ -289,6 +289,7 @@ func (d *DashboardServer) Start(port string) error {
 	mux.HandleFunc("/api/state", withGzip(d.handleState))
 	mux.HandleFunc("/api/history", withGzip(d.handleHistory))
 	mux.HandleFunc("/api/vap", withGzip(d.handleVAP))
+	mux.HandleFunc("/api/svp", withGzip(d.handleSVP))
 	mux.HandleFunc("/api/settings/indicators", withGzip(d.handleIndicatorSettings))
 	mux.HandleFunc("/api/settings/navigators", withGzip(d.handleNavigatorSettings))
 	mux.HandleFunc("/api/navigator/demand", withGzip(d.handleNavigatorDemand))

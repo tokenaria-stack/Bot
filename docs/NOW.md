@@ -9,10 +9,12 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `f8f5ef4` — `TOOLBAR-TF-STYLE-CHROME-1`. |
-| Freeze baseline | `TOOLBAR-TF-STYLE-CHROME-1` = `f8f5ef4`. Prior: `TRENDLINE-NAVIGATOR-LIFECYCLE-1` = `4b97103`. |
+| **HEAD** | `SVP-PHASE-2-UI-1` — subject `Freeze SVP Phase 2 UI`. Not pushed. Session windows parent `6ac1555`. |
+| Freeze baseline | `SVP-PHASE-2-UI-1` (this commit). Prior: `TOOLBAR-TF-STYLE-CHROME-1` = `f8f5ef4`. `TRENDLINE-NAVIGATOR-LIFECYCLE-1` = `4b97103`. |
 
 ## Frozen (do not reopen)
+
+**SVP-PHASE-2-UI-1** (operator accepted, local, not pushed): Three named sessions (Tokyo, London, New York) on the chart timeframe’s existing closed bars. Open-time membership. Rectangle is the selected bars, not the clock. Histogram, POC, VAH, VAL from `GET /api/svp`. `GET /api/vap` and Navigator untouched. Do not reopen except a real regression.
 
 **TOOLBAR-TF-STYLE-CHROME-1** (operator accepted): Hidden-scrollbar `#toolbar-scroll`; caret-only TF/style menus; 2px gaps; full-control hover; fixed dropdowns. Do not restore labeled `1H ▾`, a visible chrome scrollbar, or Candles/Bars/Line text. Do not reopen except a real regression.
 
@@ -39,7 +41,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-**PARKED-WORK-INVENTORY-1.** MTF tests landed `5d39c99`. Docs OS in this commit family. Next bundle: tool-dock closed at boot, then drawing-sync (button still missing). Star research stays research. Navigator lifecycle stays frozen. Do not start extra-chart overlay, Chapter 2, or 1w/1M unless asked.
+SVP UI is frozen locally. Do not push until the operator approves. Do not add partition sessions, tick rows, developing profiles, or exchange calendars unless asked. Parked drawing, Star, and research stay out of this commit. Tool-dock and drawing-sync remain the parked inventory. Navigator stays frozen.
 
 ## Parked (classified, not abandoned)
 

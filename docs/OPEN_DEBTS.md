@@ -8,6 +8,20 @@ Update this file when a debt opens, closes, or changes priority.
 
 **Current status:** [`docs/NOW.md`](NOW.md) (new-chat SSOT). This file is the named-debt register. Search a debt by id; do not ingest this whole file at chat start.
 
+## SVP-PHASE-2-UI-1 (frozen locally, not pushed)
+
+Operator accepted the browser UI. Commit subject `Freeze SVP Phase 2 UI`. Phase 1B windows are `6ac1555`.
+
+**Behavior.** `BuildSessionWindows` plus `SelectSessionBars` (`OpenTime` in `[start, end)`). `BuildNamedSessionProfiles` drops forming bars (`CloseTime > 0 && now <= CloseTime`) and calls `ComputeVAP` on that slice only. Rectangle left/right are the first open and last close of those bars. High/low are that slice. Label sits under the box. Defaults: Tokyo 09:00–15:00 `Asia/Tokyo` `#2962FF`, London 08:30–16:30 `Europe/London` `#FF9800`, New York 09:30–16:00 `America/New_York` `#089981`. They may overlap. Eye hides paint and stops fetches. Outside click saves. Cancel, ×, and Escape discard the draft. Settings key `dashboard_svp_v1`.
+
+**Route.** `GET /api/svp`. History is existing `loadKlines` for the chart timeframe, cap `defaultStateCandleLimit`. No second VAP engine. `/api/vap` unchanged.
+
+**Known limits.** Uniform BaseVolume. No delta, no ticks-per-row, tick-range control disabled. No forming/developing profile. No exchange calendar. No pre-market/RTH/post-market partition. Ticks and Ranges visibility rows are disabled because those bar types are not on this chart. Seconds and derived timeframes use only the history `loadKlines` already returns.
+
+**Tests.** `go test ./market/ -run 'TestBuildNamedSessionProfiles|TestSelectSessionBars|TestProfileSessionBars|TestSession_'`, `go test ./server/ -run 'TestHandleSVP|TestHandleVAP_'`, `node web/svp_phase2_test.js`.
+
+---
+
 ## PARKED-WORK-INVENTORY-1 (open, Dec 10 2026)
 
 Inspected working tree vs HEAD `f106724` (`TOOLBAR-TF-STYLE-CHROME-1`). **Do not mix into `TRENDLINE-NAVIGATOR-LIFECYCLE-1`.** No delete without operator approval. Classification is inventory only — not a commit.

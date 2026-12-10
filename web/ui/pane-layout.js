@@ -654,6 +654,21 @@
         gearTitle: 'Navigator settings',
       });
 
+      const svpPref = (typeof SvpPrefs !== 'undefined') ? SvpPrefs.load() : { enabled: false };
+      appendIndRow(menu, {
+        title: 'Session Volume Profile',
+        hint: 'Overlay',
+        dataName: 'data-svp-enabled',
+        checked: !!svpPref.enabled,
+        onChange: (checked) => {
+          if (typeof SvpController !== 'undefined') SvpController.onEye(checked);
+        },
+        onGear: (anchor) => {
+          if (typeof SvpController !== 'undefined') SvpController.openSettings(anchor);
+        },
+        gearTitle: 'Session Volume Profile settings',
+      });
+
       const byHost = new Map((catalog || []).map((e) => [e.hostId, e]));
       ['rsx', 'wozduh'].forEach((hostId) => {
         const entry = byHost.get(hostId) || {

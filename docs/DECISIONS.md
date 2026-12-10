@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## SVP-PHASE-2-UI-1 — named sessions plus profile inside the box (Dec 2026)
+
+**Context.** Operator wanted a Trading Sessions look (Tokyo, London, New York) with a volume profile inside each box, inspected in the browser before more session types.
+
+**Decision.** SVP is an indicator. FRVP stays the drawing and keeps overlap selection in `selectVAPBars`. SVP selects by open time, then `ComputeVAP` on that slice. The box covers observed closed bars only. Three named windows are the default. Settings live in `dashboard_svp_v1`. Outside click commits. Local freeze only until the operator approves a push.
+
+**Rejected.** One generic UTC session — **Reason:** operator rejected the first chart. Stretching levels to the canvas — **Reason:** they must stay inside the session box. Partition All/Each in this slice — **Reason:** later. Changing `/api/vap` — **Reason:** FRVP contract stays. Pushing with this freeze — **Reason:** operator has not approved a push.
+
+**Consequences.** Limits in `docs/OPEN_DEBTS.md` under `SVP-PHASE-2-UI-1`. Navigator and FRVP production logic were not part of this change.
+
+---
+
 ## PARKED-WORK-INVENTORY-1 — land parked bundles separately (Dec 2026)
 
 **Context:** Navigator freeze left unrelated dirty/untracked work unreviewed. Operator wanted classification, then independent commits, no push until review, no mix into `TRENDLINE-NAVIGATOR-LIFECYCLE-1`.

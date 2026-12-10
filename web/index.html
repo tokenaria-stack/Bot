@@ -878,6 +878,74 @@
     .charts-stack[data-lwc-panes="1"] .indicator-settings-menu {
       pointer-events: auto;
     }
+    #svp-settings.svp-settings:not([hidden]) {
+      width: 360px;
+      max-height: 72vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      padding: 8px 10px 10px;
+      box-sizing: border-box;
+    }
+    #svp-settings .svp-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    #svp-settings .svp-title { font-size: 13px; margin: 0; cursor: move; flex: 1; user-select: none; }
+    #svp-settings .svp-close { background: none; border: 0; color: inherit; cursor: pointer; font-size: 16px; }
+    #svp-settings .svp-footer { display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; }
+    #svp-settings .svp-footer button { min-width: 64px; }
+    #svp-settings .svp-days { position: relative; }
+    #svp-settings .svp-days-btn { width: 148px; text-align: left; }
+    #svp-settings .svp-days-menu {
+      position: absolute; right: 0; z-index: 2; display: grid; gap: 2px;
+      background: #1e222d; border: 1px solid rgba(255,255,255,0.12); padding: 4px 6px;
+    }
+    #svp-settings .svp-days-menu[hidden] { display: none; }
+    #svp-settings .svp-days-menu label { display: flex; gap: 4px; align-items: center; font-size: 12px; }
+    #svp-settings .svp-tabs { display: flex; gap: 12px; border-bottom: 1px solid rgba(255,255,255,0.12); margin-bottom: 8px; }
+    #svp-settings .svp-tab {
+      background: none; border: 0; color: inherit; padding: 6px 0; cursor: pointer; font: inherit;
+    }
+    #svp-settings .svp-tab.is-active { border-bottom: 2px solid #2962ff; }
+    #svp-settings .svp-body {
+      overflow: auto;
+      min-height: 0;
+      scrollbar-width: none;
+    }
+    #svp-settings .svp-body::-webkit-scrollbar { width: 0; height: 0; display: none; }
+    #svp-settings .svp-display { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2px 8px; margin-bottom: 6px; }
+    #svp-settings .svp-flag { display: flex; gap: 4px; align-items: center; font-size: 12px; }
+    #svp-settings .svp-inline { display: flex; gap: 4px; align-items: center; justify-content: flex-end; }
+    #svp-settings .svp-inline input[type="color"] { width: 28px; height: 22px; padding: 0; }
+    #svp-settings .svp-inline select { width: 72px; }
+    #svp-settings .svp-num,
+    #svp-settings .svp-inline input[type="number"],
+    #svp-settings .svp-vis-row input[type="number"] { width: 36px; padding: 0 2px; text-align: center; }
+    #svp-settings .svp-line-styles { position: relative; }
+    #svp-settings .svp-line-btn {
+      width: 32px; height: 18px; padding: 0; background: transparent; color: inherit;
+      border: 1px solid rgba(255,255,255,0.28); cursor: pointer;
+    }
+    #svp-settings .svp-line-menu {
+      position: absolute; right: 0; z-index: 3; display: grid; gap: 2px;
+      background: #1e222d; border: 1px solid rgba(255,255,255,0.12); padding: 3px;
+    }
+    #svp-settings .svp-line-menu[hidden] { display: none; }
+    #svp-settings .svp-line-menu .svp-line-btn.is-on { border-color: rgba(255,255,255,0.7); }
+    #svp-settings .svp-vis-row { display: grid; grid-template-columns: 92px 36px 1fr 36px; gap: 8px; align-items: center; margin: 6px 0; }
+    #svp-settings .svp-range { position: relative; height: 18px; }
+    #svp-settings .svp-range input[type="range"] {
+      position: absolute; left: 0; right: 0; width: 100%; margin: 0; pointer-events: none; background: transparent;
+    }
+    #svp-settings .svp-range input[type="range"]::-webkit-slider-thumb { pointer-events: auto; }
+    #svp-settings .svp-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; margin: 6px 0; }
+    #svp-settings .svp-label { font-size: 12px; }
+    #svp-settings input[type="text"],
+    #svp-settings input[type="time"],
+    #svp-settings input[type="number"],
+    #svp-settings select { width: 148px; box-sizing: border-box; }
+    #svp-settings .svp-group { margin-top: 12px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); }
+    #svp-settings .svp-group-title { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.7; margin-bottom: 4px; }
+    #svp-settings .svp-times, #svp-settings .svp-days { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+    #svp-settings .svp-times input { width: 92px; }
     .charts-stack[data-lwc-panes="1"] .scale-controls {
       bottom: auto;
     }
@@ -1157,6 +1225,7 @@
     <div class="risk-menu-wrap ind-menu-wrap">
       <button type="button" class="matrix-btn" id="btn-ind-menu" title="Indicators">Ind</button>
       <div id="ind-menu" class="indicator-settings-menu indicator-settings-menu--floating" data-float-direction="down" hidden></div>
+      <div id="svp-settings" class="indicator-settings-menu indicator-settings-menu--floating svp-settings" data-float-direction="down" hidden></div>
     </div>
 
     <button type="button" class="matrix-btn" id="workspace-add-slot" title="Add chart">+ Chart</button>
@@ -1360,7 +1429,8 @@
   <script src="/wozduh-crossovers.js?v=1.1.3-host-remove" defer></script>
   <script src="/rsx-scale-lines.js?v=1.3.3-host-remove" defer></script>
   <script src="/native-pane-sync.js?v=1.0.0-pane-sync" defer></script>
-  <script src="/chart-core.js?v=5.22.0-stack-owner" defer></script>
+  <script src="/svp-primitive.js?v=1.3.0-svp-style" defer></script>
+  <script src="/chart-core.js?v=5.22.1-svp-phase2" defer></script>
   <script src="/ui/viewport-manager.js?v=4.5.0-mtf-workspace-1" defer></script>
   <script src="/api.js?v=3.5.1-nav-v1-1" defer></script>
   <script src="/ws.js?v=4.8.0-slots-by-tf" defer></script>
@@ -1379,7 +1449,9 @@
   <script src="/ui/toolbar-controller.js?v=4.7.0-hide-draw-1" defer></script>
   <script src="/ui/legend-renderer.js?v=4.3.1-step3" defer></script>
   <script src="/ui/layout-controller.js?v=5.3.1-stack-owner" defer></script>
-  <script src="/ui/pane-layout.js?v=1.5.0-ind-menu" defer></script>
+  <script src="/ui/svp-prefs.js?v=1.4.0-svp-vis" defer></script>
+  <script src="/ui/svp-controller.js?v=1.4.1-svp-line" defer></script>
+  <script src="/ui/pane-layout.js?v=1.5.1-svp-phase2" defer></script>
   <script src="/ui/star-research.js?v=1.0.5-wozduh-click-bind" defer></script>
   <script src="/ui/star-population-display.js?v=1.0.1-star-style-menu" defer></script>
   <script src="/ui/star-research-overlay.js?v=1.0.6-overlay-viewport" defer></script>
@@ -1389,6 +1461,6 @@
   <script src="/ui/star-inspection-panel.js?v=1.0.15-dock-closed" defer></script>
   <script src="/ui/tool-dock.js?v=1.0.2-dock-closed" defer></script>
   <script src="/ui/star-lens-panel.js?v=1.0.11-startup-vis" defer></script>
-  <script src="/boot.js?v=5.7.0-nav-ch1" defer></script>
+  <script src="/boot.js?v=5.7.2-svp-outside-save" defer></script>
 </body>
 </html>
