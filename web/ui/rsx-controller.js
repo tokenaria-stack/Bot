@@ -210,6 +210,12 @@ const RsxController = (() => {
       if (!menu) return;
 
       const context = contextFromWrap(wrap);
+      if (!menu.querySelector('.rsx-global-notice')) {
+        const notice = document.createElement('p');
+        notice.className = 'rsx-global-notice';
+        notice.textContent = 'RSX calculation settings — applies to all charts';
+        menu.insertBefore(notice, menu.firstChild);
+      }
       if (typeof initFloatingMenuDrag === 'function') initFloatingMenuDrag(menu);
 
       toggle?.addEventListener('click', (e) => {
