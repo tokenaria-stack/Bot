@@ -670,6 +670,22 @@
         gearTitle: 'Moving average settings',
       });
 
+      const bbPref = (typeof BBPrefs !== 'undefined') ? BBPrefs.load(slotId) : { enabled: false };
+      appendIndRow(menu, {
+        title: 'Bollinger Bands',
+        hint: 'Overlay',
+        dataName: 'data-bb-enabled',
+        dataValue: slotId,
+        checked: !!bbPref.enabled,
+        onChange: (checked) => {
+          if (typeof BBController !== 'undefined') BBController.onEye(slotId, checked);
+        },
+        onGear: () => {
+          if (typeof BBController !== 'undefined') BBController.openSettings(slotId);
+        },
+        gearTitle: 'Bollinger Bands settings',
+      });
+
       const svpPref = (typeof SvpPrefs !== 'undefined') ? SvpPrefs.load() : { enabled: false };
       appendIndRow(menu, {
         title: 'Session Volume Profile',

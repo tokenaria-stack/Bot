@@ -3465,6 +3465,9 @@
     if (typeof MAController !== 'undefined' && MAController.onChart) {
       MAController.onChart(state, 'history');
     }
+    if (typeof BBController !== 'undefined' && BBController.onChart) {
+      BBController.onChart(state, 'history');
+    }
     if (resolveSlotId(state.slotId) === PRIMARY) {
       refreshRulerOverlay();
       if (typeof StarResearchOverlay !== 'undefined' && typeof StarResearchOverlay.refresh === 'function') {
@@ -3523,6 +3526,9 @@
     }
     if (typeof MAController !== 'undefined' && MAController.onChart) {
       MAController.onChart(state, isNewBar ? 'close' : 'forming');
+    }
+    if (typeof BBController !== 'undefined' && BBController.onChart) {
+      BBController.onChart(state, isNewBar ? 'close' : 'forming');
     }
   }
 
@@ -4460,6 +4466,40 @@
         points: maPlotPoints(line.points).filter((point) => !Number.isFinite(first) || point.time >= first),
       }));
       state._maPrimitive.setLines(prepared);
+      return true;
+    },
+
+    /**
+     * Prepared Bollinger points for one chart. Basis, upper, lower, and the fill
+     * are one drawing on the price series. No time-scale series.
+     */
+    setBollinger(context, band) {
+      const state = slotState(context);
+      const series = state && state.priceSeries;
+      if (!state || !series || typeof series.attachPrimitive !== 'function') return false;
+      if (typeof BBPrimitive === 'undefined') return false;
+      if (!state._bbPrimitive || state._bbPrimitiveSeries !== series) {
+        const primitive = new BBPrimitive();
+        try {
+          series.attachPrimitive(primitive);
+        } catch {
+          return false;
+        }
+        state._bbPrimitive = primitive;
+        state._bbPrimitiveSeries = series;
+      }
+      const first = state._realCandles && state._realCandles[0] && Number(state._realCandles[0].time);
+      const keep = (points) => (Array.isArray(points) ? points : []).filter((point) => {
+        const time = Number(point && point.time);
+        const value = Number(point && point.value);
+        return Number.isFinite(time) && Number.isFinite(value) && (!Number.isFinite(first) || time >= first);
+      });
+      const next = band ? {
+        basis: keep(band.basis),
+        upper: keep(band.upper),
+        lower: keep(band.lower),
+      } : null;
+      state._bbPrimitive.setBand(next && next.upper.length ? next : null);
       return true;
     },
 
