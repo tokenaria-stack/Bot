@@ -1,0 +1,95 @@
+# Indicator rules
+
+On demand. Not a new-chat read. Not an always-on rule.
+
+Open this when the task is a new indicator, or a change to calculation lifecycle, settings, legend, history loading, or chart paint. Do not open it for an unrelated task. On a later edit of the same indicator, do not reread it unless the shared mechanic changed.
+
+Examples, not copies: `MA-LINES-1`, `SVP-PHASE-2-UI-1`. Why a choice was rejected stays in `docs/DECISIONS.md`.
+
+## A. Architecture and ownership
+
+| Owner | Owns |
+|---|---|
+| Chart | Candles, timeframe, TimeCamera |
+| Indicator | Its settings and calculation state for that chart |
+| Go | The math and the prepared values |
+| Browser | Painting those values |
+
+- Each chart has its own settings and state. Two charts of one symbol may differ.
+- Do not put chart-specific indicator state in the shared market frame.
+- Reuse the existing chart, menu, and history path. Do not add a second one.
+- The indicator does not own chart time, the camera, or history.
+
+## B. Calculation integrity
+
+- Prove the math on a fixed series before building a menu. An existing function is not correct because it is already in the tree.
+- State when the first value is valid. A warm-up value is not a finished value.
+- A closed bar updates once, then the state is saved. A forming bar restores that save, applies the current sample once, and saves only when the bar closes. A second update of the same forming bar is a second sample.
+- Replay in candle order. Changing one instance does not reset the others.
+- A formula test is not a run against TradingView.
+- **Unresolved:** there is no project-wide rule for missing or NaN inputs. Define it for the indicator, or leave it unresolved. Do not invent a skip.
+
+## C. History and data lifecycle
+
+- Calculate the candles that chart has loaded. End the request at that chart’s last candle.
+- The visible range is not the calculation range. Panning does not restart the series.
+- Older bars loaded by normal scrolling extend the series. New bars continue it.
+- Keep symbol, timeframe, and chart identity on the request. Drop a response that no longer matches.
+- Do not ask for the latest N bars up to now when the chart is on an older window. Do not raise a bar cap to hide a wrong window. Do not add a second archive fetch.
+- Microscope is a history island on the same chart. It is not a second chart and does not get its own indicator attachment.
+- Stay inside the chart’s existing history cap.
+
+## D. Calculation lifecycle and performance
+
+- Initialize from the loaded window, then follow the closed-bar and forming-bar rule.
+- Rebuild only the instance whose inputs changed.
+- A paint-only change (color, width, line style) must not replay the math. Do not copy a path that refetches the series for a color edit.
+- Disable stops calculation and removes the drawn output. The saved settings remain.
+- A disabled output is not calculated and not drawn.
+- Number each request. A later request, a disable, or a timeframe change invalidates the older response. The older response must not recreate a label or a series.
+
+Where a menu edits continuously, wait 200 ms after the last edit, then apply once. A new edit restarts the wait.
+
+## E. Rendering
+
+- Draw through the existing chart. Prepared points use the same timestamps as the candles.
+- Do not add a series whose `setData` runs after the camera is set. That call moves the time scale. Price overlays draw on the price series.
+- Do not call `fitContent` or `setVisibleRange`. Do not write TimeCamera from an indicator update.
+- Remove the series or the overlay when the indicator is removed or disabled. Opening the menu again must not add a second one.
+
+## F. Controls and legend
+
+Not every indicator has several outputs. Use only the controls it needs.
+
+| Control | Effect |
+|---|---|
+| Ind checkbox | Turns the indicator off or on. Off removes the label and the drawing and stops calculation. Settings stay saved. |
+| Legend eye | Hides or shows the drawing. The label stays. The indicator stays on. |
+| Output eye | Hides or shows one output. The indicator stays on. |
+
+One label per active indicator per chart. The gear on that label and the gear in the Ind list open the same settings. Repeated opens do not add labels.
+
+## G. Settings menu
+
+- Compact. Frequent fields on the row. Secondary fields behind one gear or one expandable strip. One strip open at a time.
+- Use the terminal’s controls. Do not use a wide number field or a card per setting.
+- Tabs only when the settings are too many for one compact surface.
+- Do not build a second large dialog that repeats the same fields.
+
+## H. Menu interaction
+
+- **OK** saves a valid draft and closes.
+- **Cancel** restores the last saved settings and closes. It is the only discard.
+- A click on the empty chart is OK: flush the pending 200 ms edit, save the valid draft, close.
+- The close icon and Escape are the same save path as OK.
+- Invalid values stay on screen with the error. Nothing invalid is saved, and the menu stays open.
+- There is no Apply / Discard / Continue prompt, and no Apply or Commit button.
+- **Save as default** is not a standard control. Add it only when the task asks for it.
+
+Dragging uses the grip only. The dialog opens centered under the top bar, then reopens at the last dragged position, still fully inside the window.
+
+## I. Testing and acceptance
+
+- Add the smallest tests that cover the calculation, lifecycle, request, paint, or interaction you changed.
+- Run those tests only. Do not run a full suite unless asked.
+- The operator checks the screen. A passing test is not visual acceptance.

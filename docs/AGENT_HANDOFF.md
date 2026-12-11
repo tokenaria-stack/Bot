@@ -42,6 +42,7 @@ Then stop. Identify the user’s task. Open **only** matching sections. Do not r
 | “Why not X?” / rejected approach | `DECISIONS.md` heading search |
 | Old freeze SHA / what shipped | `HISTORY.md` heading search |
 | Indicator math | Owning package + tests, not this folder |
+| New indicator, calculation lifecycle, settings menu, legend, history loading, or chart rendering | `docs/INDICATOR_RULES.md` |
 
 ## Frozen tip
 
