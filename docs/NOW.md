@@ -14,7 +14,7 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 
 ## Frozen (do not reopen)
 
-**BB-BANDS-1** (operator accepted): One Bollinger Bands indicator per chart. SMA or EMA basis, population deviation of the same source, full-window readiness, offset as a plot shift. Three lines and the fill on the price series. Chart-owned history window. Ind checkbox, legend eye, and gear menu. Do not reopen except a real regression. No RMA, WMA, VWMA, or signal arrows in this freeze.
+**BB-BANDS-1** (operator accepted): One Bollinger Bands indicator per chart. SMA or EMA basis, population deviation of the same source, full-window readiness, offset as a plot shift. Three lines and the fill on the price series. Chart-owned history window. Ind checkbox, legend eye, and gear menu. The menu starts at the title, which is the drag handle. Do not reopen except a real regression. No RMA, WMA, VWMA, or signal arrows in this freeze.
 
 **MA-LINES-1** (operator accepted): One Moving Average indicator per chart. Each line is its own SMA or EMA, cap 12, stable id. The chart’s loaded candles are the calculation window. The browser paints prepared points on the price series. Ind checkbox owns the indicator. The corner eye only hides the lines. Do not reopen except a real regression. No smoothing, bands, WMA, VWMA, or multi-timeframe average in this freeze.
 

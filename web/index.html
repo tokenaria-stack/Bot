@@ -921,7 +921,7 @@
     }
     #bb-settings .bb-head, #bb-settings .bb-foot, #bb-settings .bb-tabs { display: flex; align-items: center; }
     #bb-settings .bb-head { position: relative; justify-content: center; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 6px; }
-    #bb-settings .bb-title { margin: 0; width: 100%; text-align: center; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; }
+    #bb-settings .bb-title { margin: 0; padding: 0; width: 100%; text-align: center; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; cursor: grab; color: var(--tv-text); border: 0; }
     #bb-settings .bb-close { position: absolute; right: 0; top: 0; }
     #bb-settings .bb-close, #bb-settings .bb-foot button {
       height: 26px; padding: 0 10px; background: #131722; color: var(--tv-text);
@@ -1534,9 +1534,8 @@
   <script src="/ui/ma-interaction.js?v=1.0.1-ma-place" defer></script>
   <script src="/ui/ma-controller.js?v=1.0.8-ma-outside" defer></script>
   <div id="bb-settings" class="indicator-settings-menu" hidden>
-    <div class="indicator-settings-menu__drag-handle" title="Drag to move">⋮⋮⋮</div>
     <div class="bb-head">
-      <h2 class="bb-title">Bollinger</h2>
+      <h2 class="bb-title indicator-settings-menu__drag-handle">Bollinger</h2>
       <button type="button" class="bb-close" data-bb-close aria-label="Close">×</button>
     </div>
     <div class="bb-tabs">
