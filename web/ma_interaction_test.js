@@ -79,24 +79,30 @@ test('cancel drops a pending apply and restores', () => {
   assert.strictEqual(h.saved.length, 0);
 });
 
-test('outside click prompts only when the draft differs', () => {
+test('outside click saves the latest draft and drops the pending timer', () => {
   const h = harness();
-  h.session.openSlot('slot-b', base);
-  assert.strictEqual(h.session.requestClose(), 'close');
-  h.session.openSlot('slot-b', base);
-  h.session.edit((draft) => { draft.lines[0].length = 12; });
-  h.session.edit((draft) => { draft.lines[0].length = 9; });
-  assert.strictEqual(h.session.dirty(), false);
-  assert.strictEqual(h.session.requestClose(), 'close');
-  h.session.openSlot('slot-b', base);
-  h.session.edit((draft) => { draft.lines[0].length = 12; });
-  assert.strictEqual(h.session.requestClose(), 'prompt');
-  h.session.discard();
-  assert.strictEqual(h.paints.at(-1).length, 9);
   h.session.openSlot('primary', base);
-  h.session.edit((draft) => { draft.lines[0].length = 15; });
-  assert.strictEqual(h.session.applyAndClose(), true);
-  assert.strictEqual(h.saved.at(-1).slot, 'primary');
+  h.session.edit((draft) => { draft.lines[0].length = 12; });
+  h.session.edit((draft) => { draft.lines[0].length = 21; });
+  assert.strictEqual(h.session.confirm(), true);
+  h.fire();
+  assert.strictEqual(h.saved.length, 1);
+  assert.strictEqual(h.saved[0].length, 21);
+  assert.strictEqual(h.paints.length, 1);
+  assert.strictEqual(h.session.isOpen(), false);
+});
+
+test('invalid draft does not save, and cancel still restores', () => {
+  const h = harness();
+  h.session.openSlot('primary', base);
+  h.session.edit((draft) => { draft.lines[0].length = 0; });
+  assert.strictEqual(h.session.confirm(), false);
+  assert.strictEqual(h.saved.length, 0);
+  assert.strictEqual(h.session.isOpen(), true);
+  h.session.cancel();
+  h.fire();
+  assert.strictEqual(h.paints.at(-1).length, 9);
+  assert.strictEqual(h.saved.length, 0);
 });
 
 test('opening another chart restores the previous applied draft', () => {
@@ -130,7 +136,11 @@ assert.ok(boot.includes("menu?.id === 'svp-settings'"), 'SVP outside close remai
 assert.ok(html.includes('indicator-settings-menu__drag-handle'), 'drag handle');
 assert.ok(html.includes('data-legend') || controller.includes('data-legend="ma"'), 'legend marker');
 assert.ok(controller.includes('legend-gear'), 'gear');
-assert.ok(html.includes('Apply &amp; Close') || html.includes('Apply & Close') || html.includes('data-ma-apply-close'));
+assert.ok(controller.includes('async function onOutsideClose'), 'outside click is handled');
+assert.ok(controller.includes('if (confirm()) return'), 'outside click uses OK');
+assert.ok(!controller.includes('data-ma-prompt'), 'no confirmation prompt');
+assert.ok(!html.includes('data-ma-prompt'), 'prompt markup is gone');
+assert.ok(controller.includes("querySelector('[data-ma-cancel]')"), 'Cancel remains');
 const pane = fs.readFileSync(path.join(__dirname, 'ui/pane-layout.js'), 'utf8');
 assert.ok(pane.includes('FloatingMenu.toggle(menu, button)'), 'Ind still toggles the indicator picker');
 assert.ok(pane.includes("title: 'Moving Average'"), 'picker still lists Moving Average');

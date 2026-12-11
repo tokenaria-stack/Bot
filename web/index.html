@@ -913,9 +913,6 @@
       border: 1px solid var(--tv-border); border-radius: 3px; font: inherit;
     }
     #ma-settings .ma-detail input[type="color"] { width: 22px; height: 22px; padding: 0; border: 0; background: transparent; }
-    #ma-settings .ma-prompt { display: grid; gap: 6px; margin-top: 4px; }
-    #ma-settings .ma-prompt[hidden] { display: none; }
-    #ma-settings .ma-prompt p { margin: 0; }
     #ma-settings .ma-note { margin: 0; color: #f23645; font-size: 12px; }
     #ma-settings .ma-note[hidden], #ma-settings .ma-limit[hidden] { display: none; }
     #ma-settings .ma-limit { margin: 0; color: var(--tv-muted); }
@@ -1507,17 +1504,11 @@
       <button type="button" data-ma-cancel>Cancel</button>
       <button type="button" data-ma-ok>Confirm</button>
     </div>
-    <div class="ma-prompt" data-ma-prompt hidden>
-      <p>Apply moving average changes?</p>
-      <button type="button" data-ma-apply-close>Apply &amp; Close</button>
-      <button type="button" data-ma-discard>Discard</button>
-      <button type="button" data-ma-continue>Continue editing</button>
-    </div>
   </div>
   <script src="/ma-primitive.js?v=1.0.1-ma-style" defer></script>
   <script src="/ui/ma-prefs.js?v=1.0.2-ma-style" defer></script>
   <script src="/ui/ma-interaction.js?v=1.0.1-ma-place" defer></script>
-  <script src="/ui/ma-controller.js?v=1.0.7-ma-style" defer></script>
+  <script src="/ui/ma-controller.js?v=1.0.8-ma-outside" defer></script>
   <script src="/ui/svp-prefs.js?v=1.4.0-svp-vis" defer></script>
   <script src="/ui/svp-controller.js?v=1.4.1-svp-line" defer></script>
   <script src="/ui/pane-layout.js?v=1.5.1-svp-phase2" defer></script>

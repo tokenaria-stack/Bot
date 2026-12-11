@@ -6,7 +6,6 @@
   'use strict';
 
   let session = null;
-  let promptWait = null;
   let rememberedPos = null;
   let openLineId = '';
 
@@ -225,11 +224,6 @@
     root.querySelectorAll('[data-ma-add]').forEach((button) => { button.disabled = full; });
   }
 
-  function hidePrompt() {
-    const box = menu() && menu().querySelector('[data-ma-prompt]');
-    if (box) box.hidden = true;
-  }
-
   function syncLegend() {
     if (typeof document === 'undefined') return;
     document.querySelectorAll('.chart-legend[data-pane="price"]').forEach((legend) => {
@@ -296,7 +290,6 @@
     ensureSession().openSlot(id, prefs().load(id));
     const root = menu();
     if (!root) return;
-    hidePrompt();
     root.hidden = false;
     // Register the gear as the anchor and close other indicator menus.
     // Then discard that menu's above-the-gear placement. A gear in the
@@ -309,15 +302,23 @@
   }
 
   function finishClose() {
-    hidePrompt();
     const root = menu();
     if (root) root.hidden = true;
     syncLegend();
   }
 
+  function showInvalid() {
+    const note = menu() && menu().querySelector('[data-ma-error]');
+    if (note) note.hidden = false;
+  }
+
   function confirm() {
-    if (!ensureSession().confirm()) return;
+    if (!ensureSession().confirm()) {
+      showInvalid();
+      return false;
+    }
     finishClose();
+    return true;
   }
 
   function cancel() {
@@ -325,33 +326,13 @@
     finishClose();
   }
 
-  function ask() {
-    const root = menu();
-    const box = root && root.querySelector('[data-ma-prompt]');
-    if (!box) return Promise.resolve('discard');
-    box.hidden = false;
-    return new Promise((resolve) => { promptWait = resolve; });
-  }
-
+  // Empty chart click is OK: the pending edit is already in the draft.
+  // confirm() drops that timer, saves the draft, and paints it.
   async function onOutsideClose() {
-    const choice = ensureSession().requestClose();
-    if (choice === 'close') {
-      finishClose();
-      return;
-    }
-    const answer = await ask();
-    if (answer === 'apply') {
-      if (!ensureSession().applyAndClose()) return;
-    } else if (answer === 'discard') {
-      ensureSession().discard();
-    } else {
-      ensureSession().continueEditing();
-      const root = menu();
-      if (root) setTimeout(() => { root.hidden = false; }, 0);
-      hidePrompt();
-      return;
-    }
-    finishClose();
+    if (!ensureSession().isOpen()) return;
+    if (confirm()) return;
+    const root = menu();
+    if (root) setTimeout(() => { root.hidden = false; }, 0);
   }
 
   function bind() {
@@ -382,18 +363,6 @@
       if (!root || root.hidden) return;
       const rect = root.getBoundingClientRect();
       rememberedPos = placeDialog(root, { left: rect.left, top: rect.top });
-    });
-    root.querySelector('[data-ma-apply-close]')?.addEventListener('click', () => {
-      if (promptWait) promptWait('apply');
-      promptWait = null;
-    });
-    root.querySelector('[data-ma-discard]')?.addEventListener('click', () => {
-      if (promptWait) promptWait('discard');
-      promptWait = null;
-    });
-    root.querySelector('[data-ma-continue]')?.addEventListener('click', () => {
-      if (promptWait) promptWait('continue');
-      promptWait = null;
     });
   }
 
