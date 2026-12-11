@@ -702,6 +702,22 @@
         gearTitle: 'Moon Phases settings',
       });
 
+      const weekendPref = (typeof WeekendPrefs !== 'undefined') ? WeekendPrefs.load(slotId) : { enabled: false };
+      appendIndRow(menu, {
+        title: 'Weekend Range',
+        hint: 'Overlay',
+        dataName: 'data-weekend-enabled',
+        dataValue: slotId,
+        checked: !!weekendPref.enabled,
+        onChange: (checked) => {
+          if (typeof WeekendController !== 'undefined') WeekendController.onEye(slotId, checked);
+        },
+        onGear: () => {
+          if (typeof WeekendController !== 'undefined') WeekendController.openSettings(slotId);
+        },
+        gearTitle: 'Weekend Range settings',
+      });
+
       const svpPref = (typeof SvpPrefs !== 'undefined') ? SvpPrefs.load() : { enabled: false };
       appendIndRow(menu, {
         title: 'Session Volume Profile',

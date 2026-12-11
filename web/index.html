@@ -963,6 +963,29 @@
     #moon-settings .moon-row--off { opacity: 0.45; }
     #moon-settings .moon-note { margin: 0; color: #f23645; font-size: 12px; }
     #moon-settings .moon-note[hidden] { display: none; }
+    #weekend-settings.indicator-settings-menu:not([hidden]) {
+      position: fixed; width: 320px; max-height: 70vh; display: flex; flex-direction: column; gap: 8px; color: var(--tv-text);
+    }
+    #weekend-settings .weekend-head, #weekend-settings .weekend-foot, #weekend-settings .weekend-tabs { display: flex; align-items: center; }
+    #weekend-settings .weekend-head { position: relative; justify-content: center; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 6px; }
+    #weekend-settings .weekend-title { margin: 0; padding: 0; width: 100%; text-align: center; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; cursor: grab; color: var(--tv-text); border: 0; }
+    #weekend-settings .weekend-close { position: absolute; right: 0; top: 0; width: 26px; padding: 0; }
+    #weekend-settings .weekend-close, #weekend-settings .weekend-foot button {
+      height: 26px; padding: 0 10px; background: #131722; color: var(--tv-text);
+      border: 1px solid var(--tv-border); border-radius: 3px; font: inherit; cursor: pointer;
+    }
+    #weekend-settings .weekend-foot { justify-content: flex-end; gap: 8px; }
+    #weekend-settings .weekend-foot [data-weekend-ok] { background: #fff; color: #131722; }
+    #weekend-settings .weekend-tabs { gap: 0; border-bottom: 1px solid var(--tv-border); }
+    #weekend-settings .weekend-tabs button { flex: 1; text-align: center; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--tv-muted); padding: 6px 0; font: inherit; font-weight: 600; cursor: pointer; }
+    #weekend-settings .weekend-tabs button.is-on { color: #fff; border-bottom-color: #2962ff; }
+    #weekend-settings .weekend-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: 12px; }
+    #weekend-settings .weekend-row span { flex: 1; }
+    #weekend-settings .weekend-row input[type="number"], #weekend-settings .weekend-row select { width: 88px; height: 24px; background: #131722; color: inherit; border: 1px solid var(--tv-border); border-radius: 3px; }
+    #weekend-settings .weekend-row input[type="color"] { width: 28px; height: 22px; padding: 0; border: 0; background: transparent; }
+    #weekend-settings .weekend-row--off { opacity: 0.45; }
+    #weekend-settings .weekend-note { margin: 0; color: #f23645; font-size: 12px; }
+    #weekend-settings .weekend-note[hidden] { display: none; }
     #svp-settings.svp-settings:not([hidden]) {
       width: 360px;
       max-height: 72vh;
@@ -1645,9 +1668,44 @@
   <script src="/moon-primitive.js?v=1.0.6-moon-style" defer></script>
   <script src="/ui/moon-prefs.js?v=1.0.1-moon-menu" defer></script>
   <script src="/ui/moon-controller.js?v=1.0.1-moon-menu" defer></script>
+  <div id="weekend-settings" class="indicator-settings-menu" hidden>
+    <div class="weekend-head">
+      <h2 class="weekend-title indicator-settings-menu__drag-handle">Weekend Range</h2>
+      <button type="button" class="weekend-close" data-weekend-close aria-label="Close">×</button>
+    </div>
+    <div class="weekend-tabs">
+      <button type="button" data-weekend-tab="inputs" class="is-on">Inputs</button>
+      <button type="button" data-weekend-tab="visibility">Visibility</button>
+    </div>
+    <div data-weekend-page="inputs">
+      <label class="weekend-row"><span>Number of weekends to keep</span><input data-weekend-keep type="number" min="1" max="200" value="50"></label>
+      <label class="weekend-row"><span>Box Border Color</span><input data-weekend-border type="color" value="#0000FF"></label>
+      <label class="weekend-row"><span>Box Fill Color</span><input data-weekend-fill type="color" value="#0000FF"></label>
+      <label class="weekend-row"><span>Box Transparency</span><input data-weekend-transparency type="number" min="0" max="100" value="80"></label>
+    </div>
+    <div data-weekend-page="visibility" hidden>
+      <label class="weekend-row weekend-row--off"><input type="checkbox" disabled><span>Ticks</span></label>
+      <label class="weekend-row"><input data-weekend-vis="seconds" type="checkbox" checked><span>Seconds</span><input data-weekend-min="seconds" type="number" value="1"><input data-weekend-max="seconds" type="number" value="59"></label>
+      <label class="weekend-row"><input data-weekend-vis="minutes" type="checkbox" checked><span>Minutes</span><input data-weekend-min="minutes" type="number" value="1"><input data-weekend-max="minutes" type="number" value="59"></label>
+      <label class="weekend-row"><input data-weekend-vis="hours" type="checkbox" checked><span>Hours</span><input data-weekend-min="hours" type="number" value="1"><input data-weekend-max="hours" type="number" value="24"></label>
+      <label class="weekend-row"><input data-weekend-vis="days" type="checkbox" checked><span>Days</span><input data-weekend-min="days" type="number" value="1"><input data-weekend-max="days" type="number" value="366"></label>
+      <label class="weekend-row"><input data-weekend-vis="weeks" type="checkbox" checked><span>Weeks</span><input data-weekend-min="weeks" type="number" value="1"><input data-weekend-max="weeks" type="number" value="52"></label>
+      <label class="weekend-row"><input data-weekend-vis="months" type="checkbox" checked><span>Months</span><input data-weekend-min="months" type="number" value="1"><input data-weekend-max="months" type="number" value="12"></label>
+      <label class="weekend-row weekend-row--off"><input type="checkbox" disabled><span>Ranges</span></label>
+    </div>
+    <p class="weekend-note" data-weekend-error hidden></p>
+    <div class="weekend-foot">
+      <button type="button" data-weekend-defaults>Defaults</button>
+      <button type="button" data-weekend-cancel>Cancel</button>
+      <button type="button" data-weekend-ok>OK</button>
+    </div>
+  </div>
+  <script src="/weekend-primitive.js?v=1.0.1-weekend-right" defer></script>
+  <script src="/ui/weekend-prefs.js?v=1.0.1-weekend-menu" defer></script>
+  <script src="/ui/weekend-controller.js?v=1.0.1-weekend-menu" defer></script>
   <script src="/ui/svp-prefs.js?v=1.4.0-svp-vis" defer></script>
   <script src="/ui/svp-controller.js?v=1.4.1-svp-line" defer></script>
-  <script src="/ui/pane-layout.js?v=1.5.1-svp-phase2" defer></script>
+  <script src="/ui/pane-layout.js?v=1.5.2-weekend-chart" defer></script>
   <script src="/ui/star-research.js?v=1.0.5-wozduh-click-bind" defer></script>
   <script src="/ui/star-population-display.js?v=1.0.1-star-style-menu" defer></script>
   <script src="/ui/star-research-overlay.js?v=1.0.6-overlay-viewport" defer></script>
@@ -1657,6 +1715,6 @@
   <script src="/ui/star-inspection-panel.js?v=1.0.15-dock-closed" defer></script>
   <script src="/ui/tool-dock.js?v=1.0.2-dock-closed" defer></script>
   <script src="/ui/star-lens-panel.js?v=1.0.11-startup-vis" defer></script>
-  <script src="/boot.js?v=5.7.3-moon-menu" defer></script>
+  <script src="/boot.js?v=5.7.4-weekend-menu" defer></script>
 </body>
 </html>

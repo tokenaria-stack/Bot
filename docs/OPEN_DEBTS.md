@@ -8,6 +8,16 @@ Update this file when a debt opens, closes, or changes priority.
 
 **Current status:** [`docs/NOW.md`](NOW.md) (new-chat SSOT). This file is the named-debt register. Search a debt by id; do not ingest this whole file at chat start.
 
+## WEEKEND-RANGE-1 (frozen)
+
+Operator accepted Weekend Range. Commit subject `Freeze Weekend Range indicator`.
+
+**Behavior.** One overlay per chart (`dashboard_weekend_v1:<slot>`). `GET /api/weekend` on the chart’s loaded candles. Membership is OpenTime in UTC, Saturday 00:00 through Sunday 23:59 hour-inclusive. Left = first member OpenTime. Right = last member CloseTime (interpolated when it is not a bar open). Oldest-first ranges. Keep newest N (1–200, default 50). Ind checkbox removes the indicator. The corner eye hides the boxes. Gear opens Inputs and Visibility. The menu starts at the title, which is the drag handle. Empty-chart click, Escape, and close save. Cancel restores the last saved drawing. Keep refetches. Border, fill, transparency, and timeframe visibility reuse the last payload and do not call `/api/weekend`.
+
+**Known limits.** Formula tests are not a TradingView run. Weekly Monday-open bars produce no boxes. Friday 20:00 4h is excluded; Sunday 20:00 4h is included. Coverage cannot exceed the chart’s existing history cap. No extra session days and no Style tab.
+
+---
+
 ## MOON-PHASES-1 (frozen)
 
 Operator accepted Moon Phases. Commit subject `Freeze Moon Phases indicator`. Chart paint is `f55f109`.

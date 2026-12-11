@@ -9,10 +9,12 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `MOON-PHASES-1` — subject `Freeze Moon Phases indicator`. |
-| Freeze baseline | `MOON-PHASES-1` (this commit). Prior: `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. |
+| **HEAD** | `WEEKEND-RANGE-1` — subject `Freeze Weekend Range indicator`. |
+| Freeze baseline | `WEEKEND-RANGE-1` (this commit). Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. |
 
 ## Frozen (do not reopen)
+
+**WEEKEND-RANGE-1** (operator accepted): One Weekend Range overlay per chart. Open-time UTC Saturday–Sunday boxes, left = first OpenTime, right = last CloseTime. Chart-owned history window. Keep 1–200. Inputs and Visibility menu. Color and transparency reuse the last payload. Weekly Monday-open candles stay empty. Do not reopen except a real regression. No extra session days, drawing-stack boxes, or Style tab in this freeze.
 
 **MOON-PHASES-1** (operator accepted): One Moon Phases overlay per chart. Close-time UTC events, waxing/waning tint, New/Full markers on the price series. Chart-owned history window. Gear menu Inputs/Style/Visibility. Style edits keep the last payload and do not call `/api/moon`. Monthly timeframes stay unsupported. Do not reopen except a real regression. No extra phases, precision, status line, or marker-size control in this freeze.
 
@@ -47,7 +49,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-MOON-PHASES-1 is frozen. Do not add extra moon phases, precision, status line, or marker-size controls unless asked. BB, MA, SVP, and Navigator stay frozen. Parked drawing, Star, and research stay out of this commit.
+WEEKEND-RANGE-1 is frozen. Do not add extra session days, a Style tab, or drawing-stack boxes unless asked. Moon, BB, MA, SVP, and Navigator stay frozen. Parked drawing, Star, and research stay out of this commit.
 
 ## Parked (classified, not abandoned)
 

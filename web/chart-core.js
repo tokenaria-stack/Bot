@@ -3471,6 +3471,9 @@
     if (typeof MoonController !== 'undefined' && MoonController.onChart) {
       MoonController.onChart(state, 'history');
     }
+    if (typeof WeekendController !== 'undefined' && WeekendController.onChart) {
+      WeekendController.onChart(state, 'history');
+    }
     if (resolveSlotId(state.slotId) === PRIMARY) {
       refreshRulerOverlay();
       if (typeof StarResearchOverlay !== 'undefined' && typeof StarResearchOverlay.refresh === 'function') {
@@ -3535,6 +3538,9 @@
     }
     if (typeof MoonController !== 'undefined' && MoonController.onChart) {
       MoonController.onChart(state, isNewBar ? 'close' : 'forming');
+    }
+    if (typeof WeekendController !== 'undefined' && WeekendController.onChart) {
+      WeekendController.onChart(state, isNewBar ? 'close' : 'forming');
     }
   }
 
@@ -4529,6 +4535,27 @@
       const bars = data && Array.isArray(data.bars) ? data.bars : [];
       const events = data && Array.isArray(data.events) ? data.events : [];
       state._moonPrimitive.setData(bars.length ? { bars, events, style: data.style || null } : null);
+      return true;
+    },
+
+    /** Prepared weekend rectangles. One drawing on the price series. */
+    setWeekend(context, data) {
+      const state = slotState(context);
+      const series = state && state.priceSeries;
+      if (!state || !series || typeof series.attachPrimitive !== 'function') return false;
+      if (typeof WeekendPrimitive === 'undefined') return false;
+      if (!state._weekendPrimitive || state._weekendPrimitiveSeries !== series) {
+        const primitive = new WeekendPrimitive();
+        try {
+          series.attachPrimitive(primitive);
+        } catch {
+          return false;
+        }
+        state._weekendPrimitive = primitive;
+        state._weekendPrimitiveSeries = series;
+      }
+      const ranges = data && Array.isArray(data.ranges) ? data.ranges : [];
+      state._weekendPrimitive.setData(ranges.length ? { ranges, style: data.style || null } : null);
       return true;
     },
 

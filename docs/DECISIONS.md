@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## WEEKEND-RANGE-1 — open-time weekend boxes, keep vs style (Dec 2026)
+
+**Context.** The chart needed TradingView Weekend Range rectangles with a small Inputs menu.
+
+**Decision.** `WeekendRange` uses candle OpenTime in UTC. One box per contiguous Saturday–Sunday run. Right edge is last CloseTime. `Ranges()` is oldest-first and is not reversed on the API or in the browser. `GET /api/weekend` uses the chart’s loaded window. The browser draws on the price series. Settings key `dashboard_weekend_v1:<slot>`. Keep is the only calculation input. Border, fill, and transparency are style on the last payload. Empty-chart click saves. The title is the drag handle.
+
+**Rejected.** Close-time membership — **Reason:** Pine uses `time` (open). `bar_index` boxes — **Reason:** this chart’s time scale is unix seconds. User drawing-stack rectangles — **Reason:** this is indicator output, not a drawing tool. Recalculating on color or transparency — **Reason:** those are not calculation inputs. Skipping a box when CloseTime is not a bar open — **Reason:** LWC only maps opens; interpolate like SVP. A Style tab — **Reason:** the reference menu is Inputs and Visibility only.
+
+**Consequences.** Limits in `docs/OPEN_DEBTS.md` under `WEEKEND-RANGE-1`. Moon, BB, MA, and SVP were not reopened.
+
+---
+
 ## MOON-PHASES-1 — close-time events, style on last payload (Dec 2026)
 
 **Context.** The chart needed TradingView-style Moon Phases with a settings menu that changes the existing drawing.

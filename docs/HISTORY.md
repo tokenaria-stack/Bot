@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## WEEKEND-RANGE-1 freeze
+
+- Operator accepted Weekend Range. Commit subject `Freeze Weekend Range indicator`. Open-time UTC boxes, chart-owned window, price-series rectangles, Inputs/Visibility menu. Keep refetches. Color and transparency do not call `/api/weekend`.
+
 ## MOON-PHASES-1 freeze
 
 - Operator accepted Moon Phases. Commit subject `Freeze Moon Phases indicator`. Close-time UTC events, chart-owned window, price-series tint and markers, Inputs/Style/Visibility menu. Style edits do not call `/api/moon`. Monthly stays unsupported.

@@ -478,6 +478,19 @@ const API = {
     const raw = await resp.json();
     return API.normalizeGoResponse(raw);
   },
+
+  /** Go-owned weekend high/low rectangles for one chart window. Oldest-first. */
+  async fetchWeekend(params = {}) {
+    const resp = await fetch(API.apiFetchUrl('/api/weekend', params), { cache: 'no-store' });
+    if (!resp.ok) {
+      const text = await resp.text().catch(() => '');
+      const err = new Error(`weekend API: ${resp.status}${text ? ` ${text}` : ''}`);
+      err.status = resp.status;
+      throw err;
+    }
+    const raw = await resp.json();
+    return API.normalizeGoResponse(raw);
+  },
 };
 
 if (typeof window !== 'undefined') {
