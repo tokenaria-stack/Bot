@@ -4528,7 +4528,7 @@
       }
       const bars = data && Array.isArray(data.bars) ? data.bars : [];
       const events = data && Array.isArray(data.events) ? data.events : [];
-      state._moonPrimitive.setData(bars.length ? { bars, events } : null);
+      state._moonPrimitive.setData(bars.length ? { bars, events, style: data.style || null } : null);
       return true;
     },
 

@@ -940,6 +940,29 @@
     #bb-settings .bb-row--off { opacity: 0.45; }
     #bb-settings .bb-note { margin: 0; color: #f23645; font-size: 12px; }
     #bb-settings .bb-note[hidden] { display: none; }
+    #moon-settings.indicator-settings-menu:not([hidden]) {
+      position: fixed; width: 320px; max-height: 70vh; display: flex; flex-direction: column; gap: 8px; color: var(--tv-text);
+    }
+    #moon-settings .moon-head, #moon-settings .moon-foot, #moon-settings .moon-tabs { display: flex; align-items: center; }
+    #moon-settings .moon-head { position: relative; justify-content: center; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 6px; }
+    #moon-settings .moon-title { margin: 0; padding: 0; width: 100%; text-align: center; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; cursor: grab; color: var(--tv-text); border: 0; }
+    #moon-settings .moon-close { position: absolute; right: 0; top: 0; width: 26px; padding: 0; }
+    #moon-settings .moon-close, #moon-settings .moon-foot button {
+      height: 26px; padding: 0 10px; background: #131722; color: var(--tv-text);
+      border: 1px solid var(--tv-border); border-radius: 3px; font: inherit; cursor: pointer;
+    }
+    #moon-settings .moon-foot { justify-content: flex-end; gap: 8px; }
+    #moon-settings .moon-foot [data-moon-ok] { background: #fff; color: #131722; }
+    #moon-settings .moon-tabs { gap: 0; border-bottom: 1px solid var(--tv-border); }
+    #moon-settings .moon-tabs button { flex: 1; text-align: center; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--tv-muted); padding: 6px 0; font: inherit; font-weight: 600; cursor: pointer; }
+    #moon-settings .moon-tabs button.is-on { color: #fff; border-bottom-color: #2962ff; }
+    #moon-settings .moon-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: 12px; }
+    #moon-settings .moon-row span { flex: 1; }
+    #moon-settings .moon-row input[type="number"], #moon-settings .moon-row select { width: 88px; height: 24px; background: #131722; color: inherit; border: 1px solid var(--tv-border); border-radius: 3px; }
+    #moon-settings .moon-row input[type="color"] { width: 28px; height: 22px; padding: 0; border: 0; background: transparent; }
+    #moon-settings .moon-row--off { opacity: 0.45; }
+    #moon-settings .moon-note { margin: 0; color: #f23645; font-size: 12px; }
+    #moon-settings .moon-note[hidden] { display: none; }
     #svp-settings.svp-settings:not([hidden]) {
       width: 360px;
       max-height: 72vh;
@@ -1583,9 +1606,45 @@
   <script src="/bb-primitive.js?v=1.0.2-bb-style" defer></script>
   <script src="/ui/bb-prefs.js?v=1.0.1-bb-menu" defer></script>
   <script src="/ui/bb-controller.js?v=1.0.3-bb-polish" defer></script>
-  <script src="/moon-primitive.js?v=1.0.4-moon-marker" defer></script>
-  <script src="/ui/moon-prefs.js?v=1.0.0-moon-chart" defer></script>
-  <script src="/ui/moon-controller.js?v=1.0.0-moon-chart" defer></script>
+  <div id="moon-settings" class="indicator-settings-menu" hidden>
+    <div class="moon-head">
+      <h2 class="moon-title indicator-settings-menu__drag-handle">Moon Phases</h2>
+      <button type="button" class="moon-close" data-moon-close aria-label="Close">×</button>
+    </div>
+    <div class="moon-tabs">
+      <button type="button" data-moon-tab="inputs" class="is-on">Inputs</button>
+      <button type="button" data-moon-tab="style">Style</button>
+      <button type="button" data-moon-tab="visibility">Visibility</button>
+    </div>
+    <div data-moon-page="inputs">
+      <label class="moon-row"><span>Waxing Moon</span><input data-moon-color="waxing" type="color" value="#2962FF"></label>
+      <label class="moon-row"><span>Waning Moon</span><input data-moon-color="waning" type="color" value="#FFFFFF"></label>
+    </div>
+    <div data-moon-page="style" hidden>
+      <label class="moon-row"><input data-moon-show="new" type="checkbox" checked><span>New Moon</span><input data-moon-color="waxing" type="color" value="#2962FF"><select data-moon-pos="new"><option value="above">Above bar</option><option value="below">Below bar</option></select></label>
+      <label class="moon-row"><input data-moon-show="full" type="checkbox" checked><span>Full Moon</span><input data-moon-color="waning" type="color" value="#FFFFFF"><select data-moon-pos="full"><option value="above">Above bar</option><option value="below" selected>Below bar</option></select></label>
+      <label class="moon-row"><input data-moon-show="background" type="checkbox" checked><span>Background Color</span></label>
+    </div>
+    <div data-moon-page="visibility" hidden>
+      <label class="moon-row moon-row--off"><input type="checkbox" disabled><span>Ticks</span></label>
+      <label class="moon-row"><input data-moon-vis="seconds" type="checkbox" checked><span>Seconds</span><input data-moon-min="seconds" type="number" value="1"><input data-moon-max="seconds" type="number" value="59"></label>
+      <label class="moon-row"><input data-moon-vis="minutes" type="checkbox" checked><span>Minutes</span><input data-moon-min="minutes" type="number" value="1"><input data-moon-max="minutes" type="number" value="59"></label>
+      <label class="moon-row"><input data-moon-vis="hours" type="checkbox" checked><span>Hours</span><input data-moon-min="hours" type="number" value="1"><input data-moon-max="hours" type="number" value="24"></label>
+      <label class="moon-row"><input data-moon-vis="days" type="checkbox" checked><span>Days</span><input data-moon-min="days" type="number" value="1"><input data-moon-max="days" type="number" value="366"></label>
+      <label class="moon-row"><input data-moon-vis="weeks" type="checkbox" checked><span>Weeks</span><input data-moon-min="weeks" type="number" value="1"><input data-moon-max="weeks" type="number" value="52"></label>
+      <label class="moon-row"><input data-moon-vis="months" type="checkbox" checked><span>Months</span><input data-moon-min="months" type="number" value="1"><input data-moon-max="months" type="number" value="12"></label>
+      <label class="moon-row moon-row--off"><input type="checkbox" disabled><span>Ranges</span></label>
+    </div>
+    <p class="moon-note" data-moon-error hidden></p>
+    <div class="moon-foot">
+      <button type="button" data-moon-defaults>Defaults</button>
+      <button type="button" data-moon-cancel>Cancel</button>
+      <button type="button" data-moon-ok>OK</button>
+    </div>
+  </div>
+  <script src="/moon-primitive.js?v=1.0.6-moon-style" defer></script>
+  <script src="/ui/moon-prefs.js?v=1.0.1-moon-menu" defer></script>
+  <script src="/ui/moon-controller.js?v=1.0.1-moon-menu" defer></script>
   <script src="/ui/svp-prefs.js?v=1.4.0-svp-vis" defer></script>
   <script src="/ui/svp-controller.js?v=1.4.1-svp-line" defer></script>
   <script src="/ui/pane-layout.js?v=1.5.1-svp-phase2" defer></script>
@@ -1598,6 +1657,6 @@
   <script src="/ui/star-inspection-panel.js?v=1.0.15-dock-closed" defer></script>
   <script src="/ui/tool-dock.js?v=1.0.2-dock-closed" defer></script>
   <script src="/ui/star-lens-panel.js?v=1.0.11-startup-vis" defer></script>
-  <script src="/boot.js?v=5.7.2-svp-outside-save" defer></script>
+  <script src="/boot.js?v=5.7.3-moon-menu" defer></script>
 </body>
 </html>

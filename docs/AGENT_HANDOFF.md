@@ -46,7 +46,7 @@ Then stop. Identify the user’s task. Open **only** matching sections. Do not r
 
 ## Frozen tip
 
-`BB-BANDS-1` is the current freeze. `MA-LINES-1` stays frozen. Status and limits: `docs/NOW.md` and `docs/OPEN_DEBTS.md`. Do not add RMA, WMA, VWMA, or signal arrows unless the operator asks.
+`MOON-PHASES-1` is the current freeze. `BB-BANDS-1` and `MA-LINES-1` stay frozen. Status and limits: `docs/NOW.md` and `docs/OPEN_DEBTS.md`. Do not add extra moon phases, precision, status line, or marker-size controls unless the operator asks.
 
 ## Working state
 

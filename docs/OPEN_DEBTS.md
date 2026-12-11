@@ -8,6 +8,16 @@ Update this file when a debt opens, closes, or changes priority.
 
 **Current status:** [`docs/NOW.md`](NOW.md) (new-chat SSOT). This file is the named-debt register. Search a debt by id; do not ingest this whole file at chat start.
 
+## MOON-PHASES-1 (frozen)
+
+Operator accepted Moon Phases. Commit subject `Freeze Moon Phases indicator`. Chart paint is `f55f109`.
+
+**Behavior.** One overlay per chart (`dashboard_moon_v1:<slot>`). `GET /api/moon` on the chart’s loaded candles. Events from close time in UTC. Waxing tint and New Moon use one color; waning tint and Full Moon use the other. Ind checkbox removes the indicator. The corner eye hides the drawing. Gear opens Inputs, Style, and Visibility. The menu starts at the title, which is the drag handle. Empty-chart click, Escape, and close save. Cancel restores the last saved drawing. Color, marker show/position, background show, and timeframe visibility reuse the last payload and do not call `/api/moon`. Monthly (`1M`–`12M`) returns `unsupported` and draws nothing.
+
+**Known limits.** Formula tests are not a TradingView run. NASA instants are a six-hour window, not a second-exact ephemeris. No extra phases, precision, status line, or marker-size control. Coverage cannot exceed the chart’s existing history cap.
+
+---
+
 ## BB-BANDS-1 (frozen)
 
 Operator accepted Bollinger Bands. Commit subject `Freeze Bollinger Bands indicator`.

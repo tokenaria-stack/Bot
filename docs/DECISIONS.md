@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## MOON-PHASES-1 — close-time events, style on last payload (Dec 2026)
+
+**Context.** The chart needed TradingView-style Moon Phases with a settings menu that changes the existing drawing.
+
+**Decision.** `MoonCalc` uses candle close time in UTC. New Moon is phase `+1`, Full Moon is `-1`, one event on the transition candle. The browser paints tint and 20px markers on the price series. Settings key `dashboard_moon_v1:<slot>`. Waxing and waning colors are one value each, shared by Inputs and Style. Style edits call `setData` with the last calculation and keep `style` on the primitive. Empty-chart click saves. Monthly timeframes stay unsupported.
+
+**Rejected.** A dedicated drag-grip row — **Reason:** accepted Bollinger and the indicator rules use the title as the drag handle. Recalculating `/api/moon` on color or position — **Reason:** those are not calculation inputs. Dropping `style` in `MoonPrimitive.setData` — **Reason:** the chart never saw menu changes. Extra phases, precision, and status-line controls — **Reason:** not in this freeze. A second time-scale series — **Reason:** `setData` moves the camera.
+
+**Consequences.** Limits in `docs/OPEN_DEBTS.md` under `MOON-PHASES-1`. BB, MA, and SVP were not reopened.
+
+---
+
 ## BB-BANDS-1 — one Bollinger indicator, source deviation, chart window (Dec 2026)
 
 **Context.** The chart needed TradingView-style Bollinger Bands. An older `indicators.BollingerBands` is SMA-only and emits values before the window is full.

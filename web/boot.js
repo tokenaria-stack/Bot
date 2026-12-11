@@ -2407,6 +2407,10 @@
       RsxController.onSettingsChanged(() => scheduleRsxSettingsSync('live'));
       if (window.FloatingMenu?.setBeforeOutsideClose) {
         FloatingMenu.setBeforeOutsideClose(async (menu) => {
+          if (menu?.id === 'moon-settings' && window.MoonController?.onOutsideClose) {
+            await window.MoonController.onOutsideClose(menu);
+            return;
+          }
           if (menu?.id === 'bb-settings' && window.BBController?.onOutsideClose) {
             await window.BBController.onOutsideClose(menu);
             return;

@@ -9,10 +9,12 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `BB-BANDS-1` — subject `Freeze Bollinger Bands indicator`. |
-| Freeze baseline | `BB-BANDS-1` (this commit). Prior: `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. |
+| **HEAD** | `MOON-PHASES-1` — subject `Freeze Moon Phases indicator`. |
+| Freeze baseline | `MOON-PHASES-1` (this commit). Prior: `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. |
 
 ## Frozen (do not reopen)
+
+**MOON-PHASES-1** (operator accepted): One Moon Phases overlay per chart. Close-time UTC events, waxing/waning tint, New/Full markers on the price series. Chart-owned history window. Gear menu Inputs/Style/Visibility. Style edits keep the last payload and do not call `/api/moon`. Monthly timeframes stay unsupported. Do not reopen except a real regression. No extra phases, precision, status line, or marker-size control in this freeze.
 
 **BB-BANDS-1** (operator accepted): One Bollinger Bands indicator per chart. SMA or EMA basis, population deviation of the same source, full-window readiness, offset as a plot shift. Three lines and the fill on the price series. Chart-owned history window. Ind checkbox, legend eye, and gear menu. The menu starts at the title, which is the drag handle. Do not reopen except a real regression. No RMA, WMA, VWMA, or signal arrows in this freeze.
 
@@ -45,7 +47,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-BB-BANDS-1 and MA-LINES-1 are frozen. Do not add RMA, WMA, VWMA, signal arrows, or a multi-timeframe basis unless asked. SVP and Navigator stay frozen. Parked drawing, Star, and research stay out of this commit.
+MOON-PHASES-1 is frozen. Do not add extra moon phases, precision, status line, or marker-size controls unless asked. BB, MA, SVP, and Navigator stay frozen. Parked drawing, Star, and research stay out of this commit.
 
 ## Parked (classified, not abandoned)
 

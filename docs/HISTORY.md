@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## MOON-PHASES-1 freeze
+
+- Operator accepted Moon Phases. Commit subject `Freeze Moon Phases indicator`. Close-time UTC events, chart-owned window, price-series tint and markers, Inputs/Style/Visibility menu. Style edits do not call `/api/moon`. Monthly stays unsupported.
+
 ## BB-BANDS-1 freeze
 
 - Operator accepted Bollinger Bands. Commit subject `Freeze Bollinger Bands indicator`. SMA/EMA basis, population deviation, chart-owned window, price-series lines and fill. No RMA, WMA, VWMA, or signal arrows.
