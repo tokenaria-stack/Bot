@@ -686,6 +686,22 @@
         gearTitle: 'Bollinger Bands settings',
       });
 
+      const moonPref = (typeof MoonPrefs !== 'undefined') ? MoonPrefs.load(slotId) : { enabled: false };
+      appendIndRow(menu, {
+        title: 'Moon Phases',
+        hint: 'Overlay',
+        dataName: 'data-moon-enabled',
+        dataValue: slotId,
+        checked: !!moonPref.enabled,
+        onChange: (checked) => {
+          if (typeof MoonController !== 'undefined') MoonController.onEye(slotId, checked);
+        },
+        onGear: () => {
+          if (typeof MoonController !== 'undefined') MoonController.openSettings(slotId);
+        },
+        gearTitle: 'Moon Phases settings',
+      });
+
       const svpPref = (typeof SvpPrefs !== 'undefined') ? SvpPrefs.load() : { enabled: false };
       appendIndRow(menu, {
         title: 'Session Volume Profile',

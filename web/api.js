@@ -465,6 +465,19 @@ const API = {
     const raw = await resp.json();
     return API.normalizeGoResponse(raw);
   },
+
+  /** Go-owned moon phase tint and event circles for one chart window. */
+  async fetchMoon(params = {}) {
+    const resp = await fetch(API.apiFetchUrl('/api/moon', params), { cache: 'no-store' });
+    if (!resp.ok) {
+      const text = await resp.text().catch(() => '');
+      const err = new Error(`moon API: ${resp.status}${text ? ` ${text}` : ''}`);
+      err.status = resp.status;
+      throw err;
+    }
+    const raw = await resp.json();
+    return API.normalizeGoResponse(raw);
+  },
 };
 
 if (typeof window !== 'undefined') {

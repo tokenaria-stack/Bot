@@ -3468,6 +3468,9 @@
     if (typeof BBController !== 'undefined' && BBController.onChart) {
       BBController.onChart(state, 'history');
     }
+    if (typeof MoonController !== 'undefined' && MoonController.onChart) {
+      MoonController.onChart(state, 'history');
+    }
     if (resolveSlotId(state.slotId) === PRIMARY) {
       refreshRulerOverlay();
       if (typeof StarResearchOverlay !== 'undefined' && typeof StarResearchOverlay.refresh === 'function') {
@@ -3529,6 +3532,9 @@
     }
     if (typeof BBController !== 'undefined' && BBController.onChart) {
       BBController.onChart(state, isNewBar ? 'close' : 'forming');
+    }
+    if (typeof MoonController !== 'undefined' && MoonController.onChart) {
+      MoonController.onChart(state, isNewBar ? 'close' : 'forming');
     }
   }
 
@@ -4501,6 +4507,28 @@
         style: band.style || null,
       } : null;
       state._bbPrimitive.setBand(next && next.upper.length ? next : null);
+      return true;
+    },
+
+    /** Prepared moon tint and event circles. One drawing on the price series. */
+    setMoon(context, data) {
+      const state = slotState(context);
+      const series = state && state.priceSeries;
+      if (!state || !series || typeof series.attachPrimitive !== 'function') return false;
+      if (typeof MoonPrimitive === 'undefined') return false;
+      if (!state._moonPrimitive || state._moonPrimitiveSeries !== series) {
+        const primitive = new MoonPrimitive();
+        try {
+          series.attachPrimitive(primitive);
+        } catch {
+          return false;
+        }
+        state._moonPrimitive = primitive;
+        state._moonPrimitiveSeries = series;
+      }
+      const bars = data && Array.isArray(data.bars) ? data.bars : [];
+      const events = data && Array.isArray(data.events) ? data.events : [];
+      state._moonPrimitive.setData(bars.length ? { bars, events } : null);
       return true;
     },
 
