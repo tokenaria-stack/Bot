@@ -14,7 +14,7 @@
     return { x, y };
   }
 
-  function stroke(ctx, timeScale, series, points, color) {
+  function stroke(ctx, timeScale, series, points, color, style) {
     if (!points || !points.length) return;
     ctx.beginPath();
     let open = false;
@@ -30,10 +30,21 @@
     });
     ctx.strokeStyle = color;
     ctx.lineWidth = 1;
+    ctx.setLineDash(style === 'dashed' ? [6, 4] : (style === 'dotted' ? [1, 3] : []));
     ctx.stroke();
+    ctx.setLineDash([]);
   }
 
-  function fillBand(ctx, timeScale, series, upper, lower) {
+  function transparent(color) {
+    const hex = typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color) ? color : '';
+    if (!hex) return color || 'rgba(33, 150, 243, 0.05)';
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    return 'rgba(' + r + ', ' + g + ', ' + b + ', 0.05)';
+  }
+
+  function fillBand(ctx, timeScale, series, upper, lower, color) {
     if (!upper || !lower || upper.length < 2 || lower.length < 2) return;
     ctx.beginPath();
     let open = false;
@@ -50,8 +61,30 @@
       ctx.lineTo(at.x, at.y);
     }
     ctx.closePath();
-    ctx.fillStyle = 'rgba(33, 150, 243, 0.05)';
+    ctx.fillStyle = transparent(color);
     ctx.fill();
+  }
+
+  function resolvePlots(style) {
+    const src = style || {};
+    const plot = (name, fallback) => {
+      const row = src[name] || {};
+      return {
+        show: row.show !== false,
+        color: row.color || fallback,
+        style: row.style || 'solid',
+      };
+    };
+    const background = src.background || {};
+    return {
+      basis: plot('basis', COLORS.basis),
+      upper: plot('upper', COLORS.upper),
+      lower: plot('lower', COLORS.lower),
+      background: {
+        show: background.show !== false,
+        color: background.color || 'rgba(33, 150, 243, 0.05)',
+      },
+    };
   }
 
   class BBPaneRenderer {
@@ -64,10 +97,15 @@
       const series = source._series;
       const band = source._band;
       target.useMediaCoordinateSpace(({ context: ctx }) => {
-        fillBand(ctx, timeScale, series, band.upper, band.lower);
-        stroke(ctx, timeScale, series, band.basis, COLORS.basis);
-        stroke(ctx, timeScale, series, band.upper, COLORS.upper);
-        stroke(ctx, timeScale, series, band.lower, COLORS.lower);
+        const view = resolvePlots(band.style);
+        const basis = view.basis;
+        const upper = view.upper;
+        const lower = view.lower;
+        const background = view.background;
+        if (background.show !== false) fillBand(ctx, timeScale, series, band.upper, band.lower, background.color);
+        if (basis.show) stroke(ctx, timeScale, series, band.basis, basis.color, basis.style);
+        if (upper.show) stroke(ctx, timeScale, series, band.upper, upper.color, upper.style);
+        if (lower.show) stroke(ctx, timeScale, series, band.lower, lower.color, lower.style);
       });
     }
   }
@@ -104,4 +142,6 @@
   }
 
   global.BBPrimitive = BBPrimitive;
+  global.BBResolvePlots = resolvePlots;
+  if (typeof module !== 'undefined' && module.exports) module.exports = { resolvePlots };
 })(typeof window !== 'undefined' ? window : globalThis);

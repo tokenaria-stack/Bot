@@ -8,6 +8,16 @@ Update this file when a debt opens, closes, or changes priority.
 
 **Current status:** [`docs/NOW.md`](NOW.md) (new-chat SSOT). This file is the named-debt register. Search a debt by id; do not ingest this whole file at chat start.
 
+## BB-BANDS-1 (frozen)
+
+Operator accepted Bollinger Bands. Commit subject `Freeze Bollinger Bands indicator`.
+
+**Behavior.** One indicator per chart (`dashboard_bb_v1:<slot>`). Basis SMA or EMA. Population deviation of the source. No output before `length` samples. Offset shifts finished points inside the loaded window. Ind checkbox removes the indicator. The corner eye hides lines and fill. Gear opens Inputs, Style, and Visibility. Empty-chart click saves.
+
+**Known limits.** NaN and missing prices are not defined. Tests are formula checks, not a TradingView run. No RMA, WMA, VWMA, or signal arrows. No multi-timeframe basis. Coverage cannot exceed the chart’s existing history cap.
+
+---
+
 ## MA-LINES-1 (frozen)
 
 Operator accepted the multi-line SMA/EMA indicator. Commit subject `Freeze multi-line SMA EMA indicator`.

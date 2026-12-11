@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## BB-BANDS-1 freeze
+
+- Operator accepted Bollinger Bands. Commit subject `Freeze Bollinger Bands indicator`. SMA/EMA basis, population deviation, chart-owned window, price-series lines and fill. No RMA, WMA, VWMA, or signal arrows.
+
 ## MA-LINES-1 freeze
 
 - Operator accepted the multi-line SMA/EMA indicator. Commit subject `Freeze multi-line SMA EMA indicator`. Per-chart collection, chart-owned history window, price-series paint. No smoothing or bands.

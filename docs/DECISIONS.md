@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## BB-BANDS-1 — one Bollinger indicator, source deviation, chart window (Dec 2026)
+
+**Context.** The chart needed TradingView-style Bollinger Bands. An older `indicators.BollingerBands` is SMA-only and emits values before the window is full.
+
+**Decision.** A separate `BandCalc`. Basis is SMA or EMA. Deviation is the population standard deviation of the same source, and the bands stay hidden until `length` samples exist. Offset shifts finished points. The request ends at the chart’s last loaded candle. The browser draws the three lines and the fill on the price series. Settings key `dashboard_bb_v1:<slot>`. Empty-chart click saves.
+
+**Rejected.** Reusing `indicators.BollingerBands` — **Reason:** partial warmup and SMA only. Deviation of the basis — **Reason:** Pine measures the source. Painting before the full window because EMA already has a value — **Reason:** both series must be ready. RMA, WMA, VWMA, and `RSI_BB` arrows in this slice — **Reason:** not proved, and not in the V1 script. A second time-scale series — **Reason:** `setData` moves the camera.
+
+**Consequences.** Limits in `docs/OPEN_DEBTS.md` under `BB-BANDS-1`. MA and SVP were not reopened.
+
+---
+
 ## MA-LINES-1 — chart-owned history, per-chart SMA/EMA lines (Dec 2026)
 
 **Context.** The chart needed several SMA and EMA lines. Existing `indicators.SMA` / `EMA` had not been checked against the Pine script, and a live-tip history request did not match a scrolled or microscope window.

@@ -9,10 +9,12 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `MA-LINES-1` — subject `Freeze multi-line SMA EMA indicator`. |
-| Freeze baseline | `MA-LINES-1` (this commit). Prior: `SVP-PHASE-2-UI-1` = `819eab3`. `TOOLBAR-TF-STYLE-CHROME-1` = `f8f5ef4`. |
+| **HEAD** | `BB-BANDS-1` — subject `Freeze Bollinger Bands indicator`. |
+| Freeze baseline | `BB-BANDS-1` (this commit). Prior: `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. |
 
 ## Frozen (do not reopen)
+
+**BB-BANDS-1** (operator accepted): One Bollinger Bands indicator per chart. SMA or EMA basis, population deviation of the same source, full-window readiness, offset as a plot shift. Three lines and the fill on the price series. Chart-owned history window. Ind checkbox, legend eye, and gear menu. Do not reopen except a real regression. No RMA, WMA, VWMA, or signal arrows in this freeze.
 
 **MA-LINES-1** (operator accepted): One Moving Average indicator per chart. Each line is its own SMA or EMA, cap 12, stable id. The chart’s loaded candles are the calculation window. The browser paints prepared points on the price series. Ind checkbox owns the indicator. The corner eye only hides the lines. Do not reopen except a real regression. No smoothing, bands, WMA, VWMA, or multi-timeframe average in this freeze.
 
@@ -43,7 +45,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-MA-LINES-1 is frozen. Do not add smoothing, Bollinger bands, WMA, VWMA, or a multi-timeframe average unless asked. SVP and Navigator stay frozen. Parked drawing, Star, and research stay out of this commit.
+BB-BANDS-1 and MA-LINES-1 are frozen. Do not add RMA, WMA, VWMA, signal arrows, or a multi-timeframe basis unless asked. SVP and Navigator stay frozen. Parked drawing, Star, and research stay out of this commit.
 
 ## Parked (classified, not abandoned)
 

@@ -4498,6 +4498,7 @@
         basis: keep(band.basis),
         upper: keep(band.upper),
         lower: keep(band.lower),
+        style: band.style || null,
       } : null;
       state._bbPrimitive.setBand(next && next.upper.length ? next : null);
       return true;

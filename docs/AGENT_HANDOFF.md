@@ -46,7 +46,7 @@ Then stop. Identify the user’s task. Open **only** matching sections. Do not r
 
 ## Frozen tip
 
-`MA-LINES-1` is the current freeze. Status and limits: `docs/NOW.md` and `docs/OPEN_DEBTS.md`. Do not reopen it for smoothing, bands, or another average type unless the operator asks.
+`BB-BANDS-1` is the current freeze. `MA-LINES-1` stays frozen. Status and limits: `docs/NOW.md` and `docs/OPEN_DEBTS.md`. Do not add RMA, WMA, VWMA, or signal arrows unless the operator asks.
 
 ## Working state
 

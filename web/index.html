@@ -916,6 +916,30 @@
     #ma-settings .ma-note { margin: 0; color: #f23645; font-size: 12px; }
     #ma-settings .ma-note[hidden], #ma-settings .ma-limit[hidden] { display: none; }
     #ma-settings .ma-limit { margin: 0; color: var(--tv-muted); }
+    #bb-settings.indicator-settings-menu:not([hidden]) {
+      position: fixed; width: 320px; max-height: 70vh; display: flex; flex-direction: column; gap: 8px; color: var(--tv-text);
+    }
+    #bb-settings .bb-head, #bb-settings .bb-foot, #bb-settings .bb-tabs { display: flex; align-items: center; }
+    #bb-settings .bb-head { position: relative; justify-content: center; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 6px; }
+    #bb-settings .bb-title { margin: 0; width: 100%; text-align: center; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; }
+    #bb-settings .bb-close { position: absolute; right: 0; top: 0; }
+    #bb-settings .bb-close, #bb-settings .bb-foot button {
+      height: 26px; padding: 0 10px; background: #131722; color: var(--tv-text);
+      border: 1px solid var(--tv-border); border-radius: 3px; font: inherit; cursor: pointer;
+    }
+    #bb-settings .bb-close { width: 26px; padding: 0; }
+    #bb-settings .bb-foot { justify-content: flex-end; gap: 8px; }
+    #bb-settings .bb-foot [data-bb-ok] { background: #fff; color: #131722; }
+    #bb-settings .bb-tabs { gap: 0; border-bottom: 1px solid var(--tv-border); }
+    #bb-settings .bb-tabs button { flex: 1; text-align: center; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--tv-muted); padding: 6px 0; font: inherit; font-weight: 600; cursor: pointer; }
+    #bb-settings .bb-tabs button.is-on { color: #fff; border-bottom-color: #2962ff; }
+    #bb-settings .bb-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: 12px; }
+    #bb-settings .bb-row span { flex: 1; }
+    #bb-settings .bb-row input[type="number"], #bb-settings .bb-row select { width: 88px; height: 24px; background: #131722; color: inherit; border: 1px solid var(--tv-border); border-radius: 3px; }
+    #bb-settings .bb-row input[type="color"] { width: 28px; height: 22px; padding: 0; border: 0; background: transparent; }
+    #bb-settings .bb-row--off { opacity: 0.45; }
+    #bb-settings .bb-note { margin: 0; color: #f23645; font-size: 12px; }
+    #bb-settings .bb-note[hidden] { display: none; }
     #svp-settings.svp-settings:not([hidden]) {
       width: 360px;
       max-height: 72vh;
@@ -1509,9 +1533,57 @@
   <script src="/ui/ma-prefs.js?v=1.0.2-ma-style" defer></script>
   <script src="/ui/ma-interaction.js?v=1.0.1-ma-place" defer></script>
   <script src="/ui/ma-controller.js?v=1.0.8-ma-outside" defer></script>
-  <script src="/bb-primitive.js?v=1.0.0-bb-chart" defer></script>
-  <script src="/ui/bb-prefs.js?v=1.0.0-bb-chart" defer></script>
-  <script src="/ui/bb-controller.js?v=1.0.0-bb-chart" defer></script>
+  <div id="bb-settings" class="indicator-settings-menu" hidden>
+    <div class="indicator-settings-menu__drag-handle" title="Drag to move">⋮⋮⋮</div>
+    <div class="bb-head">
+      <h2 class="bb-title">Bollinger</h2>
+      <button type="button" class="bb-close" data-bb-close aria-label="Close">×</button>
+    </div>
+    <div class="bb-tabs">
+      <button type="button" data-bb-tab="inputs" class="is-on">Inputs</button>
+      <button type="button" data-bb-tab="style">Style</button>
+      <button type="button" data-bb-tab="visibility">Visibility</button>
+    </div>
+    <div data-bb-page="inputs">
+      <label class="bb-row"><span>Length</span><input data-bb-length type="number" min="1"></label>
+      <label class="bb-row"><span>Basis</span>
+        <select data-bb-basis><option value="sma">SMA</option><option value="ema">EMA</option></select>
+      </label>
+      <label class="bb-row"><span>Source</span>
+        <select data-bb-source>
+          <option value="close">Close</option><option value="open">Open</option>
+          <option value="high">High</option><option value="low">Low</option>
+        </select>
+      </label>
+      <label class="bb-row"><span>StdDev</span><input data-bb-mult type="number" min="0.001" max="50" step="0.1"></label>
+      <label class="bb-row"><span>Offset</span><input data-bb-offset type="number" min="-500" max="500"></label>
+    </div>
+    <div data-bb-page="style" hidden>
+      <label class="bb-row"><input data-bb-show="basis" type="checkbox"><span>Basis</span><input data-bb-color="basis" type="color"><select data-bb-line="basis"><option value="solid">━</option><option value="dashed">┄</option><option value="dotted">┈</option></select></label>
+      <label class="bb-row"><input data-bb-show="upper" type="checkbox"><span>Upper</span><input data-bb-color="upper" type="color"><select data-bb-line="upper"><option value="solid">━</option><option value="dashed">┄</option><option value="dotted">┈</option></select></label>
+      <label class="bb-row"><input data-bb-show="lower" type="checkbox"><span>Lower</span><input data-bb-color="lower" type="color"><select data-bb-line="lower"><option value="solid">━</option><option value="dashed">┄</option><option value="dotted">┈</option></select></label>
+      <label class="bb-row"><input data-bb-show="background" type="checkbox"><span>Background</span><input data-bb-color="background" type="color"></label>
+    </div>
+    <div data-bb-page="visibility" hidden>
+      <label class="bb-row bb-row--off"><input type="checkbox" disabled><span>Ticks</span></label>
+      <label class="bb-row"><input data-bb-vis="seconds" type="checkbox"><span>Seconds</span><input data-bb-min="seconds" type="number"><input data-bb-max="seconds" type="number"></label>
+      <label class="bb-row"><input data-bb-vis="minutes" type="checkbox"><span>Minutes</span><input data-bb-min="minutes" type="number"><input data-bb-max="minutes" type="number"></label>
+      <label class="bb-row"><input data-bb-vis="hours" type="checkbox"><span>Hours</span><input data-bb-min="hours" type="number"><input data-bb-max="hours" type="number"></label>
+      <label class="bb-row"><input data-bb-vis="days" type="checkbox"><span>Days</span><input data-bb-min="days" type="number"><input data-bb-max="days" type="number"></label>
+      <label class="bb-row"><input data-bb-vis="weeks" type="checkbox"><span>Weeks</span><input data-bb-min="weeks" type="number"><input data-bb-max="weeks" type="number"></label>
+      <label class="bb-row"><input data-bb-vis="months" type="checkbox"><span>Months</span><input data-bb-min="months" type="number"><input data-bb-max="months" type="number"></label>
+      <label class="bb-row bb-row--off"><input type="checkbox" disabled><span>Ranges</span></label>
+    </div>
+    <p class="bb-note" data-bb-error hidden></p>
+    <div class="bb-foot">
+      <button type="button" data-bb-defaults>Defaults</button>
+      <button type="button" data-bb-cancel>Cancel</button>
+      <button type="button" data-bb-ok>OK</button>
+    </div>
+  </div>
+  <script src="/bb-primitive.js?v=1.0.2-bb-style" defer></script>
+  <script src="/ui/bb-prefs.js?v=1.0.1-bb-menu" defer></script>
+  <script src="/ui/bb-controller.js?v=1.0.3-bb-polish" defer></script>
   <script src="/ui/svp-prefs.js?v=1.4.0-svp-vis" defer></script>
   <script src="/ui/svp-controller.js?v=1.4.1-svp-line" defer></script>
   <script src="/ui/pane-layout.js?v=1.5.1-svp-phase2" defer></script>
