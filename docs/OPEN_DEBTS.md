@@ -8,6 +8,16 @@ Update this file when a debt opens, closes, or changes priority.
 
 **Current status:** [`docs/NOW.md`](NOW.md) (new-chat SSOT). This file is the named-debt register. Search a debt by id; do not ingest this whole file at chat start.
 
+## MA-LINES-1 (frozen)
+
+Operator accepted the multi-line SMA/EMA indicator. Commit subject `Freeze multi-line SMA EMA indicator`.
+
+**Behavior.** One collection per chart (`dashboard_ma_v1:<slot>`). Cap 12. SMA plots when `Ready()` is true. EMA starts at the first source sample. The request ends at the chart’s last loaded candle. Offset only shifts a computed value inside that window. Ind checkbox removes the indicator. The corner eye only hides the lines.
+
+**Known limits.** NaN and missing prices are not checked against Pine. The parity tests are formula checks, not a TradingView run. Coverage cannot exceed the chart’s existing history cap. No smoothing, Bollinger bands, WMA, VWMA, or multi-timeframe average.
+
+---
+
 ## SVP-PHASE-2-UI-1 (frozen locally, not pushed)
 
 Operator accepted the browser UI. Commit subject `Freeze SVP Phase 2 UI`. Phase 1B windows are `6ac1555`.

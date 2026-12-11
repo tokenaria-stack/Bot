@@ -1,0 +1,138 @@
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const MAInteraction = require('./ui/ma-interaction.js');
+
+function test(name, fn) {
+  fn();
+  console.log('OK', name);
+}
+
+function harness() {
+  const paints = [];
+  const saved = [];
+  const timers = [];
+  let now = 1;
+  const session = MAInteraction.createMASession({
+    paint(slot, pref) { paints.push({ slot, length: pref.lines[0] && pref.lines[0].length, enabled: pref.enabled }); },
+    save(slot, pref) { saved.push({ slot, length: pref.lines[0] && pref.lines[0].length }); },
+    schedule(run) { const id = now++; timers.push({ id, run }); return id; },
+    cancelTimer(id) {
+      const hit = timers.find((row) => row.id === id);
+      if (hit) hit.dead = true;
+    },
+  });
+  return {
+    session, paints, saved,
+    fire() {
+      const live = timers.filter((row) => !row.dead && !row.ran);
+      live.forEach((row) => { row.ran = true; row.run(); });
+    },
+  };
+}
+
+const base = { enabled: true, lines: [{ id: 'ma-1', type: 'ema', length: 9, enabled: true }] };
+
+test('debounce applies once after rapid edits', () => {
+  const h = harness();
+  h.session.openSlot('primary', base);
+  h.session.edit((draft) => { draft.lines[0].length = 20; });
+  h.session.edit((draft) => { draft.lines[0].length = 21; });
+  assert.strictEqual(h.paints.length, 0);
+  h.fire();
+  assert.strictEqual(h.paints.length, 1);
+  assert.strictEqual(h.paints[0].length, 21);
+  assert.strictEqual(h.saved.length, 0);
+});
+
+test('invalid length does not paint', () => {
+  const h = harness();
+  h.session.openSlot('primary', base);
+  h.session.edit((draft) => { draft.lines[0].length = 0; });
+  h.fire();
+  assert.strictEqual(h.paints.length, 0);
+  assert.strictEqual(h.session.confirm(), false);
+});
+
+test('confirm flushes and becomes the baseline', () => {
+  const h = harness();
+  h.session.openSlot('primary', base);
+  h.session.edit((draft) => { draft.lines[0].length = 20; });
+  assert.strictEqual(h.session.confirm(), true);
+  assert.strictEqual(h.saved.at(-1).length, 20);
+  assert.strictEqual(h.paints.at(-1).length, 20);
+  h.fire();
+  assert.strictEqual(h.paints.length, 1);
+});
+
+test('cancel drops a pending apply and restores', () => {
+  const h = harness();
+  h.session.openSlot('primary', base);
+  h.session.edit((draft) => { draft.lines[0].length = 20; });
+  h.fire();
+  h.session.edit((draft) => { draft.lines[0].length = 30; });
+  h.session.cancel();
+  h.fire();
+  assert.strictEqual(h.paints.at(-1).length, 9);
+  assert.strictEqual(h.saved.length, 0);
+});
+
+test('outside click prompts only when the draft differs', () => {
+  const h = harness();
+  h.session.openSlot('slot-b', base);
+  assert.strictEqual(h.session.requestClose(), 'close');
+  h.session.openSlot('slot-b', base);
+  h.session.edit((draft) => { draft.lines[0].length = 12; });
+  h.session.edit((draft) => { draft.lines[0].length = 9; });
+  assert.strictEqual(h.session.dirty(), false);
+  assert.strictEqual(h.session.requestClose(), 'close');
+  h.session.openSlot('slot-b', base);
+  h.session.edit((draft) => { draft.lines[0].length = 12; });
+  assert.strictEqual(h.session.requestClose(), 'prompt');
+  h.session.discard();
+  assert.strictEqual(h.paints.at(-1).length, 9);
+  h.session.openSlot('primary', base);
+  h.session.edit((draft) => { draft.lines[0].length = 15; });
+  assert.strictEqual(h.session.applyAndClose(), true);
+  assert.strictEqual(h.saved.at(-1).slot, 'primary');
+});
+
+test('opening another chart restores the previous applied draft', () => {
+  const h = harness();
+  h.session.openSlot('primary', base);
+  h.session.edit((draft) => { draft.lines[0].length = 40; });
+  h.fire();
+  const other = { enabled: true, lines: [{ id: 'ma-9', type: 'sma', length: 50, enabled: true }] };
+  h.session.openSlot('slot-b', other);
+  assert.strictEqual(h.paints.at(-1).slot, 'primary');
+  assert.strictEqual(h.paints.at(-1).length, 9);
+  assert.strictEqual(h.session.slot(), 'slot-b');
+});
+
+test('dialog centers, then clamps a remembered position under the chrome', () => {
+  const view = { left: 8, top: 80, width: 800, height: 600 };
+  const box = { width: 340, height: 280 };
+  const centered = MAInteraction.placeDialog(box, view, null);
+  assert.strictEqual(centered.left, 8 + (800 - 340) / 2);
+  assert.strictEqual(centered.top, 80 + (600 - 280) / 2);
+  const clamped = MAInteraction.placeDialog(box, view, { left: -40, top: 4 });
+  assert.strictEqual(clamped.left, 8);
+  assert.strictEqual(clamped.top, 80);
+});
+
+const boot = fs.readFileSync(path.join(__dirname, 'boot.js'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+const controller = fs.readFileSync(path.join(__dirname, 'ui/ma-controller.js'), 'utf8');
+assert.ok(boot.includes("menu?.id === 'ma-settings'"), 'outside close reaches MA');
+assert.ok(boot.includes("menu?.id === 'svp-settings'"), 'SVP outside close remains');
+assert.ok(html.includes('indicator-settings-menu__drag-handle'), 'drag handle');
+assert.ok(html.includes('data-legend') || controller.includes('data-legend="ma"'), 'legend marker');
+assert.ok(controller.includes('legend-gear'), 'gear');
+assert.ok(html.includes('Apply &amp; Close') || html.includes('Apply & Close') || html.includes('data-ma-apply-close'));
+const pane = fs.readFileSync(path.join(__dirname, 'ui/pane-layout.js'), 'utf8');
+assert.ok(pane.includes('FloatingMenu.toggle(menu, button)'), 'Ind still toggles the indicator picker');
+assert.ok(pane.includes("title: 'Moving Average'"), 'picker still lists Moving Average');
+assert.ok(pane.includes('MAController.openSettings(slotId, anchor)'), 'picker gear opens the same manager');
+console.log('OK ma interaction wiring');

@@ -43,6 +43,10 @@ Then stop. Identify the user’s task. Open **only** matching sections. Do not r
 | Old freeze SHA / what shipped | `HISTORY.md` heading search |
 | Indicator math | Owning package + tests, not this folder |
 
+## Frozen tip
+
+`MA-LINES-1` is the current freeze. Status and limits: `docs/NOW.md` and `docs/OPEN_DEBTS.md`. Do not reopen it for smoothing, bands, or another average type unless the operator asks.
+
 ## Working state
 
 - `git status` and the diff of the files this task changed. Do not reread the cleanup archive or the debt register unless the task depends on them.

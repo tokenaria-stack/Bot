@@ -2407,6 +2407,10 @@
       RsxController.onSettingsChanged(() => scheduleRsxSettingsSync('live'));
       if (window.FloatingMenu?.setBeforeOutsideClose) {
         FloatingMenu.setBeforeOutsideClose(async (menu) => {
+          if (menu?.id === 'ma-settings' && window.MAController?.onOutsideClose) {
+            await window.MAController.onOutsideClose(menu);
+            return;
+          }
           if (menu?.id === 'svp-settings' && window.SvpController?.commitDialog) {
             window.SvpController.commitDialog();
             return;

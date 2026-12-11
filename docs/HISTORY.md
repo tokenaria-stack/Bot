@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## MA-LINES-1 freeze
+
+- Operator accepted the multi-line SMA/EMA indicator. Commit subject `Freeze multi-line SMA EMA indicator`. Per-chart collection, chart-owned history window, price-series paint. No smoothing or bands.
+
 ## PROJECT-MEMORY-CLEANUP-1
 
 - Removed cleanup reports whose conclusions already have a `HISTORY.md` heading (Falcon, Qdrant, Socket, Score wire, and the matching one-off freezes). Left Star, stop, drawing, MTF, and LWC notes in place. Deleted the stale untracked `GIT-STATE-AUDIT-2026-11-30.txt`.

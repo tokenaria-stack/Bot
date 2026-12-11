@@ -9,12 +9,14 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `SVP-PHASE-2-UI-1` — subject `Freeze SVP Phase 2 UI`. Not pushed. Session windows parent `6ac1555`. |
-| Freeze baseline | `SVP-PHASE-2-UI-1` (this commit). Prior: `TOOLBAR-TF-STYLE-CHROME-1` = `f8f5ef4`. `TRENDLINE-NAVIGATOR-LIFECYCLE-1` = `4b97103`. |
+| **HEAD** | `MA-LINES-1` — subject `Freeze multi-line SMA EMA indicator`. |
+| Freeze baseline | `MA-LINES-1` (this commit). Prior: `SVP-PHASE-2-UI-1` = `819eab3`. `TOOLBAR-TF-STYLE-CHROME-1` = `f8f5ef4`. |
 
 ## Frozen (do not reopen)
 
-**SVP-PHASE-2-UI-1** (operator accepted, local, not pushed): Three named sessions (Tokyo, London, New York) on the chart timeframe’s existing closed bars. Open-time membership. Rectangle is the selected bars, not the clock. Histogram, POC, VAH, VAL from `GET /api/svp`. `GET /api/vap` and Navigator untouched. Do not reopen except a real regression.
+**MA-LINES-1** (operator accepted): One Moving Average indicator per chart. Each line is its own SMA or EMA, cap 12, stable id. The chart’s loaded candles are the calculation window. The browser paints prepared points on the price series. Ind checkbox owns the indicator. The corner eye only hides the lines. Do not reopen except a real regression. No smoothing, bands, WMA, VWMA, or multi-timeframe average in this freeze.
+
+**SVP-PHASE-2-UI-1** (operator accepted, on origin at `819eab3`): Three named sessions (Tokyo, London, New York) on the chart timeframe’s existing closed bars. Open-time membership. Rectangle is the selected bars, not the clock. Histogram, POC, VAH, VAL from `GET /api/svp`. `GET /api/vap` and Navigator untouched. Do not reopen except a real regression.
 
 **TOOLBAR-TF-STYLE-CHROME-1** (operator accepted): Hidden-scrollbar `#toolbar-scroll`; caret-only TF/style menus; 2px gaps; full-control hover; fixed dropdowns. Do not restore labeled `1H ▾`, a visible chrome scrollbar, or Candles/Bars/Line text. Do not reopen except a real regression.
 
@@ -41,7 +43,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-SVP UI is frozen locally. Do not push until the operator approves. Do not add partition sessions, tick rows, developing profiles, or exchange calendars unless asked. Parked drawing, Star, and research stay out of this commit. Tool-dock and drawing-sync remain the parked inventory. Navigator stays frozen.
+MA-LINES-1 is frozen. Do not add smoothing, Bollinger bands, WMA, VWMA, or a multi-timeframe average unless asked. SVP and Navigator stay frozen. Parked drawing, Star, and research stay out of this commit.
 
 ## Parked (classified, not abandoned)
 

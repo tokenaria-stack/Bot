@@ -414,6 +414,23 @@
    * Bottom axis is the time-label *renderer* only — never the sync owner (ADR-027 polish).
    * @param {string} ownerHostId from PaneLayout.getBottomTimeAxisHostId()
    */
+  function maPlotPoints(raw) {
+    const rows = [];
+    (Array.isArray(raw) ? raw : []).forEach((point) => {
+      const time = Number(point && point.time);
+      const value = Number(point && point.value);
+      if (!Number.isFinite(time) || !Number.isFinite(value)) return;
+      rows.push({ time, value });
+    });
+    rows.sort((a, b) => a.time - b.time);
+    const out = [];
+    rows.forEach((row) => {
+      if (out.length && out[out.length - 1].time === row.time) out[out.length - 1] = row;
+      else out.push(row);
+    });
+    return out;
+  }
+
   function slotChart(state) {
     if (!state) return null;
     return state.chart || (state.charts && state.charts.price) || null;
@@ -3445,6 +3462,9 @@
     if (resolveSlotId(state.slotId) === PRIMARY && typeof SvpController !== 'undefined' && SvpController.onChart) {
       SvpController.onChart(state, 'history');
     }
+    if (typeof MAController !== 'undefined' && MAController.onChart) {
+      MAController.onChart(state, 'history');
+    }
     if (resolveSlotId(state.slotId) === PRIMARY) {
       refreshRulerOverlay();
       if (typeof StarResearchOverlay !== 'undefined' && typeof StarResearchOverlay.refresh === 'function') {
@@ -3500,6 +3520,9 @@
       if (resolveSlotId(state.slotId) === PRIMARY && typeof SvpController !== 'undefined' && SvpController.onChart) {
         SvpController.onChart(state, 'close');
       }
+    }
+    if (typeof MAController !== 'undefined' && MAController.onChart) {
+      MAController.onChart(state, isNewBar ? 'close' : 'forming');
     }
   }
 
@@ -4378,6 +4401,65 @@
         state._svpPrimitiveSeries = series;
       }
       state._svpPrimitive.setData(Array.isArray(sessions) ? sessions : [], style || null);
+      return true;
+    },
+
+    /**
+     * Prepared SMA/EMA points for one chart slot. Does not calculate averages.
+     * lines: [{ id, color, width, points: [{ time, value }] }]
+     * The price pane is an LWC 5 pane: series are added with LwcSeries.add,
+     * the same path as the price and volume series. addLineSeries is v4 only.
+     */
+    realCandleCount(context) {
+      const candles = slotState(context)?._realCandles;
+      return Array.isArray(candles) ? candles.length : 0;
+    },
+
+    /** Loaded chart window. endMs is the last candle open time, not the live tip. */
+    loadedCandleWindow(context) {
+      const candles = slotState(context)?._realCandles;
+      if (!Array.isArray(candles) || !candles.length) return null;
+      const last = Number(candles[candles.length - 1].time);
+      if (!Number.isFinite(last) || last <= 0) return null;
+      return { count: candles.length, endMs: last > 1e12 ? last : Math.round(last * 1000) };
+    },
+
+    /**
+     * Prepared SMA/EMA points for one chart slot. Does not calculate averages.
+     * Drawn on the price series. No line-series setData, so the time scale
+     * is not asked to move.
+     */
+    setMovingAverages(context, lines) {
+      const state = slotState(context);
+      const series = state && state.priceSeries;
+      const chart = slotChart(state);
+      if (!state || !series || typeof series.attachPrimitive !== 'function') return false;
+      if (state._maSeries && chart && typeof chart.removeSeries === 'function') {
+        state._maSeries.forEach((old) => {
+          try { chart.removeSeries(old); } catch { /* already gone */ }
+        });
+        state._maSeries = null;
+      }
+      if (typeof MAPrimitive === 'undefined') return false;
+      if (!state._maPrimitive || state._maPrimitiveSeries !== series) {
+        const primitive = new MAPrimitive();
+        try {
+          series.attachPrimitive(primitive);
+        } catch {
+          return false;
+        }
+        state._maPrimitive = primitive;
+        state._maPrimitiveSeries = series;
+      }
+      const first = state._realCandles && state._realCandles[0] && Number(state._realCandles[0].time);
+      const prepared = (Array.isArray(lines) ? lines : []).map((line) => ({
+        id: line.id,
+        color: line.color,
+        width: line.width,
+        style: line.style,
+        points: maPlotPoints(line.points).filter((point) => !Number.isFinite(first) || point.time >= first),
+      }));
+      state._maPrimitive.setLines(prepared);
       return true;
     },
 

@@ -878,6 +878,47 @@
     .charts-stack[data-lwc-panes="1"] .indicator-settings-menu {
       pointer-events: auto;
     }
+    #ma-settings.indicator-settings-menu:not([hidden]) {
+      position: fixed; top: 64px; right: 16px; width: 340px; max-height: 70vh;
+      display: flex; flex-direction: column; gap: 8px; color: var(--tv-text);
+    }
+    #ma-settings .ma-title { margin: 0; font-size: 13px; font-weight: 600; }
+    #ma-settings .ma-head, #ma-settings .ma-foot, #ma-settings .ma-add { display: flex; align-items: center; gap: 8px; }
+    #ma-settings .ma-head { justify-content: space-between; }
+    #ma-settings .ma-close, #ma-settings .ma-add button, #ma-settings .ma-foot button, #ma-settings .ma-remove {
+      height: 26px; padding: 0 10px; background: #131722; color: var(--tv-text);
+      border: 1px solid var(--tv-border); border-radius: 3px; font: inherit; cursor: pointer;
+    }
+    #ma-settings .ma-close { width: 26px; padding: 0; }
+    #ma-settings .ma-foot { justify-content: flex-end; }
+    #ma-settings .ma-foot [data-ma-ok] { background: #2962ff; border-color: #2962ff; color: #fff; }
+    #ma-settings .ma-add button:disabled, #ma-settings .ma-remove:disabled { opacity: 0.4; cursor: not-allowed; }
+    #ma-settings .ma-list { display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: auto; }
+    #ma-settings .ma-row {
+      display: grid; grid-template-columns: 16px 36px 52px 22px 22px 22px; gap: 6px; align-items: center;
+    }
+    #ma-settings .ma-type { font-size: 12px; }
+    #ma-settings .ma-row input[type="number"] { width: 52px; height: 22px; padding: 0 4px; }
+    #ma-settings .ma-mark { display: inline-block; width: 16px; height: 0; border-top-width: 2px; border-top-color: currentColor; }
+    #ma-settings .ma-mark--solid { border-top-style: solid; }
+    #ma-settings .ma-mark--dashed { border-top-style: dashed; }
+    #ma-settings .ma-mark--dotted { border-top-style: dotted; }
+    #ma-settings .ma-icon {
+      width: 22px; height: 22px; padding: 0; background: transparent; color: var(--tv-text);
+      border: 0; font: inherit; cursor: pointer;
+    }
+    #ma-settings .ma-detail { display: flex; gap: 4px; align-items: center; padding: 2px 0 4px 22px; }
+    #ma-settings .ma-detail select, #ma-settings .ma-detail input[type="number"] {
+      height: 22px; width: 64px; padding: 0 2px; background: #131722; color: var(--tv-text);
+      border: 1px solid var(--tv-border); border-radius: 3px; font: inherit;
+    }
+    #ma-settings .ma-detail input[type="color"] { width: 22px; height: 22px; padding: 0; border: 0; background: transparent; }
+    #ma-settings .ma-prompt { display: grid; gap: 6px; margin-top: 4px; }
+    #ma-settings .ma-prompt[hidden] { display: none; }
+    #ma-settings .ma-prompt p { margin: 0; }
+    #ma-settings .ma-note { margin: 0; color: #f23645; font-size: 12px; }
+    #ma-settings .ma-note[hidden], #ma-settings .ma-limit[hidden] { display: none; }
+    #ma-settings .ma-limit { margin: 0; color: var(--tv-muted); }
     #svp-settings.svp-settings:not([hidden]) {
       width: 360px;
       max-height: 72vh;
@@ -1449,6 +1490,34 @@
   <script src="/ui/toolbar-controller.js?v=4.7.0-hide-draw-1" defer></script>
   <script src="/ui/legend-renderer.js?v=4.3.1-step3" defer></script>
   <script src="/ui/layout-controller.js?v=5.3.1-stack-owner" defer></script>
+  <div id="ma-settings" class="indicator-settings-menu" hidden>
+    <div class="indicator-settings-menu__drag-handle" title="Drag to move">⋮⋮⋮</div>
+    <div class="ma-head">
+      <h2 class="ma-title">Moving averages</h2>
+      <button type="button" class="ma-close" data-ma-dismiss aria-label="Close">×</button>
+    </div>
+    <div class="ma-list" data-ma-list></div>
+    <p class="ma-note" data-ma-error hidden>Length must be at least 1.</p>
+    <p class="ma-limit" data-ma-limit hidden>12 line limit reached.</p>
+    <div class="ma-add">
+      <button type="button" data-ma-add="ema">Add EMA</button>
+      <button type="button" data-ma-add="sma">Add SMA</button>
+    </div>
+    <div class="ma-foot">
+      <button type="button" data-ma-cancel>Cancel</button>
+      <button type="button" data-ma-ok>Confirm</button>
+    </div>
+    <div class="ma-prompt" data-ma-prompt hidden>
+      <p>Apply moving average changes?</p>
+      <button type="button" data-ma-apply-close>Apply &amp; Close</button>
+      <button type="button" data-ma-discard>Discard</button>
+      <button type="button" data-ma-continue>Continue editing</button>
+    </div>
+  </div>
+  <script src="/ma-primitive.js?v=1.0.1-ma-style" defer></script>
+  <script src="/ui/ma-prefs.js?v=1.0.2-ma-style" defer></script>
+  <script src="/ui/ma-interaction.js?v=1.0.1-ma-place" defer></script>
+  <script src="/ui/ma-controller.js?v=1.0.7-ma-style" defer></script>
   <script src="/ui/svp-prefs.js?v=1.4.0-svp-vis" defer></script>
   <script src="/ui/svp-controller.js?v=1.4.1-svp-line" defer></script>
   <script src="/ui/pane-layout.js?v=1.5.1-svp-phase2" defer></script>

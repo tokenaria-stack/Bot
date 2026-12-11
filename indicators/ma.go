@@ -1,5 +1,7 @@
 package indicators
 
+import "math"
+
 // SMA is a Simple Moving Average with O(1) memory via a ring buffer.
 type SMA struct {
 	period int
@@ -58,6 +60,13 @@ func (s *SMA) Value() float64 {
 	return s.value
 }
 
+// Ready reports a full window. Update still returns a partial mean before that
+// so existing callers (Bollinger, Wozduh, AO, Stochastic) keep their warmup.
+// A TradingView SMA is valid only when Ready is true.
+func (s *SMA) Ready() bool {
+	return s != nil && s.count >= s.period && s.period > 0
+}
+
 func (s *SMA) SaveState() {
 	s.snapIdx = s.idx
 	s.snapCount = s.count
@@ -113,6 +122,12 @@ func (e *EMA) Update(val float64) float64 {
 
 func (e *EMA) Value() float64 {
 	return e.value
+}
+
+// Ready reports that Update has seen a source sample. TradingView ta.ema is
+// valid from that first sample; it is not seeded with an SMA.
+func (e *EMA) Ready() bool {
+	return e != nil && e.initialized
 }
 
 func (e *EMA) SaveState() {
@@ -188,13 +203,16 @@ func SMAValues(closePrices []float64, period int) []float64 {
 	out := make([]float64, len(closePrices))
 	for i, v := range closePrices {
 		out[i] = s.Update(v)
+		if !s.Ready() {
+			out[i] = math.NaN()
+		}
 	}
 	return out
 }
 
 // EMAValues calculates Exponential Moving Average over a price series (batch wrapper).
 func EMAValues(closePrices []float64, period int) []float64 {
-	if len(closePrices) < period || period <= 0 {
+	if len(closePrices) == 0 || period <= 0 {
 		return nil
 	}
 

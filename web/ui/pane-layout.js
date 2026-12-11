@@ -654,6 +654,22 @@
         gearTitle: 'Navigator settings',
       });
 
+      const maPref = (typeof MAPrefs !== 'undefined') ? MAPrefs.load(slotId) : { enabled: false };
+      appendIndRow(menu, {
+        title: 'Moving Average',
+        hint: 'Overlay',
+        dataName: 'data-ma-enabled',
+        dataValue: slotId,
+        checked: !!maPref.enabled,
+        onChange: (checked) => {
+          if (typeof MAController !== 'undefined') MAController.onEye(slotId, checked);
+        },
+        onGear: (anchor) => {
+          if (typeof MAController !== 'undefined') MAController.openSettings(slotId, anchor);
+        },
+        gearTitle: 'Moving average settings',
+      });
+
       const svpPref = (typeof SvpPrefs !== 'undefined') ? SvpPrefs.load() : { enabled: false };
       appendIndRow(menu, {
         title: 'Session Volume Profile',

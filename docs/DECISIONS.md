@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## MA-LINES-1 — chart-owned history, per-chart SMA/EMA lines (Dec 2026)
+
+**Context.** The chart needed several SMA and EMA lines. Existing `indicators.SMA` / `EMA` had not been checked against the Pine script, and a live-tip history request did not match a scrolled or microscope window.
+
+**Decision.** One Moving Average indicator per chart. Each line has a stable id and its own SMA or EMA state. Cap 12. SMA plots only when `Ready()` is true; `Update` still returns a partial mean for older callers. EMA uses alpha `2/(length+1)` and the first source sample. The request ends at the last candle the chart has loaded. Go calculates. The browser draws on the price series and does not move the time scale. Settings key `dashboard_ma_v1:<slot>`.
+
+**Rejected.** A fixed table of ten averages — **Reason:** the user adds and removes lines. Seeding EMA with an SMA — **Reason:** that is not `ta.ema`. Putting the lines in the shared Frame — **Reason:** two charts of one symbol would share one calculation. Requesting the latest N bars from now — **Reason:** the chart window can be an older island. A second line series via `setData` — **Reason:** it moved the time scale. An indicator-template document in this freeze — **Reason:** write it after the behavior is accepted, not before.
+
+**Consequences.** Limits in `docs/OPEN_DEBTS.md` under `MA-LINES-1`. Navigator and SVP were not reopened.
+
+---
+
 ## SVP-PHASE-2-UI-1 — named sessions plus profile inside the box (Dec 2026)
 
 **Context.** Operator wanted a Trading Sessions look (Tokyo, London, New York) with a volume profile inside each box, inspected in the browser before more session types.
