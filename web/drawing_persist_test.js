@@ -113,6 +113,125 @@ test('extra slot drawings stay on that slot id', () => {
   assert.strictEqual(DrawingController.list('slot-2')[0].anchors[0].time, 5);
 });
 
+function withChartSlot(symbols, fn) {
+  const prev = global.ChartSlot;
+  global.ChartSlot = {
+    symbol(id) {
+      const sid = this.resolveId(id);
+      if (Object.prototype.hasOwnProperty.call(symbols, sid)) return symbols[sid];
+      return symbols.primary || '';
+    },
+    resolveId(id) {
+      if (id == null || id === '' || id === 'live') return 'primary';
+      return String(id);
+    },
+  };
+  try {
+    fn();
+  } finally {
+    if (prev) global.ChartSlot = prev;
+    else delete global.ChartSlot;
+  }
+}
+
+test('missing drawOnAllCharts hydrates ON; persisted false stays OFF', () => {
+  const store = memStore();
+  store.setItem(DrawingController.LS_KEY, JSON.stringify({
+    version: 1,
+    slots: { primary: { hidden: false, drawings: [] } },
+  }));
+  DrawingController._resetForTests();
+  DrawingController.initPersistence({ storage: store });
+  assert.strictEqual(DrawingController.isDrawOnAllCharts(), true);
+  DrawingController.setDrawOnAllCharts(false);
+  assert.strictEqual(JSON.parse(store.getItem(DrawingController.LS_KEY)).drawOnAllCharts, false);
+  DrawingController._resetForTests();
+  DrawingController.initPersistence({ storage: store });
+  assert.strictEqual(DrawingController.isDrawOnAllCharts(), false);
+});
+
+test('drawOnAllCharts shares primary geometry across same-symbol slots', () => {
+  withChartSlot({ primary: 'BTCUSDT', 'slot-2': 'BTCUSDT' }, () => {
+    const store = memStore();
+    DrawingController._resetForTests();
+    DrawingController.initPersistence({ storage: store });
+    assert.strictEqual(DrawingController.isDrawOnAllCharts(), true);
+    const id = DrawingController.create('primary', {
+      type: DrawingController.TYPE.TRENDLINE,
+      anchors: [{ time: 8, price: 8 }, { time: 9, price: 9 }],
+    });
+    assert.strictEqual(DrawingController.sourceSlot('slot-2'), 'primary');
+    assert.strictEqual(DrawingController.isSharedReadOnly('slot-2'), true);
+    assert.strictEqual(DrawingController.isSharedReadOnly('primary'), false);
+    assert.strictEqual(DrawingController.list('slot-2').length, 1);
+    assert.strictEqual(DrawingController.list('slot-2')[0].id, id);
+    DrawingController.setDrawOnAllCharts(false);
+    assert.strictEqual(DrawingController.sourceSlot('slot-2'), 'slot-2');
+    assert.strictEqual(DrawingController.isSharedReadOnly('slot-2'), false);
+    assert.strictEqual(DrawingController.list('slot-2').length, 0);
+    assert.strictEqual(JSON.parse(store.getItem(DrawingController.LS_KEY)).drawOnAllCharts, false);
+    DrawingController.setDrawOnAllCharts(true);
+  });
+});
+
+test('different-symbol extra keeps an independent bag while sync is on', () => {
+  withChartSlot({ primary: 'BTCUSDT', 'slot-2': 'ETHUSDT' }, () => {
+    const store = memStore();
+    DrawingController._resetForTests();
+    DrawingController.initPersistence({ storage: store });
+    const p = DrawingController.create('primary', {
+      type: DrawingController.TYPE.TRENDLINE,
+      anchors: [{ time: 1, price: 1 }, { time: 2, price: 2 }],
+    });
+    const e = DrawingController.create('slot-2', {
+      type: DrawingController.TYPE.TRENDLINE,
+      anchors: [{ time: 3, price: 3 }, { time: 4, price: 4 }],
+    });
+    assert.strictEqual(DrawingController.sourceSlot('slot-2'), 'slot-2');
+    assert.strictEqual(DrawingController.isSharedReadOnly('slot-2'), false);
+    assert.strictEqual(DrawingController.list('primary')[0].id, p);
+    assert.strictEqual(DrawingController.list('slot-2')[0].id, e);
+  });
+});
+
+test('shared extra is read-only; local bag returns when sync turns off', () => {
+  withChartSlot({ primary: 'BTCUSDT', 'slot-2': 'BTCUSDT' }, () => {
+    const store = memStore();
+    DrawingController._resetForTests();
+    DrawingController.initPersistence({ storage: store });
+    DrawingController.setDrawOnAllCharts(false);
+    const extraId = DrawingController.create('slot-2', {
+      type: DrawingController.TYPE.TRENDLINE,
+      anchors: [{ time: 50, price: 50 }, { time: 51, price: 51 }],
+    });
+    DrawingController.setDrawOnAllCharts(true);
+    const primaryId = DrawingController.create('primary', {
+      type: DrawingController.TYPE.TRENDLINE,
+      anchors: [{ time: 8, price: 8 }, { time: 9, price: 9 }],
+    });
+    assert.strictEqual(DrawingController.list('slot-2')[0].id, primaryId);
+    assert.strictEqual(DrawingController.create('slot-2', {
+      type: DrawingController.TYPE.TRENDLINE,
+      anchors: [{ time: 70, price: 70 }, { time: 71, price: 71 }],
+    }), null);
+    assert.strictEqual(DrawingController.remove('slot-2', primaryId), false);
+    assert.strictEqual(DrawingController.updateStyle('slot-2', primaryId, { color: '#fff' }), false);
+    assert.strictEqual(DrawingController.select('slot-2', primaryId), null);
+    assert.strictEqual(
+      DrawingController.onPointerDown('slot-2', 'price', { time: 8, price: 8 }, { drawingId: primaryId, mode: 'body' }),
+      false,
+    );
+    assert.strictEqual(DrawingController.list('primary').length, 1);
+    DrawingController.setHidden('slot-2', true);
+    assert.strictEqual(DrawingController.isHidden('slot-2'), true);
+    assert.strictEqual(DrawingController.isHidden('primary'), false);
+    DrawingController.setDrawOnAllCharts(false);
+    assert.strictEqual(DrawingController.list('slot-2').length, 1);
+    assert.strictEqual(DrawingController.list('slot-2')[0].id, extraId);
+    assert.strictEqual(DrawingController.list('slot-2')[0].anchors[0].time, 50);
+  });
+});
+
 test('paint/hit hide path and toolbar button exist', () => {
   const core = fs.readFileSync(path.join(__dirname, 'chart-core.js'), 'utf8');
   assert.ok(core.includes('DrawingController.isHidden(PRIMARY)'));
@@ -120,8 +239,16 @@ test('paint/hit hide path and toolbar button exist', () => {
   assert.ok(core.includes('initPersistence()'));
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   assert.ok(html.includes('id="hide-drawings-btn"'));
+  assert.ok(html.includes('id="sync-drawings-btn"'));
+  assert.ok(html.includes('aria-pressed="true"'));
+  assert.ok(html.includes('drawing-controller.js?v=1.6.0-ch5-sync-1'));
+  assert.ok(html.includes('toolbar-controller.js?v=4.8.0-ch5-sync-1'));
+  assert.ok(core.includes('paintSlotDrawings'));
+  assert.ok(core.includes('toggleDrawOnAllCharts'));
   const toolbar = fs.readFileSync(path.join(__dirname, 'ui/toolbar-controller.js'), 'utf8');
   assert.ok(toolbar.includes('setHideDrawingsActive'));
+  assert.ok(toolbar.includes('setDrawOnAllChartsActive'));
+  assert.ok(toolbar.includes('ChartAdapter.toggleDrawOnAllCharts'));
 });
 
 console.log('drawing_persist_test: ALL PASS');

@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## DRAWING-CHAPTER-5-V1 freeze
+
+- Operator accepted primary-owned drawing synchronization. Commit subject `Implement primary-owned drawing synchronization V1`. Same-symbol extras paint primary geometry on their own scale and cannot mutate it while sync is on. Independent bags when off. `#sync-drawings-btn`. MTF-4 and `chart-core.js` unchanged. Extra create/edit while synced is out of slice.
+
 ## PROJECT-MEMORY-OS-FREEZE-AND-RSX-NOTICE-1
 
 - Memory/docs OS was already in `4c320fb`. This chapter reconciled stale inventory that still listed docs, RSX notice, and tool-dock as dirty.

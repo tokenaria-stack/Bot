@@ -1366,6 +1366,18 @@ body.star-inspection-docked #tab-live,
   display: block;
 }
 
+.sync-drawings-off {
+  display: none;
+}
+
+#sync-drawings-btn[aria-pressed="false"] .sync-drawings-on {
+  display: none;
+}
+
+#sync-drawings-btn[aria-pressed="false"] .sync-drawings-off {
+  display: block;
+}
+
 .fib-settings {
   z-index: 21000;
   min-width: 280px;

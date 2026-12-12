@@ -103,6 +103,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## DRAWING-CHAPTER-5-V1 — primary-owned drawing synchronization (Dec 2026)
+
+**Context:** Multi-chart boards needed TradingView-like `drawOnAllCharts` without a second drawing engine. Parked controller shared paint via `sourceSlot()` while extras could still write a local bag. MTF-4 already routes pointers per slot.
+
+**Decision:** Primary owns shared geometry when sync is on and `ChartSlot.symbol` matches. Extras project that list with their own candles. `isSharedReadOnly` blocks extra create/drag/style/delete/select of shared drawings. No redirect of extra writes into the primary bag. Flag persists on `dashboard_drawings_v1`. Default ON; missing key = ON. Hide-all stays per slot. Toolbar `#sync-drawings-btn`. Operator accepted.
+
+**Rejected:** Bidirectional edit / `linkKey` unlink — **Reason:** V1 slice. Redirecting extra edits into primary — **Reason:** hidden mutation and MTF-4 ownership clash. Changing `chart-core.js` in this freeze — **Reason:** `paintSlotDrawings` / `toggleDrawOnAllCharts` already committed.
+
+**Consequences:** Frozen with this commit. Extra-chart create/edit while sync is on stays unsupported. Star research stays uncommitted.
+
+---
+
 ## PARKED-WORK-INVENTORY-1 — land parked bundles separately (Dec 2026)
 
 **Context:** Navigator freeze left unrelated dirty/untracked work unreviewed. Operator wanted classification, then independent commits, no push until review, no mix into `TRENDLINE-NAVIGATOR-LIFECYCLE-1`.
@@ -111,7 +123,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** One bulk parked commit — **Reason:** mixed completion levels. Amending Navigator commits — **Reason:** isolated milestone. Deleting research/drawing — **Reason:** not obsolete.
 
-**Consequences:** Inventory table in `OPEN_DEBTS.md`. Items (2) docs OS and (3) tool-dock closed-at-boot landed. Drawing and Star remain parked until their slices are complete or explicitly archived.
+**Consequences:** Inventory table in `OPEN_DEBTS.md`. Items (2) docs OS, (3) tool-dock closed-at-boot, and (4) drawing-sync V1 landed. Star research remains parked.
 
 ---
 

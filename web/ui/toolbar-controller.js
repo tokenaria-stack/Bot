@@ -84,6 +84,15 @@ const ToolbarController = (() => {
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
   }
 
+  function setDrawOnAllChartsActive(on) {
+    const btn = document.getElementById('sync-drawings-btn');
+    if (!btn) return;
+    btn.classList.toggle('active', !!on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.title = on ? 'Stop syncing drawings across charts' : 'Sync drawings across charts';
+    btn.setAttribute('aria-label', btn.title);
+  }
+
   function setHideDrawingsActive(hidden) {
     const btn = document.getElementById('hide-drawings-btn');
     if (!btn) return;
@@ -133,6 +142,18 @@ const ToolbarController = (() => {
           ChartAdapter.toggleFrvp();
         }
       });
+    }
+
+    const syncBtn = document.getElementById('sync-drawings-btn');
+    if (syncBtn) {
+      syncBtn.addEventListener('click', () => {
+        if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.toggleDrawOnAllCharts === 'function') {
+          ChartAdapter.toggleDrawOnAllCharts();
+        }
+      });
+      if (typeof DrawingController !== 'undefined' && typeof DrawingController.isDrawOnAllCharts === 'function') {
+        setDrawOnAllChartsActive(!!DrawingController.isDrawOnAllCharts());
+      }
     }
 
     const hideBtn = document.getElementById('hide-drawings-btn');
@@ -198,6 +219,7 @@ const ToolbarController = (() => {
     setFibActive,
     setFrvpActive,
     setHideDrawingsActive,
+    setDrawOnAllChartsActive,
     getSandboxMode: () => cachedSandboxMode,
   };
 })();

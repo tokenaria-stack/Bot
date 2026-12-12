@@ -334,6 +334,8 @@
   let idSeq = 0;
   let persistReady = false;
   let persistStore = null;
+  /** TV drawOnAllCharts — explicit policy, not implicit mutation. */
+  let drawOnAllCharts = true;
 
   /**
    * @typedef {{
@@ -460,9 +462,32 @@
     if (Number.isFinite(n) && n > idSeq) idSeq = n;
   }
 
+  function sameSymbolAsPrimary(slotId) {
+    const id = resolveSlotId(slotId);
+    if (id === 'primary') return true;
+    if (typeof ChartSlot === 'undefined' || typeof ChartSlot.symbol !== 'function') return false;
+    const a = ChartSlot.symbol(id);
+    const b = ChartSlot.symbol('primary');
+    if (!a || !b) return false;
+    return a === b;
+  }
+
+  /** Slot that owns geometry when sync is on (same-symbol peers share primary). */
+  function sourceSlot(slotId) {
+    const id = resolveSlotId(slotId);
+    if (drawOnAllCharts && sameSymbolAsPrimary(id)) return 'primary';
+    return id;
+  }
+
+  /** Extra slot showing primary geometry — display only, no local geometry writes. */
+  function isSharedReadOnly(slotId) {
+    const id = resolveSlotId(slotId);
+    return sourceSlot(id) !== id;
+  }
+
   function persistNow() {
     if (!persistReady || !persistStore) return;
-    const out = { version: PERSIST_VERSION, slots: {} };
+    const out = { version: PERSIST_VERSION, drawOnAllCharts: !!drawOnAllCharts, slots: {} };
     for (const [slotId, b] of slots.entries()) {
       out.slots[slotId] = {
         hidden: !!b.hidden,
@@ -485,6 +510,9 @@
       return;
     }
     if (!parsed || typeof parsed !== 'object' || !parsed.slots || typeof parsed.slots !== 'object') return;
+    if (Object.prototype.hasOwnProperty.call(parsed, 'drawOnAllCharts')) {
+      drawOnAllCharts = parsed.drawOnAllCharts !== false;
+    }
     Object.keys(parsed.slots).forEach((slotId) => {
       const rec = parsed.slots[slotId];
       if (!rec || typeof rec !== 'object') return;
@@ -543,6 +571,23 @@
 
   function toggleHidden(slotId) {
     return setHidden(slotId, !bag(slotId).hidden);
+  }
+
+  function isDrawOnAllCharts() {
+    return drawOnAllCharts === true;
+  }
+
+  function setDrawOnAllCharts(enabled) {
+    const next = enabled !== false;
+    if (drawOnAllCharts === next) return next;
+    drawOnAllCharts = next;
+    persistNow();
+    for (const id of slots.keys()) emitRender(id);
+    return drawOnAllCharts;
+  }
+
+  function toggleDrawOnAllCharts() {
+    return setDrawOnAllCharts(!drawOnAllCharts);
   }
 
   /** @returns {SlotBag} */
@@ -658,11 +703,11 @@
   }
 
   function list(slotId) {
-    return bag(slotId).drawings.map(snapshotDrawing);
+    return bag(sourceSlot(slotId)).drawings.map(snapshotDrawing);
   }
 
   function get(slotId, drawingId) {
-    return snapshotDrawing(bag(slotId).drawings.find((x) => x.id === drawingId));
+    return snapshotDrawing(bag(sourceSlot(slotId)).drawings.find((x) => x.id === drawingId));
   }
 
   function getToolState(slotId) {
@@ -685,21 +730,25 @@
   }
 
   function getRenderModel(slotId) {
-    const b = bag(slotId);
+    const local = bag(slotId);
+    const src = bag(sourceSlot(slotId));
+    const draftBag = src === local ? local : src;
     return {
-      drawings: list(slotId),
-      selectedId: b.selectedId,
-      draft: b.draft
-        ? { a: cloneAnchor(b.draft.a), b: cloneAnchor(b.draft.b), preview: true }
+      drawings: src.drawings.map(snapshotDrawing),
+      selectedId: local.selectedId,
+      draft: draftBag.draft
+        ? { a: cloneAnchor(draftBag.draft.a), b: cloneAnchor(draftBag.draft.b), preview: true }
         : null,
-      tool: b.tool,
-      armedType: b.armedType,
+      tool: local.tool,
+      armedType: local.armedType,
+      hidden: !!local.hidden,
     };
   }
 
   function select(slotId, drawingId) {
     const b = bag(slotId);
-    const next = drawingId && b.drawings.some((d) => d.id === drawingId) ? drawingId : null;
+    const want = isSharedReadOnly(slotId) ? null : drawingId;
+    const next = want && b.drawings.some((d) => d.id === want) ? want : null;
     if (b.selectedId === next) return next;
     b.selectedId = next;
     b.drag = DRAG.NONE;
@@ -715,6 +764,7 @@
    * @returns {string|null} id
    */
   function create(slotId, spec) {
+    if (isSharedReadOnly(slotId)) return null;
     if (!spec || !isKnownType(spec.type)) return null;
     const a = normalizeAnchor(spec.anchors && spec.anchors[0], { requireTime: true });
     const c = normalizeAnchor(spec.anchors && spec.anchors[1], { requireTime: true });
@@ -749,6 +799,7 @@
   }
 
   function remove(slotId, drawingId) {
+    if (isSharedReadOnly(slotId)) return false;
     const b = bag(slotId);
     const before = b.drawings.length;
     b.drawings = b.drawings.filter((d) => d.id !== drawingId);
@@ -766,6 +817,7 @@
   }
 
   function clear(slotId) {
+    if (isSharedReadOnly(slotId)) return;
     const b = bag(slotId);
     b.drawings = [];
     b.draft = null;
@@ -888,6 +940,7 @@
   }
 
   function beginDrag(slotId, drawingId, mode, originPoint) {
+    if (isSharedReadOnly(slotId)) return false;
     const b = bag(slotId);
     const d = b.drawings.find((x) => x.id === drawingId);
     const origin = normalizeAnchor(originPoint);
@@ -905,6 +958,7 @@
   }
 
   function applyDrag(slotId, point) {
+    if (isSharedReadOnly(slotId)) return false;
     const b = bag(slotId);
     if (!b.drag || !b.dragOrigin || !b.dragAnchors || !b.selectedId) return false;
     const cur = normalizeAnchor(point);
@@ -991,6 +1045,7 @@
 
   function onPointerDown(slotId, hostId, point, hit) {
     if (String(hostId || '').trim() !== HOST) return false;
+    if (isSharedReadOnly(slotId)) return false;
     const b = bag(slotId);
 
     // Creation path
@@ -1060,6 +1115,7 @@
 
   function onPointerMove(slotId, hostId, point) {
     if (String(hostId || '').trim() !== HOST) return false;
+    if (isSharedReadOnly(slotId)) return false;
     const b = bag(slotId);
     if (b.drag) return applyDrag(slotId, point);
     if (b.tool !== TOOL.PLACING || !b.draft) return false;
@@ -1076,6 +1132,7 @@
   }
 
   function updateStyle(slotId, drawingId, patch) {
+    if (isSharedReadOnly(slotId)) return false;
     const d = bag(slotId).drawings.find((x) => x.id === drawingId);
     if (!d) return false;
     if (d.type === TYPE.FIB_RETRACEMENT) {
@@ -1102,6 +1159,7 @@
   }
 
   function resetStyle(slotId, drawingId) {
+    if (isSharedReadOnly(slotId)) return false;
     const d = bag(slotId).drawings.find((x) => x.id === drawingId);
     if (!d) return false;
     if (d.type === TYPE.FIB_RETRACEMENT) {
@@ -1125,6 +1183,7 @@
    * @returns {boolean}
    */
   function updateVisibility(slotId, drawingId, nextVis) {
+    if (isSharedReadOnly(slotId)) return false;
     const d = bag(slotId).drawings.find((x) => x.id === drawingId);
     if (!d) return false;
     d.visibility = cloneVisibility(nextVis);
@@ -1134,6 +1193,7 @@
   }
 
   function setVap(slotId, drawingId, vapState) {
+    if (isSharedReadOnly(slotId)) return false;
     const d = bag(slotId).drawings.find((x) => x.id === drawingId);
     if (!d || d.type !== TYPE.FIXED_RANGE_VOLUME_PROFILE) return false;
     d.vap = cloneVapState(vapState);
@@ -1165,6 +1225,7 @@
   }
 
   function updateTimes(slotId, drawingId, t1, t2) {
+    if (isSharedReadOnly(slotId)) return false;
     const d = bag(slotId).drawings.find((x) => x.id === drawingId);
     if (!d || d.type !== TYPE.FIXED_RANGE_VOLUME_PROFILE) return false;
     const a = Number(t1);
@@ -1181,6 +1242,7 @@
   function _resetForTests() {
     persistReady = false;
     persistStore = null;
+    drawOnAllCharts = true;
     slots.clear();
     idSeq = 0;
     hooks = null;
@@ -1249,6 +1311,11 @@
     isHidden,
     setHidden,
     toggleHidden,
+    isDrawOnAllCharts,
+    setDrawOnAllCharts,
+    toggleDrawOnAllCharts,
+    sourceSlot,
+    isSharedReadOnly,
     LS_KEY,
     PERSIST_VERSION,
     _resetForTests,

@@ -130,7 +130,10 @@ test('committed camera and pin refresh overlay; prepend F1 skipDecoration', () =
   assert.ok(cam.includes('refreshDrawingOverlay()'));
   const pin = core.slice(core.indexOf('pinLiveTimeView(context)'), core.indexOf('forceVisibleLogicalRange(context, range)'));
   assert.ok(pin.includes('applyCommittedCamera'));
-  const deco = core.slice(core.indexOf('refreshLiveDecoration()'), core.indexOf('refreshOscillatorPaneChrome()'));
+  const decoStart = core.indexOf('refreshLiveDecoration() {');
+  const decoEnd = core.indexOf('refreshOscillatorPaneChrome(context)', decoStart);
+  const deco = core.slice(decoStart, decoEnd);
+  assert.ok(decoStart >= 0 && decoEnd > decoStart);
   assert.ok(!deco.includes('refreshDrawingOverlay'));
   const pre = compositor.indexOf('_flushPrepend(storeData, snapshot, intent)');
   const skipAt = compositor.indexOf('skipDecoration: true', pre);
@@ -144,8 +147,10 @@ test('timeframe handoff does not refresh overlay on old candles', () => {
 
 test('empty series clears overlay', () => {
   const ref = extractNamedFunction(core, 'refreshDrawingOverlay');
-  assert.ok(ref.includes('clearDrawingLayer'));
-  assert.ok(ref.includes('_realCandles'));
+  assert.ok(ref.includes('paintSlotDrawings'));
+  const paint = extractNamedFunction(core, 'paintSlotDrawings');
+  assert.ok(paint.includes('clearDrawingLayer'));
+  assert.ok(paint.includes('_realCandles'));
 });
 
 console.log('drawing_projection_test: ALL PASS');

@@ -9,10 +9,12 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `PROJECT-MEMORY-OS-FREEZE-AND-RSX-NOTICE-1` — Reconcile project memory, documentation and parked-work status. |
-| Freeze baseline | `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
+| **HEAD** | `DRAWING-CHAPTER-5-V1` — Implement primary-owned drawing synchronization V1. |
+| Freeze baseline | `DRAWING-CHAPTER-5-V1` = this HEAD. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
+
+**DRAWING-CHAPTER-5-V1** (operator accepted): Primary owns shared drawing geometry when `drawOnAllCharts` is on. Same-symbol extras paint that list on their own scale and are read-only. Hide-all stays per chart. Sync off keeps independent bags with no merge. MTF-4 routing frozen. `chart-core.js` not part of this freeze. No bidirectional edit, unlink, or extra-chart create while sync is on. Do not reopen except a real regression.
 
 **WEEKEND-RANGE-1** (operator accepted): One Weekend Range overlay per chart. Open-time UTC Saturday–Sunday boxes, left = first OpenTime, right = last CloseTime. Chart-owned history window. Keep 1–200. Inputs and Visibility menu. Color and transparency reuse the last payload. Weekly Monday-open candles stay empty. Do not reopen except a real regression. No extra session days, drawing-stack boxes, or Style tab in this freeze.
 
@@ -55,7 +57,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-Do not start Drawing Synchronization Chapter 5 or Star/stop research until the operator names that slice. MA, Moon, BB, Weekend, SVP, Navigator, tool-dock, and Memory OS stay closed. Parked drawing, Star, and research stay out of any Memory OS commit.
+Star/stop research as a separate chapter when the operator names it. Drawing Chapter 5 is closed. MA, Moon, BB, Weekend, SVP, Navigator, tool-dock, and Memory OS stay closed. Do not mix Star into a drawing freeze.
 
 ## Parked (classified, not abandoned)
 

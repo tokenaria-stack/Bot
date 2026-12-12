@@ -62,7 +62,7 @@ Operator accepted the browser UI. Commit subject `Freeze SVP Phase 2 UI`. Phase 
 
 ---
 
-## PARKED-WORK-INVENTORY-1 (open; drawing/Star still dirty vs HEAD)
+## PARKED-WORK-INVENTORY-1 (open; Star still dirty vs HEAD)
 
 Do not mix into Navigator freeze commits. No delete without operator approval.
 
@@ -72,13 +72,13 @@ Do not mix into Navigator freeze commits. No delete without operator approval.
 | **Landed `5bed839`** | RSX menu notice | `rsx-controller.js` insert + `index.html` + `.rsx-global-notice` CSS. Test: `navigator_ind_menu_test.js` case 16. Not an RSX engine change. |
 | **Landed `0d62b83` / `1993dc6`** | Tool-dock closed at boot | Accepted follow-on of `TOOL-DOCK-SHELL-V1` (`a69b54a`). Not a second freeze. |
 | **Landed `5d39c99`** | MTF compositor tests | `m2_b_extra_stack_test.js`, `rsx_pane_autoscale_owner_test.js`, `m2_step2_tf_stale_series_test.js`, `primary_tf_replace_hidden_ddr_test.js`. |
-| **Implemented, needs freeze** | Drawing sync Ch5 | Dirty: `drawing-controller.js`, `toolbar-controller.js`, `drawing_persist_test.js`, `drawing_projection_test.js`. Report: `research/cleanup/CHAPTER-5-DRAWING-SYNC-IMPLEMENTATION-V1.txt` (untracked). `chart-core.js` already has `paintSlotDrawings` / `toggleDrawOnAllCharts` (`f242383`). **`index.html` has no `sync-drawings-btn`** — tests would fail until chrome is wired. Extra-slot create/edit still out of slice. |
+| **Landed `DRAWING-CHAPTER-5-V1`** | Drawing sync Ch5 | Primary-owned `drawOnAllCharts`. Product: `index.html`, `style.css`, `drawing-controller.js`, `toolbar-controller.js`, persist/projection tests. `chart-core.js` unchanged. Extra-slot create/edit while sync is on stays out of slice. Report `CHAPTER-5-DRAWING-SYNC-IMPLEMENTATION-V1.txt` remains untracked evidence. |
 | **Research** | Star stop / outcome | Untracked Go: `forecast/star_{capture,outcome,stop}.go` + tests; `market/star_{outcome_dataset,sl_buffer_compare,sl_outcome,stop}_cert_test.go`, `market/star_stop_test.go`. JSON: `research/starstop/*.json` + `populations/` (4 files). Reports: `STAR-STOP-1`, `STAR-SL-*`, `STAR-OUTCOME-*`, `STOP-RESEARCH-*`, `STAR-STATE-*`, `STAR-STATIC-*`. Certified under env flags; not a live trading consumer. |
 | **Research** | Cleanup reports | Reports whose milestone is already a `HISTORY.md` heading were removed in PROJECT-MEMORY-CLEANUP-1. Remaining `research/cleanup/` files stay as historical evidence. Star/stop reports and `research/starstop/` stay. Do not treat them as current status. |
-| **Unfinished** | Drawing chrome | Sync policy in controller without toolbar button in `index.html`. |
+| **Unfinished** | Extra-chart drawing create/edit while sync ON | Named V1 limit, not this freeze. |
 | **Unfinished** | Extra-chart Navigator, Ch2 MTF Period, 1w/1M | Not in this working tree. |
 
-**Not obsolete without approval:** any research JSON, Star Go, drawing-controller.
+**Not obsolete without approval:** any research JSON, Star Go.
 
 ---
 
