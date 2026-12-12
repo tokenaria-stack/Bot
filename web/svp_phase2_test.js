@@ -137,6 +137,7 @@ test('label sits below the box and the dialog has OK, Cancel, and a drag handle'
   assert.ok(prim.includes('bottom + 4'));
   assert.ok(!prim.includes('bottom - 2'));
   assert.ok(ctrl.includes('data-legend="svp"'));
+  assert.ok(ctrl.includes("contains('legend-gear')") && ctrl.includes('cancelDialog()'), 'second legend gear click discards');
   assert.ok(ctrl.includes('indicator-settings-menu__drag-handle'));
   assert.ok(ctrl.includes("textContent = 'OK'"));
   assert.ok(ctrl.includes('Cancel'));

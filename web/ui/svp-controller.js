@@ -547,6 +547,11 @@
 
   function openSettings(anchor) {
     const menu = document.getElementById('svp-settings');
+    const fromLegend = anchor && anchor.classList && anchor.classList.contains('legend-gear');
+    if (fromLegend && dialogOpen && menu && !menu.hidden) {
+      cancelDialog();
+      return;
+    }
     if (!menu) return;
     committed = clone(prefs());
     draft = clone(committed);

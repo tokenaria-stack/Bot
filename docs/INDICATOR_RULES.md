@@ -82,6 +82,7 @@ One label per active indicator per chart. The gear on that label and the gear in
 - **Cancel** restores the last saved settings and closes. It is the only discard.
 - A click on the empty chart is OK: flush the pending 200 ms edit, save the valid draft, close.
 - The close icon and Escape are the same save path as OK.
+- The corner **gear** toggles the menu. The first click opens it. Clicking the same gear again closes it through Cancel: drop pending debounce, restore the last confirmed settings, close. That does not change OK, Cancel, Escape, or empty-chart click.
 - Invalid values stay on screen with the error. Nothing invalid is saved, and the menu stays open.
 - There is no Apply / Discard / Continue prompt, and no Apply or Commit button.
 - **Save as default** is not a standard control. Add it only when the task asks for it.

@@ -136,6 +136,7 @@ assert.ok(boot.includes("menu?.id === 'svp-settings'"), 'SVP outside close remai
 assert.ok(html.includes('indicator-settings-menu__drag-handle'), 'drag handle');
 assert.ok(html.includes('data-legend') || controller.includes('data-legend="ma"'), 'legend marker');
 assert.ok(controller.includes('legend-gear'), 'gear');
+assert.ok(controller.includes("contains('legend-gear')") && controller.includes('cancel()'), 'second legend gear click discards');
 assert.ok(controller.includes('async function onOutsideClose'), 'outside click is handled');
 assert.ok(controller.includes('if (confirm()) return'), 'outside click uses OK');
 assert.ok(!controller.includes('data-ma-prompt'), 'no confirmation prompt');

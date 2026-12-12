@@ -286,9 +286,14 @@
   }
 
   function openSettings(slotId, anchor) {
+    const root = menu();
+    const fromLegend = anchor && anchor.classList && anchor.classList.contains('legend-gear');
+    if (fromLegend && root && !root.hidden && ensureSession().isOpen()) {
+      cancel();
+      return;
+    }
     const id = slotOf({ slotId });
     ensureSession().openSlot(id, prefs().load(id));
-    const root = menu();
     if (!root) return;
     root.hidden = false;
     // Register the gear as the anchor and close other indicator menus.

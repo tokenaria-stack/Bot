@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## INDICATOR-GEAR-TOGGLE-1
+
+- Operator accepted: MA and SVP legend gears Cancel-toggle the settings menu. Indicator rules record that path for future indicators.
+
 ## WEEKEND-RANGE-1 freeze
 
 - Operator accepted Weekend Range. Commit subject `Freeze Weekend Range indicator`. Open-time UTC boxes, chart-owned window, price-series rectangles, Inputs/Visibility menu. Keep refetches. Color and transparency do not call `/api/weekend`.

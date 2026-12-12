@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## INDICATOR-GEAR-TOGGLE-1 — legend gear Cancel-toggles MA and SVP (Dec 2026)
+
+**Context.** The MA and SVP corner gears opened the menu, but a second click did nothing because `FloatingMenu` ignores `.legend-gear`.
+
+**Decision.** A second click on that gear runs the Cancel path: drop pending debounce, restore the last confirmed settings, close. Future indicators follow the same rule in `docs/INDICATOR_RULES.md`. OK, Cancel, Escape, and empty-chart click stay as they are.
+
+**Rejected.** Treating the second gear click as OK — **Reason:** the operator asked to discard. Changing Bollinger, Moon, or Weekend in this slice — **Reason:** those menus are frozen and still save on a second gear click.
+
+**Consequences.** MA and SVP corner gears toggle. Ind-list gears are not `.legend-gear` and still open the menu.
+
+---
+
 ## WEEKEND-RANGE-1 — open-time weekend boxes, keep vs style (Dec 2026)
 
 **Context.** The chart needed TradingView Weekend Range rectangles with a small Inputs menu.
