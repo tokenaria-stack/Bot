@@ -10,6 +10,13 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## PROJECT-MEMORY-OS-FREEZE-AND-RSX-NOTICE-1
+
+- Memory/docs OS was already in `4c320fb`. This chapter reconciled stale inventory that still listed docs, RSX notice, and tool-dock as dirty.
+- RSX global-settings notice was already in `5bed839` (menu copy in HTML and JS). Chapter 1 is still not a product freeze tag.
+- Tool-dock closed-at-boot `0d62b83` / `1993dc6` is accepted under `TOOL-DOCK-SHELL-V1` (`a69b54a`). Not a second freeze.
+- Drawing Chapter 5 and Star/stop research stay parked.
+
 ## MA-MENU-POLISH-AND-REORDER-1
 
 - Operator accepted: MA settings dialog fits its rows. Line order is drag-and-drop from a row grip. Title still moves the window. Reorder does not refetch averages. Per-chart prefs keep the order.
@@ -38,13 +45,13 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 - Removed cleanup reports whose conclusions already have a `HISTORY.md` heading (Falcon, Qdrant, Socket, Score wire, and the matching one-off freezes). Left Star, stop, drawing, MTF, and LWC notes in place. Deleted the stale untracked `GIT-STATE-AUDIT-2026-11-30.txt`.
 
-## SVP-PHASE-2-UI-1 freeze (local, not pushed)
+## SVP-PHASE-2-UI-1 freeze `819eab3`
 
-- Operator accepted three named session boxes with Go VAP inside. Commit subject `Freeze SVP Phase 2 UI`. Windows parent `6ac1555`. Not on origin until a later push approval.
+- Operator accepted three named session boxes with Go VAP inside. Commit subject `Freeze SVP Phase 2 UI`. Windows parent `6ac1555`. On origin with this branch.
 
 ## PARKED-WORK-INVENTORY-1 (partial land)
 
-- MTF tests only `5d39c99`. Docs OS (rules, HANDOFF, AGENTS, AI_CONTEXT_AUDIT, README Chapter 1 status). Tool-dock and drawing-sync not in this line.
+- MTF tests `5d39c99`. Docs OS `4c320fb`. Tool-dock closed-at-boot `0d62b83`. RSX notice `5bed839`. Drawing-sync and Star research remain parked.
 
 ## TOOLBAR-TF-STYLE-CHROME-1 freeze `f8f5ef4`
 
@@ -210,7 +217,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 ## TOOL-DOCK-SHELL-V1 — right rail for the research pane (Oct 2026)
 
 - 40px dock, one Research button. Pane sits left of the dock. Hide does not destroy Lens/Star state.
-- Chart padding is dock + panel (panel 0 when closed).
+- Chart padding is dock + panel (panel 0 when closed). Research starts closed (`0d62b83` / `1993dc6`); operator accepted; not a second freeze.
 - Report `research/cleanup/TOOL-DOCK-SHELL-V1.txt`. Commit `a69b54a`.
 
 ## TOP-TOOLBAR-CLEANUP-V1 — one chrome row (Oct 2026)

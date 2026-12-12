@@ -9,6 +9,16 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## PROJECT-MEMORY-OS-FREEZE-AND-RSX-NOTICE-1 — reconcile Memory OS inventory (Dec 2026)
+
+**Context:** `PARKED-WORK-INVENTORY-1` still listed Memory/docs OS, RSX menu notice, and tool-dock closed-at-boot as dirty after those files had landed.
+
+**Decision:** Treat `4c320fb` (docs OS), `5bed839` (RSX notice), and `0d62b83`/`1993dc6` (tool-dock closed at boot) as landed. Keep `TOOL-DOCK-SHELL-V1` freeze at `a69b54a`. Do not open Drawing Chapter 5 or Star research in this chapter.
+
+**Rejected:** A second tool-dock freeze tag — **Reason:** operator accepted closed-at-boot as the existing shell. Re-implementing the RSX notice — **Reason:** already on HEAD with tests. Bulk-committing drawing/Star with docs — **Reason:** mixed completion.
+
+**Consequences:** Inventory table in `OPEN_DEBTS.md`. Chapter 1 still not a product freeze. Drawing and Star stay parked.
+
 ## MA-MENU-POLISH-AND-REORDER-1 — content-width MA menu, row-grip order (Dec 2026)
 
 **Context.** The inline MA row still sat in a wide dialog. Sorting needed a control that did not fight the window drag.
@@ -101,7 +111,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** One bulk parked commit — **Reason:** mixed completion levels. Amending Navigator commits — **Reason:** isolated milestone. Deleting research/drawing — **Reason:** not obsolete.
 
-**Consequences:** Inventory table in `OPEN_DEBTS.md`. Drawing and Star remain parked until their slices are complete or explicitly archived.
+**Consequences:** Inventory table in `OPEN_DEBTS.md`. Items (2) docs OS and (3) tool-dock closed-at-boot landed. Drawing and Star remain parked until their slices are complete or explicitly archived.
 
 ---
 

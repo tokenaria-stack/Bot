@@ -472,7 +472,7 @@ Future strategies live under `decision/`. They consume market state without impo
 
 **TOP-TOOLBAR-CLEANUP-V1 ✅ frozen `c3d8493`.** One 36px chrome row: Live, symbol, TF group, Ruler, candle style, Ind. Score-era L/S, Matrix, Risk, and Regime are gone from the layout.
 
-**TOOL-DOCK-SHELL-V1 ✅ frozen `a69b54a`.** 40px right tool rail. One Research toggle. `#star-inspection` sits left of the dock. Collapse hides the pane; it does not unmount research state.
+**TOOL-DOCK-SHELL-V1 ✅ frozen `a69b54a`.** 40px right tool rail. One Research toggle. `#star-inspection` sits left of the dock. Collapse hides the pane; it does not unmount research state. Research starts closed (`0d62b83`).
 
 **LABEL-SET-C ✅ frozen `ce3e542`.** Brain V2 native tape door: `forecast.GenerateLabelSetFromTape2` / `market.DumpLabelSetFromTape2` reads `feature-tape-v2` directly. Shared owner is the existing first-passage / 1m finer core (`buildLabelsFromCandidates`). V1 `GenerateLabelSet` remains a legacy tape door into that core. Not a v2→v1 adapter. Format stays `label-set-v2` (fields are candidate-source generic). Target C only.
 

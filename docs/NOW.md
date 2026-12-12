@@ -9,7 +9,7 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `MA-MENU-POLISH-AND-REORDER-1` — Fit the MA menu to its rows and reorder lines by drag. |
+| **HEAD** | `PROJECT-MEMORY-OS-FREEZE-AND-RSX-NOTICE-1` — Reconcile project memory, documentation and parked-work status. |
 | Freeze baseline | `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
@@ -38,9 +38,13 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## Implemented, not frozen
 
-**MA-MENU-POLISH-AND-REORDER-1** (operator accepted, this HEAD). Inline MA rows, content-fitted dialog, row-grip reorder, last-payload reuse for order/color/width. Math freeze remains `MA-LINES-1`.
+**MA-MENU-POLISH-AND-REORDER-1** (operator accepted, `d29f180`). Inline MA rows, content-fitted dialog, row-grip reorder, last-payload reuse for order/color/width. Math freeze remains `MA-LINES-1`.
 
-**Indicator Menu & Navigator Settings Chapter 1.** Engine/legend/15m eye+null-pack tests are in `98a7b7c` (not still sitting dirty). Chapter 1 as a product freeze is still **not** tagged. Dirty leftover: RSX global-settings notice only. Chapter 2 MTF Period not started.
+**Indicator Menu & Navigator Settings Chapter 1.** Engine/legend/15m eye+null-pack tests are in `98a7b7c`. RSX global-settings notice is in `5bed839` (HTML + JS insert + CSS + `navigator_ind_menu_test.js`). Chapter 1 as a product freeze is still **not** tagged. Chapter 2 MTF Period not started.
+
+**PROJECT-MEMORY-OS-FREEZE-AND-RSX-NOTICE-1** (operator accepted, this HEAD). Memory/docs OS landed in `4c320fb`. Inventory that still called docs, RSX notice, and tool-dock dirty is stale versus parent `d29f180`.
+
+**TOOL-DOCK-SHELL-V1** (operator accepted, including closed-at-boot). Freeze remains `a69b54a`. Closed at boot is `0d62b83` / `1993dc6`. Not a second freeze chapter.
 
 ## Not started
 
@@ -51,7 +55,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-MA-MENU-POLISH-AND-REORDER-1 is accepted on this HEAD. Do not add more MA features unless asked. Moon, BB, Weekend, SVP, and Navigator stay frozen. Parked drawing, Star, and research stay out of this commit.
+Do not start Drawing Synchronization Chapter 5 or Star/stop research until the operator names that slice. MA, Moon, BB, Weekend, SVP, Navigator, tool-dock, and Memory OS stay closed. Parked drawing, Star, and research stay out of any Memory OS commit.
 
 ## Parked (classified, not abandoned)
 

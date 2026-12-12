@@ -57,4 +57,4 @@ strategy/     doc.go beacon only
 
 Do not treat this paragraph as NEXT. **Authoritative NOW:** [`docs/NOW.md`](docs/NOW.md).
 
-Core 5.0 data plane and Core 6 docs OS are in. Chart camera/hydration family is frozen. Chrome window-mode chart height is frozen (`CHROME-ZOOM-STACK-OWNER-1`). Navigator island lifecycle is frozen (`TRENDLINE-NAVIGATOR-LIFECYCLE-1`). Indicator Menu Chapter 1 is **not** a freeze tag; 15m eye/null-pack tests are in `98a7b7c`. Do not start Chapter 2 (MTF Period selector) unless the operator asks.
+Core 5.0 data plane and Core 6 docs OS are in (`4c320fb`). Chart camera/hydration family is frozen. Chrome window-mode chart height is frozen (`CHROME-ZOOM-STACK-OWNER-1`). Navigator island lifecycle is frozen (`TRENDLINE-NAVIGATOR-LIFECYCLE-1`). Tool dock freeze is `TOOL-DOCK-SHELL-V1` (`a69b54a`); closed-at-boot is accepted, not a second freeze. Indicator Menu Chapter 1 is **not** a freeze tag; 15m tests are in `98a7b7c`; RSX global-settings notice is in `5bed839`. Do not start Chapter 2 (MTF Period selector) unless the operator asks.

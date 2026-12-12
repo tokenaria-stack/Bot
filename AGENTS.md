@@ -8,5 +8,5 @@ Portable pointers only. **Laws** live in `.cursor/rules/jeweler-protocol.mdc` (C
 - Architecture: `docs/ARCHITECTURE.md` (sections for the task, not the whole file by default).
 - Why: `docs/DECISIONS.md`. Chronology: `docs/HISTORY.md`. Index: `MEMORY.md`.
 - English in user chat. No commit/push, no git reset/stash, no browser/MCP unless the user asks.
-- Preserve dirty working-tree files (drawing, Star, research, Chapter 1 leftovers).
+- Preserve dirty working-tree files (drawing, Star, research).
 - Do not delete Cursor chats or touch Cursor SQLite without explicit operator approval. Disk monitoring: `docs/AI_CONTEXT_AUDIT.md`.

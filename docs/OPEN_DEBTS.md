@@ -62,20 +62,19 @@ Operator accepted the browser UI. Commit subject `Freeze SVP Phase 2 UI`. Phase 
 
 ---
 
-## PARKED-WORK-INVENTORY-1 (open, Dec 10 2026)
+## PARKED-WORK-INVENTORY-1 (open; drawing/Star still dirty vs HEAD)
 
-Inspected working tree vs HEAD `f106724` (`TOOLBAR-TF-STYLE-CHROME-1`). **Do not mix into `TRENDLINE-NAVIGATOR-LIFECYCLE-1`.** No delete without operator approval. Classification is inventory only — not a commit.
+Do not mix into Navigator freeze commits. No delete without operator approval.
 
 | Class | Bundle | Files / notes |
 |-------|--------|----------------|
-| **Implemented, needs freeze** | Memory/docs OS | Dirty: `jeweler-protocol.mdc`, `senior-quant-architect.mdc`, `mcp-on-request.mdc`, `README.md`. Untracked: `AGENTS.md`, `docs/AGENT_HANDOFF.md`, `docs/AI_CONTEXT_AUDIT.md`. `MEMORY.md` already landed in `4b97103`. Coherent; operator has been running on it. README still says Chapter 1 “in the tree not frozen” — stale vs `98a7b7c`. |
-| **Implemented, needs freeze** | Drawing sync Ch5 | Dirty: `drawing-controller.js`, `toolbar-controller.js`, `drawing_persist_test.js`, `drawing_projection_test.js`. Report: `research/cleanup/CHAPTER-5-DRAWING-SYNC-IMPLEMENTATION-V1.txt` (untracked). `chart-core.js` already has `paintSlotDrawings` / `toggleDrawOnAllCharts` (`f242383`). **`index.html` has no `sync-drawings-btn`** — tests would fail until chrome is wired. Extra-slot create/edit still out of slice. |
-| **Implemented, needs freeze** | Tool-dock closed at boot | Dirty: `tool-dock.js`, `star-inspection-panel.js` (`hidden`), `tool_dock_shell_test.js`. Tiny, tested in node source-assert. |
+| **Landed `4c320fb`** | Memory/docs OS | Rules, `AGENTS.md`, `HANDOFF`, `AI_CONTEXT_AUDIT`, README Chapter 1 status. Reconciled in PROJECT-MEMORY-OS-FREEZE-AND-RSX-NOTICE-1. |
+| **Landed `5bed839`** | RSX menu notice | `rsx-controller.js` insert + `index.html` + `.rsx-global-notice` CSS. Test: `navigator_ind_menu_test.js` case 16. Not an RSX engine change. |
+| **Landed `0d62b83` / `1993dc6`** | Tool-dock closed at boot | Accepted follow-on of `TOOL-DOCK-SHELL-V1` (`a69b54a`). Not a second freeze. |
 | **Landed `5d39c99`** | MTF compositor tests | `m2_b_extra_stack_test.js`, `rsx_pane_autoscale_owner_test.js`, `m2_step2_tf_stale_series_test.js`, `primary_tf_replace_hidden_ddr_test.js`. |
-| **Implemented, needs freeze** | RSX menu notice | Dirty: `rsx-controller.js` one notice paragraph. Coupled to Chapter 1 UI, not Navigator engines. |
+| **Implemented, needs freeze** | Drawing sync Ch5 | Dirty: `drawing-controller.js`, `toolbar-controller.js`, `drawing_persist_test.js`, `drawing_projection_test.js`. Report: `research/cleanup/CHAPTER-5-DRAWING-SYNC-IMPLEMENTATION-V1.txt` (untracked). `chart-core.js` already has `paintSlotDrawings` / `toggleDrawOnAllCharts` (`f242383`). **`index.html` has no `sync-drawings-btn`** — tests would fail until chrome is wired. Extra-slot create/edit still out of slice. |
 | **Research** | Star stop / outcome | Untracked Go: `forecast/star_{capture,outcome,stop}.go` + tests; `market/star_{outcome_dataset,sl_buffer_compare,sl_outcome,stop}_cert_test.go`, `market/star_stop_test.go`. JSON: `research/starstop/*.json` + `populations/` (4 files). Reports: `STAR-STOP-1`, `STAR-SL-*`, `STAR-OUTCOME-*`, `STOP-RESEARCH-*`, `STAR-STATE-*`, `STAR-STATIC-*`. Certified under env flags; not a live trading consumer. |
 | **Research** | Cleanup reports | Reports whose milestone is already a `HISTORY.md` heading were removed in PROJECT-MEMORY-CLEANUP-1. Remaining `research/cleanup/` files stay as historical evidence. Star/stop reports and `research/starstop/` stay. Do not treat them as current status. |
-| **Obsolete status (docs only)** | Chapter 1 / 15m “still dirty” | `navigator_incident_15m_test.js` is in `98a7b7c`. No Chapter 1 files remain dirty except possibly the RSX notice. NOW/OPEN_DEBTS/README still say 15m repair is uncommitted — **stale**. |
 | **Unfinished** | Drawing chrome | Sync policy in controller without toolbar button in `index.html`. |
 | **Unfinished** | Extra-chart Navigator, Ch2 MTF Period, 1w/1M | Not in this working tree. |
 
@@ -179,7 +178,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **CHROME-ZOOM-STACK-OWNER-1 ✅ frozen `be441bb`.** Operator verified: Chrome full-screen / reduced-view no longer leaves an empty board under the price chart. Size owner is `#charts-stack` client box → `chart.resize`. Single-chart `window.resize` only `resizeSlot`s. Single/max `gridAutoRows` is `auto`, not a second `1fr`. Do not observe `#workspace-grid` for chart size. Do not treat that hole as an extra LWC pane.
 
-**Indicator Menu & Navigator Settings Chapter 1 (not a freeze tag).** Engine/legend/15m eye+null-pack tests landed in `98a7b7c`. Remaining dirty: RSX global-settings notice. **Chapter 2 MTF Period selector not started.** Extra-chart overlay still V1 no-op.
+**Indicator Menu & Navigator Settings Chapter 1 (not a freeze tag).** Engine/legend/15m eye+null-pack tests landed in `98a7b7c`. RSX global-settings notice landed in `5bed839`. **Chapter 2 MTF Period selector not started.** Extra-chart overlay still V1 no-op.
 
 **NEXT (Navigator product, not prefetch):** Wait for a new operator task. Later options: extra-chart overlay; 1w/1M calendar audit before any week/month island. Do not mix parked drawing/Star.
 
@@ -197,7 +196,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **TOP-TOOLBAR-CLEANUP-V1 ✅ frozen `c3d8493`.** Report `research/cleanup/TOP-TOOLBAR-CLEANUP-V1.txt`. One chrome row. Do not restore L/S, Matrix, Risk, or Regime.
 
-**TOOL-DOCK-SHELL-V1 ✅ frozen `a69b54a`.** Report `research/cleanup/TOOL-DOCK-SHELL-V1.txt`. Right dock controls research visibility only. Do not unmount the pane. Do not put Ind on the dock.
+**TOOL-DOCK-SHELL-V1 ✅ frozen `a69b54a`.** Report `research/cleanup/TOOL-DOCK-SHELL-V1.txt`. Right dock controls research visibility only. Closed at boot `0d62b83` / `1993dc6` is accepted, not a second freeze. Do not unmount the pane. Do not put Ind on the dock.
 
 **Cleanup (scale + timeline forest):** deleted `web/scale_blank_price_diag_test.js` (diag duplicate of paint/ownership tests). Keep `scale_paint_ownership_test.js`, `scale_controller_test.js` observation tests, timeline state/recovery tests, `[FEGap]`/`[FEGapRecovered]`, `[HealProbe]`, opt-in TipSSOT/ProjCont. Keep Brain3/opportunity canvases. Deleted volume-ingest canvas (SSOT is `research/volume/`).
 
