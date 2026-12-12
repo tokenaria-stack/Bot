@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## MA-MENU-POLISH-AND-REORDER-1
+
+- Operator accepted: MA settings dialog fits its rows. Line order is drag-and-drop from a row grip. Title still moves the window. Reorder does not refetch averages. Per-chart prefs keep the order.
+
 ## INDICATOR-GEAR-TOGGLE-1
 
 - Operator accepted: MA and SVP legend gears Cancel-toggle the settings menu. Indicator rules record that path for future indicators.

@@ -9,8 +9,8 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `WEEKEND-RANGE-1` — subject `Freeze Weekend Range indicator`. |
-| Freeze baseline | `WEEKEND-RANGE-1` (this commit). Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. |
+| **HEAD** | `MA-MENU-POLISH-AND-REORDER-1` — Fit the MA menu to its rows and reorder lines by drag. |
+| Freeze baseline | `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
 
@@ -38,6 +38,8 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## Implemented, not frozen
 
+**MA-MENU-POLISH-AND-REORDER-1** (operator accepted, this HEAD). Inline MA rows, content-fitted dialog, row-grip reorder, last-payload reuse for order/color/width. Math freeze remains `MA-LINES-1`.
+
 **Indicator Menu & Navigator Settings Chapter 1.** Engine/legend/15m eye+null-pack tests are in `98a7b7c` (not still sitting dirty). Chapter 1 as a product freeze is still **not** tagged. Dirty leftover: RSX global-settings notice only. Chapter 2 MTF Period not started.
 
 ## Not started
@@ -49,7 +51,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-WEEKEND-RANGE-1 is frozen. Do not add extra session days, a Style tab, or drawing-stack boxes unless asked. Moon, BB, MA, SVP, and Navigator stay frozen. Parked drawing, Star, and research stay out of this commit.
+MA-MENU-POLISH-AND-REORDER-1 is accepted on this HEAD. Do not add more MA features unless asked. Moon, BB, Weekend, SVP, and Navigator stay frozen. Parked drawing, Star, and research stay out of this commit.
 
 ## Parked (classified, not abandoned)
 

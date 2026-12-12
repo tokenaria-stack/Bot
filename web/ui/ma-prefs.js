@@ -45,7 +45,7 @@
       offset: clampOffset(raw && raw.offset),
       color: (raw && raw.color) || COLORS[index % COLORS.length],
       width: clampWidth(raw && raw.width),
-      style: raw && raw.style === 'dashed' || raw && raw.style === 'dotted' ? raw.style : 'solid',
+      style: 'solid',
       enabled: !(raw && raw.enabled === false),
     };
   }
@@ -103,7 +103,37 @@
     return (Array.isArray(lines) ? lines : []).filter((line) => line.id !== id);
   }
 
-  const MAPrefs = { MAX_LINES, COLORS, storageKey, load, save, add, remove };
+  function move(lines, fromId, targetId, before) {
+    const list = Array.isArray(lines) ? lines.slice() : [];
+    const from = list.findIndex((line) => line.id === fromId);
+    if (from < 0) return list;
+    const [item] = list.splice(from, 1);
+    let to = list.findIndex((line) => line.id === targetId);
+    if (to < 0) {
+      list.push(item);
+      return list;
+    }
+    if (!before) to += 1;
+    list.splice(to, 0, item);
+    return list;
+  }
+
+  function calcFingerprint(pref) {
+    return (pref && pref.lines ? pref.lines : []).map((line) => [
+      line.id,
+      line.type === 'sma' ? 'sma' : 'ema',
+      String(line.length),
+      line.source || 'close',
+      String(line.offset || 0),
+      line.enabled === false ? '0' : '1',
+    ].join(':')).sort().join('|');
+  }
+
+  function sameCalc(a, b) {
+    return calcFingerprint(a) === calcFingerprint(b);
+  }
+
+  const MAPrefs = { MAX_LINES, COLORS, storageKey, load, save, add, remove, move, calcFingerprint, sameCalc };
   global.MAPrefs = MAPrefs;
   if (typeof module !== 'undefined' && module.exports) module.exports = MAPrefs;
 })(typeof window !== 'undefined' ? window : globalThis);

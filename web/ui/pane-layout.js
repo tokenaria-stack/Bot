@@ -502,13 +502,13 @@
       return '';
     }
 
-    function appendIndGear(row, title, onClick) {
+    function appendIndGear(row, title, onClick, icon) {
       const gear = document.createElement('button');
       gear.type = 'button';
       gear.className = 'ind-menu-gear';
       gear.title = title;
       gear.setAttribute('aria-label', title);
-      gear.textContent = '⚙';
+      gear.textContent = icon || '⚙';
       gear.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -548,7 +548,7 @@
         row.appendChild(note);
       }
       if (typeof opts.onGear === 'function') {
-        appendIndGear(row, opts.gearTitle || (opts.title + ' settings'), opts.onGear);
+        appendIndGear(row, opts.gearTitle || (opts.title + ' settings'), opts.onGear, opts.gearIcon);
       }
       menuEl.appendChild(row);
     }
@@ -668,6 +668,7 @@
           if (typeof MAController !== 'undefined') MAController.openSettings(slotId, anchor);
         },
         gearTitle: 'Moving average settings',
+        gearIcon: '⚙️',
       });
 
       const bbPref = (typeof BBPrefs !== 'undefined') ? BBPrefs.load(slotId) : { enabled: false };

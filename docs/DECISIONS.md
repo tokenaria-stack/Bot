@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## MA-MENU-POLISH-AND-REORDER-1 — content-width MA menu, row-grip order (Dec 2026)
+
+**Context.** The inline MA row still sat in a wide dialog. Sorting needed a control that did not fight the window drag.
+
+**Decision.** The dialog width follows the rows (`max-content`). Each line has a dedicated grip that only reorders the collection. The title remains the window drag handle. Order is the `lines` array in `dashboard_ma_v1:<slot>`. The legend uses that array. Reorder, color, and width reuse the last `/api/ma` payload. Length, type, source, offset, add, and remove still fetch.
+
+**Rejected.** Sort arrows or a separate sort menu — **Reason:** extra controls for a short list. Making the whole row draggable — **Reason:** the other fields must stay clickable. Refetching on reorder — **Reason:** the same ids and calculation inputs already have points. Changing Bollinger, SVP, Moon, or Weekend menus in this slice — **Reason:** those menus are frozen.
+
+**Consequences.** MA math freeze `MA-LINES-1` is unchanged. Drawing, Star, and research stay parked.
+
+---
+
 ## INDICATOR-GEAR-TOGGLE-1 — legend gear Cancel-toggles MA and SVP (Dec 2026)
 
 **Context.** The MA and SVP corner gears opened the menu, but a second click did nothing because `FloatingMenu` ignores `.legend-gear`.

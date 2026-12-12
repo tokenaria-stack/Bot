@@ -879,40 +879,44 @@
       pointer-events: auto;
     }
     #ma-settings.indicator-settings-menu:not([hidden]) {
-      position: fixed; top: 64px; right: 16px; width: 340px; max-height: 70vh;
+      position: fixed; width: max-content; max-width: calc(100vw - 16px); max-height: 70vh;
       display: flex; flex-direction: column; gap: 8px; color: var(--tv-text);
     }
-    #ma-settings .ma-title { margin: 0; font-size: 13px; font-weight: 600; }
     #ma-settings .ma-head, #ma-settings .ma-foot, #ma-settings .ma-add { display: flex; align-items: center; gap: 8px; }
-    #ma-settings .ma-head { justify-content: space-between; }
-    #ma-settings .ma-close, #ma-settings .ma-add button, #ma-settings .ma-foot button, #ma-settings .ma-remove {
+    #ma-settings .ma-head { position: relative; justify-content: center; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 6px; }
+    #ma-settings .ma-title { margin: 0; padding: 0; width: 100%; text-align: center; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; cursor: grab; color: var(--tv-text); border: 0; user-select: none; }
+    #ma-settings .ma-close { position: absolute; right: 0; top: 0; width: 26px; padding: 0; }
+    #ma-settings .ma-close, #ma-settings .ma-add button, #ma-settings .ma-foot button {
       height: 26px; padding: 0 10px; background: #131722; color: var(--tv-text);
       border: 1px solid var(--tv-border); border-radius: 3px; font: inherit; cursor: pointer;
     }
-    #ma-settings .ma-close { width: 26px; padding: 0; }
     #ma-settings .ma-foot { justify-content: flex-end; }
     #ma-settings .ma-foot [data-ma-ok] { background: #2962ff; border-color: #2962ff; color: #fff; }
-    #ma-settings .ma-add button:disabled, #ma-settings .ma-remove:disabled { opacity: 0.4; cursor: not-allowed; }
+    #ma-settings .ma-add button:disabled { opacity: 0.4; cursor: not-allowed; }
     #ma-settings .ma-list { display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: auto; }
     #ma-settings .ma-row {
-      display: grid; grid-template-columns: 16px 36px 52px 22px 22px 22px; gap: 6px; align-items: center;
+      display: grid; grid-template-columns: 14px 16px 64px 52px 28px 44px 72px 52px 22px; gap: 6px; align-items: center;
     }
+    #ma-settings .ma-grip {
+      width: 14px; height: 22px; padding: 0; border: 0; background: transparent;
+      cursor: grab; touch-action: none; user-select: none;
+      background-image: radial-gradient(circle, var(--tv-muted) 1.1px, transparent 1.2px);
+      background-size: 5px 5px; background-position: 2px 3px; background-repeat: repeat;
+    }
+    #ma-settings .ma-grip:active { cursor: grabbing; }
+    #ma-settings .ma-row--dragging { opacity: 0.4; }
+    #ma-settings .ma-row--drop-before { box-shadow: inset 0 2px 0 #2962ff; }
+    #ma-settings .ma-row--drop-after { box-shadow: inset 0 -2px 0 #2962ff; }
     #ma-settings .ma-type { font-size: 12px; }
-    #ma-settings .ma-row input[type="number"] { width: 52px; height: 22px; padding: 0 4px; }
-    #ma-settings .ma-mark { display: inline-block; width: 16px; height: 0; border-top-width: 2px; border-top-color: currentColor; }
-    #ma-settings .ma-mark--solid { border-top-style: solid; }
-    #ma-settings .ma-mark--dashed { border-top-style: dashed; }
-    #ma-settings .ma-mark--dotted { border-top-style: dotted; }
-    #ma-settings .ma-icon {
-      width: 22px; height: 22px; padding: 0; background: transparent; color: var(--tv-text);
-      border: 0; font: inherit; cursor: pointer;
-    }
-    #ma-settings .ma-detail { display: flex; gap: 4px; align-items: center; padding: 2px 0 4px 22px; }
-    #ma-settings .ma-detail select, #ma-settings .ma-detail input[type="number"] {
-      height: 22px; width: 64px; padding: 0 2px; background: #131722; color: var(--tv-text);
+    #ma-settings .ma-row input[type="number"], #ma-settings .ma-row select {
+      height: 24px; width: 100%; padding: 0 2px; background: #131722; color: inherit;
       border: 1px solid var(--tv-border); border-radius: 3px; font: inherit;
     }
-    #ma-settings .ma-detail input[type="color"] { width: 22px; height: 22px; padding: 0; border: 0; background: transparent; }
+    #ma-settings .ma-row input[type="color"] { width: 28px; height: 22px; padding: 0; border: 0; background: transparent; }
+    #ma-settings .ma-icon {
+      width: 22px; height: 22px; padding: 0; background: transparent; color: var(--tv-text);
+      border: 0; font: inherit; font-size: 16px; line-height: 1; cursor: pointer;
+    }
     #ma-settings .ma-note { margin: 0; color: #f23645; font-size: 12px; }
     #ma-settings .ma-note[hidden], #ma-settings .ma-limit[hidden] { display: none; }
     #ma-settings .ma-limit { margin: 0; color: var(--tv-muted); }
@@ -1558,9 +1562,8 @@
   <script src="/ui/legend-renderer.js?v=4.3.1-step3" defer></script>
   <script src="/ui/layout-controller.js?v=5.3.1-stack-owner" defer></script>
   <div id="ma-settings" class="indicator-settings-menu" hidden>
-    <div class="indicator-settings-menu__drag-handle" title="Drag to move">⋮⋮⋮</div>
     <div class="ma-head">
-      <h2 class="ma-title">Moving averages</h2>
+      <h2 class="ma-title indicator-settings-menu__drag-handle">Moving Average</h2>
       <button type="button" class="ma-close" data-ma-dismiss aria-label="Close">×</button>
     </div>
     <div class="ma-list" data-ma-list></div>
@@ -1575,10 +1578,10 @@
       <button type="button" data-ma-ok>Confirm</button>
     </div>
   </div>
-  <script src="/ma-primitive.js?v=1.0.1-ma-style" defer></script>
-  <script src="/ui/ma-prefs.js?v=1.0.2-ma-style" defer></script>
+  <script src="/ma-primitive.js?v=1.0.2-ma-solid" defer></script>
+  <script src="/ui/ma-prefs.js?v=1.0.4-ma-sort" defer></script>
   <script src="/ui/ma-interaction.js?v=1.0.1-ma-place" defer></script>
-  <script src="/ui/ma-controller.js?v=1.0.8-ma-outside" defer></script>
+  <script src="/ui/ma-controller.js?v=1.1.0-ma-sort" defer></script>
   <div id="bb-settings" class="indicator-settings-menu" hidden>
     <div class="bb-head">
       <h2 class="bb-title indicator-settings-menu__drag-handle">Bollinger</h2>
@@ -1705,7 +1708,7 @@
   <script src="/ui/weekend-controller.js?v=1.0.1-weekend-menu" defer></script>
   <script src="/ui/svp-prefs.js?v=1.4.0-svp-vis" defer></script>
   <script src="/ui/svp-controller.js?v=1.4.1-svp-line" defer></script>
-  <script src="/ui/pane-layout.js?v=1.5.2-weekend-chart" defer></script>
+  <script src="/ui/pane-layout.js?v=1.5.3-ma-gear" defer></script>
   <script src="/ui/star-research.js?v=1.0.5-wozduh-click-bind" defer></script>
   <script src="/ui/star-population-display.js?v=1.0.1-star-style-menu" defer></script>
   <script src="/ui/star-research-overlay.js?v=1.0.6-overlay-viewport" defer></script>

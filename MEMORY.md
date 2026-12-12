@@ -23,4 +23,4 @@ Context vs disk: [`docs/AI_CONTEXT_AUDIT.md`](docs/AI_CONTEXT_AUDIT.md).
 | DAG | live `exchange → market → server/web`; research `forecast → decision → decisionresearch` |
 | Branch / HEAD | `2026-07-06-puvo` — see `docs/NOW.md` (do not hard-code SHA here) |
 | Chart | Frozen family in OPEN_DEBTS; size owner CHROME-ZOOM-STACK-OWNER-1 |
-| NEXT | `docs/NOW.md` — WEEKEND-RANGE-1 frozen |
+| NEXT | `docs/NOW.md` — MA-MENU-POLISH-AND-REORDER-1 accepted |

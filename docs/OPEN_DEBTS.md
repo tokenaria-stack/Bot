@@ -42,7 +42,7 @@ Operator accepted Bollinger Bands. Commit subject `Freeze Bollinger Bands indica
 
 Operator accepted the multi-line SMA/EMA indicator. Commit subject `Freeze multi-line SMA EMA indicator`.
 
-**Behavior.** One collection per chart (`dashboard_ma_v1:<slot>`). Cap 12. SMA plots when `Ready()` is true. EMA starts at the first source sample. The request ends at the chart’s last loaded candle. Offset only shifts a computed value inside that window. Ind checkbox removes the indicator. The corner eye only hides the lines.
+**Behavior.** One collection per chart (`dashboard_ma_v1:<slot>`). Cap 12. SMA plots when `Ready()` is true. EMA starts at the first source sample. The request ends at the chart’s last loaded candle. Offset only shifts a computed value inside that window. Ind checkbox removes the indicator. The corner eye only hides the lines. The settings dialog fits the inline rows. Line order is the saved `lines` array and a row-grip drag; reorder, color, and width do not refetch.
 
 **Known limits.** NaN and missing prices are not checked against Pine. The parity tests are formula checks, not a TradingView run. Coverage cannot exceed the chart’s existing history cap. No smoothing, Bollinger bands, WMA, VWMA, or multi-timeframe average.
 

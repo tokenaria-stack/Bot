@@ -7,7 +7,6 @@
 
   let session = null;
   let rememberedPos = null;
-  let openLineId = '';
 
   function prefs() { return global.MAPrefs; }
 
@@ -35,6 +34,7 @@
   }
 
   const requestToken = new Map();
+  const lastPaint = new Map();
 
   function bump(slotId) {
     const next = (requestToken.get(slotId) || 0) + 1;
@@ -43,21 +43,58 @@
   }
 
   function clearSeries(slotId) {
+    lastPaint.delete(slotId);
     if (global.ChartAdapter && ChartAdapter.setMovingAverages) ChartAdapter.setMovingAverages(slotId, []);
   }
 
+  function drawingFrom(pref, body) {
+    const byId = new Map();
+    (body && body.lines ? body.lines : []).forEach((line) => {
+      if (line && line.id) byId.set(line.id, line);
+    });
+    return (pref.lines || []).filter((line) => line.enabled).map((line) => {
+      const src = byId.get(line.id);
+      if (!src) return null;
+      return Object.assign({}, src, {
+        id: line.id,
+        color: line.color,
+        width: line.width,
+        style: 'solid',
+      });
+    }).filter(Boolean);
+  }
+
+  function applyDrawing(slotId, pref, body) {
+    if (!global.ChartAdapter || !ChartAdapter.setMovingAverages) return;
+    ChartAdapter.setMovingAverages(slotId, drawingFrom(pref, body));
+  }
+
+  function reusePaint(slotId, pref) {
+    const last = lastPaint.get(slotId);
+    if (!last || !last.body) return false;
+    if (last.tf !== timeframe(slotId)) return false;
+    return prefs().sameCalc(last.pref, pref);
+  }
+
   async function paint(slotId, pref) {
-    const token = bump(slotId);
     const tf = timeframe(slotId);
     if (!pref || !pref.enabled || pref.visible === false) {
+      bump(slotId);
       clearSeries(slotId);
       return;
     }
     const active = (pref.lines || []).filter((line) => line.enabled);
     if (!active.length || !global.API || !API.fetchMA) {
+      bump(slotId);
       clearSeries(slotId);
       return;
     }
+    if (reusePaint(slotId, pref)) {
+      applyDrawing(slotId, pref, lastPaint.get(slotId).body);
+      lastPaint.get(slotId).pref = pref;
+      return;
+    }
+    const token = bump(slotId);
     const window = (global.ChartAdapter && ChartAdapter.loadedCandleWindow)
       ? ChartAdapter.loadedCandleWindow(slotId) : null;
     const body = await API.fetchMA({
@@ -65,17 +102,14 @@
       limit: window && window.count > 0 ? String(window.count) : '',
       endTime: window && window.endMs > 0 ? String(window.endMs) : '',
       lines: JSON.stringify(pref.lines.map((line) => ({
-        id: line.id, type: line.type, length: line.length, source: 'close', offset: 0,
-        color: line.color, width: line.width, style: line.style, enabled: line.enabled,
+        id: line.id, type: line.type, length: line.length, source: line.source || 'close', offset: line.offset || 0,
+        color: line.color, width: line.width, style: 'solid', enabled: line.enabled,
       }))),
     });
     if (requestToken.get(slotId) !== token) return;
     if (timeframe(slotId) !== tf) return;
-    const current = prefs().load(slotId);
-    if (!current.enabled || current.visible === false) return;
-    if (global.ChartAdapter && ChartAdapter.setMovingAverages) {
-      ChartAdapter.setMovingAverages(slotId, body && body.lines ? body.lines : []);
-    }
+    lastPaint.set(slotId, { tf, pref, body: body || { lines: [] } });
+    applyDrawing(slotId, pref, body);
   }
 
   function ensureSession() {
@@ -96,60 +130,76 @@
     });
   }
 
-  function lineDetails(line) {
-    const box = document.createElement('div');
-    box.className = 'ma-detail';
-    const source = document.createElement('select');
-    source.title = 'Source';
-    ['close', 'open', 'high', 'low'].forEach((name) => {
+  function optionList(select, names, selected) {
+    names.forEach((name) => {
       const opt = document.createElement('option');
-      opt.value = name;
-      opt.textContent = name[0].toUpperCase() + name.slice(1);
-      if (line.source === name) opt.selected = true;
-      source.appendChild(opt);
+      opt.value = name.value;
+      opt.textContent = name.label;
+      if (selected === name.value) opt.selected = true;
+      select.appendChild(opt);
     });
-    source.addEventListener('change', () => patchLine(line.id, (hit) => { hit.source = source.value; }));
-    const offset = document.createElement('input');
-    offset.type = 'number';
-    offset.min = '-500';
-    offset.max = '500';
-    offset.value = String(line.offset || 0);
-    offset.title = 'Offset';
-    offset.addEventListener('change', () => {
-      const next = Math.max(-500, Math.min(500, Math.round(Number(offset.value) || 0)));
-      offset.value = String(next);
-      patchLine(line.id, (hit) => { hit.offset = next; });
+  }
+
+  function clearDropMarks(root) {
+    if (!root) return;
+    root.querySelectorAll('.ma-row').forEach((row) => {
+      row.classList.remove('ma-row--drop-before', 'ma-row--drop-after');
     });
-    const color = document.createElement('input');
-    color.type = 'color';
-    color.value = line.color || '#2962FF';
-    color.title = 'Color';
-    color.addEventListener('input', () => patchLine(line.id, (hit) => { hit.color = color.value; }));
-    const width = document.createElement('select');
-    width.title = 'Width';
-    [1, 2, 3, 4].forEach((n) => {
-      const opt = document.createElement('option');
-      opt.value = String(n);
-      opt.textContent = String(n);
-      if (Number(line.width) === n) opt.selected = true;
-      width.appendChild(opt);
+  }
+
+  function dropBefore(row, clientY) {
+    const box = row.getBoundingClientRect();
+    return clientY < box.top + box.height / 2;
+  }
+
+  function bindRowDrag(row, grip, lineId) {
+    grip.addEventListener('pointerdown', (ev) => {
+      ev.stopPropagation();
+      row.draggable = true;
     });
-    width.addEventListener('change', () => patchLine(line.id, (hit) => { hit.width = Number(width.value); }));
-    const style = document.createElement('select');
-    style.title = 'Style';
-    ['solid', 'dashed', 'dotted'].forEach((name) => {
-      const opt = document.createElement('option');
-      opt.value = name;
-      opt.textContent = name === 'solid' ? '━' : (name === 'dashed' ? '┄' : '┈');
-      if ((line.style || 'solid') === name) opt.selected = true;
-      style.appendChild(opt);
+    grip.addEventListener('pointerup', () => {
+      requestAnimationFrame(() => {
+        if (!row.classList.contains('ma-row--dragging')) row.draggable = false;
+      });
     });
-    style.addEventListener('change', () => {
-      patchLine(line.id, (hit) => { hit.style = style.value; });
+    grip.addEventListener('click', (ev) => { ev.preventDefault(); });
+    row.addEventListener('dragstart', (ev) => {
+      if (!row.draggable) {
+        ev.preventDefault();
+        return;
+      }
+      ev.dataTransfer.effectAllowed = 'move';
+      ev.dataTransfer.setData('text/ma-id', lineId);
+      ev.dataTransfer.setData('text/plain', lineId);
+      row.classList.add('ma-row--dragging');
+    });
+    row.addEventListener('dragend', () => {
+      row.draggable = false;
+      row.classList.remove('ma-row--dragging');
+      clearDropMarks(menu());
+    });
+    row.addEventListener('dragover', (ev) => {
+      ev.preventDefault();
+      ev.dataTransfer.dropEffect = 'move';
+      const root = menu();
+      clearDropMarks(root);
+      if (dropBefore(row, ev.clientY)) row.classList.add('ma-row--drop-before');
+      else row.classList.add('ma-row--drop-after');
+    });
+    row.addEventListener('drop', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const fromId = ev.dataTransfer.getData('text/ma-id') || ev.dataTransfer.getData('text/plain');
+      const before = dropBefore(row, ev.clientY);
+      clearDropMarks(menu());
+      row.draggable = false;
+      if (!fromId || fromId === lineId) return;
+      ensureSession().edit((draft) => {
+        draft.lines = prefs().move(draft.lines, fromId, lineId, before);
+      });
       render();
+      syncLegend();
     });
-    box.append(source, offset, color, width, style);
-    return box;
   }
 
   function render() {
@@ -159,22 +209,24 @@
     const list = root.querySelector('[data-ma-list]');
     list.replaceChildren();
     draft.lines.forEach((line) => {
-      const block = document.createElement('div');
       const row = document.createElement('div');
       row.className = 'ma-row';
+      row.dataset.maId = line.id;
+      const grip = document.createElement('button');
+      grip.type = 'button';
+      grip.className = 'ma-grip';
+      grip.title = 'Reorder';
+      grip.tabIndex = 0;
       const eye = document.createElement('input');
       eye.type = 'checkbox';
       eye.checked = !!line.enabled;
       eye.title = 'Show line';
-      eye.addEventListener('change', () => {
-        ensureSession().edit((next) => {
-          const hit = next.lines.find((item) => item.id === line.id);
-          if (hit) hit.enabled = eye.checked;
-        });
-      });
-      const label = document.createElement('span');
-      label.className = 'ma-type';
-      label.textContent = line.type === 'sma' ? 'SMA' : 'EMA';
+      eye.addEventListener('change', () => patchLine(line.id, (hit) => { hit.enabled = eye.checked; }));
+      const type = document.createElement('select');
+      type.className = 'ma-type';
+      type.title = 'Type';
+      optionList(type, [{ value: 'sma', label: 'SMA' }, { value: 'ema', label: 'EMA' }], line.type === 'sma' ? 'sma' : 'ema');
+      type.addEventListener('change', () => patchLine(line.id, (hit) => { hit.type = type.value === 'sma' ? 'sma' : 'ema'; }));
       const length = document.createElement('input');
       length.type = 'number';
       length.min = '1';
@@ -182,24 +234,45 @@
       length.title = 'Length';
       length.addEventListener('input', () => {
         const next = Math.round(Number(length.value));
-        ensureSession().edit((draftLines) => {
-          const hit = draftLines.lines.find((item) => item.id === line.id);
-          if (hit) hit.length = Number.isFinite(next) ? next : 0;
-        });
+        patchLine(line.id, (hit) => { hit.length = Number.isFinite(next) ? next : 0; });
         const note = root.querySelector('[data-ma-error]');
         if (note) note.hidden = MAInteraction.valid(ensureSession().draft());
       });
-      const mark = document.createElement('i');
-      mark.className = 'ma-mark ma-mark--' + (line.style || 'solid');
-      mark.style.color = line.color;
-      const gear = document.createElement('button');
-      gear.type = 'button';
-      gear.className = 'ma-icon';
-      gear.textContent = '⚙';
-      gear.title = 'Line settings';
-      gear.addEventListener('click', () => {
-        openLineId = openLineId === line.id ? '' : line.id;
-        render();
+      const color = document.createElement('input');
+      color.type = 'color';
+      color.value = line.color || '#2962FF';
+      color.title = 'Color';
+      color.addEventListener('input', () => patchLine(line.id, (hit) => { hit.color = color.value; }));
+      const width = document.createElement('input');
+      width.type = 'number';
+      width.min = '1';
+      width.max = '4';
+      width.step = '1';
+      width.value = String(line.width || 2);
+      width.title = 'Width';
+      width.addEventListener('input', () => {
+        const next = Math.round(Number(width.value));
+        patchLine(line.id, (hit) => { hit.width = Number.isFinite(next) ? next : 1; });
+      });
+      const source = document.createElement('select');
+      source.title = 'Source';
+      optionList(source, [
+        { value: 'close', label: 'Close' },
+        { value: 'open', label: 'Open' },
+        { value: 'high', label: 'High' },
+        { value: 'low', label: 'Low' },
+      ], line.source || 'close');
+      source.addEventListener('change', () => patchLine(line.id, (hit) => { hit.source = source.value; }));
+      const offset = document.createElement('input');
+      offset.type = 'number';
+      offset.min = '-500';
+      offset.max = '500';
+      offset.step = '1';
+      offset.value = String(line.offset || 0);
+      offset.title = 'Offset';
+      offset.addEventListener('input', () => {
+        const next = Math.round(Number(offset.value) || 0);
+        patchLine(line.id, (hit) => { hit.offset = next; });
       });
       const remove = document.createElement('button');
       remove.type = 'button';
@@ -207,16 +280,14 @@
       remove.textContent = '×';
       remove.title = 'Remove';
       remove.addEventListener('click', () => {
-        if (openLineId === line.id) openLineId = '';
         ensureSession().edit((next) => {
           next.lines = prefs().remove(next.lines, line.id);
         });
         render();
       });
-      row.append(eye, label, length, mark, gear, remove);
-      block.appendChild(row);
-      if (openLineId === line.id) block.appendChild(lineDetails(line));
-      list.appendChild(block);
+      row.append(grip, eye, type, length, color, width, source, offset, remove);
+      bindRowDrag(row, grip, line.id);
+      list.appendChild(row);
     });
     const full = draft.lines.length >= prefs().MAX_LINES;
     const limit = root.querySelector('[data-ma-limit]');
@@ -228,7 +299,8 @@
     if (typeof document === 'undefined') return;
     document.querySelectorAll('.chart-legend[data-pane="price"]').forEach((legend) => {
       const slotId = slotOf({ slotId: legend.getAttribute('data-context') });
-      const pref = prefs().load(slotId);
+      const live = session && session.isOpen() && session.slot() === slotId ? session.draft() : null;
+      const pref = live || prefs().load(slotId);
       let item = legend.querySelector('[data-legend="ma"]');
       if (!pref.enabled) {
         if (item) item.remove();
@@ -240,7 +312,7 @@
         item.dataset.legend = 'ma';
         item.innerHTML = '<span class="legend-name"></span>'
           + '<button type="button" class="legend-btn legend-eye" title="Hide moving averages">👁</button>'
-          + '<button type="button" class="legend-btn legend-gear" title="Moving average settings">⚙</button>';
+          + '<button type="button" class="legend-btn legend-gear" title="Moving average settings">⚙️</button>';
         item.querySelector('.legend-eye').addEventListener('click', (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
@@ -274,7 +346,7 @@
 
   function placeDialog(root, remembered) {
     const pos = MAInteraction.placeDialog({
-      width: root.offsetWidth || 340,
+      width: root.offsetWidth || 420,
       height: root.offsetHeight || 280,
     }, usableViewport(), remembered);
     root.style.position = 'fixed';

@@ -31,7 +31,36 @@ test('add ema and sma with stable ids', () => {
   }, memoryStorage());
   assert.strictEqual(saved.lines[0].source, 'high');
   assert.strictEqual(saved.lines[0].offset, 3);
-  assert.strictEqual(saved.lines[0].style, 'dashed');
+  assert.strictEqual(saved.lines[0].style, 'solid');
+});
+
+test('move keeps ids and settings and only changes order', () => {
+  const a = { id: 'ma-1', type: 'sma', length: 20, color: '#111111', width: 1, enabled: true };
+  const b = { id: 'ma-2', type: 'ema', length: 9, color: '#222222', width: 2, enabled: true };
+  const c = { id: 'ma-3', type: 'sma', length: 50, color: '#333333', width: 3, enabled: true };
+  const next = MAPrefs.move([a, b, c], 'ma-3', 'ma-1', true);
+  assert.deepStrictEqual(next.map((line) => line.id), ['ma-3', 'ma-1', 'ma-2']);
+  assert.strictEqual(next[0], c);
+  assert.strictEqual(next[1], a);
+  const saved = MAPrefs.save('live', { enabled: true, lines: next }, memoryStorage());
+  const loaded = MAPrefs.load('live', {
+    getItem() { return JSON.stringify(saved); },
+  });
+  assert.deepStrictEqual(loaded.lines.map((line) => line.id), ['ma-3', 'ma-1', 'ma-2']);
+});
+
+test('sameCalc ignores order, color, and width', () => {
+  const a = { lines: [
+    { id: 'ma-1', type: 'sma', length: 20, source: 'close', offset: 0, enabled: true, color: '#fff', width: 1 },
+    { id: 'ma-2', type: 'ema', length: 9, source: 'close', offset: 0, enabled: true, color: '#000', width: 2 },
+  ] };
+  const b = { lines: [
+    { id: 'ma-2', type: 'ema', length: 9, source: 'close', offset: 0, enabled: true, color: '#abc', width: 4 },
+    { id: 'ma-1', type: 'sma', length: 20, source: 'close', offset: 0, enabled: true, color: '#def', width: 1 },
+  ] };
+  assert.strictEqual(MAPrefs.sameCalc(a, b), true);
+  const longer = { lines: [Object.assign({}, a.lines[0], { length: 21 }), a.lines[1]] };
+  assert.strictEqual(MAPrefs.sameCalc(a, longer), false);
 });
 
 test('remove keeps the other id', () => {

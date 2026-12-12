@@ -39,7 +39,7 @@
     });
     ctx.strokeStyle = line.color || '#2962FF';
     ctx.lineWidth = line.width || 2;
-    ctx.setLineDash(line.style === 'dashed' ? [6, 4] : (line.style === 'dotted' ? [1, 3] : []));
+    ctx.setLineDash([]);
     ctx.stroke();
     ctx.setLineDash([]);
   }

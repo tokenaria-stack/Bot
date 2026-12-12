@@ -87,7 +87,7 @@ One label per active indicator per chart. The gear on that label and the gear in
 - There is no Apply / Discard / Continue prompt, and no Apply or Commit button.
 - **Save as default** is not a standard control. Add it only when the task asks for it.
 
-The menu starts at the indicator name. That title is the drag handle. There is no separate grip row. The close control does not start a drag. The dialog opens centered under the top bar, then reopens at the last dragged position, still fully inside the window.
+The menu starts at the indicator name. That title is the drag handle for the window. There is no separate window-grip row. A list of lines may use a dedicated row grip only to reorder those lines; that grip does not move the dialog. The close control does not start a drag. The dialog opens centered under the top bar, then reopens at the last dragged position, still fully inside the window.
 
 ## I. Testing and acceptance
 
