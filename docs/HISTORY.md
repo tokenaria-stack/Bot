@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## DRAWING-OBJECT-SETTINGS-V1 freeze
+
+- Operator accepted object toolbar and per-drawing settings. Commit subject `Implement drawing object settings V1`. Trendline color/width persist v1. Gear opens existing dialogs with Cancel/OK. Toolbar default top-right; dialog default center; dragged chrome positions remembered. Extra same-symbol charts remain read-only while sync is on.
+
 ## DRAWING-CHAPTER-5-V1 freeze
 
 - Operator accepted primary-owned drawing synchronization. Frozen `af5b781`. Commit subject `Implement primary-owned drawing synchronization V1`. Same-symbol extras paint primary geometry on their own scale and cannot mutate it while sync is on. Independent bags when off. `#sync-drawings-btn`. MTF-4 and `chart-core.js` unchanged. Extra create/edit while synced is out of slice.

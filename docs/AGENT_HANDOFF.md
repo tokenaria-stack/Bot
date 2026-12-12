@@ -46,7 +46,7 @@ Then stop. Identify the user’s task. Open **only** matching sections. Do not r
 
 ## Frozen tip
 
-`DRAWING-CHAPTER-5-V1` is the current freeze. `WEEKEND-RANGE-1`, `MOON-PHASES-1`, `BB-BANDS-1`, and `MA-LINES-1` stay frozen. Status and limits: `docs/NOW.md` and `docs/OPEN_DEBTS.md`. Do not add extra-chart drawing create while sync is on unless the operator asks.
+`DRAWING-OBJECT-SETTINGS-V1` is the current freeze. `DRAWING-CHAPTER-5-V1`, `WEEKEND-RANGE-1`, `MOON-PHASES-1`, `BB-BANDS-1`, and `MA-LINES-1` stay frozen. Status and limits: `docs/NOW.md` and `docs/OPEN_DEBTS.md`. Do not add extra-chart drawing create while sync is on unless the operator asks.
 
 ## Working state
 
@@ -66,6 +66,6 @@ End of a chapter: remaining work + next authorized task in `docs/NOW.md`. Start 
 ```
 Read docs/AGENT_HANDOFF.md and docs/NOW.md.
 English only. Do not start Chapter 2 / MTF Period selector.
-Do not touch Star or research. Do not stash or reset dirty files. Drawing Chapter 5 is frozen.
+Do not touch Star or research. Do not stash or reset dirty files. Drawing Chapter 5 and object-settings V1 are frozen.
 No browser/MCP. No commit/push unless I ask.
 ```

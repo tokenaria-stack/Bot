@@ -241,14 +241,70 @@ test('paint/hit hide path and toolbar button exist', () => {
   assert.ok(html.includes('id="hide-drawings-btn"'));
   assert.ok(html.includes('id="sync-drawings-btn"'));
   assert.ok(html.includes('aria-pressed="true"'));
-  assert.ok(html.includes('drawing-controller.js?v=1.6.0-ch5-sync-1'));
+  assert.ok(html.includes('drawing-controller.js?v=1.7.0-obj-settings-1'));
   assert.ok(html.includes('toolbar-controller.js?v=4.8.0-ch5-sync-1'));
+  assert.ok(html.includes('id="drawing-object-toolbar"'));
+  assert.ok(!html.includes('drawing-object-toolbar indicator-settings-menu'));
+  assert.ok(core.includes('appendLine(d.anchors[0], d.anchors[1], selected, false, d)'));
+  assert.ok(core.includes('discardDrawingDialogs'));
   assert.ok(core.includes('paintSlotDrawings'));
   assert.ok(core.includes('toggleDrawOnAllCharts'));
   const toolbar = fs.readFileSync(path.join(__dirname, 'ui/toolbar-controller.js'), 'utf8');
   assert.ok(toolbar.includes('setHideDrawingsActive'));
   assert.ok(toolbar.includes('setDrawOnAllChartsActive'));
   assert.ok(toolbar.includes('ChartAdapter.toggleDrawOnAllCharts'));
+});
+
+test('trendline style persists; missing style hydrates theme default', () => {
+  const store = memStore();
+  DrawingController._resetForTests();
+  DrawingController.initPersistence({ storage: store });
+  const id = DrawingController.create('primary', {
+    type: DrawingController.TYPE.TRENDLINE,
+    anchors: [{ time: 1, price: 1 }, { time: 2, price: 2 }],
+  });
+  const def = DrawingController.defaultTrendStyle();
+  assert.strictEqual(DrawingController.get('primary', id).style.color, def.color);
+  assert.strictEqual(DrawingController.get('primary', id).style.width, 2);
+  assert.ok(DrawingController.updateStyle('primary', id, { color: '#ff0000', width: 3 }));
+  const raw = JSON.parse(store.getItem(DrawingController.LS_KEY));
+  assert.strictEqual(raw.version, 1);
+  assert.strictEqual(raw.slots.primary.drawings[0].style.color, '#ff0000');
+  delete raw.slots.primary.drawings[0].style;
+  store.setItem(DrawingController.LS_KEY, JSON.stringify(raw));
+  DrawingController._resetForTests();
+  DrawingController.initPersistence({ storage: store });
+  const hydrated = DrawingController.get('primary', id);
+  assert.strictEqual(hydrated.style.color, def.color);
+  assert.strictEqual(hydrated.style.width, 2);
+});
+
+test('trendline restoreAppearance discards draft; extra cannot style shared drawing', () => {
+  withChartSlot({ primary: 'BTCUSDT', 'slot-2': 'BTCUSDT' }, () => {
+    const store = memStore();
+    DrawingController._resetForTests();
+    DrawingController.initPersistence({ storage: store });
+    const id = DrawingController.create('primary', {
+      type: DrawingController.TYPE.TRENDLINE,
+      anchors: [{ time: 1, price: 1 }, { time: 2, price: 2 }],
+    });
+    const snap = {
+      style: DrawingController.cloneTrendStyle(DrawingController.get('primary', id).style),
+      visibility: DrawingController.cloneVisibility(DrawingController.get('primary', id).visibility),
+    };
+    DrawingController.updateStyle('primary', id, { color: '#0000ff', width: 4 });
+    const vis = DrawingController.cloneVisibility(DrawingController.get('primary', id).visibility);
+    vis.minutes.enabled = false;
+    DrawingController.updateVisibility('primary', id, vis);
+    assert.ok(DrawingController.restoreAppearance('primary', id, snap));
+    const back = DrawingController.get('primary', id);
+    assert.strictEqual(back.style.color, snap.style.color);
+    assert.strictEqual(back.visibility.minutes.enabled, true);
+    assert.strictEqual(DrawingController.updateStyle('slot-2', id, { color: '#ffffff' }), false);
+    assert.strictEqual(DrawingController.get('primary', id).style.color, snap.style.color);
+    assert.ok(DrawingController.lastWritableSelection());
+    assert.strictEqual(DrawingController.lastWritableSelection().drawingId, id);
+  });
 });
 
 console.log('drawing_persist_test: ALL PASS');

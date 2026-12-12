@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## DRAWING-OBJECT-SETTINGS-V1 — object toolbar and per-drawing settings (Dec 2026)
+
+**Context:** Selected drawings had no TradingView-style object chrome. Trendlines had no persistable color/width. Settings panels lived under `#price-wrap`, so chart pointer capture deselected on any dialog click.
+
+**Decision:** One document-level object toolbar (color, width where meaningful, gear, trash). Gear opens existing trend/fib/FRVP dialogs. Optional trendline `{ color, width }` on persist v1. Dialogs: Style+Visibility, Cancel/OK snapshot, document-level, first-open center. Toolbar first-open top-right. Dragged UI positions persist in `dashboard_drawing_chrome_ui_v1`, not drawing bags. `appendLine` reads object style. Pointer routing ignores the toolbar and settings menus. Operator accepted.
+
+**Rejected:** A SelectionController or second drawing engine — **Reason:** bags and `selectedId` already exist. Write-through from extra slots — **Reason:** Chapter 5 read-only. Persist version 2 — **Reason:** missing style hydrates to theme default. Text/Coordinates/lock/templates — **Reason:** out of V1.
+
+**Consequences:** Frozen with this commit. Extra-chart create/edit while sync is on stays out of slice. Star research stays uncommitted.
+
+---
+
 ## PROJECT-MEMORY-OS-FREEZE-AND-RSX-NOTICE-1 — reconcile Memory OS inventory (Dec 2026)
 
 **Context:** `PARKED-WORK-INVENTORY-1` still listed Memory/docs OS, RSX menu notice, and tool-dock closed-at-boot as dirty after those files had landed.

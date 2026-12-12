@@ -169,6 +169,28 @@
     return cloneFibStyle(style);
   }
 
+  function defaultTrendColor() {
+    if (typeof ChartTheme !== 'undefined' && ChartTheme.trendlineDefault) {
+      return String(ChartTheme.trendlineDefault);
+    }
+    return '#089981';
+  }
+
+  function defaultTrendStyle() {
+    return { color: defaultTrendColor(), width: 2 };
+  }
+
+  function cloneTrendStyle(style) {
+    const d = defaultTrendStyle();
+    if (!style || typeof style !== 'object') return d;
+    let color = String(style.color || d.color);
+    if (!/^#[0-9a-fA-F]{6}$/i.test(color)) color = d.color;
+    let width = Number(style.width);
+    if (!Number.isFinite(width)) width = d.width;
+    width = Math.max(1, Math.min(4, Math.round(width)));
+    return { color, width };
+  }
+
   const VIS_CATS = Object.freeze(['ticks', 'seconds', 'minutes', 'hours', 'days', 'weeks', 'months', 'ranges']);
   const VIS_LIMITS = Object.freeze({
     ticks: null,
@@ -334,6 +356,7 @@
   let idSeq = 0;
   let persistReady = false;
   let persistStore = null;
+  let lastWritableSel = null;
   /** TV drawOnAllCharts — explicit policy, not implicit mutation. */
   let drawOnAllCharts = true;
 
@@ -425,6 +448,7 @@
       anchors: [a, b],
       visibility: cloneVisibility(d.visibility),
     };
+    if (d.type === TYPE.TRENDLINE) out.style = cloneTrendStyle(d.style);
     if (d.type === TYPE.FIB_RETRACEMENT) out.style = cloneFibStyle(d.style);
     if (d.type === TYPE.FIXED_RANGE_VOLUME_PROFILE) {
       out.style = cloneFrvpStyle(d.style);
@@ -444,6 +468,9 @@
       anchors: [a, c],
       visibility: cloneVisibility(rec.visibility),
     };
+    if (rec.type === TYPE.TRENDLINE) {
+      drawing.style = cloneTrendStyle(rec.style);
+    }
     if (rec.type === TYPE.FIB_RETRACEMENT) {
       drawing.style = cloneFibStyle(rec.style || defaultFibStyle());
     }
@@ -655,8 +682,10 @@
   }
 
   function emitRender(slotId) {
-    if (!hooks || typeof hooks.render !== 'function') return;
-    hooks.render(resolveSlotId(slotId), getRenderModel(slotId));
+    if (hooks && typeof hooks.render === 'function') {
+      hooks.render(resolveSlotId(slotId), getRenderModel(slotId));
+    }
+    notifyChrome();
   }
 
   function emitToolChange(slotId, active, type) {
@@ -666,8 +695,28 @@
   }
 
   function emitSelection(slotId, id) {
+    const sid = resolveSlotId(slotId);
+    if (!isSharedReadOnly(sid)) {
+      lastWritableSel = id ? { slotId: sid, drawingId: id } : null;
+    }
     if (hooks && typeof hooks.onSelectionChange === 'function') {
-      hooks.onSelectionChange(resolveSlotId(slotId), id || null);
+      hooks.onSelectionChange(sid, id || null);
+    }
+    notifyChrome();
+  }
+
+  function lastWritableSelection() {
+    if (!lastWritableSel) return null;
+    if (isSharedReadOnly(lastWritableSel.slotId)) return null;
+    const b = bag(lastWritableSel.slotId);
+    if (!lastWritableSel.drawingId || b.selectedId !== lastWritableSel.drawingId) return null;
+    return { slotId: lastWritableSel.slotId, drawingId: lastWritableSel.drawingId };
+  }
+
+  function notifyChrome() {
+    if (typeof global.DrawingObjectChrome !== 'undefined'
+      && typeof global.DrawingObjectChrome.sync === 'function') {
+      global.DrawingObjectChrome.sync();
     }
   }
 
@@ -694,6 +743,7 @@
       anchors: [cloneAnchor(d.anchors[0]), cloneAnchor(d.anchors[1])],
       visibility: cloneVisibility(d.visibility),
     };
+    if (d.type === TYPE.TRENDLINE) out.style = cloneTrendStyle(d.style);
     if (d.type === TYPE.FIB_RETRACEMENT) out.style = cloneFibStyle(d.style);
     if (d.type === TYPE.FIXED_RANGE_VOLUME_PROFILE) {
       out.style = cloneFrvpStyle(d.style);
@@ -775,6 +825,9 @@
       anchors: [a, c],
       visibility: cloneVisibility(spec.visibility),
     };
+    if (spec.type === TYPE.TRENDLINE) {
+      drawing.style = cloneTrendStyle(spec.style);
+    }
     if (spec.type === TYPE.FIB_RETRACEMENT) {
       drawing.style = cloneFibStyle(spec.style || defaultFibStyle());
     }
@@ -1082,6 +1135,7 @@
           ],
         visibility: defaultVisibility(),
       };
+      if (drawing.type === TYPE.TRENDLINE) drawing.style = defaultTrendStyle();
       if (drawing.type === TYPE.FIB_RETRACEMENT) drawing.style = defaultFibStyle();
       if (drawing.type === TYPE.FIXED_RANGE_VOLUME_PROFILE) {
         drawing.style = defaultFrvpStyle();
@@ -1135,6 +1189,12 @@
     if (isSharedReadOnly(slotId)) return false;
     const d = bag(slotId).drawings.find((x) => x.id === drawingId);
     if (!d) return false;
+    if (d.type === TYPE.TRENDLINE) {
+      d.style = cloneTrendStyle({ ...cloneTrendStyle(d.style), ...(patch || {}) });
+      persistNow();
+      emitRender(slotId);
+      return true;
+    }
     if (d.type === TYPE.FIB_RETRACEMENT) {
       const next = cloneFibStyle({ ...cloneFibStyle(d.style), ...(patch || {}) });
       if (patch && Array.isArray(patch.levels)) next.levels = cloneFibStyle({ levels: patch.levels }).levels;
@@ -1162,6 +1222,12 @@
     if (isSharedReadOnly(slotId)) return false;
     const d = bag(slotId).drawings.find((x) => x.id === drawingId);
     if (!d) return false;
+    if (d.type === TYPE.TRENDLINE) {
+      d.style = defaultTrendStyle();
+      persistNow();
+      emitRender(slotId);
+      return true;
+    }
     if (d.type === TYPE.FIB_RETRACEMENT) {
       d.style = defaultFibStyle();
       persistNow();
@@ -1239,9 +1305,28 @@
     return true;
   }
 
+  function restoreAppearance(slotId, drawingId, snap) {
+    if (isSharedReadOnly(slotId) || !snap) return false;
+    const d = bag(slotId).drawings.find((x) => x.id === drawingId);
+    if (!d) return false;
+    if (snap.visibility) d.visibility = cloneVisibility(snap.visibility);
+    if (d.type === TYPE.TRENDLINE && snap.style) d.style = cloneTrendStyle(snap.style);
+    if (d.type === TYPE.FIB_RETRACEMENT && snap.style) d.style = cloneFibStyle(snap.style);
+    if (d.type === TYPE.FIXED_RANGE_VOLUME_PROFILE && snap.style) d.style = cloneFrvpStyle(snap.style);
+    if (d.type === TYPE.FIXED_RANGE_VOLUME_PROFILE && snap.t1 != null && snap.t2 != null) {
+      d.anchors[0] = { time: Math.floor(Number(snap.t1)), price: 0 };
+      d.anchors[1] = { time: Math.floor(Number(snap.t2)), price: 0 };
+    }
+    persistNow();
+    emitRender(slotId);
+    if (d.type === TYPE.FIXED_RANGE_VOLUME_PROFILE) emitFrvpNeedsRefresh(slotId, drawingId);
+    return true;
+  }
+
   function _resetForTests() {
     persistReady = false;
     persistStore = null;
+    lastWritableSel = null;
     drawOnAllCharts = true;
     slots.clear();
     idSeq = 0;
@@ -1258,9 +1343,11 @@
     DEFAULT_FIB_LEVELS,
     defaultFibStyle,
     defaultFrvpStyle,
+    defaultTrendStyle,
     cloneStyle,
     cloneFibStyle,
     cloneFrvpStyle,
+    cloneTrendStyle,
     fibPrice,
     bind,
     unbind,
@@ -1293,6 +1380,8 @@
     onPointerUp,
     updateStyle,
     resetStyle,
+    restoreAppearance,
+    lastWritableSelection,
     setVap,
     updateVisibility,
     defaultVisibility,

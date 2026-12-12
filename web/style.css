@@ -1378,6 +1378,64 @@ body.star-inspection-docked #tab-live,
   display: block;
 }
 
+.drawing-object-toolbar {
+  position: fixed;
+  z-index: 20500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: #1e222d;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  color: #d1d4dc;
+}
+
+.drawing-object-toolbar[hidden] {
+  display: none !important;
+}
+
+.drawing-object-toolbar.is-dialog-locked [data-obj-quick] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.drawing-object-drag {
+  cursor: grab;
+  border: 0;
+  background: transparent;
+  color: #787b86;
+  font-size: 12px;
+  letter-spacing: -2px;
+  padding: 0 4px;
+}
+
+.drawing-object-toolbar .legend-gear,
+.drawing-object-toolbar .drawing-object-trash {
+  font-size: 0.72rem;
+  line-height: 1;
+  padding: 0 2px;
+  color: var(--tv-muted, #787b86);
+}
+
+.drawing-object-toolbar input[type="color"] {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.drawing-object-toolbar select {
+  height: 22px;
+  background: #131722;
+  color: #d1d4dc;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+}
+
 .fib-settings {
   z-index: 21000;
   min-width: 280px;

@@ -2427,6 +2427,12 @@
             window.SvpController.commitDialog();
             return;
           }
+          if (menu?.id === 'trend-settings' || menu?.id === 'fib-settings' || menu?.id === 'frvp-settings') {
+            if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.discardDrawingDialogs === 'function') {
+              ChartAdapter.discardDrawingDialogs();
+            }
+            return;
+          }
           if (!menu?.closest?.('.rsx-wrap')) return;
           await flushRsxSettingsSync('live');
         });
@@ -2438,6 +2444,9 @@
       if (typeof PriceStyleController !== 'undefined') PriceStyleController.init();
     });
     safeInit('UI toolbar', () => ToolbarController.init());
+    safeInit('Drawing object chrome', () => {
+      if (typeof DrawingObjectChrome !== 'undefined') DrawingObjectChrome.init();
+    });
     safeInit('UI scale', () => ScaleController.init());
     safeInit('UI workspace', () => {
       if (typeof Workspace === 'undefined') return;

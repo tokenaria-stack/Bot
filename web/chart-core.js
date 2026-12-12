@@ -1315,17 +1315,21 @@
       ? ChartTheme.trendlineDefault
       : '#089981';
 
-    function appendLine(a, b, selected, preview) {
+    function appendLine(a, b, selected, preview, drawing) {
       const p1 = projectAnchorToPx(a);
       const p2 = projectAnchorToPx(b);
       if (!p1 || !p2) return null;
+      const st = drawing && drawing.style;
+      const color = (st && st.color) || stroke;
+      let width = Number(st && st.width);
+      if (!Number.isFinite(width) || width <= 0) width = 2;
       const line = document.createElementNS(ns, 'line');
       line.setAttribute('x1', String(p1.x));
       line.setAttribute('y1', String(p1.y));
       line.setAttribute('x2', String(p2.x));
       line.setAttribute('y2', String(p2.y));
-      line.setAttribute('stroke', stroke);
-      line.setAttribute('stroke-width', selected ? '2.5' : '2');
+      line.setAttribute('stroke', color);
+      line.setAttribute('stroke-width', selected ? String(width + 0.5) : String(width));
       if (preview) line.setAttribute('stroke-dasharray', '6 4');
       line.setAttribute('stroke-linecap', 'round');
       layer.appendChild(line);
@@ -1591,7 +1595,7 @@
       let ends = null;
       if (d.type === 'fib_retracement') ends = appendFib(d, selected);
       else if (d.type === 'fixed_range_volume_profile') ends = appendFrvp(d, selected, false);
-      else if (d.type === 'trendline') ends = appendLine(d.anchors[0], d.anchors[1], selected, false);
+      else if (d.type === 'trendline') ends = appendLine(d.anchors[0], d.anchors[1], selected, false, d);
       if (ends) {
         appendHandle(ends.p1, selected);
         appendHandle(ends.p2, selected);
@@ -1825,6 +1829,25 @@
     });
   }
 
+  const _trendDialogSnap = new Map();
+
+  function placeDrawingSettingsPanel(panel) {
+    if (typeof DrawingObjectChrome !== 'undefined' && typeof DrawingObjectChrome.placeDialog === 'function') {
+      DrawingObjectChrome.placeDialog(panel);
+      return;
+    }
+    if (!panel) return;
+    panel.style.position = 'fixed';
+    panel.style.right = 'auto';
+    panel.style.bottom = 'auto';
+    panel.style.zIndex = '21000';
+    panel.hidden = false;
+    const w = panel.offsetWidth || 320;
+    const h = panel.offsetHeight || 280;
+    panel.style.left = `${Math.max(8, Math.round((window.innerWidth - w) / 2))}px`;
+    panel.style.top = `${Math.max(8, Math.round((window.innerHeight - h) / 2))}px`;
+  }
+
   function openTrendSettings(slotId, drawingId) {
     const panel = document.getElementById('trend-settings');
     if (!panel || typeof DrawingController === 'undefined') return;
@@ -1835,25 +1858,80 @@
     }
     closeFibSettings();
     closeFrvpSettings();
+    const st = DrawingController.cloneTrendStyle
+      ? DrawingController.cloneTrendStyle(d.style)
+      : (d.style || { color: '#089981', width: 2 });
+    _trendDialogSnap.set(drawingId, {
+      style: st,
+      visibility: DrawingController.cloneVisibility(d.visibility),
+    });
     panel.hidden = false;
     panel.dataset.drawingId = drawingId;
+    panel.dataset.slotId = slotId;
+    const hex = /^#[0-9a-fA-F]{6}$/.test(st.color) ? st.color : '#089981';
     panel.innerHTML = `
-      <div class="tv-dlg-title"><span>Trend Line</span>
-        <button type="button" class="tv-dlg-x" id="trend-x">×</button></div>
-      <div class="fib-tabs">
-        <button type="button" class="fib-tab is-on" data-tab="visibility">Visibility</button>
+      <div class="tv-dlg-title">
+        <span class="indicator-settings-menu__drag-handle">Trend Line</span>
+        <button type="button" class="tv-dlg-x" id="trend-x">×</button>
       </div>
-      <div data-pane="visibility">${visPaneHtml(d.visibility)}</div>
+      <div class="fib-tabs">
+        <button type="button" class="fib-tab is-on" data-tab="style">Style</button>
+        <button type="button" class="fib-tab" data-tab="visibility">Visibility</button>
+      </div>
+      <div data-pane="style">
+        <div class="setting-row"><label>Color</label>
+          <input type="color" data-trend="color" value="${hex}"/></div>
+        <div class="setting-row"><label>Width</label>
+          <input type="number" min="1" max="4" data-trend="width" value="${st.width}"/></div>
+      </div>
+      <div data-pane="visibility" hidden>${visPaneHtml(d.visibility)}</div>
       <div class="tv-dlg-footer">
         <span></span>
         <div class="tv-dlg-footer-right">
+          <button type="button" id="trend-cancel">Cancel</button>
           <button type="button" id="trend-ok" class="tv-dlg-ok">Ok</button>
         </div>
       </div>`;
+    panel.querySelectorAll('.fib-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.getAttribute('data-tab');
+        panel.querySelectorAll('.fib-tab').forEach((b) => b.classList.toggle('is-on', b === btn));
+        panel.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.getAttribute('data-pane') !== tab; });
+      });
+    });
+    panel.querySelectorAll('[data-trend]').forEach((el) => {
+      const ev = el.type === 'color' ? 'input' : 'change';
+      el.addEventListener(ev, () => {
+        const key = el.getAttribute('data-trend');
+        DrawingController.updateStyle(slotId, drawingId, {
+          [key]: key === 'width' ? Number(el.value) : el.value,
+        });
+      });
+    });
     bindVisibilityPane(panel.querySelector('[data-pane="visibility"]'), slotId, drawingId);
-    const close = () => closeTrendSettings();
-    panel.querySelector('#trend-x')?.addEventListener('click', close);
-    panel.querySelector('#trend-ok')?.addEventListener('click', close);
+    const discard = () => {
+      const snap = _trendDialogSnap.get(drawingId);
+      if (snap && typeof DrawingController.restoreAppearance === 'function') {
+        DrawingController.restoreAppearance(slotId, drawingId, snap);
+      }
+      _trendDialogSnap.delete(drawingId);
+      closeTrendSettings();
+      if (typeof DrawingObjectChrome !== 'undefined') DrawingObjectChrome.onDialogClosed();
+    };
+    const commit = () => {
+      _trendDialogSnap.delete(drawingId);
+      closeTrendSettings();
+      if (typeof DrawingObjectChrome !== 'undefined') DrawingObjectChrome.onDialogClosed();
+    };
+    panel.querySelector('#trend-x')?.addEventListener('click', discard);
+    panel.querySelector('#trend-cancel')?.addEventListener('click', discard);
+    panel.querySelector('#trend-ok')?.addEventListener('click', commit);
+    placeDrawingSettingsPanel(panel);
+    if (typeof FloatingMenu !== 'undefined' && typeof FloatingMenu.initDrag === 'function') {
+      panel._dragBound = false;
+      FloatingMenu.initDrag(panel);
+    }
+    if (typeof DrawingObjectChrome !== 'undefined') DrawingObjectChrome.onDialogOpened();
   }
 
   function closeTrendSettings() {
@@ -1864,6 +1942,8 @@
     }
   }
 
+  const _fibDialogSnap = new Map();
+
   function openFibSettings(slotId, drawingId) {
     const panel = document.getElementById('fib-settings');
     if (!panel || typeof DrawingController === 'undefined') return;
@@ -1872,10 +1952,22 @@
       panel.hidden = true;
       return;
     }
+    closeTrendSettings();
     closeFrvpSettings();
+    _fibDialogSnap.set(drawingId, {
+      style: DrawingController.cloneFibStyle(d.style),
+      visibility: DrawingController.cloneVisibility(d.visibility),
+    });
     panel.hidden = false;
     panel.dataset.drawingId = drawingId;
+    panel.dataset.slotId = slotId;
     renderFibSettingsForm(panel, slotId, d);
+    placeDrawingSettingsPanel(panel);
+    if (typeof FloatingMenu !== 'undefined' && typeof FloatingMenu.initDrag === 'function') {
+      panel._dragBound = false;
+      FloatingMenu.initDrag(panel);
+    }
+    if (typeof DrawingObjectChrome !== 'undefined') DrawingObjectChrome.onDialogOpened();
   }
 
   function closeFibSettings() {
@@ -1920,7 +2012,12 @@
   }
 
   function bindVisibilityPane(root, slotId, drawingId) {
-    const tf = (typeof window !== 'undefined' && window.currentTf) ? window.currentTf : '1m';
+    const owner = (typeof DrawingController.sourceSlot === 'function')
+      ? DrawingController.sourceSlot(slotId)
+      : slotId;
+    const tf = (typeof ChartSlot !== 'undefined' && typeof ChartSlot.timeframe === 'function' && ChartSlot.timeframe(owner))
+      ? ChartSlot.timeframe(owner)
+      : ((typeof window !== 'undefined' && window.currentTf) ? window.currentTf : '1m');
     const style = ChartAdapter.getPriceStyle ? ChartAdapter.getPriceStyle() : null;
     const read = () => DrawingController.get(slotId, drawingId).visibility;
     const write = (next) => DrawingController.updateVisibility(slotId, drawingId, next);
@@ -1970,6 +2067,7 @@
       panel.hidden = true;
       return;
     }
+    closeTrendSettings();
     closeFibSettings();
     _frvpDialogSnap.set(drawingId, {
       style: DrawingController.cloneFrvpStyle(d.style),
@@ -1979,7 +2077,14 @@
     });
     panel.hidden = false;
     panel.dataset.drawingId = drawingId;
+    panel.dataset.slotId = slotId;
     renderFrvpSettingsForm(panel, slotId, d);
+    placeDrawingSettingsPanel(panel);
+    if (typeof FloatingMenu !== 'undefined' && typeof FloatingMenu.initDrag === 'function') {
+      panel._dragBound = false;
+      FloatingMenu.initDrag(panel);
+    }
+    if (typeof DrawingObjectChrome !== 'undefined') DrawingObjectChrome.onDialogOpened();
   }
 
   function closeFrvpSettings() {
@@ -2001,7 +2106,7 @@
       </select>`;
     panel.innerHTML = `
       <div class="tv-dlg-title">
-        <span>FRVP</span>
+        <span class="indicator-settings-menu__drag-handle">FRVP</span>
         <button type="button" class="tv-dlg-x" id="frvp-x" aria-label="Close">×</button>
       </div>
       <div class="fib-tabs tv-dlg-tabs">
@@ -2134,12 +2239,59 @@
         _frvpDialogSnap.delete(drawing.id);
       }
       closeFrvpSettings();
+      if (typeof DrawingObjectChrome !== 'undefined') DrawingObjectChrome.onDialogClosed();
     };
     panel.querySelector('#frvp-cancel')?.addEventListener('click', discard);
     panel.querySelector('#frvp-x')?.addEventListener('click', discard);
     panel.querySelector('#frvp-ok')?.addEventListener('click', () => {
       _frvpDialogSnap.delete(drawing.id);
       closeFrvpSettings();
+      if (typeof DrawingObjectChrome !== 'undefined') DrawingObjectChrome.onDialogClosed();
+    });
+  }
+
+  function discardDrawingDialogs() {
+    const trend = document.getElementById('trend-settings');
+    if (trend && !trend.hidden) {
+      const id = trend.dataset.drawingId;
+      const sid = trend.dataset.slotId || PRIMARY;
+      const snap = id && _trendDialogSnap.get(id);
+      if (snap && typeof DrawingController !== 'undefined' && DrawingController.restoreAppearance) {
+        DrawingController.restoreAppearance(sid, id, snap);
+      }
+      if (id) _trendDialogSnap.delete(id);
+      closeTrendSettings();
+    }
+    const fib = document.getElementById('fib-settings');
+    if (fib && !fib.hidden) {
+      const id = fib.dataset.drawingId;
+      const sid = fib.dataset.slotId || PRIMARY;
+      const snap = id && _fibDialogSnap.get(id);
+      if (snap && typeof DrawingController !== 'undefined' && DrawingController.restoreAppearance) {
+        DrawingController.restoreAppearance(sid, id, snap);
+      }
+      if (id) _fibDialogSnap.delete(id);
+      closeFibSettings();
+    }
+    const frvp = document.getElementById('frvp-settings');
+    if (frvp && !frvp.hidden) {
+      const id = frvp.dataset.drawingId;
+      const sid = frvp.dataset.slotId || PRIMARY;
+      const snap = id && _frvpDialogSnap.get(id);
+      if (snap && typeof DrawingController !== 'undefined' && DrawingController.restoreAppearance) {
+        DrawingController.restoreAppearance(sid, id, snap);
+      }
+      if (id) _frvpDialogSnap.delete(id);
+      closeFrvpSettings();
+    }
+    if (typeof DrawingObjectChrome !== 'undefined') DrawingObjectChrome.onDialogClosed();
+  }
+
+  function drawingSettingsOpen() {
+    const ids = ['trend-settings', 'fib-settings', 'frvp-settings'];
+    return ids.some((id) => {
+      const el = document.getElementById(id);
+      return el && !el.hidden;
     });
   }
 
@@ -2188,7 +2340,8 @@
       </div>
       <div class="fib-actions">
         <button type="button" id="fib-reset">Reset defaults</button>
-        <button type="button" id="fib-close">Close</button>
+        <button type="button" id="fib-cancel">Cancel</button>
+        <button type="button" id="fib-ok" class="tv-dlg-ok">Ok</button>
       </div>`;
 
     const applyPatch = (patch) => {
@@ -2241,7 +2394,21 @@
       const next = DrawingController.get(slotId, drawing.id);
       if (next) renderFibSettingsForm(panel, slotId, next);
     });
-    panel.querySelector('#fib-close')?.addEventListener('click', () => closeFibSettings());
+    const discardFib = () => {
+      const snap = _fibDialogSnap.get(drawing.id);
+      if (snap && typeof DrawingController.restoreAppearance === 'function') {
+        DrawingController.restoreAppearance(slotId, drawing.id, snap);
+      }
+      _fibDialogSnap.delete(drawing.id);
+      closeFibSettings();
+      if (typeof DrawingObjectChrome !== 'undefined') DrawingObjectChrome.onDialogClosed();
+    };
+    panel.querySelector('#fib-cancel')?.addEventListener('click', discardFib);
+    panel.querySelector('#fib-ok')?.addEventListener('click', () => {
+      _fibDialogSnap.delete(drawing.id);
+      closeFibSettings();
+      if (typeof DrawingObjectChrome !== 'undefined') DrawingObjectChrome.onDialogClosed();
+    });
   }
 
   function ensureSlotArmed(slotId) {
@@ -2297,6 +2464,11 @@
   function onDrawingKey(e) {
     const sid = _drawingGestureSlot || _drawingFocusSlot || PRIMARY;
     if (e.key === 'Escape') {
+      if (drawingSettingsOpen()) {
+        discardDrawingDialogs();
+        e.preventDefault();
+        return;
+      }
       if (typeof DrawingController !== 'undefined' && (
         DrawingController.isArmed(sid)
         || DrawingController.getSelection(sid)
@@ -2335,6 +2507,9 @@
     const onDown = (e) => {
       if (typeof DrawingController === 'undefined') return;
       if (_drawingGestureSlot && _drawingGestureSlot !== slotId) return;
+      if (e.target && e.target.closest && e.target.closest(
+        '#drawing-object-toolbar, #trend-settings, #fib-settings, #frvp-settings, .indicator-settings-menu'
+      )) return;
       const hitProbe = hitTestDrawingAtClient(e.clientX, e.clientY, slotId);
       if (!(hitProbe && !DrawingController.isArmed(slotId))) {
         ensureSlotArmed(slotId);
@@ -2396,6 +2571,9 @@
     };
     const onDbl = (e) => {
       if (typeof DrawingController === 'undefined') return;
+      if (e.target && e.target.closest && e.target.closest(
+        '#drawing-object-toolbar, #trend-settings, #fib-settings, #frvp-settings, .indicator-settings-menu'
+      )) return;
       const hit = hitTestDrawingAtClient(e.clientX, e.clientY, slotId);
       if (!hit) return;
       const d = DrawingController.get(slotId, hit.drawingId);
@@ -2443,6 +2621,9 @@
         typeof DrawingController !== 'undefined' && DrawingController.isArmed(PRIMARY)
       ),
       onFrvpNeedsRefresh: (slotId, drawingId) => refreshFrvpProfile(slotId, drawingId),
+      onSelectionChange: () => {
+        if (typeof DrawingObjectChrome !== 'undefined') DrawingObjectChrome.sync();
+      },
     });
     if (typeof DrawingController.initPersistence === 'function') {
       DrawingController.initPersistence();
@@ -4596,6 +4777,8 @@
     closeTrendSettings,
     openFrvpSettings,
     closeFrvpSettings,
+    discardDrawingDialogs,
+    drawingSettingsOpen,
     refreshFrvpProfile,
 
     isInitialized(context) {

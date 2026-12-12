@@ -9,10 +9,12 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `DRAWING-CHAPTER-5-V1` — Implement primary-owned drawing synchronization V1. |
-| Freeze baseline | `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
+| **HEAD** | `DRAWING-OBJECT-SETTINGS-V1` — Implement drawing object settings V1. |
+| Freeze baseline | `DRAWING-OBJECT-SETTINGS-V1` = this HEAD. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
+
+**DRAWING-OBJECT-SETTINGS-V1** (operator accepted): One document-level object toolbar (color, width where meaningful, gear, trash). Gear opens existing type dialogs. Trendline optional `{ color, width }` persist v1. Style+Visibility with Cancel/OK snapshot. Extra same-symbol charts stay read-only while sync is on. Toolbar default top-right; dialog default center; dragged positions persist as UI chrome only. Do not reopen except a real regression. No Text/Coordinates/lock/templates in this freeze.
 
 **DRAWING-CHAPTER-5-V1** (operator accepted): Primary owns shared drawing geometry when `drawOnAllCharts` is on. Same-symbol extras paint that list on their own scale and are read-only. Hide-all stays per chart. Sync off keeps independent bags with no merge. MTF-4 routing frozen. `chart-core.js` not part of this freeze. No bidirectional edit, unlink, or extra-chart create while sync is on. Do not reopen except a real regression.
 
@@ -57,7 +59,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-Star/stop research as a separate chapter when the operator names it. Drawing Chapter 5 is closed. MA, Moon, BB, Weekend, SVP, Navigator, tool-dock, and Memory OS stay closed. Do not mix Star into a drawing freeze.
+Star/stop research as a separate chapter when the operator names it. Drawing Chapter 5 and object-settings V1 are closed. MA, Moon, BB, Weekend, SVP, Navigator, tool-dock, and Memory OS stay closed. Do not mix Star into a drawing freeze.
 
 ## Parked (classified, not abandoned)
 
