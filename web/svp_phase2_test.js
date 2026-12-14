@@ -158,3 +158,13 @@ test('menu and route stay off the drawing controller', () => {
   assert.ok(!prim.includes('ctx.canvas'));
   assert.ok(!drawing.includes('/api/svp'));
 });
+
+test('request uses the primary loaded candle window', () => {
+  const ctrl = fs.readFileSync(path.join(__dirname, 'ui/svp-controller.js'), 'utf8');
+  const server = fs.readFileSync(path.join(__dirname, '../server/svp_api.go'), 'utf8');
+  assert.ok(ctrl.includes("loadedCandleWindow('primary')"), 'client reads the primary window');
+  assert.ok(ctrl.includes('endTime:'), 'request ends at the loaded window');
+  assert.ok(ctrl.includes('limit:'), 'request carries the loaded bar count');
+  assert.ok(server.includes('maCandleLimit') && server.includes('maWindowEnd') && server.includes('trimMABars'));
+  assert.ok(!server.includes('defaultStateCandleLimit, 0'), 'handler does not force the live 3000 tail');
+});

@@ -16,10 +16,10 @@ import (
 // With no sessions query, the three Trading Sessions defaults are used.
 // GET /api/vap is unchanged and remains the FRVP path.
 //
-// History is the same loadKlines path the chart state already uses for this
-// timeframe (frame, or the existing store merge for native intervals), capped
-// at the existing candle limit. Seconds and derived frames stay on their
-// current RAM-only source. No extra archive page is requested.
+// History is the primary chart's loaded candle window: limit and endTime from
+// the client, then the same loadKlines + trimMABars path as MA / Weekend.
+// endTime is that window's last candle open, not wall-clock now. Seconds and
+// derived frames stay on their current RAM-only source. No extra archive page.
 func (d *DashboardServer) handleSVP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeVAPError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -61,7 +61,20 @@ func (d *DashboardServer) handleSVP(w http.ResponseWriter, r *http.Request) {
 	if interval == "" {
 		interval = specTF.ID
 	}
-	bars := d.loadKlines(r.Context(), specTF, defaultStateCandleLimit, 0)
+	limit, err := maCandleLimit(q.Get("limit"))
+	if err != nil {
+		writeVAPError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	endMs, err := maWindowEnd(q.Get("endTime"))
+	if err != nil {
+		writeVAPError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	bars := d.loadKlines(r.Context(), specTF, limit, endMs)
+	if endMs > 0 {
+		bars = trimMABars(bars, endMs)
+	}
 	now := time.Now().UnixMilli()
 	closed := make([]exchange.Kline, 0, len(bars))
 	for _, k := range bars {

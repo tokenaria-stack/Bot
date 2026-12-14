@@ -91,9 +91,14 @@
     }
     if (typeof API === 'undefined' || typeof API.fetchSVP !== 'function') return;
     const token = ++inflight;
+    const window = (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.loadedCandleWindow === 'function')
+      ? ChartAdapter.loadedCandleWindow('primary')
+      : null;
     try {
       const body = await API.fetchSVP({
         tf,
+        limit: window && window.count > 0 ? String(window.count) : '',
+        endTime: window && window.endMs > 0 ? String(window.endMs) : '',
         rows: pref.rows,
         vaPercent: pref.vaPercent,
         sessions: JSON.stringify(active.map((s) => ({

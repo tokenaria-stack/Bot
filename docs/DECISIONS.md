@@ -137,6 +137,8 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Consequences.** Limits in `docs/OPEN_DEBTS.md` under `SVP-PHASE-2-UI-1`. Navigator and FRVP production logic were not part of this change.
 
+**Window correction (Dec 2026, not a new freeze).** Phase 2 loaded the live `defaultStateCandleLimit` tail (`endTime = 0`). That disagreed with later indicator law (`INDICATOR_RULES` C). SVP now uses the primary `loadedCandleWindow` the same way MA/Weekend do. Session math and `/api/vap` are unchanged.
+
 ---
 
 ## DRAWING-CHAPTER-5-V1 — primary-owned drawing synchronization (Dec 2026)
