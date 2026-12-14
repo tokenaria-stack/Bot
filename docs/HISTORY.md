@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## WORKSPACE-ROSTER-P1 freeze
 
-- Operator accepted extra-slot board persistence. `dashboard_workspace_roster_v1` restores extra IDs, TFs, order, cols, row heights, and maximize after primary hydrate. Pref/drawing stores unchanged. Tests: `mtf_workspace_test.js`, `m2_e_maximize_restore_test.js`. Camera/Star/legend persist not started.
+- Operator accepted extra-slot board persistence (`4c5574e`). `dashboard_workspace_roster_v1` restores extra IDs, TFs, order, cols, row heights, and maximize after primary hydrate. Pref/drawing stores unchanged. Tests: `mtf_workspace_test.js`, `m2_e_maximize_restore_test.js`. Camera/Star/legend persist not started.
 
 ## MTF-LEGEND-COLLAPSE-D freeze
 

@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** One JSON blob of all indicator prefs — **Reason:** duplicates C.1 stores. Restore before primary hydrate — **Reason:** races single-chart boot layout. IndexedDB/server workspace — **Reason:** no size or multi-machine consumer. Camera/Star/legend in the roster — **Reason:** frozen or out of P1.
 
-**Consequences:** Operator accepted freeze `WORKSPACE-ROSTER-P1`. Reloading remounts extras with the same IDs so existing `dashboard_*:{slot}` keys reconnect. Cameras still `proposeFreshLive` on extra hydrate. Do not reopen except a real regression. Camera, Star Lens, and legend collapse persistence stay out.
+**Consequences:** Operator accepted freeze `WORKSPACE-ROSTER-P1` at `4c5574e`. Reloading remounts extras with the same IDs so existing `dashboard_*:{slot}` keys reconnect. Cameras still `proposeFreshLive` on extra hydrate. Do not reopen except a real regression. Camera, Star Lens, and legend collapse persistence stay out.
 
 ---
 
