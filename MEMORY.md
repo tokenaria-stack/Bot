@@ -12,7 +12,7 @@ New agent: [`docs/AGENT_HANDOFF.md`](docs/AGENT_HANDOFF.md).
 2. `docs/NOW.md`
 3. Laws already on: `.cursor/rules/jeweler-protocol.mdc`
 
-Then stop. Same chat, later task: do not reread those two. On demand: `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/HISTORY.md`, `docs/OPEN_DEBTS.md`.
+Then stop. Same chat, later task: do not reread those two. On demand: `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/HISTORY.md`, `docs/OPEN_DEBTS.md`. Overlay/MTF indicator: `docs/INDICATOR_RULES.md` once.
 Context vs disk: [`docs/AI_CONTEXT_AUDIT.md`](docs/AI_CONTEXT_AUDIT.md).
 
 ## Snapshot

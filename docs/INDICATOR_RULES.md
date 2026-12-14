@@ -4,7 +4,7 @@ On demand. Not a new-chat read. Not an always-on rule.
 
 Open this when the task is a new indicator, or a change to calculation lifecycle, settings, legend, history loading, or chart paint. Do not open it for an unrelated task. On a later edit of the same indicator, do not reread it unless the shared mechanic changed.
 
-Examples, not copies: `MA-LINES-1`, `SVP-PHASE-2-UI-1`. Why a choice was rejected stays in `docs/DECISIONS.md`.
+Examples, not copies. Math/paint: `MA-LINES-1`, `SVP-PHASE-2-UI-1`. **MTF slot (copy these):** `MTF-EXTRA-INDICATORS-B`, `MTF-NAV-MA-SLOT-SETTINGS-C1`, `MTF-LEGEND-COLLAPSE-D`. Why a choice was rejected stays in `docs/DECISIONS.md`.
 
 ## A. Architecture and ownership
 
@@ -67,7 +67,7 @@ Not every indicator has several outputs. Use only the controls it needs.
 | Legend eye | Hides or shows the drawing. The label stays. The indicator stays on. |
 | Output eye | Hides or shows one output. The indicator stays on. |
 
-One label per active indicator per chart. The gear on that label and the gear in the Ind list open the same settings. Repeated opens do not add labels.
+One label per active indicator per chart. The gear on that label and the gear in the Ind list open the same settings. Repeated opens do not add labels. `LegendCollapse.countActive` counts that instance once (`prefs.enabled`), not lines or sessions. After legend sync, call `LegendCollapse.refreshAll`. Do not reparent the caret on every tick.
 
 ## G. Settings menu
 
@@ -85,7 +85,7 @@ One label per active indicator per chart. The gear on that label and the gear in
 - The corner **gear** toggles the menu. The first click opens it. Clicking the same gear again closes it through Cancel: drop pending debounce, restore the last confirmed settings, close. That does not change OK, Cancel, Escape, or empty-chart click.
 - Invalid values stay on screen with the error. Nothing invalid is saved, and the menu stays open.
 - There is no Apply / Discard / Continue prompt, and no Apply or Commit button.
-- **Save as default** is not a standard control. Add it only when the task asks for it.
+- Overlay prefs use **Save as default** / **Default** as in C.1: default keys are a shared baseline; live keys stay per `slotId`. Default copies onto the current slot only. Deep copy. Do not rewrite an existing slot key.
 
 The menu starts at the indicator name. That title is the drag handle for the window. There is no separate window-grip row. A list of lines may use a dedicated row grip only to reorder those lines; that grip does not move the dialog. The close control does not start a drag. The dialog opens centered under the top bar, then reopens at the last dragged position, still fully inside the window.
 
@@ -94,3 +94,43 @@ The menu starts at the indicator name. That title is the drag handle for the win
 - Add the smallest tests that cover the calculation, lifecycle, request, paint, or interaction you changed.
 - Run those tests only. Do not run a full suite unless asked.
 - The operator checks the screen. A passing test is not visual acceptance.
+- Manual: primary plus two extras on different timeframes.
+
+## J. MTF slot (Chapters B / C.1 / D)
+
+One instance per `slotId`. Extra never reads primary prefs, TF, candles, pack, or primitives. `live` → `primary`.
+
+| MUST | NEVER |
+|---|---|
+| Prefs keyed by slot | Silent fallback to primary |
+| `ChartAdapter.loadedCandleWindow(slotId)` | Second history loader / `endTime: 0` live tail |
+| Paint on that slot’s price series | Extra compositor flushing a null pack |
+| Extra pack: send this slot’s settings on the request | Extra POST into the server live Navigator document |
+| Primary POST only for the live Navigator document | Sharing a mutable settings object |
+| Ind row on that slot’s menu (`pane-layout.js`) | Counting DOM chips or MA lines |
+| `LegendCollapse.dispose` + owner `release` on remove | Callbacks/primitives on a dead slot |
+
+**Copy, do not re-invent**
+
+| Job | Source |
+|---|---|
+| Prefs + default seed | `web/ui/ma-prefs.js` (`load`/`save`/`seedFromDefault`); Navigator `loadSlotPref`/`ensureSlotFromDefault`; SVP `slotKey`/`load(slotId)` |
+| Ind enable | `web/ui/pane-layout.js` `appendIndRow` |
+| Legend chip | `*Controller.syncLegend`; Nav `syncPriceNavigatorLegend` |
+| Collapse count | `web/ui/legend-collapse.js` `countActive` (prefs `enabled`) |
+| Window | `ChartAdapter.loadedCandleWindow` |
+| Extra overlay / pack | `web/boot.js` `packNavigatorsForSlot`; extra sends `navSettings`; primary POSTs live doc |
+| Slot death | `workspace.js` `destroyExtraDom` (`LegendCollapse.dispose`, `releaseNavigatorSlot`, `SvpController.release`) |
+
+**Accept only if**
+
+1. Slot-owned prefs, enable, visible, paint.  
+2. Calc uses that chart’s loaded window and TF.  
+3. Live settings independent; deep-copied defaults.  
+4. Save as default = baseline; Default = this slot; existing key kept.  
+5. Ind menu on that slot.  
+6. Price legend chip + eye + gear.  
+7. Collapse counts one `enabled`.  
+8. Create / enable / TF / history / remove: timers, packs, primitives, DOM gone.  
+9. Focused tests only.  
+10. Manual: primary + two extras, different TFs.
