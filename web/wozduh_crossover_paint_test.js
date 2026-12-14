@@ -182,6 +182,13 @@ async function run() {
     assert.ok(Array.isArray(snap.wozduhCrossovers));
     const compositor = fs.readFileSync(path.join(__dirname, 'chart-compositor.js'), 'utf8');
     assert.ok(compositor.includes('_applyWozduhCrossovers'));
+    const applyXover = compositor.slice(
+      compositor.indexOf('_applyWozduhCrossovers()'),
+      compositor.indexOf('_visibilityMask()'),
+    );
+    assert.ok(applyXover.includes('if (!pane) return'));
+    assert.ok(applyXover.includes("WozduhCrossovers.setEvents(events, pane)"));
+    assert.ok(applyXover.indexOf('if (!pane) return') < applyXover.indexOf('setEvents(events, pane)'));
     const core = fs.readFileSync(path.join(__dirname, 'chart-core.js'), 'utf8');
     assert.ok(core.includes('WozduhCrossovers.attach'));
     assert.ok(core.includes('remountWozduhCrossovers'));
@@ -240,7 +247,7 @@ async function run() {
     WozduhCrossovers.setEvents([
       { pair: 'woz_rsi_hl2_vwema_x_ema5_chan_mid', side: 'up', time: 100, y: 50 },
       { pair: 'woz_vol_rsi_ema12_x_ema5', side: 'down', time: 100, y: 80 },
-    ]);
+    ], chart);
     assert.strictEqual(WozduhCrossovers.canonicalOpenSec(100, 50), 100);
     assert.strictEqual(WozduhCrossovers.canonicalOpenSec(100, 80), null);
     assert.strictEqual(WozduhCrossovers.canonicalOpenSec(400, 50), null);
@@ -277,7 +284,7 @@ async function run() {
     assert.ok(WozduhCrossovers.attach(pane, chartApi));
     WozduhCrossovers.setEvents([
       { pair: 'woz_rsi_hl2_vwema_x_ema5_chan_mid', side: 'up', time: 100, y: 50 },
-    ]);
+    ], pane);
     assert.strictEqual(typeof pane.timeScale, 'undefined');
     assert.strictEqual(WozduhCrossovers.canonicalOpenSec(100, 50), 100);
     WozduhCrossovers._resetForTests();
@@ -302,6 +309,38 @@ async function run() {
     const first = boot.indexOf('await mountDDRLiveCutover()');
     const second = boot.indexOf("await mountDDRLiveCutover({ remountCrossovers: true })");
     assert.ok(first >= 0 && second > first);
+  });
+
+  await test('setEvents(null host) does not change any attachment', () => {
+    WozduhCrossovers._resetForTests();
+    const a = fakeChart();
+    const b = fakeChart();
+    assert.ok(WozduhCrossovers.attach(a));
+    assert.ok(WozduhCrossovers.attach(b));
+    const seed = [{ pair: 'woz_vol_rsi_ema12_x_ema5', side: 'up', time: 1, y: 50 }];
+    WozduhCrossovers.setEvents(seed, a);
+    WozduhCrossovers.setEvents(seed, b);
+    const extra = [{ pair: 'woz_rsi_hl2_vwema_x_ema5_chan_mid', side: 'down', time: 99, y: 40 }];
+    WozduhCrossovers.setEvents(extra, null);
+    WozduhCrossovers.setEvents(extra, undefined);
+    assert.deepStrictEqual(a.created[0].primitive._events, seed);
+    assert.deepStrictEqual(b.created[0].primitive._events, seed);
+    WozduhCrossovers._resetForTests();
+  });
+
+  await test('setEvents(host B) does not change attachment A', () => {
+    WozduhCrossovers._resetForTests();
+    const a = fakeChart();
+    const b = fakeChart();
+    assert.ok(WozduhCrossovers.attach(a));
+    assert.ok(WozduhCrossovers.attach(b));
+    const eventsA = [{ pair: 'woz_vol_rsi_ema12_x_ema5', side: 'up', time: 10, y: 50 }];
+    const eventsB = [{ pair: 'woz_rsi_hl2_vwema_x_ema5_chan_mid', side: 'down', time: 20, y: 40 }];
+    WozduhCrossovers.setEvents(eventsA, a);
+    WozduhCrossovers.setEvents(eventsB, b);
+    assert.deepStrictEqual(a.created[0].primitive._events, eventsA);
+    assert.deepStrictEqual(b.created[0].primitive._events, eventsB);
+    WozduhCrossovers._resetForTests();
   });
 }
 

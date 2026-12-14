@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## WOZDUH-CROSSOVER-HOST-ISOLATION-1 — fail-closed overlay targeting (Dec 2026)
+
+**Context:** After MTF extras existed at reload, Wozduh Stars flickered and appeared on the wrong chart. Detection and timestamps were fine. `WozduhCrossovers.attachmentMatches(att, null)` treated a missing pane as every attachment, so compositor `setEvents` during extra init could broadcast one slot’s events.
+
+**Decision:** Missing or invalid host updates nothing. A valid host updates only that attachment (`att.chart` or `primitive._chart`). `_applyWozduhCrossovers` returns if `getPane(slot, 'wozduh')` is null. Shared MarketKey stores stay allowed. `canonicalOpenSec`, `requestPaint()`, remount, and Star Lens stay unchanged.
+
+**Rejected:** Implicit all-charts `setEvents` — **Reason:** that is the leak. Redraw skip and remount cuts in the same patch — **Reason:** would hide which change stopped the flicker. Changing hit-test — **Reason:** extra clicks already primary-only.
+
+**Consequences:** Operator accepted freeze. Tests: `wozduh_crossover_paint_test.js`. Extreme Bands no-host `refresh` is still debt. Do not reopen except a real regression.
+
+---
+
 ## WORKSPACE-ROSTER-P1 — extra-slot board persistence (Dec 2026)
 
 **Context:** Extra charts, order, TFs, and grid geometry lived only in RAM. Per-slot MA/Nav/SVP/drawings already keyed by `slotId` but boot created primary only, so reload looked like a full visual reset.

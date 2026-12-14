@@ -235,14 +235,14 @@
   }
 
   function attachmentMatches(att, host) {
-    if (!host) return true;
+    if (!host || !att) return false;
     if (att.chart === host) return true;
     if (att.primitive && att.primitive._chart === host) return true;
     return false;
   }
 
   function refresh(realTipTime, host) {
-    if (!attachments.length) return false;
+    if (!host || !attachments.length) return false;
     let time = realTipTime;
     if (time != null && typeof time === 'object' && Object.prototype.hasOwnProperty.call(time, 'time')) {
       time = time.time;
@@ -265,6 +265,7 @@
   }
 
   function setEvents(events, host) {
+    if (!host) return;
     const list = Array.isArray(events) ? events : [];
     for (let i = 0; i < attachments.length; i++) {
       if (!attachmentMatches(attachments[i], host)) continue;

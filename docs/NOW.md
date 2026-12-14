@@ -9,10 +9,12 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `WORKSPACE-ROSTER-P1` — `4c5574e` extra-slot board persistence |
-| Freeze baseline | `WORKSPACE-ROSTER-P1` = `4c5574e`. `MTF-LEGEND-COLLAPSE-D` = `d7b9af7`. `MTF-NAV-MA-SLOT-SETTINGS-C1` = `6bf7b61`. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
+| **HEAD** | `WOZDUH-CROSSOVER-HOST-ISOLATION-1` freeze (SHA in follow-up record commit) |
+| Freeze baseline | `WOZDUH-CROSSOVER-HOST-ISOLATION-1` = this freeze commit. `WORKSPACE-ROSTER-P1` = `4c5574e`. `MTF-LEGEND-COLLAPSE-D` = `d7b9af7`. `MTF-NAV-MA-SLOT-SETTINGS-C1` = `6bf7b61`. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
+
+**WOZDUH-CROSSOVER-HOST-ISOLATION-1** (operator accepted): Missing Wozduh overlay host does not broadcast. `setEvents` / `refresh` write only a matching pane. Compositor skips `setEvents` when `getPane` is null. Shared store data is allowed. Operator: tests green, no flicker. Do not reopen except a real regression. `canonicalOpenSec`, remount, redraw skip, Extreme Bands no-host `refresh` are not this freeze.
 
 **WORKSPACE-ROSTER-P1** (operator accepted): Versioned `dashboard_workspace_roster_v1`. Extra charts restore with original `slotId`, symbol, timeframe, order, cols, 1-col row heights, and maximize snapshot. Shared `mountExtra`. Restore after primary `loadDashboard` only. Pref and drawing stores unchanged. Invalid roster is primary-only. Do not reopen except a real regression. Camera, Star Lens, and legend collapse persistence are not this freeze.
 
@@ -73,7 +75,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-Operator-named work only. `WORKSPACE-ROSTER-P1` is frozen. Chapter A ruler is frozen. Chapter B extra indicators are accepted. Chapter C.1 settings isolation is frozen. Chapter D legend collapse is frozen. Chapter 2B Sync to Star is frozen. Do not implement Follow Star unless named. Wozduh STAR_PAIR click stays frozen. Drawing Chapter 5 and object-settings V1 stay closed. Chapter 2 MTF Period selector is not started. Do not implement camera, Star Lens, or legend persistence unless named.
+Operator-named work only. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` is frozen. `WORKSPACE-ROSTER-P1` is frozen. Chapter A ruler is frozen. Chapter B extra indicators are accepted. Chapter C.1 settings isolation is frozen. Chapter D legend collapse is frozen. Chapter 2B Sync to Star is frozen. Do not implement Follow Star unless named. Wozduh STAR_PAIR click stays frozen. Drawing Chapter 5 and object-settings V1 stay closed. Chapter 2 MTF Period selector is not started. Do not implement camera, Star Lens, or legend persistence unless named.
 
 ## Parked (classified, not abandoned)
 

@@ -122,6 +122,8 @@ Do **not** change TimeCamera, hydration, RenderScheduler, store/render-window, c
 
 **WOZDUH-CROSSOVER-PAINT-1 ✅ frozen.** Four closed-bar Wozduh A×B dots. Presentation microscope only. Do not restore VolCross as a slot/fact/tape/`IndicatorFactEvent`. Do not attach dots to DDR series B. Do not invent a generic marker/event/demand framework. Gear menu is paint prefs only (`wozduh_crossover_prefs_v1`). Do not reopen Wozduh numeric semantics, hydration architecture, autoscale, or crosshair for this overlay.
 
+**WOZDUH-CROSSOVER-HOST-ISOLATION-1 ✅ frozen.** Missing overlay host must not broadcast. Shared MarketKey store is allowed; shared paint destination is not. Do not reopen except a real regression. Extreme Bands no-host `refresh` remains debt.
+
 **WOZDUH-X-AND-CAMERA-LEAK-1 accepted for strategy testing.** Wozduh peer cursor X uses `TimelineDecoration` (full times); Extreme Bands stays Y/Auto. Preserve txn is not released by the first LWC echo. History demand is TimeCamera user VIEW commits, not price `subscribeVisibleLogicalRangeChange`. Operator GREEN enough without full zoom-out. Do not reopen Wozduh chrome, `CROSSHAIR_ANCHORS`, or cap retune from this chapter.
 
 **WOZDUH-TIME-INDEX-PIN-1 accepted.** After oscillator `setData`, compositor force-applies TimeCamera VIEW on all panes (`pinLiveTimeView` → `applyCommittedCamera`). Identical `TimeCamera.commit` must not leave Wozduh on LWC fit-to-content. Operator GREEN. Do not retune caps. Do not delay `userNav`. Do not loosen preserve. Do not reopen this pin except a real pane time-domain regression.

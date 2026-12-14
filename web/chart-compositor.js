@@ -737,6 +737,7 @@ class ChartCompositor {
     const pane = (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.getPane === 'function')
       ? ChartAdapter.getPane(this.chartContext(), 'wozduh')
       : null;
+    if (!pane) return;
     WozduhCrossovers.setEvents(events, pane);
   }
 
