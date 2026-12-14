@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## MTF-EXTRA-INDICATORS-B — per-chart Navigator, MA, SVP (Dec 2026)
+
+**Context:** Extra Ind menus stored Navigator and MA per slot, but the extra price legend was missing, SVP was one global primary instance, and `setNavigatorOverlay` returned on any non-primary slot. After the slot gate was removed, extra compositors still flushed Navigator as null and the island pack used only the primary timeframe.
+
+**Decision:** Each extra price pane has its own `.chart-legend[data-pane="price"]`. SVP prefs are `dashboard_svp_v1` on primary and `dashboard_svp_v1:{slotId}` elsewhere. Fetch and paint use that slot’s `loadedCandleWindow`. Navigator stays `TrendlinePrimitive` on that slot’s price series. Extra compositor reads `navigatorResultForSlot`. A different extra TF packs its own loaded island. The same TF reuses the primary pack. Closing the slot drops that pack.
+
+**Rejected:** A second marker plugin — **Reason:** N3.1 primitive boundary. A second history loader — **Reason:** loaded-window contract. Copying primary MA lines onto a new extra — **Reason:** Chapter C owns saved defaults.
+
+**Consequences:** Operator accepted the extra Navigator overlay. MA and SVP instances are in the same change. Collapse and Save-as-default are not this chapter.
+
+---
+
 ## MTF-RULER-EVERY-CHART-A — slot-aware ruler (Dec 2026)
 
 **Context:** The measuring tool (ADR-025) only bound pointers and overlay DOM on primary `#price-wrap` / `primaryState()`. Extra MTF charts already had per-slot drawing hit-test; the ruler did not.

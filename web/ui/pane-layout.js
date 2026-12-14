@@ -719,17 +719,18 @@
         gearTitle: 'Weekend Range settings',
       });
 
-      const svpPref = (typeof SvpPrefs !== 'undefined') ? SvpPrefs.load() : { enabled: false };
+      const svpPref = (typeof SvpPrefs !== 'undefined') ? SvpPrefs.load(slotId) : { enabled: false };
       appendIndRow(menu, {
         title: 'Session Volume Profile',
         hint: 'Overlay',
         dataName: 'data-svp-enabled',
+        dataValue: slotId,
         checked: !!svpPref.enabled,
         onChange: (checked) => {
-          if (typeof SvpController !== 'undefined') SvpController.onEye(checked);
+          if (typeof SvpController !== 'undefined') SvpController.onEye(slotId, checked);
         },
         onGear: (anchor) => {
-          if (typeof SvpController !== 'undefined') SvpController.openSettings(anchor);
+          if (typeof SvpController !== 'undefined') SvpController.openSettings(anchor, slotId);
         },
         gearTitle: 'Session Volume Profile settings',
       });

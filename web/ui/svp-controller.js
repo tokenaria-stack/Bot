@@ -12,35 +12,47 @@
     ['HOURS', 'Hours'],
     ['DAYS', 'Days'],
   ];
-  let inflight = 0;
-  let timer = 0;
+  const inflight = new Map();
+  const timers = new Map();
   let tab = 'inputs';
   let dialogOpen = false;
+  let dialogSlot = 'primary';
   let committed = null;
   let draft = null;
   const previewDebounce = (typeof SvpPrefs !== 'undefined' && SvpPrefs.createDebounce)
     ? SvpPrefs.createDebounce(200, (run, wait) => setTimeout(run, wait), (id) => clearTimeout(id))
     : null;
 
-  function prefs() {
-    return (typeof SvpPrefs !== 'undefined') ? SvpPrefs.load() : null;
+  function slotOf(raw) {
+    if (raw == null || raw === '' || raw === 'live') return 'primary';
+    if (typeof ChartSlot !== 'undefined' && typeof ChartSlot.resolveId === 'function') {
+      return ChartSlot.resolveId(raw);
+    }
+    return String(raw);
   }
 
-  function currentTf() {
+  function prefs(slotId) {
+    const id = slotOf(slotId == null ? dialogSlot : slotId);
+    return (typeof SvpPrefs !== 'undefined') ? SvpPrefs.load(id) : null;
+  }
+
+  function currentTf(slotId) {
+    const id = slotOf(slotId);
     if (typeof ChartSlot !== 'undefined' && typeof ChartSlot.timeframe === 'function') {
-      const tf = ChartSlot.timeframe('primary');
+      const tf = ChartSlot.timeframe(id);
       if (tf) return String(tf);
     }
-    return (typeof window !== 'undefined' && window.currentTf) ? String(window.currentTf) : '1m';
+    if (id === 'primary' && typeof window !== 'undefined' && window.currentTf) return String(window.currentTf);
+    return '1m';
   }
 
-  function clearChart() {
+  function clearChart(slotId) {
     if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.setSessionProfiles === 'function') {
-      ChartAdapter.setSessionProfiles([], null);
+      ChartAdapter.setSessionProfiles(slotOf(slotId), [], null);
     }
   }
 
-  function paintSessions(body, pref) {
+  function paintSessions(body, pref, slotId) {
     const byId = new Map((pref.sessions || []).map((s) => [s.id, s]));
     const sessions = (body && Array.isArray(body.sessions) ? body.sessions : []).map((row) => {
       const cfg = byId.get(row.id) || {};
@@ -50,49 +62,52 @@
       });
     });
     if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.setSessionProfiles === 'function') {
-      ChartAdapter.setSessionProfiles(sessions, pref);
+      ChartAdapter.setSessionProfiles(slotOf(slotId), sessions, pref);
     }
   }
 
   function activePref() {
     if (dialogOpen && draft) return draft;
-    return prefs();
+    return prefs(dialogSlot);
   }
 
-  function schedule(reason) {
-    const pref = reason === 'settings' ? activePref() : prefs();
-    const tf = currentTf();
+  function schedule(reason, slotId) {
+    const id = slotOf(slotId == null ? dialogSlot : slotId);
+    const pref = reason === 'settings' && dialogOpen && slotOf(dialogSlot) === id ? activePref() : prefs(id);
+    const tf = currentTf(id);
     if (!pref || !pref.enabled || (typeof SvpPrefs !== 'undefined' && !SvpPrefs.visibleOnTimeframe(pref, tf))) {
-      clearChart();
+      clearChart(id);
       return;
     }
     if (reason === 'settings' && previewDebounce) {
-      previewDebounce.push(() => refresh(pref));
+      previewDebounce.push(() => refresh(pref, id));
       return;
     }
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(() => {
-      timer = 0;
-      refresh(pref);
-    }, 50);
+    if (timers.get(id)) clearTimeout(timers.get(id));
+    timers.set(id, setTimeout(() => {
+      timers.set(id, 0);
+      refresh(pref, id);
+    }, 50));
   }
 
-  async function refresh(pref) {
-    pref = pref || prefs();
-    const tf = currentTf();
+  async function refresh(pref, slotId) {
+    const id = slotOf(slotId == null ? dialogSlot : slotId);
+    pref = pref || prefs(id);
+    const tf = currentTf(id);
     if (!pref || !pref.enabled || (typeof SvpPrefs !== 'undefined' && !SvpPrefs.visibleOnTimeframe(pref, tf))) {
-      clearChart();
+      clearChart(id);
       return;
     }
     const active = (pref.sessions || []).filter((s) => s.enabled);
     if (!active.length) {
-      clearChart();
+      clearChart(id);
       return;
     }
     if (typeof API === 'undefined' || typeof API.fetchSVP !== 'function') return;
-    const token = ++inflight;
+    const token = (inflight.get(id) || 0) + 1;
+    inflight.set(id, token);
     const window = (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.loadedCandleWindow === 'function')
-      ? ChartAdapter.loadedCandleWindow('primary')
+      ? ChartAdapter.loadedCandleWindow(id)
       : null;
     try {
       const body = await API.fetchSVP({
@@ -111,28 +126,29 @@
           enabled: true,
         }))),
       });
-      if (token !== inflight) return;
-      paintSessions(body, pref);
+      if (token !== inflight.get(id)) return;
+      paintSessions(body, pref, id);
     } catch (err) {
-      if (token !== inflight) return;
+      if (token !== inflight.get(id)) return;
       console.warn('[SVP] profile request failed', err);
     }
   }
 
   function savePatch(patch) {
+    const id = slotOf(dialogSlot);
     if (dialogOpen && draft) {
       Object.assign(draft, patch);
-      schedule('settings');
+      schedule('settings', id);
       return;
     }
-    const next = Object.assign({}, prefs(), patch);
-    if (typeof SvpPrefs !== 'undefined') SvpPrefs.save(next);
+    const next = Object.assign({}, prefs(id), patch);
+    if (typeof SvpPrefs !== 'undefined') SvpPrefs.save(id, next);
     syncLegend();
-    schedule('chart');
+    schedule('chart', id);
   }
 
   function patchSession(id, patch) {
-    const pref = dialogOpen && draft ? draft : prefs();
+    const pref = dialogOpen && draft ? draft : prefs(dialogSlot);
     const sessions = (pref.sessions || []).map((s) => (s.id === id ? Object.assign({}, s, patch) : s));
     savePatch({ sessions });
   }
@@ -175,7 +191,7 @@
 
   function build(menu) {
     menu.replaceChildren();
-    const pref = (dialogOpen && draft) ? draft : (prefs() || SvpPrefs.defaults());
+    const pref = (dialogOpen && draft) ? draft : (prefs(dialogSlot) || SvpPrefs.defaults());
     const header = document.createElement('div');
     header.className = 'svp-header';
     const title = document.createElement('div');
@@ -550,15 +566,17 @@
     return JSON.parse(JSON.stringify(value));
   }
 
-  function openSettings(anchor) {
+  function openSettings(anchor, slotId) {
     const menu = document.getElementById('svp-settings');
+    const id = slotOf(slotId == null ? legendSlot(anchor) : slotId);
     const fromLegend = anchor && anchor.classList && anchor.classList.contains('legend-gear');
-    if (fromLegend && dialogOpen && menu && !menu.hidden) {
+    if (fromLegend && dialogOpen && menu && !menu.hidden && slotOf(dialogSlot) === id) {
       cancelDialog();
       return;
     }
     if (!menu) return;
-    committed = clone(prefs());
+    dialogSlot = id;
+    committed = clone(prefs(id));
     draft = clone(committed);
     dialogOpen = true;
     build(menu);
@@ -568,15 +586,16 @@
 
   function commitDialog() {
     if (previewDebounce) previewDebounce.drop();
-    const next = clone(draft || prefs());
+    const id = slotOf(dialogSlot);
+    const next = clone(draft || prefs(id));
     dialogOpen = false;
     draft = null;
-    if (typeof SvpPrefs !== 'undefined') SvpPrefs.save(next);
+    if (typeof SvpPrefs !== 'undefined') SvpPrefs.save(id, next);
     committed = clone(next);
     const menu = document.getElementById('svp-settings');
     if (menu) menu.hidden = true;
     syncLegend();
-    refresh(next);
+    refresh(next, id);
   }
 
   function cancelDialog() {
@@ -585,24 +604,34 @@
     draft = null;
     const menu = document.getElementById('svp-settings');
     if (menu) menu.hidden = true;
-    const saved = committed || prefs();
+    const id = slotOf(dialogSlot);
+    const saved = committed || prefs(id);
     committed = null;
     syncLegend();
-    refresh(saved);
+    refresh(saved, id);
   }
 
-  function onEye(checked) {
-    const next = Object.assign({}, prefs(), { enabled: !!checked, visible: checked ? true : prefs().visible });
-    if (typeof SvpPrefs !== 'undefined') SvpPrefs.save(next);
+  function legendSlot(anchor) {
+    const legend = anchor && anchor.closest && anchor.closest('.chart-legend[data-pane="price"]');
+    return slotOf(legend && legend.getAttribute('data-context'));
+  }
+
+  function onEye(slotId, checked) {
+    const id = slotOf(typeof checked === 'boolean' ? slotId : 'primary');
+    const on = typeof checked === 'boolean' ? checked : !!slotId;
+    const current = prefs(id) || {};
+    const next = Object.assign({}, current, { enabled: !!on, visible: on ? true : current.visible });
+    if (typeof SvpPrefs !== 'undefined') SvpPrefs.save(id, next);
     syncLegend();
-    if (!checked) clearChart();
-    else schedule('chart');
+    if (!on) clearChart(id);
+    else schedule('chart', id);
   }
 
   function syncLegend() {
     if (typeof document === 'undefined') return;
-    const pref = prefs();
     document.querySelectorAll('[data-pane-host="price"] > .chart-legend[data-pane="price"]').forEach((legend) => {
+      const id = slotOf(legend.getAttribute('data-context'));
+      const pref = (dialogOpen && slotOf(dialogSlot) === id && draft) ? draft : prefs(id);
       let item = legend.querySelector('[data-legend="svp"]');
       if (!pref || !pref.enabled) {
         if (item) item.remove();
@@ -618,17 +647,17 @@
         item.querySelector('.legend-eye').addEventListener('click', (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
-          const current = prefs();
+          const current = prefs(id);
           const visible = current.visible === false;
-          if (typeof SvpPrefs !== 'undefined') SvpPrefs.save(Object.assign({}, current, { visible }));
+          if (typeof SvpPrefs !== 'undefined') SvpPrefs.save(id, Object.assign({}, current, { visible }));
           syncLegend();
-          if (!visible) clearChart();
-          else schedule('chart');
+          if (!visible) clearChart(id);
+          else schedule('chart', id);
         });
         item.querySelector('.legend-gear').addEventListener('click', (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
-          openSettings(ev.currentTarget);
+          openSettings(ev.currentTarget, id);
         });
         legend.appendChild(item);
       }
@@ -658,8 +687,14 @@
     commitDialog,
     onChart(state, reason) {
       if (!state) return;
-      if (state.slotId && state.slotId !== 'primary' && state.slotId !== 'live') return;
-      schedule(reason || 'chart');
+      schedule(reason || 'chart', slotOf(state.slotId));
+    },
+    release(slotId) {
+      const id = slotOf(slotId);
+      if (timers.get(id)) clearTimeout(timers.get(id));
+      timers.delete(id);
+      inflight.delete(id);
+      clearChart(id);
     },
   };
 

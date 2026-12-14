@@ -9,7 +9,7 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `MTF-RULER-EVERY-CHART-A` — Freeze slot-aware ruler on every chart |
+| **HEAD** | `MTF-EXTRA-INDICATORS-B` — extra-chart Navigator, MA, and SVP |
 | Freeze baseline | `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
@@ -48,6 +48,8 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## Implemented, not frozen
 
+**MTF-EXTRA-INDICATORS-B** (operator accepted the extra Navigator overlay): Extra price legend. SVP per slot and that slot’s loaded window. Navigator `TrendlinePrimitive` on the extra price series, with a pack for that TF. MA already per slot; chips use the new legend. Not a freeze tag. Collapse and Save-as-default are not done.
+
 **MA-MENU-POLISH-AND-REORDER-1** (operator accepted, `d29f180`). Inline MA rows, content-fitted dialog, row-grip reorder, last-payload reuse for order/color/width. Math freeze remains `MA-LINES-1`.
 
 **Indicator Menu & Navigator Settings Chapter 1.** Engine/legend/15m eye+null-pack tests are in `98a7b7c`. RSX global-settings notice is in `5bed839` (HTML + JS insert + CSS + `navigator_ind_menu_test.js`). Chapter 1 as a product freeze is still **not** tagged. Chapter 2 MTF Period not started.
@@ -59,13 +61,13 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 ## Not started
 
 - Chapter 2 **MTF Period selector**
-- Extra-chart Navigator overlay (still V1 no-op) unless the operator asks
+- Extra-chart Navigator overlay (done in `MTF-EXTRA-INDICATORS-B`; not a freeze)
 - Historical Navigation V2 prefetch (**deferred, not authorized**; N3.2 **unauthorized**)
 - 1w / 1M / 3h Navigator islands (calendar audit first)
 
 ## NEXT
 
-Operator-named work only. Chapter A ruler is frozen. Do not start Chapter B (extra-chart Ind / Navigator / MA / SVP / legends) unless named. Chapter 2B Sync to Star is frozen. Do not implement Follow Star unless named. Wozduh STAR_PAIR click stays frozen. Drawing Chapter 5 and object-settings V1 stay closed. Chapter 2 MTF Period selector is not started.
+Operator-named work only. Chapter A ruler is frozen. Chapter B extra indicators are accepted, not frozen. Do not start Chapter C (Save as default) or Chapter D (legend collapse) unless named. Chapter 2B Sync to Star is frozen. Do not implement Follow Star unless named. Wozduh STAR_PAIR click stays frozen. Drawing Chapter 5 and object-settings V1 stay closed. Chapter 2 MTF Period selector is not started.
 
 ## Parked (classified, not abandoned)
 

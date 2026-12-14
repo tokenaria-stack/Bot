@@ -936,6 +936,7 @@
     }
     if (typeof packLiveNavigatorsForIsland === 'function') {
       await packLiveNavigatorsForIsland({ force: true });
+      await packExtraNavigatorOverlays({ force: true });
       await recoverNavigatorOverlayIfBlank();
     }
   }
@@ -993,11 +994,82 @@
   const navigatorPostedIsland = {};
   const navigatorPublishedCoverage = {};
 
+  const extraNavigatorResult = {};
+  const extraNavigatorPackedKey = {};
+
+  function resolveNavSlotId(slotId) {
+    if (typeof ChartSlot !== 'undefined' && typeof ChartSlot.resolveId === 'function') {
+      return ChartSlot.resolveId(slotId);
+    }
+    if (slotId == null || slotId === '' || slotId === 'live') return 'primary';
+    return String(slotId);
+  }
+
+  function extraSlotStore(slotId) {
+    if (typeof Workspace === 'undefined' || typeof Workspace.compositorFor !== 'function') return null;
+    const compositor = Workspace.compositorFor(slotId);
+    return compositor && typeof compositor.store === 'function' ? compositor.store() : null;
+  }
+
+  function navigatorIslandParamsForSlot(slotId) {
+    const id = resolveNavSlotId(slotId);
+    if (id === 'primary') return navigatorLoadedIslandParams();
+    const store = extraSlotStore(id);
+    const times = store && typeof store.timesSec === 'function' ? store.timesSec() : [];
+    const boundsFn = (typeof window !== 'undefined' && window.Mappers && window.Mappers.navigatorIslandPackBounds)
+      || (typeof navigatorIslandPackBounds === 'function' ? navigatorIslandPackBounds : null);
+    const bounds = boundsFn ? boundsFn(times) : null;
+    if (!bounds) return null;
+    let tf = (typeof ChartSlot !== 'undefined' && typeof ChartSlot.timeframe === 'function')
+      ? ChartSlot.timeframe(id)
+      : '';
+    if (!tf) return null;
+    return {
+      fromMs: bounds.fromMs,
+      toMs: bounds.toMs,
+      tf: String(tf),
+      symbol: activeNavigatorSymbol(),
+      epoch: Number(window.projectionEpoch) || 0,
+    };
+  }
+
+  function navigatorResultForSlot(slotId) {
+    const id = resolveNavSlotId(slotId);
+    if (id === 'primary') return liveNavigatorResult;
+    if (Object.prototype.hasOwnProperty.call(extraNavigatorResult, id)) return extraNavigatorResult[id];
+    const tf = (typeof ChartSlot !== 'undefined' && typeof ChartSlot.timeframe === 'function')
+      ? ChartSlot.timeframe(id)
+      : '';
+    if (tf && String(tf) === String(window.currentTf || '')) return liveNavigatorResult;
+    return null;
+  }
+  window.navigatorResultForSlot = navigatorResultForSlot;
+
+  function releaseNavigatorSlot(slotId) {
+    const id = resolveNavSlotId(slotId);
+    delete extraNavigatorResult[id];
+    delete extraNavigatorPackedKey[id];
+    if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.setNavigatorOverlay === 'function') {
+      ChartAdapter.setNavigatorOverlay(id, null);
+    }
+  }
+  window.releaseNavigatorSlot = releaseNavigatorSlot;
+
   function navigatorIslandCoverage(tf) {
-    const params = navigatorLoadedIslandParams();
-    if (!params || String(params.tf) !== String(tf || '')) return null;
-    if (!(params.fromMs > 0) || !(params.toMs > 0)) return null;
-    return { fromMs: params.fromMs, toMs: params.toMs };
+    const want = String(tf || '');
+    if (!want) return null;
+    const slots = workspaceNavigatorSlots();
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i];
+      if (String(slot.tf || '') !== want) continue;
+      if (typeof NavigatorPrefs !== 'undefined' && typeof NavigatorPrefs.isEnabled === 'function'
+        && !NavigatorPrefs.isEnabled(slot.id)) continue;
+      const params = navigatorIslandParamsForSlot(slot.id);
+      if (params && params.fromMs > 0 && params.toMs > 0) {
+        return { fromMs: params.fromMs, toMs: params.toMs };
+      }
+    }
+    return null;
   }
 
   function navigatorPublishedCovers(tf, cov) {
@@ -2063,6 +2135,85 @@
     return true;
   }
 
+  async function packNavigatorsForSlot(slotId, options = {}) {
+    const id = resolveNavSlotId(slotId);
+    if (id === 'primary') return packLiveNavigatorsForIsland(options);
+    if (typeof NavigatorPrefs !== 'undefined' && typeof NavigatorPrefs.isEnabled === 'function'
+      && !NavigatorPrefs.isEnabled(id)) {
+      releaseNavigatorSlot(id);
+      return false;
+    }
+    const request = navigatorIslandParamsForSlot(id);
+    if (!request) return false;
+    if (String(request.tf) === String(window.currentTf || '') && liveNavigatorResult) {
+      extraNavigatorResult[id] = liveNavigatorResult;
+      extraNavigatorPackedKey[id] = navigatorIslandIdentity(request);
+      if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.setNavigatorOverlay === 'function') {
+        ChartAdapter.setNavigatorOverlay(id, liveNavigatorResult);
+      }
+      if (typeof Workspace !== 'undefined' && typeof Workspace.schedulerFor === 'function') {
+        const sched = Workspace.schedulerFor(id);
+        if (sched && typeof sched.markDirty === 'function') sched.markDirty({ mode: 'indicators' });
+      }
+      return true;
+    }
+    if (typeof API === 'undefined' || typeof API.fetchLiveState !== 'function') return false;
+    const ident = navigatorIslandIdentity(request);
+    if (!options.force && ident && ident === extraNavigatorPackedKey[id] && extraNavigatorResult[id]) {
+      return true;
+    }
+    try {
+      const result = await API.fetchLiveState({
+        tf: request.tf,
+        symbol: request.symbol,
+        epoch: request.epoch,
+        navigatorsOnly: true,
+        params: { fromMs: request.fromMs, toMs: request.toMs, symbol: request.symbol },
+      });
+      const matchFn = (typeof window !== 'undefined' && window.Mappers && window.Mappers.navigatorPackCommitMatches)
+        || (typeof navigatorPackCommitMatches === 'function' ? navigatorPackCommitMatches : null);
+      const current = navigatorIslandParamsForSlot(id);
+      if (!matchFn || !matchFn(request, current)) return false;
+      if (result?.warmingUp) return false;
+      const payload = result?.data || result || null;
+      const price = payload && payload.navigators && payload.navigators.price;
+      const packStatus = String(price && price.packStatus || '').toLowerCase();
+      const lineN = price && Array.isArray(price.lines) ? price.lines.length : 0;
+      const markN = price && Array.isArray(price.markers) ? price.markers.length : 0;
+      if (!packStatus || packStatus === 'incomplete' || packStatus === 'failed') return false;
+      const readyEmpty = packStatus === 'ready' && lineN === 0 && markN === 0;
+      extraNavigatorResult[id] = readyEmpty ? null : payload;
+      extraNavigatorPackedKey[id] = ident;
+      if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.setNavigatorOverlay === 'function') {
+        ChartAdapter.setNavigatorOverlay(id, extraNavigatorResult[id]);
+      }
+      if (typeof Workspace !== 'undefined' && typeof Workspace.schedulerFor === 'function') {
+        const sched = Workspace.schedulerFor(id);
+        if (sched && typeof sched.markDirty === 'function') sched.markDirty({ mode: 'indicators' });
+      }
+      return true;
+    } catch (err) {
+      if (err && (err.name === 'AbortError' || err.name === 'TimeoutError')) return false;
+      console.warn('[Navigator] extra island pack failed', id, err);
+      return false;
+    }
+  }
+
+  async function packExtraNavigatorOverlays(options = {}) {
+    if (typeof ChartSlot === 'undefined' || typeof ChartSlot.ids !== 'function') return;
+    const ids = ChartSlot.ids();
+    for (let i = 0; i < ids.length; i++) {
+      const id = resolveNavSlotId(ids[i]);
+      if (id === 'primary') continue;
+      if (typeof NavigatorPrefs !== 'undefined' && typeof NavigatorPrefs.isEnabled === 'function'
+        && !NavigatorPrefs.isEnabled(id)) {
+        releaseNavigatorSlot(id);
+        continue;
+      }
+      await packNavigatorsForSlot(id, options);
+    }
+  }
+
   async function packLiveNavigatorsForIsland(options = {}) {
     if (typeof API === 'undefined' || typeof API.fetchLiveState !== 'function') return false;
     const request = navigatorLoadedIslandParams();
@@ -2145,9 +2296,11 @@
       if (job.kind === 'window') {
         await syncWorkspaceNavigatorDemand();
         await packLiveNavigatorsForIsland({ force: true, ...job.options });
+        await packExtraNavigatorOverlays({ force: true, ...job.options });
         await recoverNavigatorOverlayIfBlank();
       } else {
         await packLiveNavigatorsForIsland(job.options);
+        await packExtraNavigatorOverlays(job.options);
       }
     } finally {
       navigatorIslandJobInFlight = false;

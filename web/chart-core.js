@@ -3738,7 +3738,7 @@
     if (typeof RsxScaleLines !== 'undefined' && typeof RsxScaleLines.refresh === 'function') {
       RsxScaleLines.refresh(state._lastRealCandleTime, state.panes && state.panes.rsx);
     }
-    if (resolveSlotId(state.slotId) === PRIMARY && typeof SvpController !== 'undefined' && SvpController.onChart) {
+    if (typeof SvpController !== 'undefined' && SvpController.onChart) {
       SvpController.onChart(state, 'history');
     }
     if (typeof MAController !== 'undefined' && MAController.onChart) {
@@ -3805,7 +3805,7 @@
     if (isNewBar) {
       state._lastRealCandleTime = candle.time;
       refreshDecorationFromState(state);
-      if (resolveSlotId(state.slotId) === PRIMARY && typeof SvpController !== 'undefined' && SvpController.onChart) {
+      if (typeof SvpController !== 'undefined' && SvpController.onChart) {
         SvpController.onChart(state, 'close');
       }
     }
@@ -4142,17 +4142,16 @@
      * Price Navigator overlay on the primary price series.
      * Uses TrendlinePrimitive only (lines, zones, wick/HH/LL markers).
      * Does not attach a second createSeriesMarkers plugin on the price series.
-     * Extra slots are no-op (V1). Empty/unavailable results clear stale geometry.
+     * TrendlinePrimitive only. Empty/unavailable results clear stale geometry.
      */
     setNavigatorOverlay(context, result, candles) {
       const id = resolveSlotId(context);
-      if (id !== PRIMARY) return;
       const state = slotState(id);
       if (!state) return;
       const slotTf = (typeof ChartSlot !== 'undefined' && typeof ChartSlot.timeframe === 'function')
         ? ChartSlot.timeframe(id)
         : '';
-      const tf = slotTf || window.currentTf || '';
+      const tf = slotTf || (id === PRIMARY && typeof window !== 'undefined' ? (window.currentTf || '') : '');
       const prefsOn = typeof NavigatorPrefs === 'undefined'
         || typeof NavigatorPrefs.isEnabled !== 'function'
         || NavigatorPrefs.isEnabled(id);
@@ -4768,8 +4767,8 @@
      * Prepared SVP occurrences. The chart paints them; it does not bin volume.
      * An empty list clears the overlay.
      */
-    setSessionProfiles(sessions, style) {
-      const state = primaryState();
+    setSessionProfiles(context, sessions, style) {
+      const state = slotState(context);
       const series = state && state.priceSeries;
       if (!series || typeof series.attachPrimitive !== 'function') return false;
       if (typeof SvpPrimitive === 'undefined') return false;

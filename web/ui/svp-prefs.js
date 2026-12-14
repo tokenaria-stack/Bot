@@ -183,11 +183,22 @@
     return next;
   }
 
-  function load(store) {
+  function slotKey(slotId) {
+    const id = slotId == null || slotId === '' || slotId === 'live' || slotId === 'primary'
+      ? 'primary'
+      : String(slotId);
+    return id === 'primary' ? LS_KEY : (LS_KEY + ':' + id);
+  }
+
+  function isStore(value) {
+    return !!(value && typeof value.getItem === 'function');
+  }
+
+  function readKey(key, store) {
     const s = storage(store);
     if (!s) return defaults();
     try {
-      const raw = s.getItem(LS_KEY);
+      const raw = s.getItem(key);
       if (!raw) return defaults();
       return normalize(JSON.parse(raw));
     } catch {
@@ -195,14 +206,28 @@
     }
   }
 
-  function save(pref, store) {
+  function writeKey(key, pref, store) {
     const next = normalize(Object.assign(defaults(), pref || {}, {
       sessions: (pref && pref.sessions) || defaultSessions(),
     }));
     next.showTickRange = false;
     const s = storage(store);
-    if (s) s.setItem(LS_KEY, JSON.stringify(next));
+    if (s) s.setItem(key, JSON.stringify(next));
     return next;
+  }
+
+  // load(store) stays the primary key. load(slotId, store) is that chart.
+  function load(slotOrStore, maybeStore) {
+    if (isStore(slotOrStore) || slotOrStore == null) return readKey(LS_KEY, slotOrStore);
+    return readKey(slotKey(slotOrStore), maybeStore);
+  }
+
+  // save(pref, store) stays primary. save(slotId, pref, store) is that chart.
+  function save(slotOrPref, prefOrStore, maybeStore) {
+    if (typeof slotOrPref === 'string') {
+      return writeKey(slotKey(slotOrPref), prefOrStore, maybeStore);
+    }
+    return writeKey(LS_KEY, slotOrPref, prefOrStore);
   }
 
   function createDebounce(wait, schedule, cancelFn) {
@@ -234,7 +259,7 @@
     return hit[1] >= Number(band.min) && hit[1] <= Number(band.max);
   }
 
-  const SvpPrefs = { LS_KEY, defaults, load, save, TF_GROUPS, visibleOnTimeframe, createDebounce, LABEL_GAP_PX: 4 };
+  const SvpPrefs = { LS_KEY, slotKey, defaults, load, save, TF_GROUPS, visibleOnTimeframe, createDebounce, LABEL_GAP_PX: 4 };
   global.SvpPrefs = SvpPrefs;
   if (typeof module !== 'undefined' && module.exports) module.exports = SvpPrefs;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## MTF-EXTRA-INDICATORS-B
+
+- Extra charts own a price legend, SVP settings and loaded-window paint, and a Navigator overlay. Extra compositor no longer flushes a null pack. Different TF packs that slot’s island. Same TF reuses the primary pack. `TrendlinePrimitive` only. Operator accepted the extra Navigator overlay. Automated: `navigator_extra_overlay_test.js`, `navigator_visual_v1_test.js`, `navigator_visual_v1_1_test.js`, `navigator_ui_reliability_test.js`, `svp_phase2_test.js`, `ma_prefs_test.js`.
+
 ## MTF-RULER-EVERY-CHART-A freeze
 
 - Operator accepted the ruler on every open chart. Frozen `41e0bd5`. One FSM; per-slot interaction and overlay; primary two-click semantics unchanged. Automated: `ruler_controller_test.js`, `drawing_controller_test.js` (drawing still wins when armed). Manual: primary and extra charts. Drawing-sync and indicators not in this chapter.

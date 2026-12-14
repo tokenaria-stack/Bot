@@ -159,12 +159,36 @@ test('menu and route stay off the drawing controller', () => {
   assert.ok(!drawing.includes('/api/svp'));
 });
 
-test('request uses the primary loaded candle window', () => {
+test('extra slot prefs do not rewrite primary', () => {
+  const store = memoryStorage();
+  const primary = SvpPrefs.defaults();
+  primary.enabled = true;
+  primary.sessions[0].name = 'Tokyo primary';
+  SvpPrefs.save(primary, store);
+  const extra = SvpPrefs.defaults();
+  extra.enabled = true;
+  extra.sessions[0].name = 'Tokyo extra';
+  SvpPrefs.save('slot-2', extra, store);
+  assert.strictEqual(SvpPrefs.load(store).sessions[0].name, 'Tokyo primary');
+  assert.strictEqual(SvpPrefs.load('slot-2', store).sessions[0].name, 'Tokyo extra');
+  assert.notStrictEqual(SvpPrefs.slotKey('primary'), SvpPrefs.slotKey('slot-2'));
+});
+
+test('request uses the slot loaded candle window', () => {
   const ctrl = fs.readFileSync(path.join(__dirname, 'ui/svp-controller.js'), 'utf8');
   const server = fs.readFileSync(path.join(__dirname, '../server/svp_api.go'), 'utf8');
-  assert.ok(ctrl.includes("loadedCandleWindow('primary')"), 'client reads the primary window');
+  assert.ok(ctrl.includes('loadedCandleWindow(id)'), 'client reads that slot window');
+  assert.ok(ctrl.includes('setSessionProfiles(slotOf(slotId)'), 'paint targets the slot');
+  assert.ok(!ctrl.includes("state.slotId !== 'primary'"), 'extra charts are not skipped');
   assert.ok(ctrl.includes('endTime:'), 'request ends at the loaded window');
   assert.ok(ctrl.includes('limit:'), 'request carries the loaded bar count');
   assert.ok(server.includes('maCandleLimit') && server.includes('maWindowEnd') && server.includes('trimMABars'));
   assert.ok(!server.includes('defaultStateCandleLimit, 0'), 'handler does not force the live 3000 tail');
+  const ws = fs.readFileSync(path.join(__dirname, 'ui/workspace.js'), 'utf8');
+  assert.ok(ws.includes('data-pane="price" data-context="${slotId}"'), 'extra price legend');
+  const core = fs.readFileSync(path.join(__dirname, 'chart-core.js'), 'utf8');
+  const nav = core.slice(core.indexOf('setNavigatorOverlay(context'), core.indexOf('getPriceStyle()'));
+  assert.ok(!nav.includes('id !== PRIMARY'));
+  const navCtrl = fs.readFileSync(path.join(__dirname, 'ui/navigator-controller.js'), 'utf8');
+  assert.ok(navCtrl.includes('schedulerFor'));
 });

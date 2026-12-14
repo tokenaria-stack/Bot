@@ -573,6 +573,7 @@ const Workspace = (() => {
     stack.setAttribute('data-charts-stack', slotId);
     stack.innerHTML = `
       <div class="chart-wrap chart-wrapper" data-pane-host="price">
+        <div class="chart-legend" data-pane="price" data-context="${slotId}"></div>
         <div class="lwc-host" id="price-chart-${slotId}"></div>
         <div class="scale-controls" data-scale-context="${slotId}" data-scale-pane="${slotId}-price" data-allow-log="true">
           <button type="button" class="scale-btn scale-btn--auto" data-action="auto">Auto</button>
@@ -671,6 +672,12 @@ const Workspace = (() => {
   }
 
   function destroyExtraDom(id) {
+    if (typeof window !== 'undefined' && typeof window.releaseNavigatorSlot === 'function') {
+      window.releaseNavigatorSlot(id);
+    }
+    if (typeof SvpController !== 'undefined' && typeof SvpController.release === 'function') {
+      SvpController.release(id);
+    }
     if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.destroySlot === 'function') {
       ChartAdapter.destroySlot(id);
     }
@@ -834,6 +841,10 @@ const Workspace = (() => {
       store,
       slotId,
       shouldPaint: () => true,
+      getNavigatorResult: () => (typeof window !== 'undefined'
+        && typeof window.navigatorResultForSlot === 'function'
+        ? window.navigatorResultForSlot(slotId)
+        : null),
     });
     const scheduler = new RenderScheduler(compositor);
     runtime[slotId] = { compositor, scheduler, store };

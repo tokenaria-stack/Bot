@@ -1158,18 +1158,37 @@ const NavigatorController = (() => {
     });
   }
 
+  function navigatorSlotIds() {
+    if (typeof ChartSlot !== 'undefined' && typeof ChartSlot.ids === 'function') {
+      const ids = ChartSlot.ids();
+      if (Array.isArray(ids) && ids.length) return ids;
+    }
+    return ['primary'];
+  }
+
   function applyLivePresentation() {
     if (typeof ChartAdapter === 'undefined' || typeof ChartAdapter.setNavigatorOverlay !== 'function') return;
-    const enabled = typeof NavigatorPrefs !== 'undefined' && NavigatorPrefs.isEnabled
-      ? NavigatorPrefs.isEnabled('primary')
-      : true;
-    if (!enabled) {
-      ChartAdapter.setNavigatorOverlay('primary', null);
-      return;
-    }
-    const result = (typeof window !== 'undefined') ? window.liveNavigatorResult : null;
-    if (!result) return;
-    ChartAdapter.setNavigatorOverlay('primary', result);
+    navigatorSlotIds().forEach((slotId) => {
+      const id = (typeof ChartSlot !== 'undefined' && ChartSlot.resolveId)
+        ? ChartSlot.resolveId(slotId)
+        : String(slotId || 'primary');
+      const enabled = typeof NavigatorPrefs === 'undefined' || typeof NavigatorPrefs.isEnabled !== 'function'
+        || NavigatorPrefs.isEnabled(id);
+      if (!enabled) {
+        ChartAdapter.setNavigatorOverlay(id, null);
+        return;
+      }
+      if (id === 'primary') {
+        const result = (typeof window !== 'undefined') ? window.liveNavigatorResult : null;
+        if (!result) return;
+        ChartAdapter.setNavigatorOverlay('primary', result);
+        return;
+      }
+      if (typeof Workspace !== 'undefined' && typeof Workspace.schedulerFor === 'function') {
+        const sched = Workspace.schedulerFor(id);
+        if (sched && typeof sched.markDirty === 'function') sched.markDirty({ mode: 'indicators' });
+      }
+    });
   }
 
   function decorateOverlay(args) {
