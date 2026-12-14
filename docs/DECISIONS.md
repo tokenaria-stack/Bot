@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Keeping one live Inputs document for all charts — **Reason:** that is the leak. Posting extra Inputs into `d.liveNavigators` — **Reason:** would still poison other TFs. Factory **Defaults** as the only reset — **Reason:** operator wanted the saved baseline.
 
-**Consequences:** Freeze SHA recorded after commit. BB/SVP/Moon/Weekend unchanged. Legend collapse is not this freeze.
+**Consequences:** `6bf7b61`. BB/SVP/Moon/Weekend unchanged. Legend collapse is not this freeze.
 
 ---
 
