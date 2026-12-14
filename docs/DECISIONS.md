@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** A second ruler controller or simultaneous measures — **Reason:** one tool. Pointer capture on the ruler wrap — **Reason:** would change primary leave/move. Falling extra measures back to `primaryState()` — **Reason:** wrong scales.
 
-**Consequences:** Operator accepted on primary and extra charts. Chapter B (per-chart Ind / Navigator / MA / SVP) is not this freeze.
+**Consequences:** Frozen `41e0bd5`. Operator accepted on primary and extra charts. Chapter B (per-chart Ind / Navigator / MA / SVP) is not this freeze.
 
 ---
 

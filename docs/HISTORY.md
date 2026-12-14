@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## MTF-RULER-EVERY-CHART-A freeze
 
-- Operator accepted the ruler on every open chart. One FSM; per-slot interaction and overlay; primary two-click semantics unchanged. Automated: `ruler_controller_test.js`, `drawing_controller_test.js` (drawing still wins when armed). Manual: primary and extra charts. Drawing-sync and indicators not in this chapter.
+- Operator accepted the ruler on every open chart. Frozen `41e0bd5`. One FSM; per-slot interaction and overlay; primary two-click semantics unchanged. Automated: `ruler_controller_test.js`, `drawing_controller_test.js` (drawing still wins when armed). Manual: primary and extra charts. Drawing-sync and indicators not in this chapter.
 
 ## STAR-SYNC-TO-STAR-2B freeze
 
