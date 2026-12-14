@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## WOZDUH-STAR-INTERACTION-2A — STAR_PAIR hover, click, and maximize veto (Dec 2026)
+
+**Context:** After LWC 5, Wozduh STAR_PAIR clicks missed because hit-test called `timeScale()` on the pane. Hover had no grab cursor. Double-click on a Star still maximized the pane. A later offset subtraction of pane-vs-chart Y made stacked layout miss while fullscreen still hit.
+
+**Decision:** Shared hit is `WozduhCrossovers.canonicalOpenSec`. LWC `param.point` is pane-local; do not subtract pane offset. DOM dblclick converts client coordinates. Grab cursor lives on the Wozduh pane element. Primary 15m only. Click selects without seek. Double-click on a Star does not maximize; empty Wozduh space still does. Price and RSX stay out. Operator verified stacked and fullscreen.
+
+**Rejected:** Price-chart Lens glyph click — **Reason:** never the STAR-RESEARCH-CLICK contract. Routing through drawing hover — **Reason:** drawings own the price host. Auto-seek extras on select — **Reason:** Chapter 2B Sync to Star.
+
+**Consequences:** Frozen with this commit. Certified 8783 snapshot unchanged. Chapter 2B one-shot Sync to Star is not started.
+
+---
+
 ## DRAWING-OBJECT-SETTINGS-V1 — object toolbar and per-drawing settings (Dec 2026)
 
 **Context:** Selected drawings had no TradingView-style object chrome. Trendlines had no persistable color/width. Settings panels lived under `#price-wrap`, so chart pointer capture deselected on any dialog click.

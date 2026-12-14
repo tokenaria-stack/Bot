@@ -208,7 +208,9 @@
       || typeof chart.addSeries === 'function';
     if (!canAdd) return false;
     if (findAttachment(chart)) return true;
-    const api = (chartApi && typeof chartApi.removeSeries === 'function') ? chartApi : chart;
+    const api = (chartApi && (typeof chartApi.removeSeries === 'function' || typeof chartApi.timeScale === 'function'))
+      ? chartApi
+      : chart;
     let series;
     try {
       series = (typeof LwcSeries !== 'undefined' && LwcSeries.add)
@@ -272,6 +274,25 @@
   }
 
   /**
+   * IChartApi timeScale. After LWC 5 the attach host is the Wozduh pane, which has no timeScale.
+   */
+  function timeScaleOf(att) {
+    const hosts = [];
+    if (att && att.primitive && att.primitive._chart) hosts.push(att.primitive._chart);
+    if (att && att.api) hosts.push(att.api);
+    if (att && att.chart) hosts.push(att.chart);
+    for (let i = 0; i < hosts.length; i++) {
+      const host = hosts[i];
+      if (!host || typeof host.timeScale !== 'function') continue;
+      try {
+        const ts = host.timeScale();
+        if (ts && typeof ts.timeToCoordinate === 'function') return ts;
+      } catch { /* disposed */ }
+    }
+    return null;
+  }
+
+  /**
    * Open time of the painted canonical Star mark under this pane point.
    * Other pairs and empty space return null. This does not detect a crossover.
    */
@@ -285,10 +306,9 @@
     let best = null;
     let bestD = radius;
     for (let i = 0; i < attachments.length; i++) {
-      const chart = attachments[i].chart;
       const series = attachments[i].series;
       const events = attachments[i].primitive && attachments[i].primitive._events;
-      const ts = chart && typeof chart.timeScale === 'function' ? chart.timeScale() : null;
+      const ts = timeScaleOf(attachments[i]);
       if (!ts || typeof ts.timeToCoordinate !== 'function' || !series || !Array.isArray(events)) continue;
       for (let j = 0; j < events.length; j++) {
         const ev = events[j];

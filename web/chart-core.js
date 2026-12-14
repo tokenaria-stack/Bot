@@ -967,6 +967,7 @@
     const paneIds = ['price', 'wozduh', 'rsx'];
     if (chart?.subscribeCrosshairMove) {
       chart.subscribeCrosshairMove((param) => {
+        updateWozduhStarHover(state, param);
         if (!param) return;
         if (param.point == null) return;
         if (Object.prototype.hasOwnProperty.call(param, 'sourceEvent') && !param.sourceEvent) {
@@ -3381,12 +3382,32 @@
         if (host && host !== 'price') paneId = host;
       }
       if (!paneId) return;
+      if (paneId === 'wozduh' && wozduhStarHitAtClient(e.clientX, e.clientY, slotId) != null) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       if (toggleNativePaneMaximize(slotId, paneId)) {
         e.preventDefault();
         e.stopPropagation();
       }
     };
     stack.addEventListener('dblclick', onDbl);
+    if (slotId === PRIMARY) {
+      const paneEl = paneHtmlElement(state.panes && state.panes.wozduh);
+      if (paneEl && paneEl.dataset.starCursorBound !== '1') {
+        paneEl.dataset.starCursorBound = '1';
+        const clearStarCursor = () => setWozduhStarCursor(false);
+        paneEl.addEventListener('pointerleave', clearStarCursor);
+        if (Array.isArray(state._disposers)) {
+          state._disposers.push(() => {
+            paneEl.removeEventListener('pointerleave', clearStarCursor);
+            delete paneEl.dataset.starCursorBound;
+            setWozduhStarCursor(false);
+          });
+        }
+      }
+    }
     if (Array.isArray(state._disposers)) {
       state._disposers.push(() => {
         stack.removeEventListener('dblclick', onDbl);
@@ -3864,6 +3885,82 @@
     }
     recordPriceNavigatorCoverage(state, dto, candles, lines, markers);
     return markers;
+  }
+
+  function primaryTfIs15m() {
+    if (typeof window === 'undefined' || window.currentTf == null) return false;
+    return String(window.currentTf) === '15m';
+  }
+
+  /**
+   * Shared STAR_PAIR hit. Pane-local x/y, same geometry as paint.
+   */
+  function wozduhStarOpenAtLocal(x, y) {
+    if (!primaryTfIs15m()) return null;
+    if (typeof WozduhCrossovers === 'undefined' || typeof WozduhCrossovers.canonicalOpenSec !== 'function') {
+      return null;
+    }
+    const sec = Number(WozduhCrossovers.canonicalOpenSec(x, y));
+    if (!Number.isFinite(sec) || sec <= 0) return null;
+    return sec;
+  }
+
+  function setWozduhStarCursor(on) {
+    const state = primaryState();
+    const el = paneHtmlElement(state && state.panes && state.panes.wozduh);
+    if (!el || !el.style) return;
+    el.style.cursor = on ? 'grab' : '';
+  }
+
+  function wozduhStarHitAtClient(clientX, clientY, slotId) {
+    if (resolveSlotId(slotId) !== PRIMARY) return null;
+    const state = primaryState();
+    if (!state) return null;
+    const pane = state.panes && state.panes.wozduh;
+    const paneEl = paneHtmlElement(pane);
+    const chart = slotChart(state);
+    const chartEl = chart && typeof chart.chartElement === 'function' ? chart.chartElement() : null;
+    if (!paneEl || !chartEl || typeof paneEl.getBoundingClientRect !== 'function'
+        || typeof chartEl.getBoundingClientRect !== 'function') {
+      return null;
+    }
+    const pr = paneEl.getBoundingClientRect();
+    const cr = chartEl.getBoundingClientRect();
+    if (!pr || !cr) return null;
+    if (clientX < pr.left || clientX > pr.right || clientY < pr.top || clientY > pr.bottom) return null;
+    return wozduhStarOpenAtLocal(clientX - cr.left, clientY - pr.top);
+  }
+
+  function updateWozduhStarHover(state, param) {
+    if (!state || resolveSlotId(state.slotId) !== PRIMARY) return;
+    if (!param || param.point == null) {
+      setWozduhStarCursor(false);
+      return;
+    }
+    const pane = state.panes && state.panes.wozduh;
+    if (!pane) {
+      setWozduhStarCursor(false);
+      return;
+    }
+    if (typeof pane.paneIndex === 'function' && param.paneIndex != null) {
+      const idx = Number(pane.paneIndex());
+      if (Number.isFinite(idx) && Number(param.paneIndex) !== idx) {
+        setWozduhStarCursor(false);
+        return;
+      }
+    }
+    const pt = wozduhPanePoint(state, param);
+    setWozduhStarCursor(wozduhStarOpenAtLocal(pt.x, pt.y) != null);
+  }
+
+  /**
+   * LWC v5 MouseEventParams.point is pane-local (x matches timeScale, y matches
+   * series.priceToCoordinate). Subtracting the pane's offset vs the chart widget
+   * only accidentally works when Wozduh is fullscreen (offset ≈ 0).
+   */
+  function wozduhPanePoint(state, param) {
+    void state;
+    return { x: param.point.x, y: param.point.y };
   }
 
   const ChartAdapter = {
@@ -4510,8 +4607,8 @@
     },
 
     /**
-     * Wozduh pane click point only. Research decides whether it is a Star.
-     * Does not read or write the camera.
+     * Wozduh pane click, pane-local point. Research decides whether it is a Star.
+     * One IChartApi after LWC 5: ignore other panes. Does not read or write the camera.
      */
     onWozduhClick(fn) {
       if (typeof fn !== 'function' || !primaryState()) return false;
@@ -4521,8 +4618,18 @@
       if (primaryState()._wozduhClick) return true;
       const handler = (param) => {
         if (!param || param.point == null) return;
-        const next = primaryState()._wozduhClickFn;
-        if (typeof next === 'function') next({ x: param.point.x, y: param.point.y });
+        const state = primaryState();
+        if (!state) return;
+        const pane = state.panes && state.panes.wozduh;
+        if (pane && typeof pane.paneIndex === 'function' && param.paneIndex != null) {
+          const idx = Number(pane.paneIndex());
+          if (Number.isFinite(idx) && Number(param.paneIndex) !== idx) return;
+        }
+        const pt = wozduhPanePoint(state, param);
+        if (wozduhStarOpenAtLocal(pt.x, pt.y) == null) return;
+        const next = state._wozduhClickFn;
+        if (typeof next !== 'function') return;
+        next(pt);
       };
       chart.subscribeClick(handler);
       primaryState()._wozduhClick = handler;

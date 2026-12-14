@@ -46,7 +46,22 @@ async function main() {
   assert.ok(!src.includes('0.15'));
   assert.ok(!src.includes('ATR'));
   assert.ok(core.includes('_wozduhClickFn'));
-  assert.ok(!/function onWozduhClick[\s\S]{0,700}seekHistoryIsland/.test(core));
+  const panePt = core.slice(core.indexOf('function wozduhPanePoint'), core.indexOf('const ChartAdapter'));
+  assert.ok(!panePt.includes('getBoundingClientRect'),
+    'LWC point is pane-local; do not subtract pane offset');
+  const clientHit = core.slice(core.indexOf('function wozduhStarHitAtClient'), core.indexOf('function updateWozduhStarHover'));
+  assert.ok(clientHit.includes('getBoundingClientRect'));
+  const clickFn = core.slice(core.indexOf('onWozduhClick(fn)'), core.indexOf('applyResearchMarkers'));
+  assert.ok(clickFn.includes('paneIndex'));
+  assert.ok(clickFn.includes('wozduhPanePoint'));
+  assert.ok(clickFn.includes('wozduhStarOpenAtLocal'));
+  assert.ok(!clickFn.includes('seekHistoryIsland'));
+  assert.ok(core.includes('function wozduhStarOpenAtLocal'));
+  assert.ok(core.includes("el.style.cursor = on ? 'grab' : ''"));
+  const bindMax = core.slice(core.indexOf('function bindNativePaneMaximize'), core.indexOf('function scaleHostIdFor'));
+  assert.ok(bindMax.includes('wozduhStarHitAtClient'));
+  assert.ok(bindMax.includes("paneId === 'wozduh'"));
+  assert.ok(bindMax.includes('pointerleave'));
   assert.ok(cross.includes("STAR_PAIR = 'woz_rsi_hl2_vwema_x_ema5_chan_mid'"));
   assert.ok(!cross.includes('DetectCrossoverEdge'));
 

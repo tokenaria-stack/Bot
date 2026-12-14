@@ -58,6 +58,7 @@ function fakeChart() {
     timeScale() {
       return { timeToCoordinate(t) { return Number(t); } };
     },
+    removeSeries() {},
   };
   return chart;
 }
@@ -245,6 +246,40 @@ async function run() {
     assert.strictEqual(WozduhCrossovers.canonicalOpenSec(400, 50), null);
     WozduhCrossoverPrefs.patch('woz_rsi_hl2_vwema_x_ema5_chan_mid', { visible: false });
     assert.strictEqual(WozduhCrossovers.canonicalOpenSec(100, 50), null);
+    WozduhCrossovers._resetForTests();
+  });
+
+  await test('canonical star hit uses IChartApi timeScale when the host is a pane', () => {
+    WozduhCrossovers._resetForTests();
+    WozduhCrossoverPrefs.patch('woz_rsi_hl2_vwema_x_ema5_chan_mid', { visible: true, size: 8 });
+    const chartApi = fakeChart();
+    const pane = {
+      created: [],
+      addLineSeries(opts) {
+        const series = {
+          opts,
+          primitive: null,
+          attachPrimitive(p) {
+            this.primitive = p;
+            if (p && typeof p.attached === 'function') {
+              p.attached({ chart: pane, series, requestUpdate() {} });
+            }
+          },
+          detachPrimitive() { this.primitive = null; },
+          remove() {},
+          setData() {},
+          priceToCoordinate(price) { return Number(price); },
+        };
+        pane.created.push(series);
+        return series;
+      },
+    };
+    assert.ok(WozduhCrossovers.attach(pane, chartApi));
+    WozduhCrossovers.setEvents([
+      { pair: 'woz_rsi_hl2_vwema_x_ema5_chan_mid', side: 'up', time: 100, y: 50 },
+    ]);
+    assert.strictEqual(typeof pane.timeScale, 'undefined');
+    assert.strictEqual(WozduhCrossovers.canonicalOpenSec(100, 50), 100);
     WozduhCrossovers._resetForTests();
   });
 

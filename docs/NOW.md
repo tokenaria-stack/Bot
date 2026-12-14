@@ -9,10 +9,12 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `DRAWING-OBJECT-SETTINGS-V1` — Implement drawing object settings V1. |
-| Freeze baseline | `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
+| **HEAD** | `WOZDUH-STAR-INTERACTION-2A` — Freeze Wozduh Star hover and click interaction |
+| Freeze baseline | `WOZDUH-STAR-INTERACTION-2A` = this commit. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
+
+**WOZDUH-STAR-INTERACTION-2A** (operator accepted): Wozduh STAR_PAIR grab on hover, single-click selects Microscope without seek, Star double-click does not maximize, empty Wozduh double-click still does. Shared `canonicalOpenSec`. LWC point is pane-local. Primary 15m. Price and RSX stay out. Operator verified stacked and fullscreen. Do not reopen except a real regression. Chapter 2B Sync to Star is not this freeze.
 
 **DRAWING-OBJECT-SETTINGS-V1** (operator accepted): One document-level object toolbar (color, width where meaningful, gear, trash). Gear opens existing type dialogs. Trendline optional `{ color, width }` persist v1. Style+Visibility with Cancel/OK snapshot. Extra same-symbol charts stay read-only while sync is on. Toolbar default top-right; dialog default center; dragged positions persist as UI chrome only. Do not reopen except a real regression. No Text/Coordinates/lock/templates in this freeze.
 
@@ -59,7 +61,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-Star/stop research as a separate chapter when the operator names it. Drawing Chapter 5 and object-settings V1 are closed. MA, Moon, BB, Weekend, SVP, Navigator, tool-dock, and Memory OS stay closed. Do not mix Star into a drawing freeze.
+Chapter 2B **Sync to Star** (one-shot, gear for mounted charts) when the operator names it. Wozduh STAR_PAIR click is frozen. Drawing Chapter 5 and object-settings V1 stay closed. Do not mix Sync into this freeze.
 
 ## Parked (classified, not abandoned)
 

@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## WOZDUH-STAR-INTERACTION-2A freeze
+
+- Operator accepted Wozduh STAR_PAIR hover (grab), single-click select, and double-click maximize veto. Shared `canonicalOpenSec`. LWC point is pane-local. Manual: stacked and fullscreen. Tests: `wozduh_crossover_paint_test.js`, `star_research_click_test.js`. Snapshot and Lens membership unchanged. Chapter 2B Sync not started.
+
 ## DRAWING-OBJECT-SETTINGS-V1 freeze
 
 - Operator accepted object toolbar and per-drawing settings. Commit subject `Implement drawing object settings V1`. Trendline color/width persist v1. Gear opens existing dialogs with Cancel/OK. Toolbar default top-right; dialog default center; dragged chrome positions remembered. Extra same-symbol charts remain read-only while sync is on.
