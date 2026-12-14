@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Counting DOM chips or MA lines — **Reason:** not indicator state. Persisting collapse — **Reason:** no existing convention; session memory is enough. Re-appending the caret on every `syncLegend` — **Reason:** that dropped hover and clicks on live ticks.
 
-**Consequences:** Freeze SHA recorded after commit. Wozduh/RSX legends unchanged. Indicator menus and settings isolation stay `MTF-NAV-MA-SLOT-SETTINGS-C1`.
+**Consequences:** `d7b9af7`. Wozduh/RSX legends unchanged. Indicator menus and settings isolation stay `MTF-NAV-MA-SLOT-SETTINGS-C1`.
 
 ---
 
