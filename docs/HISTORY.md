@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## WOZDUH-CROSSOVER-HOST-ISOLATION-1 freeze
 
-- Operator accepted fail-closed Wozduh crossover targeting. Missing host updates no overlay. Compositor does not `setEvents` when the slot pane is null. Tests: `wozduh_crossover_paint_test.js`. Operator: no flicker. Detection, Lens, roster unchanged.
+- Operator accepted fail-closed Wozduh crossover targeting (`b5a6c10`). Missing host updates no overlay. Compositor does not `setEvents` when the slot pane is null. Tests: `wozduh_crossover_paint_test.js`. Operator: no flicker. Detection, Lens, roster unchanged.
 
 ## WORKSPACE-ROSTER-P1 freeze
 

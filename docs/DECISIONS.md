@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Implicit all-charts `setEvents` — **Reason:** that is the leak. Redraw skip and remount cuts in the same patch — **Reason:** would hide which change stopped the flicker. Changing hit-test — **Reason:** extra clicks already primary-only.
 
-**Consequences:** Operator accepted freeze. Tests: `wozduh_crossover_paint_test.js`. Extreme Bands no-host `refresh` is still debt. Do not reopen except a real regression.
+**Consequences:** Operator accepted freeze `WOZDUH-CROSSOVER-HOST-ISOLATION-1` at `b5a6c10`. Tests: `wozduh_crossover_paint_test.js`. Extreme Bands no-host `refresh` is still debt. Do not reopen except a real regression.
 
 ---
 
