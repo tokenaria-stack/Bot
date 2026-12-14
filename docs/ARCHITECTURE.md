@@ -460,7 +460,7 @@ Future strategies live under `decision/`. They consume market state without impo
 
 **WOZDUH-STAR-INTERACTION-2A ✅ frozen `9541e6e`.** STAR_PAIR hover/click/dblclick-veto on the Wozduh pane. `canonicalOpenSec` is the hit. LWC point is pane-local. No camera seek. No price/RSX selection.
 
-**STAR-SYNC-TO-STAR-2B ✅ frozen with this commit.** Operator Sync coordinates existing slot cameras to Star `decisionAt`. Gear lists mounted charts only. Yellow containing-bar primitive on successful slots. Extra pan can drop that extra’s line. No Follow Star.
+**STAR-SYNC-TO-STAR-2B ✅ frozen `4e2357e`.** Operator Sync coordinates existing slot cameras to Star `decisionAt`. Gear lists mounted charts only. Yellow containing-bar primitive on successful slots. Extra pan can drop that extra’s line. No Follow Star.
 
 **LEGACY-CHART-TOGGLE-CLEANUP-V1 ✅ frozen.** Dead spike painter and toggle shims removed. Frame/wire Volume Spike facts stay dormant.
 

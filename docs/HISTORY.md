@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## STAR-SYNC-TO-STAR-2B freeze
 
-- Operator accepted one-shot Sync to Star: gear of open charts, containing-candle HISTORY commit per slot, no auto-sync, no extra island fetch. Yellow pane guide; extra pan clears that extra only. Tests: `star_sync_test.js`. Follow Star not started.
+- Operator accepted one-shot Sync to Star (`4e2357e`): gear of open charts, containing-candle HISTORY commit per slot, no auto-sync, no extra island fetch. Yellow pane guide; extra pan clears that extra only. Tests: `star_sync_test.js`. Follow Star not started.
 
 ## WOZDUH-STAR-INTERACTION-2A freeze
 

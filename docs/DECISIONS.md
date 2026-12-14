@@ -29,7 +29,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Auto-sync on Prev/Next, Star click, or TF change — **Reason:** one-shot only. Extra HISTORY island fetch on Sync — **Reason:** N3.2 unauthorized; use loaded series only. Toolbar status copy — **Reason:** operator removed it. DOM overlay line — **Reason:** would drift from candles. A second TimeCamera or Star logic in Frame — **Reason:** ownership already exists.
 
-**Consequences:** Frozen with this commit. Follow Star is not started. Certified 8783 snapshot unchanged.
+**Consequences:** Frozen `4e2357e`. Follow Star is not started. Certified 8783 snapshot unchanged.
 
 ---
 
