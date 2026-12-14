@@ -17,7 +17,19 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Price-chart Lens glyph click — **Reason:** never the STAR-RESEARCH-CLICK contract. Routing through drawing hover — **Reason:** drawings own the price host. Auto-seek extras on select — **Reason:** Chapter 2B Sync to Star.
 
-**Consequences:** Frozen `9541e6e`. Certified 8783 snapshot unchanged. Chapter 2B one-shot Sync to Star is not started.
+**Consequences:** Frozen `9541e6e`. Certified 8783 snapshot unchanged. Chapter 2B is `STAR-SYNC-TO-STAR-2B`.
+
+---
+
+## STAR-SYNC-TO-STAR-2B — one-shot Sync to Star (Dec 2026)
+
+**Context:** Extra charts did not move with Star identity. The operator wanted an explicit one-shot alignment to `decisionAt`, not Follow mode, and a yellow containing-bar guide after Sync.
+
+**Decision:** Microscope **Sync** plus a gear checklist of currently open slots. Each checked slot’s existing `TimeCamera` HISTORY-commits around that TF’s containing candle. Missing history is not substituted. Yellow `StarSyncLinePrimitive` on that slot’s price, Wozduh, and RSX panes. Extra user pan (unchanged logical width) clears only that extra’s line. Primary pan keeps it. Bind Sync UI after the inspection panel creates the buttons.
+
+**Rejected:** Auto-sync on Prev/Next, Star click, or TF change — **Reason:** one-shot only. Extra HISTORY island fetch on Sync — **Reason:** N3.2 unauthorized; use loaded series only. Toolbar status copy — **Reason:** operator removed it. DOM overlay line — **Reason:** would drift from candles. A second TimeCamera or Star logic in Frame — **Reason:** ownership already exists.
+
+**Consequences:** Frozen with this commit. Follow Star is not started. Certified 8783 snapshot unchanged.
 
 ---
 

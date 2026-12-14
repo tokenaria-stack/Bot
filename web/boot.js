@@ -2501,6 +2501,9 @@
       if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.setUserViewCommit === 'function') {
         ChartAdapter.setUserViewCommit((range, slotId) => {
           const id = String(slotId || 'primary');
+          if (typeof StarSync !== 'undefined' && typeof StarSync.noteUserView === 'function') {
+            StarSync.noteUserView(id, range);
+          }
           if (id === 'primary' || id === 'live') {
             scheduleHistoryLoad(range);
             maybeReturnToLiveFromHistory(range);

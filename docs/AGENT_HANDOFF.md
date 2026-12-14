@@ -46,7 +46,7 @@ Then stop. Identify the user’s task. Open **only** matching sections. Do not r
 
 ## Frozen tip
 
-`WOZDUH-STAR-INTERACTION-2A` is the current freeze. `DRAWING-OBJECT-SETTINGS-V1`, `DRAWING-CHAPTER-5-V1`, `WEEKEND-RANGE-1`, `MOON-PHASES-1`, `BB-BANDS-1`, and `MA-LINES-1` stay frozen. Status and limits: `docs/NOW.md` and `docs/OPEN_DEBTS.md`. Do not start Sync to Star unless the operator asks.
+`STAR-SYNC-TO-STAR-2B` is the current freeze. `WOZDUH-STAR-INTERACTION-2A`, `DRAWING-OBJECT-SETTINGS-V1`, `DRAWING-CHAPTER-5-V1`, `WEEKEND-RANGE-1`, `MOON-PHASES-1`, `BB-BANDS-1`, and `MA-LINES-1` stay frozen. Status and limits: `docs/NOW.md` and `docs/OPEN_DEBTS.md`. Do not start Follow Star unless the operator asks.
 
 ## Working state
 

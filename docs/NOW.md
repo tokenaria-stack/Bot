@@ -9,12 +9,14 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `WOZDUH-STAR-INTERACTION-2A` — Freeze Wozduh Star hover and click interaction |
-| Freeze baseline | `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
+| **HEAD** | `STAR-SYNC-TO-STAR-2B` — Freeze one-shot Sync to Star |
+| Freeze baseline | `STAR-SYNC-TO-STAR-2B` = (this freeze commit). `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
 
-**WOZDUH-STAR-INTERACTION-2A** (operator accepted): Wozduh STAR_PAIR grab on hover, single-click selects Microscope without seek, Star double-click does not maximize, empty Wozduh double-click still does. Shared `canonicalOpenSec`. LWC point is pane-local. Primary 15m. Price and RSX stay out. Operator verified stacked and fullscreen. Do not reopen except a real regression. Chapter 2B Sync to Star is not this freeze.
+**STAR-SYNC-TO-STAR-2B** (operator accepted): One-shot Sync in Star Microscope. Gear lists currently open charts only. Checked slots center on the selected Star `decisionAt` containing candle; zoom is kept. Unchecked and uncovered slots stay put. No auto-sync on Prev/Next, Star click, or timeframe change. No extra-slot HISTORY island fetch. Yellow LWC guide on successful slots (price + Wozduh + RSX). Extra pan of unchanged logical width clears that extra’s line only; primary pan keeps it; zoom/resize keep it; Sync again restores. No toolbar status text. Do not reopen except a real regression. Follow Star is not this freeze.
+
+**WOZDUH-STAR-INTERACTION-2A** (operator accepted): Wozduh STAR_PAIR grab on hover, single-click selects Microscope without seek, Star double-click does not maximize, empty Wozduh double-click still does. Shared `canonicalOpenSec`. LWC point is pane-local. Primary 15m. Price and RSX stay out. Operator verified stacked and fullscreen. Do not reopen except a real regression. Chapter 2B is `STAR-SYNC-TO-STAR-2B`.
 
 **DRAWING-OBJECT-SETTINGS-V1** (operator accepted): One document-level object toolbar (color, width where meaningful, gear, trash). Gear opens existing type dialogs. Trendline optional `{ color, width }` persist v1. Style+Visibility with Cancel/OK snapshot. Extra same-symbol charts stay read-only while sync is on. Toolbar default top-right; dialog default center; dragged positions persist as UI chrome only. Do not reopen except a real regression. No Text/Coordinates/lock/templates in this freeze.
 
@@ -61,7 +63,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-Chapter 2B **Sync to Star** (one-shot, gear for mounted charts) when the operator names it. Wozduh STAR_PAIR click is frozen. Drawing Chapter 5 and object-settings V1 stay closed. Do not mix Sync into this freeze.
+Operator-named work only. Chapter 2B Sync to Star is frozen. Do not implement Follow Star unless named. Wozduh STAR_PAIR click stays frozen. Drawing Chapter 5 and object-settings V1 stay closed. Chapter 2 MTF Period selector is not started.
 
 ## Parked (classified, not abandoned)
 

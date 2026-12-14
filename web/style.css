@@ -1687,13 +1687,23 @@ body.star-inspection-docked #tab-live,
 .star-inspection-bar {
   position: relative;
   flex: 0 0 auto;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 12px;
+}
+
+.star-inspection-bar-row {
   display: flex;
   gap: 6px;
   align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
   padding: 6px 10px 6px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  font-size: 12px;
   white-space: nowrap;
+}
+
+.star-inspection-bar-row > * {
+  flex: 0 0 auto;
 }
 
 .star-inspection-bar #star-research-no {
@@ -1724,6 +1734,50 @@ body.star-inspection-docked #tab-live,
   display: none;
 }
 
+.star-sync-controls {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.star-inspection-bar #star-sync:disabled {
+  opacity: 0.45;
+}
+
+.star-inspection-bar #star-sync-gear {
+  width: 28px;
+  height: 22px;
+  padding: 0;
+}
+
+.star-sync-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 8;
+  min-width: 140px;
+  padding: 6px 8px;
+  background: #1e222d;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.star-sync-pop[hidden] {
+  display: none;
+}
+
+.star-sync-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .star-inspection-scroll {
   flex: 1 1 auto;
   min-height: 0;
@@ -1739,6 +1793,16 @@ body.star-inspection-docked #tab-live,
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 4px;
   padding: 2px 8px;
+  cursor: pointer;
+}
+
+.star-inspection-bar button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.star-inspection-bar button:disabled {
+  cursor: default;
 }
 
 [data-star-colors] {

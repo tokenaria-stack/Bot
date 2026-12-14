@@ -8,6 +8,7 @@ const Workspace = (() => {
   const DEFAULT_EXTRA_TFS = ['1h', '4h', '1d', '2h', '30m', '5m', '1m'];
 
   const runtime = Object.create(null);
+  const orderListeners = [];
   let order = [PRIMARY];
   let cols = 1;
   let seq = 2;
@@ -52,6 +53,21 @@ const Workspace = (() => {
 
   function slots() {
     return order.slice();
+  }
+
+  function storeFor(slotId) {
+    const id = typeof ChartSlot !== 'undefined' ? ChartSlot.resolveId(slotId) : slotId;
+    return runtime[id] && runtime[id].store ? runtime[id].store : null;
+  }
+
+  function onOrderChange(fn) {
+    if (typeof fn === 'function') orderListeners.push(fn);
+  }
+
+  function emitOrderChange() {
+    for (let i = 0; i < orderListeners.length; i++) {
+      try { orderListeners[i](slots()); } catch { /* presentation */ }
+    }
   }
 
   function rows() {
@@ -677,6 +693,7 @@ const Workspace = (() => {
     oneColRowHeights = null;
     unwrapPrimary();
     applyLayout();
+    emitOrderChange();
     if (typeof window !== 'undefined' && typeof window.subscribeWorkspaceTfs === 'function') {
       window.subscribeWorkspaceTfs();
     }
@@ -1040,6 +1057,7 @@ const Workspace = (() => {
     }
     proposeSlotFreshLive(id);
     if (typeof window.subscribeWorkspaceTfs === 'function') window.subscribeWorkspaceTfs();
+    emitOrderChange();
     return id;
   }
 
@@ -1061,6 +1079,7 @@ const Workspace = (() => {
     if (order.length <= 1) return exitBoard();
     applyLayout();
     if (typeof window.subscribeWorkspaceTfs === 'function') window.subscribeWorkspaceTfs();
+    emitOrderChange();
     return true;
   }
 
@@ -1237,10 +1256,12 @@ const Workspace = (() => {
       lifecycle: 'waiting-live',
     };
     if (order.indexOf(slotId) < 0) order.push(slotId);
+    emitOrderChange();
   }
 
   function _resetForTests() {
     Object.keys(runtime).forEach((k) => { delete runtime[k]; });
+    orderListeners.length = 0;
     order = [PRIMARY];
     cols = 1;
     seq = 2;
@@ -1257,6 +1278,8 @@ const Workspace = (() => {
     PREFERRED_CELL_HEIGHT,
     GRID_GAP_PX,
     slots,
+    storeFor,
+    onOrderChange,
     rows,
     cols: () => cols,
     visibleRowTarget,

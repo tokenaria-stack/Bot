@@ -284,6 +284,7 @@ const StarInspection = (() => {
     root.innerHTML =
       '<div class="star-inspection-resize" data-star-resize></div>' +
       '<div class="star-inspection-bar">' +
+        '<div class="star-inspection-bar-row">' +
         '<span>Star</span>' +
         '<i id="star-research-side" class="star-side" aria-hidden="true"></i>' +
         '<input id="star-research-no" type="number" min="1" step="1" inputmode="numeric" aria-label="Star ordinal">' +
@@ -291,10 +292,16 @@ const StarInspection = (() => {
         '<button type="button" id="star-research-prev">Prev</button>' +
         '<button type="button" id="star-research-next">Next</button>' +
         '<button type="button" id="star-research-clear">Clear</button>' +
+        '<span class="star-sync-controls">' +
+          '<button type="button" id="star-sync" disabled>Sync</button>' +
+          '<button type="button" id="star-sync-gear" aria-label="Sync charts" aria-expanded="false" title="Sync charts">⚙</button>' +
+        '</span>' +
         '<span id="star-research-status"></span>' +
         '<button type="button" data-star-colors aria-label="Style" aria-expanded="false" title="Style">' +
           '<span class="star-color-icon" aria-hidden="true"></span>' +
         '</button>' +
+        '</div>' +
+        '<div id="star-sync-pop" class="star-sync-pop" hidden></div>' +
         '<div class="star-color-pop" data-star-color-pop hidden>' +
           '<div class="star-style-kicker">Chart</div>' +
           '<label>Shape <select data-paint-shape>' +
@@ -347,6 +354,9 @@ const StarInspection = (() => {
     bindChartStyle();
     if (typeof StarResearch !== 'undefined' && typeof StarResearch.init === 'function') {
       StarResearch.init();
+    }
+    if (typeof StarSync !== 'undefined' && typeof StarSync.init === 'function') {
+      StarSync.init();
     }
     const handle = root.querySelector('[data-star-resize]');
     handle.addEventListener('pointerdown', (ev) => {

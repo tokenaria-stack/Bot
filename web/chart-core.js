@@ -4847,6 +4847,65 @@
       return true;
     },
 
+    /**
+     * Yellow Star Sync guide on this slot's price pane and indicator panes.
+     * data is { decisionAt, openMs } or null to hide.
+     */
+    setStarSyncLine(slotId, data) {
+      const state = slotState(slotId);
+      if (!state) return false;
+      if (!data && (!state._starSyncLines || !state._starSyncLines.length)) return true;
+      if (typeof StarSyncLinePrimitive === 'undefined') return false;
+      if (!state._starSyncLines || !state._starSyncLines.length) {
+        const lines = [];
+        if (state.priceSeries && typeof state.priceSeries.attachPrimitive === 'function') {
+          try {
+            const primitive = new StarSyncLinePrimitive();
+            state.priceSeries.attachPrimitive(primitive);
+            lines.push(primitive);
+          } catch { /* keep other panes */ }
+        }
+        const hostOpts = {
+          title: '',
+          color: 'rgba(0,0,0,0)',
+          lineWidth: 1,
+          lineVisible: false,
+          lastValueVisible: false,
+          priceLineVisible: false,
+          crosshairMarkerVisible: false,
+          priceScaleId: 'right',
+        };
+        if (typeof ScaleContribution !== 'undefined' && typeof ScaleContribution.createAutoscaleProvider === 'function') {
+          const provider = ScaleContribution.createAutoscaleProvider({ type: 'ignore' });
+          if (typeof provider === 'function') hostOpts.autoscaleInfoProvider = provider;
+        }
+        ['wozduh', 'rsx'].forEach((name) => {
+          const pane = state.panes && state.panes[name];
+          if (!pane) return;
+          let series = null;
+          try {
+            series = (typeof LwcSeries !== 'undefined' && typeof LwcSeries.add === 'function')
+              ? LwcSeries.add(pane, 'line', hostOpts)
+              : (typeof pane.addLineSeries === 'function' ? pane.addLineSeries(hostOpts) : null);
+          } catch {
+            series = null;
+          }
+          if (!series || typeof series.attachPrimitive !== 'function') return;
+          try {
+            const primitive = new StarSyncLinePrimitive();
+            series.attachPrimitive(primitive);
+            lines.push(primitive);
+          } catch { /* skip this pane */ }
+        });
+        state._starSyncLines = lines;
+      }
+      const payload = data && Number(data.decisionAt) > 0 ? data : null;
+      (state._starSyncLines || []).forEach((primitive) => {
+        if (primitive && typeof primitive.setData === 'function') primitive.setData(payload);
+      });
+      return true;
+    },
+
     /** Same price series. A replaced series (style swap) is attached again. */
     attachResearchPrimitive(primitive) {
       const series = primaryState()?.priceSeries;
