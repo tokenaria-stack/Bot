@@ -20,23 +20,45 @@ const NavigatorController = (() => {
     return 'live';
   }
 
-  function navigatorSettingsStorageKey(pane, context = 'live') {
-    const prefix = context === 'live' ? LS_NAV_SETTINGS_LIVE_PREFIX : LS_NAV_SETTINGS_PREFIX;
-    return `${prefix}${pane}`;
+  function resolveSettingsSlot(slotId) {
+    if (slotId == null || slotId === '' || slotId === 'live') return 'primary';
+    if (typeof ChartSlot !== 'undefined' && typeof ChartSlot.resolveId === 'function') {
+      return ChartSlot.resolveId(slotId);
+    }
+    return String(slotId);
   }
 
-  function loadNavigatorPaneSettings(pane, context = 'live') {
+  function navigatorSettingsStorageKey(pane, slotId) {
+    return 'dashboard_nav_settings_v1_' + resolveSettingsSlot(slotId) + '_' + pane;
+  }
+
+  function loadNavigatorPaneSettings(pane, slotId) {
+    const id = resolveSettingsSlot(slotId);
+    const key = navigatorSettingsStorageKey(pane, id);
     try {
-      const raw = localStorage.getItem(navigatorSettingsStorageKey(pane, context));
-      if (raw) return { ...defaultNavigatorPaneSettings(pane), ...JSON.parse(raw) };
+      const raw = localStorage.getItem(key);
+      if (raw) return normalizeNavigatorPaneSettings({ ...defaultNavigatorPaneSettings(pane), ...JSON.parse(raw) }, pane);
     } catch {
-      /* defaults */
+      /* slot key */
+    }
+    if (id === 'primary') {
+      try {
+        const legacy = localStorage.getItem(`${LS_NAV_SETTINGS_LIVE_PREFIX}${pane}`);
+        if (legacy) {
+          const parsed = normalizeNavigatorPaneSettings({ ...defaultNavigatorPaneSettings(pane), ...JSON.parse(legacy) }, pane);
+          localStorage.setItem(key, JSON.stringify(parsed));
+          return parsed;
+        }
+      } catch {
+        /* legacy */
+      }
     }
     return defaultNavigatorPaneSettings(pane);
   }
 
-  function saveNavigatorPaneSettings(pane, settings, context = 'live') {
-    localStorage.setItem(navigatorSettingsStorageKey(pane, context), JSON.stringify(settings));
+  function saveNavigatorPaneSettings(pane, settings, slotId) {
+    const id = resolveSettingsSlot(slotId);
+    localStorage.setItem(navigatorSettingsStorageKey(pane, id), JSON.stringify(normalizeNavigatorPaneSettings(settings, pane)));
   }
 
   function loadNavigatorDefaults(pane) {
@@ -199,14 +221,18 @@ const NavigatorController = (() => {
       || document.querySelector(`.navigator-popup[data-pane="${pane}"]`);
   }
 
-  function getNavigatorPaneSettingsFromUI(pane, context = getContext()) {
+  function getNavigatorPaneSettingsFromUI(pane, slotId) {
     const safePane = pane || 'price';
+    const id = resolveSettingsSlot(slotId);
     try {
       const popup = getNavigatorPopup(safePane);
-      if (popup && !popup.hidden) {
+      const popupSlot = popup && popup.dataset.settingsSlot
+        ? resolveSettingsSlot(popup.dataset.settingsSlot)
+        : null;
+      if (popup && !popup.hidden && popupSlot === id) {
         return normalizeNavigatorPaneSettings(readNavigatorSettingsFromPopup(popup, safePane), safePane);
       }
-      return normalizeNavigatorPaneSettings(loadNavigatorPaneSettings(safePane, context), safePane);
+      return normalizeNavigatorPaneSettings(loadNavigatorPaneSettings(safePane, id), safePane);
     } catch (err) {
       console.warn(`getNavigatorPaneSettingsFromUI(${safePane}) failed:`, err);
       return defaultNavigatorPaneSettings(safePane);
@@ -364,22 +390,19 @@ const NavigatorController = (() => {
 
   function commitPaneSettings(pane) {
     const safePane = pane || 'price';
-    const context = getContext();
     const popup = getNavigatorPopup(safePane);
+    const slotId = popup && popup.dataset.settingsSlot
+      ? resolveSettingsSlot(popup.dataset.settingsSlot)
+      : resolveSettingsSlot(activeSettingsSlotId);
     if (popup) {
       const uiSettings = normalizeNavigatorPaneSettings(
         readNavigatorSettingsFromPopup(popup, safePane),
         safePane,
       );
-      saveNavigatorPaneSettings(safePane, uiSettings, context);
-      _dirtyState.live = true;
+      saveNavigatorPaneSettings(safePane, uiSettings, slotId);
+      _dirtyState[slotId] = true;
     }
-
-    if (context === 'live') {
-      return getNavigatorPayload('live');
-    }
-
-    return null;
+    return getNavigatorPayload(slotId);
   }
 
   function initPopupOkHandlers() {
@@ -706,6 +729,8 @@ const NavigatorController = (() => {
       </section>
     </div>
     <div class="navigator-popup__footer">
+      <button type="button" class="btn-save-default">Save as default</button>
+      <button type="button" class="btn-apply-default">Default</button>
       <button type="button" class="btn-reset">Defaults</button>
       <button type="button" class="btn-cancel">Cancel</button>
       <button type="button" class="btn-ok">OK</button>
@@ -903,10 +928,47 @@ const NavigatorController = (() => {
     if (!popup || popup.dataset.actionsBound === '1') return;
     popup.dataset.actionsBound = '1';
 
+    function refreshApplyDefault(popupEl) {
+      const btn = popupEl.querySelector('.btn-apply-default');
+      if (!btn || typeof NavigatorPrefs === 'undefined' || typeof NavigatorPrefs.loadDefault !== 'function') return;
+      btn.disabled = !NavigatorPrefs.loadDefault();
+    }
+
     popup.querySelector('.btn-save-default')?.addEventListener('click', () => {
-      const settings = readNavigatorSettingsFromPopup(popup, pane);
-      saveNavigatorDefaults(pane, settings);
+      const slotId = popup.dataset.settingsSlot || activeSettingsSlotId || 'primary';
+      persistSlotPresentation(popup);
+      commitPaneSettings(pane);
+      if (typeof NavigatorPrefs === 'undefined' || typeof NavigatorPrefs.saveDefault !== 'function') return;
+      const pref = NavigatorPrefs.loadSlotPref(slotId);
+      pref.calc = loadNavigatorPaneSettings(pane, slotId);
+      NavigatorPrefs.saveDefault(pref);
+      refreshApplyDefault(popup);
     });
+
+    popup.querySelector('.btn-apply-default')?.addEventListener('click', () => {
+      const slotId = popup.dataset.settingsSlot || activeSettingsSlotId || 'primary';
+      if (typeof NavigatorPrefs === 'undefined' || typeof NavigatorPrefs.loadDefault !== 'function') return;
+      const saved = NavigatorPrefs.loadDefault();
+      if (!saved) return;
+      NavigatorPrefs.saveSlotPref(slotId, {
+        visible: saved.visible,
+        hhll: saved.hhll,
+        markerStyles: saved.markerStyles,
+      });
+      if (saved.calc) {
+        saveNavigatorPaneSettings(pane, saved.calc, slotId);
+        applyNavigatorSettingsToPopup(popup, loadNavigatorPaneSettings(pane, slotId));
+        notifySettingsChanged();
+      }
+      const pref = NavigatorPrefs.loadSlotPref(slotId);
+      setNavPopupField(popup, 'hhll', pref.hhll);
+      applyMarkerStylesToPopup(popup, pref.markerStyles);
+      applyLivePresentation();
+      if (typeof window !== 'undefined' && typeof window.refreshIndicatorMenus === 'function') {
+        window.refreshIndicatorMenus();
+      }
+    });
+    refreshApplyDefault(popup);
 
     popup.querySelector('.btn-reset')?.addEventListener('click', () => {
       const slotId = popup.dataset.settingsSlot || activeSettingsSlotId || 'primary';
@@ -1008,7 +1070,7 @@ const NavigatorController = (() => {
       popup.innerHTML = buildNavigatorPopupHTML(pane);
       bindNavigatorPopupChrome(popup, pane);
     }
-    applyNavigatorSettingsToPopup(popup, loadNavigatorPaneSettings(pane, getContext()));
+    applyNavigatorSettingsToPopup(popup, loadNavigatorPaneSettings(pane, activeSettingsSlotId));
     refreshAvailabilityCopy(popup, activeSettingsSlotId);
 
     const saved = loadNavigatorPopupPos(pane);
@@ -1369,6 +1431,18 @@ const NavigatorController = (() => {
     renderChartLegends,
     hideAllPopups,
     confirmOutsideClose: confirmAndHideNavigatorPopup,
+    activeSettingsSlot() { return resolveSettingsSlot(activeSettingsSlotId); },
+    seedPaneSettingsFromDefault(slotId) {
+      if (typeof NavigatorPrefs === 'undefined' || typeof NavigatorPrefs.loadDefault !== 'function') return;
+      const id = resolveSettingsSlot(slotId);
+      const key = navigatorSettingsStorageKey('price', id);
+      try {
+        if (localStorage.getItem(key)) return;
+      } catch { return; }
+      const saved = NavigatorPrefs.loadDefault();
+      if (!saved || !saved.calc) return;
+      saveNavigatorPaneSettings('price', saved.calc, id);
+    },
     openNavigatorPopup,
     syncPriceNavigatorLegend,
     priceNavigatorLegendElements,

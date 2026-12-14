@@ -8,6 +8,7 @@
   'use strict';
 
   const PREF_PREFIX = 'dashboard_nav_slot_pref_v1_';
+  const DEFAULT_KEY = 'dashboard_nav_default_v1';
   const HHLL_NONE = 'None';
   const HHLL_ONLY = 'Only';
   const HHLL_PREVIOUS = 'Previous';
@@ -162,6 +163,60 @@
     return { ...next, userSet: true };
   }
 
+  function loadDefault(storage) {
+    const store = storageOf(storage);
+    if (!store || typeof store.getItem !== 'function') return null;
+    let raw;
+    try { raw = store.getItem(DEFAULT_KEY); } catch { return null; }
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      if (!parsed || parsed.v !== 1) return null;
+      return {
+        enabled: parsed.enabled === true,
+        visible: parsed.visible !== false,
+        hhll: normalizeHhll(parsed.hhll),
+        markerStyles: normalizeMarkerStyles(parsed.markerStyles),
+        calc: parsed.calc && typeof parsed.calc === 'object' ? JSON.parse(JSON.stringify(parsed.calc)) : null,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  function saveDefault(pref, storage) {
+    const store = storageOf(storage);
+    const styles = normalizeMarkerStyles(pref && pref.markerStyles);
+    const next = {
+      v: 1,
+      enabled: !!(pref && pref.enabled),
+      visible: !(pref && pref.visible === false),
+      hhll: normalizeHhll(pref && pref.hhll),
+      markerStyles: styles,
+      calc: pref && pref.calc && typeof pref.calc === 'object' ? JSON.parse(JSON.stringify(pref.calc)) : null,
+    };
+    if (store && typeof store.setItem === 'function') store.setItem(DEFAULT_KEY, JSON.stringify(next));
+    return loadDefault(storage);
+  }
+
+  function slotKeyPresent(slotId, storage) {
+    const store = storageOf(storage);
+    if (!store || typeof store.getItem !== 'function') return false;
+    try { return store.getItem(prefKey(slotId)) != null; } catch { return false; }
+  }
+
+  function ensureSlotFromDefault(slotId, storage) {
+    if (slotKeyPresent(slotId, storage)) return loadSlotPref(slotId, storage);
+    const saved = loadDefault(storage);
+    if (!saved) return loadSlotPref(slotId, storage);
+    return saveSlotPref(slotId, {
+      enabled: false,
+      visible: saved.visible,
+      hhll: saved.hhll,
+      markerStyles: saved.markerStyles,
+    }, storage);
+  }
+
   function isEnabled(slotId, storage) {
     return loadSlotPref(slotId, storage).enabled === true;
   }
@@ -288,6 +343,10 @@
 
   const api = {
     PREF_PREFIX,
+    DEFAULT_KEY,
+    loadDefault,
+    saveDefault,
+    ensureSlotFromDefault,
     HHLL_NONE,
     HHLL_ONLY,
     HHLL_PREVIOUS,

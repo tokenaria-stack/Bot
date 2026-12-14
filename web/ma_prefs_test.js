@@ -86,3 +86,24 @@ test('two charts do not share storage', () => {
   assert.strictEqual(b.lines[0].type, 'sma');
   assert.notStrictEqual(MAPrefs.storageKey('live'), MAPrefs.storageKey('slot-b'));
 });
+
+test('save as default seeds a new slot and does not rewrite an existing one', () => {
+  const store = memoryStorage();
+  const lines = MAPrefs.add(MAPrefs.add([], 'ema'), 'sma');
+  lines[0].length = 21;
+  lines[0].color = '#111111';
+  MAPrefs.saveDefault({ enabled: true, visible: true, lines }, store);
+  const saved = MAPrefs.loadDefault(store);
+  assert.strictEqual(saved.lines[0].length, 21);
+  assert.strictEqual(saved.lines[0].color, '#111111');
+  assert.notStrictEqual(saved.lines, lines);
+  const seeded = MAPrefs.seedFromDefault('slot-2', store);
+  assert.strictEqual(seeded.lines[0].length, 21);
+  assert.strictEqual(seeded.enabled, false);
+  MAPrefs.save('slot-3', { enabled: true, lines: MAPrefs.add([], 'sma') }, store);
+  const kept = MAPrefs.seedFromDefault('slot-3', store);
+  assert.strictEqual(kept.lines[0].type, 'sma');
+  saved.lines[0].length = 99;
+  assert.strictEqual(MAPrefs.load('slot-2', store).lines[0].length, 21);
+  assert.strictEqual(MAPrefs.loadDefault(null), null);
+});

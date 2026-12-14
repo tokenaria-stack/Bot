@@ -120,6 +120,54 @@ test('display filter keeps wick independent of HH/LL None', () => {
   assert.ok(prev.some((m) => m.type === 'HH'));
 });
 
+test('navigator inputs are stored per slot', () => {
+  assert.ok(ctrl.includes('dashboard_nav_settings_v1_'));
+  assert.ok(ctrl.includes('resolveSettingsSlot'));
+  assert.ok(boot.includes('navSettings'));
+  assert.ok(boot.includes("slot === 'primary'"));
+  const s = {
+    _m: new Map(),
+    getItem(k) { return this._m.has(k) ? this._m.get(k) : null; },
+    setItem(k, v) { this._m.set(k, String(v)); },
+  };
+  NavigatorPrefs.saveDefault({
+    enabled: true, hhll: 'Only', markerStyles: {},
+    calc: { longLen: 44, trendType: 'Body' },
+  }, s);
+  const loaded = NavigatorPrefs.loadDefault(s);
+  assert.strictEqual(loaded.calc.longLen, 44);
+  loaded.calc.longLen = 1;
+  assert.strictEqual(NavigatorPrefs.loadDefault(s).calc.longLen, 44);
+});
+
+test('saved default seeds only an unconfigured slot', () => {
+  const s = {
+    _m: new Map(),
+    getItem(k) { return this._m.has(k) ? this._m.get(k) : null; },
+    setItem(k, v) { this._m.set(k, String(v)); },
+  };
+  NavigatorPrefs.saveDefault({
+    enabled: true,
+    visible: false,
+    hhll: 'Only',
+    markerStyles: { hhll: { visible: true, color: '#123456', size: 7 } },
+  }, s);
+  const again = NavigatorPrefs.loadDefault(s);
+  assert.strictEqual(again.hhll, 'Only');
+  assert.strictEqual(again.markerStyles.hhll.color, '#123456');
+  assert.strictEqual(again.visible, false);
+  const fresh = NavigatorPrefs.ensureSlotFromDefault('slot-9', s);
+  assert.strictEqual(fresh.hhll, 'Only');
+  assert.strictEqual(fresh.enabled, false);
+  NavigatorPrefs.saveSlotPref('slot-4', { enabled: true, hhll: 'Previous' }, s);
+  const kept = NavigatorPrefs.ensureSlotFromDefault('slot-4', s);
+  assert.strictEqual(kept.hhll, 'Previous');
+  assert.strictEqual(NavigatorPrefs.loadSlotPref('slot-9', s).hhll, 'Only');
+  assert.strictEqual(NavigatorPrefs.loadDefault({ getItem() { return null; } }), null);
+  assert.ok(ctrl.includes('Save as default'));
+  assert.ok(ctrl.includes('btn-apply-default'));
+});
+
 test('tooltips describe engine filters not generic jargon', () => {
   assert.ok(ctrl.includes('TR >= ATR'));
   assert.ok(ctrl.includes('pending break'));

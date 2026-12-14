@@ -72,7 +72,7 @@ test('eye toggle writes slot visible and applies presentation, not demand', () =
 
 test('applyLivePresentation does not paint null over a missing pack', () => {
   assert.ok(ctrl.includes('if (!result) return;'));
-  assert.ok(ctrl.includes("NavigatorPrefs.isEnabled('primary')"));
+  assert.ok(ctrl.includes('NavigatorPrefs.isEnabled(id)'));
 });
 
 test('settings POST does not own navigator demand', () => {
@@ -88,7 +88,7 @@ test('calc POST is sequenced and skips duplicate fingerprints', () => {
   assert.ok(boot.includes('fp === navLastAppliedFingerprint'));
   assert.ok(boot.includes('if (seq !== navSettingsSyncSeq) return;'));
   assert.ok(boot.includes('await API.postNavigatorSettings(payload)'));
-  assert.ok(boot.includes('await subscribeWorkspaceTfs()'));
+  assert.ok(boot.includes('await packNavigatorsForSlot(slot, { force: true })'));
   assert.ok(boot.includes('demanded.size === 0'));
 });
 
@@ -131,7 +131,7 @@ test('empty pack still refuses to replace a committed result', () => {
 });
 
 test('15m TF gate uses slot tf or currentTf, empty tf is not unsupported', () => {
-  assert.ok(core.includes('slotTf || window.currentTf || \'\''));
+  assert.ok(core.includes('slotTf || (id === PRIMARY && typeof window !== \'undefined\' ? (window.currentTf || \'\') : \'\')'));
   assert.ok(core.includes('if (tf && typeof NavigatorPrefs !== \'undefined\''));
 });
 

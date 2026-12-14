@@ -9,10 +9,12 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `MTF-EXTRA-INDICATORS-B` — `52da344` extra-chart Navigator, MA, and SVP |
-| Freeze baseline | `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
+| **HEAD** | `MTF-NAV-MA-SLOT-SETTINGS-C1` — per-chart MA and Navigator settings |
+| Freeze baseline | `MTF-NAV-MA-SLOT-SETTINGS-C1` = this freeze commit. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
+
+**MTF-NAV-MA-SLOT-SETTINGS-C1** (operator accepted): MA settings stay `dashboard_ma_v1:{slot}`. Navigator Inputs and presentation stay per slot. Primary alone POSTs the server live Navigator document. Extra charts send their own settings on pack. Save as default writes `dashboard_ma_default_v1` / `dashboard_nav_default_v1`. Default copies that baseline onto the current slot only. Do not reopen except a real regression. Chapter D (legend collapse) is not this freeze.
 
 **MTF-RULER-EVERY-CHART-A** (operator accepted): Measuring tool on every open chart. One `RulerController` FSM. Pointers and overlay use that slot’s wrap and scales. Primary ids and two-click path unchanged. Drawing-sync extra read-only unchanged. Do not reopen except a real regression. Chapter B (Ind / Navigator / MA / SVP per extra chart) is not this freeze.
 
@@ -48,7 +50,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## Implemented, not frozen
 
-**MTF-EXTRA-INDICATORS-B** (operator accepted the extra Navigator overlay): Extra price legend. SVP per slot and that slot’s loaded window. Navigator `TrendlinePrimitive` on the extra price series, with a pack for that TF. MA already per slot; chips use the new legend. Not a freeze tag. Collapse and Save-as-default are not done.
+**MTF-EXTRA-INDICATORS-B** (operator accepted the extra Navigator overlay): Extra price legend. SVP per slot and that slot’s loaded window. Navigator `TrendlinePrimitive` on the extra price series, with a pack for that TF. MA already per slot; chips use the new legend. Settings isolation is `MTF-NAV-MA-SLOT-SETTINGS-C1`.
 
 **MA-MENU-POLISH-AND-REORDER-1** (operator accepted, `d29f180`). Inline MA rows, content-fitted dialog, row-grip reorder, last-payload reuse for order/color/width. Math freeze remains `MA-LINES-1`.
 
@@ -67,7 +69,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-Operator-named work only. Chapter A ruler is frozen. Chapter B extra indicators are accepted, not frozen. Do not start Chapter C (Save as default) or Chapter D (legend collapse) unless named. Chapter 2B Sync to Star is frozen. Do not implement Follow Star unless named. Wozduh STAR_PAIR click stays frozen. Drawing Chapter 5 and object-settings V1 stay closed. Chapter 2 MTF Period selector is not started.
+Operator-named work only. Chapter A ruler is frozen. Chapter B extra indicators are accepted. Chapter C.1 settings isolation is frozen. Do not start Chapter D (legend collapse) unless named. Chapter 2B Sync to Star is frozen. Do not implement Follow Star unless named. Wozduh STAR_PAIR click stays frozen. Drawing Chapter 5 and object-settings V1 stay closed. Chapter 2 MTF Period selector is not started.
 
 ## Parked (classified, not abandoned)
 

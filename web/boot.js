@@ -2135,6 +2135,17 @@
     return true;
   }
 
+  function navigatorSettingsQuery(slotId) {
+    if (typeof NavigatorController === 'undefined' || typeof NavigatorController.getNavigatorPayload !== 'function') {
+      return '';
+    }
+    try {
+      return JSON.stringify(NavigatorController.getNavigatorPayload(slotId) || {});
+    } catch {
+      return '';
+    }
+  }
+
   async function packNavigatorsForSlot(slotId, options = {}) {
     const id = resolveNavSlotId(slotId);
     if (id === 'primary') return packLiveNavigatorsForIsland(options);
@@ -2145,20 +2156,9 @@
     }
     const request = navigatorIslandParamsForSlot(id);
     if (!request) return false;
-    if (String(request.tf) === String(window.currentTf || '') && liveNavigatorResult) {
-      extraNavigatorResult[id] = liveNavigatorResult;
-      extraNavigatorPackedKey[id] = navigatorIslandIdentity(request);
-      if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.setNavigatorOverlay === 'function') {
-        ChartAdapter.setNavigatorOverlay(id, liveNavigatorResult);
-      }
-      if (typeof Workspace !== 'undefined' && typeof Workspace.schedulerFor === 'function') {
-        const sched = Workspace.schedulerFor(id);
-        if (sched && typeof sched.markDirty === 'function') sched.markDirty({ mode: 'indicators' });
-      }
-      return true;
-    }
     if (typeof API === 'undefined' || typeof API.fetchLiveState !== 'function') return false;
-    const ident = navigatorIslandIdentity(request);
+    const settings = navigatorSettingsQuery(id);
+    const ident = navigatorIslandIdentity(request) + '|' + settings;
     if (!options.force && ident && ident === extraNavigatorPackedKey[id] && extraNavigatorResult[id]) {
       return true;
     }
@@ -2168,7 +2168,7 @@
         symbol: request.symbol,
         epoch: request.epoch,
         navigatorsOnly: true,
-        params: { fromMs: request.fromMs, toMs: request.toMs, symbol: request.symbol },
+        params: { fromMs: request.fromMs, toMs: request.toMs, symbol: request.symbol, navSettings: settings },
       });
       const matchFn = (typeof window !== 'undefined' && window.Mappers && window.Mappers.navigatorPackCommitMatches)
         || (typeof navigatorPackCommitMatches === 'function' ? navigatorPackCommitMatches : null);
@@ -2221,7 +2221,8 @@
       navigatorLastPackNeedsRecovery = true;
       return false;
     }
-    const ident = navigatorIslandIdentity(request);
+    const settings = navigatorSettingsQuery('primary');
+    const ident = navigatorIslandIdentity(request) + '|' + settings;
     if (!options.force && ident && ident === navigatorPackedIslandKey && liveNavigatorResult) {
       return true;
     }
@@ -2232,9 +2233,11 @@
         epoch: request.epoch,
         navigatorsOnly: true,
         userTfChange: options.userTfChange === true,
-        params: { fromMs: request.fromMs, toMs: request.toMs, symbol: request.symbol },
+        params: { fromMs: request.fromMs, toMs: request.toMs, symbol: request.symbol, navSettings: settings },
       });
-      return commitLiveNavigatorPack(result, request);
+      const ok = commitLiveNavigatorPack(result, request);
+      if (ok) navigatorPackedIslandKey = ident;
+      return ok;
     } catch (err) {
       navigatorLastPackNeedsRecovery = true;
       if (err && (err.name === 'AbortError' || err.name === 'TimeoutError')) return false;
@@ -2613,18 +2616,23 @@
         && typeof API !== 'undefined'
         && typeof API.postNavigatorSettings === 'function') {
         NavigatorController.onSettingsChanged(() => {
-          const payload = NavigatorController.getNavigatorPayload('live');
-          const fp = navigatorCalcFingerprint(payload);
+          const slot = typeof NavigatorController.activeSettingsSlot === 'function'
+            ? NavigatorController.activeSettingsSlot()
+            : 'primary';
+          const payload = NavigatorController.getNavigatorPayload(slot);
+          const fp = slot + ':' + navigatorCalcFingerprint(payload);
           if (fp && fp === navLastAppliedFingerprint) {
             return Promise.resolve();
           }
           const seq = ++navSettingsSyncSeq;
           navSettingsSyncTail = navSettingsSyncTail.catch(() => {}).then(async () => {
             if (seq !== navSettingsSyncSeq) return;
-            await API.postNavigatorSettings(payload);
+            if (slot === 'primary') await API.postNavigatorSettings(payload);
             if (seq !== navSettingsSyncSeq) return;
             navLastAppliedFingerprint = fp;
-            await subscribeWorkspaceTfs();
+            if (typeof packNavigatorsForSlot === 'function') {
+              await packNavigatorsForSlot(slot, { force: true });
+            }
           }).then(() => {
             if (typeof NavigatorController.syncPriceNavigatorLegend === 'function') {
               NavigatorController.syncPriceNavigatorLegend();

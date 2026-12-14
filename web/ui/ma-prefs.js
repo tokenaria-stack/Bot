@@ -5,6 +5,7 @@
   'use strict';
 
   const MAX_LINES = 12;
+  const DEFAULT_KEY = 'dashboard_ma_default_v1';
   const COLORS = ['#2962FF', '#FF9800', '#089981', '#E91E63', '#9C27B0', '#00BCD4'];
 
   function storageKey(slotId) {
@@ -133,7 +134,56 @@
     return calcFingerprint(a) === calcFingerprint(b);
   }
 
-  const MAPrefs = { MAX_LINES, COLORS, storageKey, load, save, add, remove, move, calcFingerprint, sameCalc };
+  function hasSlot(slotId, store) {
+    const s = storage(store);
+    if (!s || typeof s.getItem !== 'function') return false;
+    return s.getItem(storageKey(slotId)) != null;
+  }
+
+  function copyLines(lines) {
+    return (Array.isArray(lines) ? lines : []).map((line, index) => normalizeLine(line, index)).filter((line) => line.id);
+  }
+
+  function loadDefault(store) {
+    const s = storage(store);
+    if (!s || typeof s.getItem !== 'function') return null;
+    let raw = null;
+    try { raw = JSON.parse(s.getItem(DEFAULT_KEY) || 'null'); } catch { raw = null; }
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.lines)) return null;
+    return {
+      enabled: !!raw.enabled,
+      visible: raw.visible !== false,
+      lines: copyLines(raw.lines),
+    };
+  }
+
+  function saveDefault(pref, store) {
+    const lines = copyLines(pref && pref.lines);
+    const next = {
+      enabled: !!(pref && pref.enabled),
+      visible: !(pref && pref.visible === false),
+      lines,
+    };
+    const s = storage(store);
+    if (s) s.setItem(DEFAULT_KEY, JSON.stringify(next));
+    return loadDefault(store) || next;
+  }
+
+  function seedFromDefault(slotId, store) {
+    if (hasSlot(slotId, store)) return load(slotId, store);
+    const saved = loadDefault(store);
+    if (!saved) return load(slotId, store);
+    return save(slotId, {
+      enabled: false,
+      visible: saved.visible,
+      lines: saved.lines,
+    }, store);
+  }
+
+  const MAPrefs = {
+    MAX_LINES, COLORS, DEFAULT_KEY, storageKey, load, save, add, remove, move,
+    calcFingerprint, sameCalc, hasSlot, loadDefault, saveDefault, seedFromDefault,
+  };
   global.MAPrefs = MAPrefs;
   if (typeof module !== 'undefined' && module.exports) module.exports = MAPrefs;
 })(typeof window !== 'undefined' ? window : globalThis);

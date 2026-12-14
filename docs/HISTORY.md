@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## MTF-NAV-MA-SLOT-SETTINGS-C1 freeze
+
+- Operator accepted per-chart MA and Navigator settings. MA keys stay per slot. Navigator Inputs and presentation are per slot. Primary alone updates the server live Navigator document. Extra packs send `navSettings` on the request. Save as default is the shared baseline. Default copies it onto the current slot only. Tests: `ma_prefs_test.js`, `navigator_ui_reliability_test.js`, `navigator_incident_15m_test.js`.
+
 ## MTF-EXTRA-INDICATORS-B
 
 - Extra charts own a price legend, SVP settings and loaded-window paint, and a Navigator overlay. `52da344`. Extra compositor no longer flushes a null pack. Different TF packs that slot’s island. Same TF reuses the primary pack. `TrendlinePrimitive` only. Operator accepted the extra Navigator overlay. Automated: `navigator_extra_overlay_test.js`, `navigator_visual_v1_test.js`, `navigator_visual_v1_1_test.js`, `navigator_ui_reliability_test.js`, `svp_phase2_test.js`, `ma_prefs_test.js`.

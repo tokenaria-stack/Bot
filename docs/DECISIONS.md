@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## MTF-NAV-MA-SLOT-SETTINGS-C1 — per-chart MA and Navigator settings (Dec 2026)
+
+**Context:** MA lines were already per slot. Navigator HH/LL and markers were per slot. Navigator Inputs (lengths, momentum, trend type) still lived in one `dashboard_nav_settings_live_price` document. An extra-chart edit posted that document and every pack used it.
+
+**Decision:** Navigator Inputs live in `dashboard_nav_settings_v1_{slotId}_price`. Primary migrates the old live key once. Only primary POSTs `/api/settings/navigators`. Extra packs send `navSettings` on that GET only; the server does not store them as the live document. MA stays `dashboard_ma_v1:{slot}`. Shared baselines are `dashboard_ma_default_v1` and `dashboard_nav_default_v1`. **Save as default** writes only the baseline. **Default** copies the baseline onto the current slot. Existing slot keys are not overwritten.
+
+**Rejected:** Keeping one live Inputs document for all charts — **Reason:** that is the leak. Posting extra Inputs into `d.liveNavigators` — **Reason:** would still poison other TFs. Factory **Defaults** as the only reset — **Reason:** operator wanted the saved baseline.
+
+**Consequences:** Freeze SHA recorded after commit. BB/SVP/Moon/Weekend unchanged. Legend collapse is not this freeze.
+
+---
+
 ## MTF-EXTRA-INDICATORS-B — per-chart Navigator, MA, SVP (Dec 2026)
 
 **Context:** Extra Ind menus stored Navigator and MA per slot, but the extra price legend was missing, SVP was one global primary instance, and `setNavigatorOverlay` returned on any non-primary slot. After the slot gate was removed, extra compositors still flushed Navigator as null and the island pack used only the primary timeframe.

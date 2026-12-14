@@ -625,7 +625,15 @@
           : 'Navigator is unavailable on this timeframe',
         onChange: (checked) => {
           if (typeof NavigatorPrefs !== 'undefined') {
-            NavigatorPrefs.saveSlotPref(slotId, { enabled: checked, hhll: navPref.hhll });
+            if (checked && typeof NavigatorPrefs.ensureSlotFromDefault === 'function') {
+              NavigatorPrefs.ensureSlotFromDefault(slotId);
+            }
+            if (checked && typeof NavigatorController !== 'undefined'
+              && typeof NavigatorController.seedPaneSettingsFromDefault === 'function') {
+              NavigatorController.seedPaneSettingsFromDefault(slotId);
+            }
+            const cur = NavigatorPrefs.loadSlotPref(slotId);
+            NavigatorPrefs.saveSlotPref(slotId, { enabled: checked, hhll: cur.hhll });
           }
           Promise.resolve().then(async () => {
             if (typeof NavigatorController !== 'undefined'

@@ -429,6 +429,29 @@
     });
     const ok = root.querySelector('[data-ma-ok]');
     if (ok) ok.addEventListener('click', confirm);
+    root.querySelector('[data-ma-save-default]')?.addEventListener('click', () => {
+      const draft = ensureSession().draft && ensureSession().draft();
+      if (!draft) return;
+      prefs().saveDefault(draft);
+      const apply = root.querySelector('[data-ma-default]');
+      if (apply) apply.disabled = !prefs().loadDefault();
+    });
+    root.querySelector('[data-ma-default]')?.addEventListener('click', () => {
+      const saved = prefs().loadDefault();
+      if (!saved) return;
+      const id = ensureSession().slot();
+      const next = prefs().save(id, {
+        enabled: saved.enabled,
+        visible: saved.visible,
+        lines: saved.lines,
+      });
+      ensureSession().openSlot(id, next);
+      render();
+      paint(id, next).catch(() => {});
+      syncLegend();
+    });
+    const applyDefault = root.querySelector('[data-ma-default]');
+    if (applyDefault) applyDefault.disabled = !prefs().loadDefault();
     root.querySelector('[data-ma-cancel]')?.addEventListener('click', cancel);
     root.querySelector('[data-ma-dismiss]')?.addEventListener('click', () => { void onOutsideClose(); });
     document.addEventListener('mouseup', () => {
@@ -465,6 +488,7 @@
 
   function onEye(slotId, checked) {
     const id = slotOf({ slotId });
+    if (checked && !prefs().hasSlot(id)) prefs().seedFromDefault(id);
     const pref = prefs().load(id);
     pref.enabled = !!checked;
     prefs().save(id, pref);

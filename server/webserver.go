@@ -834,7 +834,7 @@ func (d *DashboardServer) handleState(w http.ResponseWriter, r *http.Request) {
 	if err := requestCtxErr(r.Context()); err != nil {
 		return
 	}
-	state, err := d.buildMarketState(r.Context(), spec, parseRSXLookback(r), candleLimit, endTimeMs, tailPoll, navigatorsOnly, fromMs, toMs)
+	state, err := d.buildMarketState(r.Context(), spec, parseRSXLookback(r), candleLimit, endTimeMs, tailPoll, navigatorsOnly, fromMs, toMs, navigatorPanesFromQuery(r))
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return
 	}
@@ -1215,14 +1215,26 @@ func (d *DashboardServer) handleHistory(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, resp)
 }
 
-func (d *DashboardServer) buildMarketState(ctx context.Context, spec TimeframeSpec, rsxLookback int, candleLimit int, endTimeMs int64, tailPoll bool, navigatorsOnly bool, fromMs, toMs int64) (*MarketState, error) {
+func navigatorPanesFromQuery(r *http.Request) map[string]market.NavigatorUISettings {
+	raw := r.URL.Query().Get("navSettings")
+	if raw == "" {
+		return nil
+	}
+	var panes map[string]market.NavigatorUISettings
+	if err := json.Unmarshal([]byte(raw), &panes); err != nil || len(panes) == 0 {
+		return nil
+	}
+	return market.ResolveNavigatorPanes(panes, market.NavigatorUISettings{})
+}
+
+func (d *DashboardServer) buildMarketState(ctx context.Context, spec TimeframeSpec, rsxLookback int, candleLimit int, endTimeMs int64, tailPoll bool, navigatorsOnly bool, fromMs, toMs int64, requestPanes map[string]market.NavigatorUISettings) (*MarketState, error) {
 	if err := requestCtxErr(ctx); err != nil {
 		return nil, err
 	}
 	_ = rsxLookback
 	_ = endTimeMs
 	if navigatorsOnly {
-		return d.buildNavigatorOnlyState(ctx, spec, fromMs, toMs)
+		return d.buildNavigatorOnlyState(ctx, spec, fromMs, toMs, requestPanes)
 	}
 
 	// Shot 9H: /api/state is a lightweight metadata container.
@@ -1258,7 +1270,7 @@ func (d *DashboardServer) buildMarketState(ctx context.Context, spec TimeframeSp
 	return state, nil
 }
 
-func (d *DashboardServer) buildNavigatorOnlyState(ctx context.Context, spec TimeframeSpec, fromMs, toMs int64) (*MarketState, error) {
+func (d *DashboardServer) buildNavigatorOnlyState(ctx context.Context, spec TimeframeSpec, fromMs, toMs int64, requestPanes map[string]market.NavigatorUISettings) (*MarketState, error) {
 	if err := requestCtxErr(ctx); err != nil {
 		return nil, err
 	}
@@ -1277,7 +1289,12 @@ func (d *DashboardServer) buildNavigatorOnlyState(ctx context.Context, spec Time
 		UpdatedAt:        time.Now().Unix(),
 		Candles:          []ChartCandle{},
 		Oscillators:      []ChartOscillator{},
-		Navigators:       market.PackLiveNavigators(d.symbol, interval, d.getLiveNavigatorPanes(), fromMs, toMs),
+		Navigators: market.PackLiveNavigators(d.symbol, interval, func() map[string]market.NavigatorUISettings {
+			if len(requestPanes) > 0 {
+				return requestPanes
+			}
+			return d.getLiveNavigatorPanes()
+		}(), fromMs, toMs),
 	}, nil
 }
 
