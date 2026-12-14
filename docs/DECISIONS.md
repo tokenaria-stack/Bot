@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** A second marker plugin — **Reason:** N3.1 primitive boundary. A second history loader — **Reason:** loaded-window contract. Copying primary MA lines onto a new extra — **Reason:** Chapter C owns saved defaults.
 
-**Consequences:** Operator accepted the extra Navigator overlay. MA and SVP instances are in the same change. Collapse and Save-as-default are not this chapter.
+**Consequences:** `52da344`. Operator accepted the extra Navigator overlay. MA and SVP instances are in the same change. Collapse and Save-as-default are not this chapter.
 
 ---
 
