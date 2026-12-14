@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## MTF-LEGEND-COLLAPSE-D — per-chart overlay legend collapse (Dec 2026)
+
+**Context:** Each price legend stacked overlay chips with no collapse. Extra charts already had their own legends. The operator asked for TradingView-style collapse per chart without changing indicator math.
+
+**Decision:** `LegendCollapse` owns one in-memory collapse flag per `slotId`. Count is prefs `enabled` for Navigator, MA (one overlay), SVP, BB, Moon, Weekend. Expanded: chips then an up-caret under them. Collapsed: down-caret plus that count. New charts start expanded. Close extra disposes that flag. Paint does not reparent the caret unless it is not last; toggle is `pointerdown`. Collapse does not write `enabled`, `visible`, or settings.
+
+**Rejected:** Counting DOM chips or MA lines — **Reason:** not indicator state. Persisting collapse — **Reason:** no existing convention; session memory is enough. Re-appending the caret on every `syncLegend` — **Reason:** that dropped hover and clicks on live ticks.
+
+**Consequences:** Freeze SHA recorded after commit. Wozduh/RSX legends unchanged. Indicator menus and settings isolation stay `MTF-NAV-MA-SLOT-SETTINGS-C1`.
+
+---
+
 ## MTF-NAV-MA-SLOT-SETTINGS-C1 — per-chart MA and Navigator settings (Dec 2026)
 
 **Context:** MA lines were already per slot. Navigator HH/LL and markers were per slot. Navigator Inputs (lengths, momentum, trend type) still lived in one `dashboard_nav_settings_live_price` document. An extra-chart edit posted that document and every pack used it.

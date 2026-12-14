@@ -1218,6 +1218,7 @@ const NavigatorController = (() => {
       }
       applyNavLegendItemState(item, pref, supported, tf);
     });
+    if (typeof LegendCollapse !== 'undefined' && LegendCollapse.refreshAll) LegendCollapse.refreshAll();
   }
 
   function navigatorSlotIds() {

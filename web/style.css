@@ -434,6 +434,57 @@
   margin-top: -1px;
 }
 
+.chart-legend[data-pane="price"] > .legend-collapse {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 2px 0 0;
+  padding: 0 6px;
+  min-width: 22px;
+  height: 18px;
+  flex-shrink: 0;
+  border: 1px solid rgba(42, 46, 57, 0.65);
+  border-radius: 4px;
+  background: rgba(19, 23, 34, 0.72);
+  color: var(--tv-muted, #787b86);
+  cursor: pointer;
+}
+
+.chart-legend[data-pane="price"] > .legend-collapse:hover {
+  color: var(--tv-text, #d1d4dc);
+}
+
+.legend-collapse-arrow,
+.legend-collapse-count {
+  pointer-events: none;
+}
+
+.legend-collapse-arrow {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-bottom: 5px solid currentColor;
+}
+
+.chart-legend[data-pane="price"].is-collapsed .legend-collapse-arrow {
+  border-bottom: none;
+  border-top: 5px solid currentColor;
+}
+
+.chart-legend[data-pane="price"].is-collapsed > .legend-item {
+  display: none;
+}
+
+.legend-collapse-count {
+  font-size: 0.64rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
 /* Oscillator panes: horizontal row; gear/clicks must hit legend */
 .chart-legend[data-pane="wozduh"],
 .chart-legend[data-pane="rsx"] {

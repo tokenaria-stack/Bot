@@ -1297,6 +1297,9 @@
     if (typeof LegendRenderer !== 'undefined') {
       LegendRenderer.mountFromManifest(window.DDRFactory.manifest);
     }
+    if (typeof LegendCollapse !== 'undefined' && LegendCollapse.mountAll) {
+      LegendCollapse.mountAll();
+    }
     // ADR-019: PaneLayout SSOT + Ind; LayoutController applies CSS Grid from state.
     if (typeof PaneLayout !== 'undefined') {
       if (!window.paneLayout) window.paneLayout = PaneLayout.create();

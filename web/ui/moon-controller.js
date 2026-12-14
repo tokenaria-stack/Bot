@@ -112,6 +112,7 @@
       item.classList.toggle('legend-item--hidden', pref.visible === false);
       item.querySelector('.legend-eye').classList.toggle('legend-btn--off', pref.visible === false);
     });
+    if (typeof LegendCollapse !== 'undefined' && LegendCollapse.refreshAll) LegendCollapse.refreshAll();
   }
 
   function onChart(state) {

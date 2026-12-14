@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## MTF-LEGEND-COLLAPSE-D freeze
+
+- Operator accepted per-chart overlay legend collapse. One in-memory flag per slot. Count from prefs `enabled` (MA is one). Caret under chips when expanded (up); count when collapsed (down). Close extra disposes state. Tests: `legend_collapse_test.js`.
+
 ## MTF-NAV-MA-SLOT-SETTINGS-C1 freeze
 
 - Operator accepted per-chart MA and Navigator settings. MA keys stay per slot. Navigator Inputs and presentation are per slot. Primary alone updates the server live Navigator document. Extra packs send `navSettings` on the request. Save as default is the shared baseline. Default copies it onto the current slot only. Tests: `ma_prefs_test.js`, `navigator_ui_reliability_test.js`, `navigator_incident_15m_test.js`.

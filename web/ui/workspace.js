@@ -672,6 +672,9 @@ const Workspace = (() => {
   }
 
   function destroyExtraDom(id) {
+    if (typeof LegendCollapse !== 'undefined' && typeof LegendCollapse.dispose === 'function') {
+      LegendCollapse.dispose(id);
+    }
     if (typeof window !== 'undefined' && typeof window.releaseNavigatorSlot === 'function') {
       window.releaseNavigatorSlot(id);
     }
@@ -813,6 +816,9 @@ const Workspace = (() => {
     }
     if (typeof LegendRenderer !== 'undefined' && LegendRenderer.mountFromManifest) {
       LegendRenderer.mountFromManifest(manifest);
+    }
+    if (typeof LegendCollapse !== 'undefined' && LegendCollapse.mountAll) {
+      LegendCollapse.mountAll();
     }
   }
 

@@ -663,6 +663,7 @@
       }
       item.querySelector('.legend-eye').classList.toggle('legend-btn--off', pref.visible === false);
     });
+    if (typeof LegendCollapse !== 'undefined' && LegendCollapse.refreshAll) LegendCollapse.refreshAll();
   }
 
   if (typeof document !== 'undefined') {
