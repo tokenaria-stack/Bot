@@ -79,6 +79,7 @@ test('two-click FSM: armed → placing → finished; pointerUp ignored', () => {
   assert.strictEqual(geo.anchorA.logical, 1);
   assert.strictEqual(geo.anchorB.logical, 9);
   assert.strictEqual(geo.preview, false);
+  assert.strictEqual(geo.slotId, 'primary');
   assert.ok(!Object.prototype.hasOwnProperty.call(geo.anchorA, 'x'));
 });
 
@@ -138,6 +139,56 @@ test('empty-space anchors: time null accepted', () => {
   assert.strictEqual(RulerController.getGeometry().anchorA.time, null);
 });
 
+test('extra slot owns geometry; other slot cannot finish or preview', () => {
+  RulerController._resetForTests();
+  RulerController.bind({ render: () => {} });
+  RulerController.arm();
+  assert.strictEqual(
+    RulerController.onPointerDown('price', { logical: 3, price: 50, time: 10 }, 'slot-2'),
+    true,
+  );
+  assert.strictEqual(RulerController.getGeometry().slotId, 'slot-2');
+  assert.strictEqual(
+    RulerController.onPointerMove('price', { logical: 8, price: 55, time: 11 }, 'primary'),
+    false,
+  );
+  assert.strictEqual(RulerController.getGeometry().anchorB.logical, 3);
+  assert.strictEqual(
+    RulerController.onPointerDown('price', { logical: 9, price: 60, time: 12 }, 'primary'),
+    false,
+  );
+  assert.strictEqual(RulerController.getState(), 'placing');
+  assert.strictEqual(
+    RulerController.onPointerMove('price', { logical: 8, price: 55, time: 11 }, 'slot-2'),
+    true,
+  );
+  assert.strictEqual(
+    RulerController.onPointerDown('price', { logical: 9, price: 60, time: 12 }, 'slot-2'),
+    true,
+  );
+  assert.strictEqual(RulerController.getState(), 'finished');
+  assert.strictEqual(RulerController.getGeometry().slotId, 'slot-2');
+});
+
+test('IC passes slotId to the ruler; omitted slot is primary', () => {
+  RulerController._resetForTests();
+  InteractionController._resetForTests();
+  RulerController.bind({ render: () => {} });
+  RulerController.arm();
+  assert.strictEqual(
+    InteractionController.onPointerDown('price', { logical: 2, price: 10, time: null }, null, 'slot-2'),
+    true,
+  );
+  assert.strictEqual(RulerController.getGeometry().slotId, 'slot-2');
+  RulerController.disarm();
+  RulerController.arm();
+  assert.strictEqual(
+    InteractionController.onPointerDown('price', { logical: 4, price: 11, time: null }),
+    true,
+  );
+  assert.strictEqual(RulerController.getGeometry().slotId, 'primary');
+});
+
 test('IC routes cancel + pointer; chart-core projects via logical', () => {
   RulerController._resetForTests();
   InteractionController._resetForTests();
@@ -156,6 +207,19 @@ test('IC routes cancel + pointer; chart-core projects via logical', () => {
   assert.ok(src.includes('RulerMetrics'));
   assert.ok(src.includes('InteractionController.onCancel'));
   assert.ok(!src.includes('ruler-guide-v') || src.includes('finite'));
+  assert.ok(src.includes('bindRulerPointerRouting(state, state._disposers)'));
+  assert.ok(src.includes("logicalPointFromClient('price', e.clientX, e.clientY, slotId)"));
+  const bindStart = src.indexOf('function bindRulerPointerRouting');
+  const bindEnd = src.indexOf('function bindRulerKeys', bindStart);
+  const bind = src.slice(bindStart, bindEnd);
+  assert.ok(bind.includes('priceWrapForState(state)'));
+  assert.ok(!bind.includes("getElementById('price-wrap')"));
+  const renderStart = src.indexOf('function renderRuler');
+  const render = src.slice(renderStart, src.indexOf('function refreshRulerOverlay', renderStart));
+  assert.ok(render.includes('slotState(slotId)'));
+  assert.ok(!render.includes('primaryState()'));
+  assert.ok(src.includes('rulerIntervalMs(slotId)'));
+  assert.ok(src.includes('rulerMinMove(slotId)'));
 });
 
 test('F5e toUnixSec: LWC Unix seconds only (no 1e12)', () => {

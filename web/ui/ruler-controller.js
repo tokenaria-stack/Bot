@@ -19,17 +19,27 @@
     FINISHED: 'finished',
   });
 
-  /** Phase 1: price pane only (overlay on price-wrap). */
+  /** Phase 1: price pane only (overlay on that slot's price wrap). */
   const PHASE1_HOST = 'price';
 
   /** @type {string} */
   let state = STATE.IDLE;
   /** @type {string|null} */
   let hostId = null;
+  /** @type {string|null} */
+  let slotId = null;
   /** @type {{ logical: number, price: number, time?: *|null }|null} */
   let anchorA = null;
   /** @type {{ logical: number, price: number, time?: *|null }|null} */
   let anchorB = null;
+
+  function resolveSlot(raw) {
+    if (typeof ChartSlot !== 'undefined' && typeof ChartSlot.resolveId === 'function') {
+      return ChartSlot.resolveId(raw);
+    }
+    if (raw == null || raw === '' || raw === 'live') return 'primary';
+    return String(raw);
+  }
 
   /**
    * @typedef {{
@@ -64,9 +74,10 @@
   }
 
   /**
-   * Semantic geometry — ChartAdapter projects to pixels.
+   * Semantic geometry — ChartAdapter projects to pixels on slotId's chart.
    * @returns {{
    *   hostId: string,
+   *   slotId: string,
    *   anchorA: object,
    *   anchorB: object,
    *   preview: boolean,
@@ -77,6 +88,7 @@
     if (state !== STATE.PLACING && state !== STATE.FINISHED) return null;
     return {
       hostId,
+      slotId: slotId || 'primary',
       anchorA: { ...anchorA },
       anchorB: { ...anchorB },
       preview: state === STATE.PLACING,
@@ -96,6 +108,7 @@
 
   function clearAnchors() {
     hostId = null;
+    slotId = null;
     anchorA = null;
     anchorB = null;
   }
@@ -150,14 +163,16 @@
   /**
    * @param {string} nextHostId
    * @param {{ logical: number, price: number, time?: *|null }} point
+   * @param {string} [nextSlotId]
    * @returns {boolean}
    */
-  function onPointerDown(nextHostId, point) {
+  function onPointerDown(nextHostId, point, nextSlotId) {
     if (state === STATE.IDLE) return false;
     const id = String(nextHostId || '').trim();
     if (id !== PHASE1_HOST) return false;
     const p = normalizeAnchor(point);
     if (!p) return false;
+    const sid = resolveSlot(nextSlotId);
 
     if (state === STATE.FINISHED) {
       // One-shot: clear + full exit (idle). Toolbar notified via onActiveChange.
@@ -167,6 +182,7 @@
 
     if (state === STATE.ARMED) {
       hostId = id;
+      slotId = sid;
       anchorA = p;
       anchorB = p;
       state = STATE.PLACING;
@@ -175,7 +191,7 @@
     }
 
     if (state === STATE.PLACING) {
-      if (id !== hostId) return false;
+      if (id !== hostId || sid !== (slotId || 'primary')) return false;
       anchorB = p;
       state = STATE.FINISHED;
       emitRender();
@@ -189,11 +205,13 @@
    * Preview while placing — does not finish.
    * @param {string} nextHostId
    * @param {{ logical: number, price: number, time?: *|null }} point
+   * @param {string} [nextSlotId]
    * @returns {boolean}
    */
-  function onPointerMove(nextHostId, point) {
+  function onPointerMove(nextHostId, point, nextSlotId) {
     if (state !== STATE.PLACING) return false;
     if (String(nextHostId || '').trim() !== hostId) return false;
+    if (resolveSlot(nextSlotId) !== (slotId || 'primary')) return false;
     const p = normalizeAnchor(point);
     if (!p) return false;
     anchorB = p;

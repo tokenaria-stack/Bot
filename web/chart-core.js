@@ -988,31 +988,65 @@
 
   // ─── ADR-025 Ruler (translate + project + tooltip DOM only) ───────────────
 
-  function ensureRulerDom() {
-    const wrap = document.getElementById('price-wrap');
+  function rulerDomIds(slotId) {
+    const id = resolveSlotId(slotId);
+    if (id === PRIMARY) return { shade: 'ruler-shade', tip: 'ruler-tooltip' };
+    return { shade: 'ruler-shade-' + id, tip: 'ruler-tooltip-' + id };
+  }
+
+  function ensureRulerDom(slotId) {
+    const state = slotState(resolveSlotId(slotId));
+    const wrap = priceWrapForState(state);
     if (!wrap) return null;
-    let shade = document.getElementById('ruler-shade');
+    const ids = rulerDomIds(slotId);
+    let shade = wrap.querySelector('#' + ids.shade) || document.getElementById(ids.shade);
     if (!shade) {
       shade = document.createElement('div');
-      shade.id = 'ruler-shade';
+      shade.id = ids.shade;
       shade.className = 'ruler-shade';
       wrap.appendChild(shade);
     }
-    let tip = document.getElementById('ruler-tooltip');
+    let tip = wrap.querySelector('#' + ids.tip) || document.getElementById(ids.tip);
     if (!tip) {
       tip = document.createElement('div');
-      tip.id = 'ruler-tooltip';
+      tip.id = ids.tip;
       tip.className = 'ruler-tooltip';
       wrap.appendChild(tip);
     }
-    // Remove legacy infinite guides if present (ADR-025 finite rectangle only).
-    const guides = document.getElementById('ruler-guides');
+    const guides = wrap.querySelector('#ruler-guides') || document.getElementById('ruler-guides');
     if (guides) guides.remove();
-    return { wrap, shade, tip };
+    return { wrap, shade, tip, slotId: resolveSlotId(slotId) };
   }
 
-  function rulerIntervalMs() {
-    const tf = (typeof window !== 'undefined' && window.currentTf) ? window.currentTf : '1m';
+  function hideRulerDom(dom) {
+    if (!dom) return;
+    if (dom.shade) dom.shade.style.display = 'none';
+    if (dom.tip) dom.tip.style.display = 'none';
+  }
+
+  function hideRulerSlot(slotId) {
+    const ids = rulerDomIds(slotId);
+    const shade = typeof document !== 'undefined' ? document.getElementById(ids.shade) : null;
+    const tip = typeof document !== 'undefined' ? document.getElementById(ids.tip) : null;
+    hideRulerDom({ shade, tip });
+  }
+
+  function hideAllRulerOverlays() {
+    if (typeof document === 'undefined') return;
+    document.querySelectorAll('.ruler-shade, .ruler-tooltip').forEach((el) => {
+      el.style.display = 'none';
+    });
+  }
+
+  function rulerIntervalMs(slotId) {
+    let tf = '';
+    if (typeof ChartSlot !== 'undefined' && typeof ChartSlot.timeframe === 'function') {
+      tf = ChartSlot.timeframe(resolveSlotId(slotId)) || '';
+    }
+    if (!tf && resolveSlotId(slotId) === PRIMARY && typeof window !== 'undefined' && window.currentTf) {
+      tf = window.currentTf;
+    }
+    if (!tf) tf = '1m';
     if (typeof getIntervalMs === 'function') {
       const ms = Number(getIntervalMs(tf));
       if (Number.isFinite(ms) && ms > 0) return ms;
@@ -1024,9 +1058,10 @@
     return 60_000;
   }
 
-  function rulerMinMove() {
+  function rulerMinMove(slotId) {
     try {
-      const fmt = primaryState()?.priceSeries?.options?.()?.priceFormat;
+      const state = slotState(resolveSlotId(slotId));
+      const fmt = state?.priceSeries?.options?.()?.priceFormat;
       const mm = Number(fmt?.minMove);
       if (Number.isFinite(mm) && mm > 0) return mm;
     } catch { /* */ }
@@ -1039,16 +1074,24 @@
    * @param {{ hostId: string, anchorA: object, anchorB: object, preview?: boolean }|null} geo
    */
   function renderRuler(geo) {
-    const dom = ensureRulerDom();
-    if (!dom) return;
-    const { wrap, shade, tip } = dom;
-    if (!geo || geo.hostId !== 'price' || !primaryState()?.charts?.price || !primaryState()?.priceSeries) {
-      shade.style.display = 'none';
-      tip.style.display = 'none';
+    if (!geo || geo.hostId !== 'price') {
+      hideAllRulerOverlays();
       return;
     }
-    const chart = primaryState().charts.price;
-    const series = primaryState().priceSeries;
+    const slotId = resolveSlotId(geo.slotId);
+    const state = slotState(slotId);
+    if (!state?.charts?.price || !state?.priceSeries) {
+      hideAllRulerOverlays();
+      return;
+    }
+    Object.keys(_slots).forEach((id) => {
+      if (resolveSlotId(id) !== slotId) hideRulerSlot(id);
+    });
+    const dom = ensureRulerDom(slotId);
+    if (!dom) return;
+    const { wrap, shade, tip } = dom;
+    const chart = state.charts.price;
+    const series = state.priceSeries;
     const a = geo.anchorA;
     const b = geo.anchorB;
     let x1;
@@ -1092,8 +1135,8 @@
       return;
     }
     const metrics = RulerMetrics.compute(a, b, {
-      intervalMs: rulerIntervalMs(),
-      minMove: rulerMinMove(),
+      intervalMs: rulerIntervalMs(slotId),
+      minMove: rulerMinMove(slotId),
     });
     const lines = RulerMetrics.tooltipLines(metrics);
     tip.innerHTML = `<div>${lines.line1}</div><div>${lines.line2}</div>`;
@@ -1123,6 +1166,7 @@
   let _drawingGestureSlot = null;
   let _drawingFocusSlot = null;
   let _drawingKeysBound = false;
+  let _rulerKeysBound = false;
 
   function drawState() {
     return _drawState || primaryState();
@@ -2766,10 +2810,19 @@
   }
 
   function setRulerCursor(active) {
+    Object.keys(_slots).forEach((id) => {
+      const st = _slots[id];
+      const wrap = priceWrapForState(st);
+      const host = priceHostForState(st);
+      if (wrap) wrap.classList.toggle('ruler-armed', !!active);
+      if (host && active) host.style.cursor = 'crosshair';
+      if (!active && host && (typeof DrawingController === 'undefined'
+        || !DrawingController.isArmed(resolveSlotId(id)))) {
+        host.style.cursor = '';
+      }
+    });
     const wrap = document.getElementById('price-wrap');
-    if (wrap) wrap.classList.toggle('ruler-armed', !!active);
-    const host = document.getElementById('price-chart');
-    if (host) host.style.cursor = active ? 'crosshair' : '';
+    if (wrap && !_slots[PRIMARY]) wrap.classList.toggle('ruler-armed', !!active);
     if (typeof ToolbarController !== 'undefined' && ToolbarController.setRulerActive) {
       ToolbarController.setRulerActive(!!active);
     }
@@ -2780,20 +2833,21 @@
    */
   function bindRulerPointerRouting(state, disposers) {
     if (typeof InteractionController === 'undefined' || typeof document === 'undefined') return;
-    const wrap = document.getElementById('price-wrap');
+    const wrap = priceWrapForState(state);
     if (!wrap) return;
+    const slotId = resolveSlotId(state && state.slotId);
 
     const onDown = (e) => {
       if (typeof RulerController === 'undefined' || !RulerController.isActive()) return;
       if (e.button === 2) {
-        InteractionController.onCancel();
+        InteractionController.onCancel(slotId);
         e.preventDefault();
         return;
       }
       if (e.button != null && e.button !== 0) return;
-      const point = logicalPointFromClient('price', e.clientX, e.clientY);
+      const point = logicalPointFromClient('price', e.clientX, e.clientY, slotId);
       if (!point) return;
-      const handled = InteractionController.onPointerDown('price', point);
+      const handled = InteractionController.onPointerDown('price', point, null, slotId);
       if (!handled) return;
       e.preventDefault();
       e.stopPropagation();
@@ -2801,32 +2855,41 @@
     const onMove = (e) => {
       if (typeof RulerController === 'undefined') return;
       if (RulerController.getState() !== 'placing') return;
-      const point = logicalPointFromClient('price', e.clientX, e.clientY);
+      const point = logicalPointFromClient('price', e.clientX, e.clientY, slotId);
       if (!point) return;
-      InteractionController.onPointerMove('price', point);
+      InteractionController.onPointerMove('price', point, slotId);
     };
     const onContext = (e) => {
       if (typeof RulerController === 'undefined' || !RulerController.isActive()) return;
-      InteractionController.onCancel();
+      InteractionController.onCancel(slotId);
       e.preventDefault();
-    };
-    const onKey = (e) => {
-      if (e.key !== 'Escape') return;
-      if (typeof RulerController === 'undefined' || !RulerController.isActive()) return;
-      // Cancel measure but keep armed (TV-like). Full disarm is toolbar toggle.
-      InteractionController.onCancel();
     };
 
     wrap.addEventListener('pointerdown', onDown);
     wrap.addEventListener('pointermove', onMove);
     wrap.addEventListener('contextmenu', onContext);
-    document.addEventListener('keydown', onKey);
     disposers.push(() => {
       wrap.removeEventListener('pointerdown', onDown);
       wrap.removeEventListener('pointermove', onMove);
       wrap.removeEventListener('contextmenu', onContext);
-      document.removeEventListener('keydown', onKey);
     });
+  }
+
+  function bindRulerKeys(disposers) {
+    if (_rulerKeysBound || typeof document === 'undefined') return;
+    _rulerKeysBound = true;
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      if (typeof RulerController === 'undefined' || !RulerController.isActive()) return;
+      InteractionController.onCancel();
+    };
+    document.addEventListener('keydown', onKey);
+    if (disposers) {
+      disposers.push(() => {
+        document.removeEventListener('keydown', onKey);
+        _rulerKeysBound = false;
+      });
+    }
   }
 
   function bindRulerController(state) {
@@ -2836,14 +2899,27 @@
       onActiveChange: (active) => setRulerCursor(active),
     });
     bindRulerPointerRouting(state, state._disposers);
+    bindRulerKeys(state._disposers);
+  }
+
+  function disarmDrawingsForRuler() {
+    if (typeof DrawingController === 'undefined') return;
+    const ids = (typeof ChartSlot !== 'undefined' && typeof ChartSlot.ids === 'function')
+      ? ChartSlot.ids()
+      : Object.keys(_slots);
+    let any = false;
+    (ids && ids.length ? ids : [PRIMARY]).forEach((id) => {
+      if (DrawingController.isArmed(id)) {
+        DrawingController.disarm(id);
+        any = true;
+      }
+    });
+    if (any) setDrawingCursor(false);
   }
 
   function toggleRuler() {
     if (typeof RulerController === 'undefined') return false;
-    if (typeof DrawingController !== 'undefined' && DrawingController.isArmed(PRIMARY)) {
-      DrawingController.disarm(PRIMARY);
-      setDrawingCursor(false);
-    }
+    disarmDrawingsForRuler();
     RulerController.toggle();
     setRulerCursor(RulerController.isActive());
     return RulerController.isActive();
@@ -3565,6 +3641,7 @@
       bindRulerController(state);
       bindDrawingController(state);
     } else {
+      bindRulerPointerRouting(state, state._disposers);
       bindDrawingPointerRouting(state, state._disposers);
       mountSlotDdrFactory(state);
     }
@@ -3676,8 +3753,8 @@
     if (typeof WeekendController !== 'undefined' && WeekendController.onChart) {
       WeekendController.onChart(state, 'history');
     }
+    refreshRulerOverlay();
     if (resolveSlotId(state.slotId) === PRIMARY) {
-      refreshRulerOverlay();
       if (typeof StarResearchOverlay !== 'undefined' && typeof StarResearchOverlay.refresh === 'function') {
         StarResearchOverlay.refresh();
       }

@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## MTF-RULER-EVERY-CHART-A — slot-aware ruler (Dec 2026)
+
+**Context:** The measuring tool (ADR-025) only bound pointers and overlay DOM on primary `#price-wrap` / `primaryState()`. Extra MTF charts already had per-slot drawing hit-test; the ruler did not.
+
+**Decision:** Keep one `RulerController` FSM (one measure at a time). Store `slotId` on anchors and geometry. Bind pointers with `priceWrapForState` on every open price wrap. Convert and paint with that slot’s scales, TF, and `minMove`. Omitted `slotId` is primary. Overlay nodes live in that wrap (`ruler-shade` / `ruler-tooltip` on primary; suffixed ids on extras). Armed cursor on every eligible wrap. Arming the ruler disarms drawings on all slots. Drawing-sync extra read-only is unchanged.
+
+**Rejected:** A second ruler controller or simultaneous measures — **Reason:** one tool. Pointer capture on the ruler wrap — **Reason:** would change primary leave/move. Falling extra measures back to `primaryState()` — **Reason:** wrong scales.
+
+**Consequences:** Operator accepted on primary and extra charts. Chapter B (per-chart Ind / Navigator / MA / SVP) is not this freeze.
+
+---
+
 ## WOZDUH-STAR-INTERACTION-2A — STAR_PAIR hover, click, and maximize veto (Dec 2026)
 
 **Context:** After LWC 5, Wozduh STAR_PAIR clicks missed because hit-test called `timeScale()` on the pane. Hover had no grab cursor. Double-click on a Star still maximized the pane. A later offset subtraction of pane-vs-chart Y made stacked layout miss while fullscreen still hit.

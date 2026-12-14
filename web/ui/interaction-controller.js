@@ -65,7 +65,7 @@
       }
     }
     if (typeof RulerController === 'undefined') return false;
-    return !!RulerController.onPointerDown(hostId, logicalPoint);
+    return !!RulerController.onPointerDown(hostId, logicalPoint, sid);
   }
 
   function onPointerMove(hostId, logicalPoint, slotId) {
@@ -77,7 +77,7 @@
       }
     }
     if (typeof RulerController === 'undefined') return false;
-    return !!RulerController.onPointerMove(hostId, logicalPoint);
+    return !!RulerController.onPointerMove(hostId, logicalPoint, sid);
   }
 
   /** pointerUp: ends drawing drag; does not finish ruler (two-click). */
