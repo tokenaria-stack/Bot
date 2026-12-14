@@ -458,7 +458,7 @@ Future strategies live under `decision/`. They consume market state without impo
 
 **STAR-LENS-STARTUP-VISIBILITY-1 ✅ frozen `aaa6d98`.** Page boot loads sources/catalog only. `evaluate()` is user-triggered. `showStars` defaults off. `star-population-display-v1` appearance prefs are unchanged.
 
-**WOZDUH-STAR-INTERACTION-2A ✅ frozen.** STAR_PAIR hover/click/dblclick-veto on the Wozduh pane. `canonicalOpenSec` is the hit. LWC point is pane-local. No camera seek. No price/RSX selection.
+**WOZDUH-STAR-INTERACTION-2A ✅ frozen `9541e6e`.** STAR_PAIR hover/click/dblclick-veto on the Wozduh pane. `canonicalOpenSec` is the hit. LWC point is pane-local. No camera seek. No price/RSX selection.
 
 **LEGACY-CHART-TOGGLE-CLEANUP-V1 ✅ frozen.** Dead spike painter and toggle shims removed. Frame/wire Volume Spike facts stay dormant.
 

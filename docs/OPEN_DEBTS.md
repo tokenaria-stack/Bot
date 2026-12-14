@@ -161,7 +161,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **STAR-LENS-STARTUP-VISIBILITY-1 ✅ frozen `aaa6d98`.** Boot must not `evaluate()` or paint population glyphs. Show defaults off. Appearance stays in `star-population-display-v1`. Do not persist Show-on.
 
-**WOZDUH-STAR-INTERACTION-2A ✅ frozen.** Wozduh STAR_PAIR: grab on hover, click selects Microscope without seek, Star dblclick does not maximize, empty Wozduh dblclick still does. LWC `param.point` is pane-local. Hit is `canonicalOpenSec`. Primary 15m. Price/RSX out. Operator verified stacked and fullscreen. Do not reopen except a real regression. Chapter 2B Sync to Star is separate.
+**WOZDUH-STAR-INTERACTION-2A ✅ frozen `9541e6e`.** Wozduh STAR_PAIR: grab on hover, click selects Microscope without seek, Star dblclick does not maximize, empty Wozduh dblclick still does. LWC `param.point` is pane-local. Hit is `canonicalOpenSec`. Primary 15m. Price/RSX out. Operator verified stacked and fullscreen. Do not reopen except a real regression. Chapter 2B Sync to Star is separate.
 
 **Navigator historical island ✅ frozen `757b725`.** Native catalog 1m/3m/5m/15m/30m/1h, bootstrap 3000, rolling 9000, contained/live-tip skip Execute, latest pending only, empty pack does not wipe overlay. **10m and 45m excluded.** **N3.2 unauthorized.** Extra-chart overlay and RSX/Wozduh Navigator remain later.
 

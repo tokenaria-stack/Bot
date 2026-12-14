@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Price-chart Lens glyph click — **Reason:** never the STAR-RESEARCH-CLICK contract. Routing through drawing hover — **Reason:** drawings own the price host. Auto-seek extras on select — **Reason:** Chapter 2B Sync to Star.
 
-**Consequences:** Frozen with this commit. Certified 8783 snapshot unchanged. Chapter 2B one-shot Sync to Star is not started.
+**Consequences:** Frozen `9541e6e`. Certified 8783 snapshot unchanged. Chapter 2B one-shot Sync to Star is not started.
 
 ---
 
