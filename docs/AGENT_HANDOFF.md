@@ -46,7 +46,7 @@ Then stop. Identify the user’s task. Open **only** matching sections. Do not r
 
 ## Frozen tip
 
-`MTF-LEGEND-COLLAPSE-D` is the current freeze. `MTF-NAV-MA-SLOT-SETTINGS-C1`, `MTF-RULER-EVERY-CHART-A`, `STAR-SYNC-TO-STAR-2B`, `WOZDUH-STAR-INTERACTION-2A`, `DRAWING-OBJECT-SETTINGS-V1`, `DRAWING-CHAPTER-5-V1`, `WEEKEND-RANGE-1`, `MOON-PHASES-1`, `BB-BANDS-1`, and `MA-LINES-1` stay frozen. Status and limits: `docs/NOW.md` and `docs/OPEN_DEBTS.md`. Do not start Follow Star unless the operator asks. Extra-chart Navigator, MA, and SVP are accepted in `MTF-EXTRA-INDICATORS-B`.
+`WORKSPACE-ROSTER-P1` is the current freeze. `MTF-LEGEND-COLLAPSE-D`, `MTF-NAV-MA-SLOT-SETTINGS-C1`, `MTF-RULER-EVERY-CHART-A`, `STAR-SYNC-TO-STAR-2B`, `WOZDUH-STAR-INTERACTION-2A`, `DRAWING-OBJECT-SETTINGS-V1`, `DRAWING-CHAPTER-5-V1`, `WEEKEND-RANGE-1`, `MOON-PHASES-1`, `BB-BANDS-1`, and `MA-LINES-1` stay frozen. Status and limits: `docs/NOW.md` and `docs/OPEN_DEBTS.md`. Do not start Follow Star unless the operator asks. Extra-chart Navigator, MA, and SVP are accepted in `MTF-EXTRA-INDICATORS-B`.
 
 ## Working state
 

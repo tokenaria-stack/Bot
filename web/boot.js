@@ -2683,6 +2683,9 @@
       // Shot 10B: open WS before history fetch so ticks buffer during load (no Startup Gap).
       initLiveWebSocket();
       await loadDashboard();
+      if (typeof Workspace !== 'undefined' && typeof Workspace.restoreRoster === 'function') {
+        await Workspace.restoreRoster();
+      }
       window.isAppInitialized = true;
     })().catch((err) => console.error('[Renaissance] boot async failed:', err));
   }

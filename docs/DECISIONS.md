@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## WORKSPACE-ROSTER-P1 — extra-slot board persistence (Dec 2026)
+
+**Context:** Extra charts, order, TFs, and grid geometry lived only in RAM. Per-slot MA/Nav/SVP/drawings already keyed by `slotId` but boot created primary only, so reload looked like a full visual reset.
+
+**Decision:** Versioned `dashboard_workspace_roster_v1` owns board composition only: stable extra `slotId`s, order, symbol, timeframe, `cols`, `oneColRowHeights`, maximize + pre-max snapshot. `WorkspaceRoster` validates; invalid snapshots fall back to primary-only. `Workspace.mountExtra` is the shared extra lifecycle for `add()` and restore. Restore runs once after a successful primary `loadDashboard()`, not inside `loadDashboard` (TF switch must not rebuild extras). Indicator and drawing stores stay authoritative. `nextSlotId` advances past restored `slot-N`. Orphan pref keys are not garbage-collected.
+
+**Rejected:** One JSON blob of all indicator prefs — **Reason:** duplicates C.1 stores. Restore before primary hydrate — **Reason:** races single-chart boot layout. IndexedDB/server workspace — **Reason:** no size or multi-machine consumer. Camera/Star/legend in the roster — **Reason:** frozen or out of P1.
+
+**Consequences:** Operator accepted freeze `WORKSPACE-ROSTER-P1`. Reloading remounts extras with the same IDs so existing `dashboard_*:{slot}` keys reconnect. Cameras still `proposeFreshLive` on extra hydrate. Do not reopen except a real regression. Camera, Star Lens, and legend collapse persistence stay out.
+
+---
+
 ## MTF-LEGEND-COLLAPSE-D — per-chart overlay legend collapse (Dec 2026)
 
 **Context:** Each price legend stacked overlay chips with no collapse. Extra charts already had their own legends. The operator asked for TradingView-style collapse per chart without changing indicator math.

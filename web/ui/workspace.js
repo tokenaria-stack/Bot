@@ -1,7 +1,15 @@
 /**
  * MTF-WORKSPACE-V1. Owns ChartSlot order and layout. Not PaneLayout.
+ * Board composition persists via WorkspaceRoster (`dashboard_workspace_roster_v1`).
  * Research population is not stored here.
  */
+if (typeof WorkspaceRoster === 'undefined' && typeof require === 'function') {
+  try {
+    const wr = require('./workspace-roster.js');
+    if (typeof globalThis !== 'undefined') globalThis.WorkspaceRoster = wr;
+  } catch { /* browser script tag */ }
+}
+
 const Workspace = (() => {
   const MAX_SLOTS = 8;
   const PRIMARY = 'primary';
@@ -20,6 +28,10 @@ const Workspace = (() => {
   let splitDrag = null;
   let maximizedSlotId = null;
   let layoutSnapshot = null;
+  let rosterStore = null;
+  let rosterRestoring = false;
+  let rosterRestored = false;
+  let rosterSaveTimer = 0;
 
   const ICON_MAXIMIZE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
   const ICON_RESTORE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="3.2" y="1.5" width="7.3" height="7.3" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.5 4.2h7.3v7.3H1.5z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
@@ -31,6 +43,13 @@ const Workspace = (() => {
     return ['15m', '1h', '4h', '1d'];
   }
 
+  function adoptSlotSeq(id) {
+    const m = /^slot-(\d+)$/.exec(String(id || ''));
+    if (!m) return;
+    const n = Number(m[1]);
+    if (Number.isFinite(n) && n >= seq) seq = n + 1;
+  }
+
   function nextSlotId() {
     let id;
     do {
@@ -38,6 +57,84 @@ const Workspace = (() => {
       seq += 1;
     } while (runtime[id] || (typeof ChartSlot !== 'undefined' && ChartSlot.get(id)));
     return id;
+  }
+
+  function rosterStorage() {
+    if (rosterStore) return rosterStore;
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) return localStorage;
+    } catch { /* private mode */ }
+    return null;
+  }
+
+  function captureRoster() {
+    const Roster = typeof WorkspaceRoster !== 'undefined' ? WorkspaceRoster : null;
+    const boardCols = (maximizedSlotId && layoutSnapshot && layoutSnapshot.cols != null)
+      ? layoutSnapshot.cols
+      : cols;
+    const boardHeights = (maximizedSlotId && layoutSnapshot)
+      ? layoutSnapshot.oneColRowHeights
+      : oneColRowHeights;
+    const slots = order.map((id) => ({
+      id,
+      symbol: (typeof ChartSlot !== 'undefined' && ChartSlot.symbol) ? (ChartSlot.symbol(id) || 'BTCUSDT') : 'BTCUSDT',
+      timeframe: (typeof ChartSlot !== 'undefined' && ChartSlot.timeframe) ? (ChartSlot.timeframe(id) || '') : '',
+    }));
+    const snap = layoutSnapshot
+      ? {
+        cols: layoutSnapshot.cols,
+        oneColRowHeights: Array.isArray(layoutSnapshot.oneColRowHeights)
+          ? layoutSnapshot.oneColRowHeights.slice()
+          : null,
+      }
+      : null;
+    const state = {
+      version: Roster ? Roster.VERSION : 1,
+      order: order.slice(),
+      slots,
+      cols: boardCols,
+      oneColRowHeights: Array.isArray(boardHeights) ? boardHeights.slice() : null,
+      maximizedSlotId: maximizedSlotId || null,
+      layoutSnapshot: snap,
+    };
+    return state;
+  }
+
+  function persistRosterNow() {
+    if (rosterRestoring) return;
+    const store = rosterStorage();
+    if (!store || typeof store.setItem !== 'function') return;
+    const Roster = typeof WorkspaceRoster !== 'undefined' ? WorkspaceRoster : null;
+    if (!Roster || typeof Roster.serialize !== 'function') return;
+    try {
+      store.setItem(Roster.LS_KEY, Roster.serialize(captureRoster()));
+    } catch { /* quota */ }
+  }
+
+  function persistRosterSoon() {
+    if (rosterRestoring) return;
+    if (typeof setTimeout !== 'function') {
+      persistRosterNow();
+      return;
+    }
+    if (rosterSaveTimer) clearTimeout(rosterSaveTimer);
+    rosterSaveTimer = setTimeout(() => {
+      rosterSaveTimer = 0;
+      persistRosterNow();
+    }, 250);
+  }
+
+  function allowedTimeframes() {
+    const catalog = tfCatalog();
+    const extra = DEFAULT_EXTRA_TFS;
+    const seen = Object.create(null);
+    const out = [];
+    catalog.concat(extra).forEach((tf) => {
+      if (!tf || seen[tf]) return;
+      seen[tf] = true;
+      out.push(tf);
+    });
+    return out;
   }
 
   function nextTimeframe() {
@@ -276,6 +373,7 @@ const Workspace = (() => {
     maximizedSlotId = id;
     applyLayout();
     syncMaximizeChrome();
+    persistRosterNow();
     return true;
   }
 
@@ -285,6 +383,7 @@ const Workspace = (() => {
     applyLayoutSnapshot();
     applyLayout();
     syncMaximizeChrome();
+    persistRosterNow();
     return true;
   }
 
@@ -426,6 +525,7 @@ const Workspace = (() => {
       grip.removeEventListener('pointerup', up);
       grip.removeEventListener('pointercancel', up);
       applyLayout();
+      persistRosterNow();
     };
     grip.addEventListener('pointermove', move);
     grip.addEventListener('pointerup', up);
@@ -460,6 +560,7 @@ const Workspace = (() => {
       splitDrag = null;
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      persistRosterNow();
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
@@ -475,6 +576,7 @@ const Workspace = (() => {
     const heights = currentOneColHeights(geo);
     heights[i] = Math.round(Math.max(MIN_CELL_HEIGHT, heights[i] + Number(deltaPx || 0)));
     oneColRowHeights = heights;
+    persistRosterNow();
     return heights.slice();
   }
 
@@ -707,6 +809,7 @@ const Workspace = (() => {
     if (typeof window !== 'undefined' && typeof window.subscribeWorkspaceTfs === 'function') {
       window.subscribeWorkspaceTfs();
     }
+    persistRosterNow();
     return true;
   }
 
@@ -1031,17 +1134,16 @@ const Workspace = (() => {
     cam.proposeFreshLive({ tipLogical: n > 0 ? n - 1 : undefined });
   }
 
-  async function add(opts) {
-    if (order.length >= MAX_SLOTS) return null;
-    wrapPrimary();
-    const id = nextSlotId();
+  async function mountExtra(id, opts) {
     const tf = (opts && opts.timeframe) || nextTimeframe();
-    ChartSlot.ensure(id, { symbol: 'BTCUSDT', timeframe: tf });
+    const symbol = (opts && opts.symbol) || 'BTCUSDT';
+    ChartSlot.ensure(id, { symbol, timeframe: tf });
+    adoptSlotSeq(id);
     const grid = gridEl();
-    if (grid) {
+    if (grid && !grid.querySelector(`[data-slot-id="${id}"]`)) {
       grid.appendChild(buildSlotDom(id, tf));
     }
-    order.push(id);
+    if (order.indexOf(id) < 0) order.push(id);
     if (cols === 1 && Array.isArray(oneColRowHeights) && oneColRowHeights.length === order.length - 1) {
       const g = gridEl();
       const geo = computeGeometry({
@@ -1052,15 +1154,23 @@ const Workspace = (() => {
       });
       oneColRowHeights = oneColRowHeights.concat([geo.cellHeight]);
     }
-    TimeCamera.for(id);
-    const store = MarketStore.get('BTCUSDT', tf);
-    mountRuntime(id, store);
+    if (typeof TimeCamera !== 'undefined' && typeof TimeCamera.for === 'function') {
+      TimeCamera.for(id);
+    }
+    const store = (typeof MarketStore !== 'undefined' && MarketStore.get)
+      ? MarketStore.get(symbol, tf)
+      : null;
+    if (typeof ChartCompositor !== 'undefined' && typeof RenderScheduler !== 'undefined') {
+      mountRuntime(id, store);
+    } else {
+      runtime[id] = runtime[id] || { compositor: {}, scheduler: { markDirty() {} }, store };
+    }
     applyLayout();
     if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.resizeSlot === 'function') {
       ChartAdapter.resizeSlot(PRIMARY);
     }
     await waitSlotLayout(id);
-    if (typeof ChartAdapter !== 'undefined') {
+    if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.initSlot === 'function') {
       let mounted = ChartAdapter.initSlot(id, hostSelectors(id));
       if (!mounted) {
         await waitSlotLayout(id);
@@ -1073,8 +1183,24 @@ const Workspace = (() => {
       ChartAdapter.resizeSlot(id);
     }
     proposeSlotFreshLive(id);
-    if (typeof window.subscribeWorkspaceTfs === 'function') window.subscribeWorkspaceTfs();
+    return id;
+  }
+
+  async function add(opts) {
+    if (order.length >= MAX_SLOTS) return null;
+    const explicitId = opts && opts.id ? String(opts.id) : '';
+    if (explicitId === PRIMARY || explicitId === 'live') return null;
+    if (explicitId && order.indexOf(explicitId) >= 0) return explicitId;
+    wrapPrimary();
+    const id = explicitId || nextSlotId();
+    const tf = (opts && opts.timeframe) || nextTimeframe();
+    const symbol = (opts && opts.symbol) || 'BTCUSDT';
+    await mountExtra(id, { symbol, timeframe: tf });
+    if (!rosterRestoring && typeof window !== 'undefined' && typeof window.subscribeWorkspaceTfs === 'function') {
+      window.subscribeWorkspaceTfs();
+    }
     emitOrderChange();
+    if (!opts || opts.silent !== true) persistRosterNow();
     return id;
   }
 
@@ -1097,6 +1223,7 @@ const Workspace = (() => {
     applyLayout();
     if (typeof window.subscribeWorkspaceTfs === 'function') window.subscribeWorkspaceTfs();
     emitOrderChange();
+    persistRosterNow();
     return true;
   }
 
@@ -1110,6 +1237,7 @@ const Workspace = (() => {
     order[i] = order[j];
     order[j] = a;
     applyLayout();
+    persistRosterNow();
     return true;
   }
 
@@ -1140,6 +1268,7 @@ const Workspace = (() => {
     }
     if (typeof window.subscribeWorkspaceTfs === 'function') window.subscribeWorkspaceTfs();
     syncSlotHeaders();
+    persistRosterNow();
     return ChartSlot.timeframe(id);
   }
 
@@ -1160,6 +1289,7 @@ const Workspace = (() => {
     cols = next;
     if (layoutSnapshot) layoutSnapshot.cols = next;
     applyLayout();
+    persistRosterNow();
     return cols;
   }
 
@@ -1232,6 +1362,72 @@ const Workspace = (() => {
     });
   }
 
+  async function restoreRoster() {
+    if (rosterRestored) return false;
+    rosterRestored = true;
+    if (order.length > 1) return false;
+    const Roster = typeof WorkspaceRoster !== 'undefined' ? WorkspaceRoster : null;
+    if (!Roster || typeof Roster.validate !== 'function') return false;
+    const store = rosterStorage();
+    let raw = null;
+    try {
+      raw = store && typeof store.getItem === 'function' ? store.getItem(Roster.LS_KEY) : null;
+    } catch {
+      raw = null;
+    }
+    const doc = Roster.validate(raw, {
+      maxSlots: MAX_SLOTS,
+      timeframes: allowedTimeframes(),
+      fallbackTf: '1h',
+    });
+    if (!doc || doc.order.length <= 1) return false;
+    rosterRestoring = true;
+    wrapPrimary();
+    const extras = doc.order.filter((id) => id !== PRIMARY);
+    for (let i = 0; i < extras.length; i++) {
+      if (order.length >= MAX_SLOTS) break;
+      const rec = doc.slotById[extras[i]];
+      if (!rec) continue;
+      await add({ id: rec.id, symbol: rec.symbol, timeframe: rec.timeframe, silent: true });
+    }
+    const nextOrder = [];
+    doc.order.forEach((id) => {
+      if (order.indexOf(id) >= 0 && nextOrder.indexOf(id) < 0) nextOrder.push(id);
+    });
+    order.forEach((id) => {
+      if (nextOrder.indexOf(id) < 0) nextOrder.push(id);
+    });
+    order = nextOrder;
+    cols = doc.cols;
+    oneColRowHeights = Array.isArray(doc.oneColRowHeights) ? doc.oneColRowHeights.slice() : null;
+    if (doc.maximizedSlotId && order.indexOf(doc.maximizedSlotId) >= 0) {
+      layoutSnapshot = doc.layoutSnapshot
+        ? {
+          cols: doc.layoutSnapshot.cols,
+          oneColRowHeights: Array.isArray(doc.layoutSnapshot.oneColRowHeights)
+            ? doc.layoutSnapshot.oneColRowHeights.slice()
+            : null,
+        }
+        : {
+          cols: doc.cols,
+          oneColRowHeights: Array.isArray(doc.oneColRowHeights) ? doc.oneColRowHeights.slice() : null,
+        };
+      maximizedSlotId = doc.maximizedSlotId;
+    } else {
+      maximizedSlotId = null;
+      layoutSnapshot = null;
+    }
+    applyLayout();
+    syncMaximizeChrome();
+    rosterRestoring = false;
+    persistRosterNow();
+    if (typeof window !== 'undefined' && typeof window.subscribeWorkspaceTfs === 'function') {
+      await window.subscribeWorkspaceTfs();
+    }
+    emitOrderChange();
+    return true;
+  }
+
   function bindChrome() {
     const addBtn = document.getElementById('workspace-add-slot');
     if (addBtn) addBtn.addEventListener('click', () => { add(); });
@@ -1256,6 +1452,7 @@ const Workspace = (() => {
           return;
         }
         applyLayout();
+        persistRosterSoon();
       });
     }
   }
@@ -1273,6 +1470,7 @@ const Workspace = (() => {
       lifecycle: 'waiting-live',
     };
     if (order.indexOf(slotId) < 0) order.push(slotId);
+    adoptSlotSeq(slotId);
     emitOrderChange();
   }
 
@@ -1287,6 +1485,16 @@ const Workspace = (() => {
     splitDrag = null;
     maximizedSlotId = null;
     layoutSnapshot = null;
+    rosterRestoring = false;
+    rosterRestored = false;
+    if (rosterSaveTimer) {
+      clearTimeout(rosterSaveTimer);
+      rosterSaveTimer = 0;
+    }
+  }
+
+  function _setRosterStorage(store) {
+    rosterStore = store || null;
   }
 
   return {
@@ -1309,6 +1517,9 @@ const Workspace = (() => {
     restore,
     maximizedSlot: () => maximizedSlotId,
     add,
+    restoreRoster,
+    captureRoster,
+    persistRoster: persistRosterNow,
     remove,
     exitBoard,
     syncSlotHeaders,
@@ -1330,6 +1541,7 @@ const Workspace = (() => {
     wrapPrimary,
     _installRuntimeForTests,
     _resetForTests,
+    _setRosterStorage,
   };
 })();
 
