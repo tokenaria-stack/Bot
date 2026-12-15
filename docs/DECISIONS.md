@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Dropping `reusePaint` entirely — **Reason:** Rule D; paint-only edits must not replay math. Raising `HISTORY_CHUNK_LIMIT` / store 9000 — **Reason:** `CHART_FROZEN`; the defect was reuse, not the cap. A client-side MA series from candles — **Reason:** math stays on `/api/ma`.
 
-**Consequences:** Operator accepted (not a freeze). Tests: `ma_lifecycle_test.js`, `ma_interaction_test.js`. `ma_render_test.js` remains stale vs the primitive path. Math freeze stays `MA-LINES-1`.
+**Consequences:** Operator accepted (not a freeze) at `a0ad930`. Tests: `ma_lifecycle_test.js`, `ma_interaction_test.js`. `ma_render_test.js` remains stale vs the primitive path. Math freeze stays `MA-LINES-1`.
 
 ---
 

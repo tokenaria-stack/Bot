@@ -9,7 +9,7 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `WOZDUH-RSX-DEFAULT-SETTINGS-V1` — `7d7e5a9` Save as default / Default for Wozduh vis and RSX |
+| **HEAD** | `MA-HIST-WINDOW-REUSE-1` — `a0ad930` MA refetch on loaded-window growth (accepted, not a freeze) |
 | Freeze baseline | `WOZDUH-RSX-DEFAULT-SETTINGS-V1` = `7d7e5a9`. `EXCHANGE-CONNECTION-RECOVERY-1` = `4c9ca96`. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` = `b5a6c10`. `WORKSPACE-ROSTER-P1` = `4c5574e`. `MTF-LEGEND-COLLAPSE-D` = `d7b9af7`. `MTF-NAV-MA-SLOT-SETTINGS-C1` = `6bf7b61`. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
@@ -60,7 +60,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## Implemented, not frozen
 
-**MA-HIST-WINDOW-REUSE-1** (operator accepted): `reusePaint` requires the loaded window `count:endMs` as well as `sameCalc`. History prepend refetches MA. Color/reorder still skip `/api/ma`. Caps 9000/5000/3000 unchanged. Math freeze remains `MA-LINES-1`.
+**MA-HIST-WINDOW-REUSE-1** (operator accepted, `a0ad930`): `reusePaint` requires the loaded window `count:endMs` as well as `sameCalc`. History prepend refetches MA. Color/reorder still skip `/api/ma`. Caps 9000/5000/3000 unchanged. Math freeze remains `MA-LINES-1`.
 
 **MTF-EXTRA-INDICATORS-B** (operator accepted the extra Navigator overlay): Extra price legend. SVP per slot and that slot’s loaded window. Navigator `TrendlinePrimitive` on the extra price series, with a pack for that TF. MA already per slot; chips use the new legend. Settings isolation is `MTF-NAV-MA-SLOT-SETTINGS-C1`.
 

@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## MA-HIST-WINDOW-REUSE-1
 
-- Operator accepted MA `reusePaint` keyed by loaded `count:endMs` so history prepend refetches `/api/ma`. Color/reorder still skip math. Caps unchanged. Tests: `ma_lifecycle_test.js`, `ma_interaction_test.js`. Not a freeze.
+- Operator accepted MA `reusePaint` keyed by loaded `count:endMs` so history prepend refetches `/api/ma` (`a0ad930`). Color/reorder still skip math. Caps unchanged. Tests: `ma_lifecycle_test.js`, `ma_interaction_test.js`. Not a freeze.
 
 ## WOZDUH-RSX-DEFAULT-SETTINGS-V1 freeze
 
