@@ -7,6 +7,7 @@ const StarSync = (() => {
   const unchecked = Object.create(null);
   const guides = Object.create(null);
   let listenersBound = false;
+  const slotBusy = Object.create(null);
   const REASON = {
     none: 'no-star',
     outside: 'outside',
@@ -344,9 +345,13 @@ const StarSync = (() => {
 
   function paintEnabled() {
     if (typeof document === 'undefined') return;
-    const btn = document.getElementById('star-sync');
-    if (!btn) return;
-    btn.disabled = !hasSelectedStar();
+    const on = hasSelectedStar();
+    document.querySelectorAll('#star-sync, [data-star-sync-global]').forEach((el) => {
+      el.disabled = !on;
+    });
+    document.querySelectorAll('[data-slot-star-sync]').forEach((el) => {
+      el.disabled = !on;
+    });
   }
 
   function placePop() {
@@ -443,6 +448,67 @@ const StarSync = (() => {
     return applySyncItems(decisionAt, listTargets().map((target) => syncOne(target, decisionAt)));
   }
 
+  async function coverExtraIfOutside(target, decisionAt, item) {
+    if (item.reason !== REASON.outside || isPrimarySlot(target.id)) return item;
+    if (typeof Workspace === 'undefined' || typeof Workspace.enterStarHistory !== 'function') {
+      return item;
+    }
+    const island = await Workspace.enterStarHistory(target.id, decisionAt);
+    if (!island || !island.ok) return item;
+    const store = storeFor(target.id);
+    if (store && typeof store.invariantOk === 'function' && !store.invariantOk()) {
+      return {
+        id: target.id,
+        label: target.label,
+        reason: REASON.unavailable,
+        moved: false,
+      };
+    }
+    return syncOne(target, decisionAt);
+  }
+
+  function applyGuideForSlot(decisionAt, item) {
+    if (!item || !item.id || item.reason !== REASON.ok) return;
+    const cam = cameraFor(item.id);
+    const width = visibleBarsOf(cam);
+    setGuide(item.id, decisionAt, item.openMs, width);
+  }
+
+  async function syncSlot(slotId) {
+    const id = typeof ChartSlot !== 'undefined' && typeof ChartSlot.resolveId === 'function'
+      ? ChartSlot.resolveId(slotId)
+      : String(slotId || '');
+    if (!id || isPrimarySlot(id)) {
+      return { ok: false, items: [{ id: id || null, label: '', reason: REASON.skipped, moved: false }] };
+    }
+    const decisionAt = selectedDecisionAt();
+    if (decisionAt == null || !hasSelectedStar()) {
+      return { ok: false, items: [{ id, label: '', reason: REASON.none, moved: false }] };
+    }
+    if (slotBusy[id]) {
+      return { ok: false, items: [{ id, label: '', reason: REASON.unavailable, moved: false }] };
+    }
+    const listed = labelsFor([id])[0];
+    if (!listed) {
+      return { ok: false, items: [{ id, label: '', reason: REASON.unavailable, moved: false }] };
+    }
+    const target = {
+      id: listed.id,
+      tf: listed.tf,
+      label: listed.label,
+      checked: true,
+    };
+    slotBusy[id] = true;
+    try {
+      let item = syncOne(target, decisionAt);
+      item = await coverExtraIfOutside(target, decisionAt, item);
+      applyGuideForSlot(decisionAt, item);
+      return { ok: item.reason === REASON.ok, items: [item] };
+    } finally {
+      delete slotBusy[id];
+    }
+  }
+
   async function syncAsync() {
     const decisionAt = selectedDecisionAt();
     if (decisionAt == null || !hasSelectedStar()) {
@@ -454,23 +520,7 @@ const StarSync = (() => {
     for (let i = 0; i < targets.length; i++) {
       const target = targets[i];
       let item = syncOne(target, decisionAt);
-      if (item.reason === REASON.outside && !isPrimarySlot(target.id)
-        && typeof Workspace !== 'undefined' && typeof Workspace.enterStarHistory === 'function') {
-        const island = await Workspace.enterStarHistory(target.id, decisionAt);
-        if (island && island.ok) {
-          const store = storeFor(target.id);
-          if (store && typeof store.invariantOk === 'function' && !store.invariantOk()) {
-            item = {
-              id: target.id,
-              label: target.label,
-              reason: REASON.unavailable,
-              moved: false,
-            };
-          } else {
-            item = syncOne(target, decisionAt);
-          }
-        }
-      }
+      item = await coverExtraIfOutside(target, decisionAt, item);
       items.push(item);
     }
     return applySyncItems(decisionAt, items);
@@ -478,13 +528,13 @@ const StarSync = (() => {
 
   function bindUi() {
     if (typeof document === 'undefined') return;
-    const btn = document.getElementById('star-sync');
     const gear = document.getElementById('star-sync-gear');
     const pop = document.getElementById('star-sync-pop');
-    if (btn && !btn.dataset.starSync) {
+    document.querySelectorAll('#star-sync, [data-star-sync-global]').forEach((btn) => {
+      if (btn.dataset.starSync) return;
       btn.dataset.starSync = '1';
       btn.addEventListener('click', () => { void syncAsync(); });
-    }
+    });
     if (gear && pop && !gear.dataset.starSync) {
       gear.dataset.starSync = '1';
       gear.addEventListener('click', (ev) => {
@@ -536,6 +586,7 @@ const StarSync = (() => {
         });
         const pop = typeof document !== 'undefined' ? document.getElementById('star-sync-pop') : null;
         if (pop && !pop.hidden) paintChecklist();
+        paintEnabled();
       });
     }
   }
@@ -543,6 +594,7 @@ const StarSync = (() => {
   function _resetForTests() {
     Object.keys(unchecked).forEach((k) => { delete unchecked[k]; });
     Object.keys(guides).forEach((k) => { delete guides[k]; });
+    Object.keys(slotBusy).forEach((k) => { delete slotBusy[k]; });
     listenersBound = false;
   }
 
@@ -550,6 +602,7 @@ const StarSync = (() => {
     init,
     sync,
     syncAsync,
+    syncSlot,
     listTargets,
     setChecked,
     isChecked,

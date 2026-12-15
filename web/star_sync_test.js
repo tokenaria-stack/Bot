@@ -81,6 +81,11 @@ async function main() {
   assert.ok(shell.indexOf('id="star-sync"') < shell.indexOf('StarSync.init'));
   assert.ok(html.includes('star-sync.js'));
   assert.ok(html.includes('star-sync-line.js'));
+  assert.ok(html.includes('data-star-sync-global'));
+  assert.ok(html.indexOf('id="workspace-mtf"') < html.indexOf('data-star-sync-global'));
+  assert.ok(html.indexOf('data-workspace-cols="3"') < html.indexOf('data-star-sync-global'));
+  assert.ok(src.includes('[data-star-sync-global]'));
+  assert.ok(src.includes('void syncAsync()'));
   assert.ok(css.includes('.star-sync-pop'));
   assert.ok(css.includes('.star-sync-pop[hidden]'));
   assert.ok(css.includes('.star-inspection-bar-row'));
@@ -102,11 +107,30 @@ async function main() {
   assert.ok(!camera.includes('StarResearch'));
   assert.ok(!src.includes('seekHistoryIsland'));
   assert.ok(src.includes('syncAsync'));
+  assert.ok(src.includes('function syncSlot'));
+  assert.ok(src.includes('applyGuideForSlot'));
+  const syncSlotFn = src.slice(src.indexOf('async function syncSlot'), src.indexOf('async function syncAsync'));
+  assert.ok(!syncSlotFn.includes('applySyncItems'));
   assert.ok(src.includes('enterStarHistory'));
   assert.ok(!src.includes('coverTowardTime'));
   const workspaceSrc = fs.readFileSync(path.join(__dirname, 'ui', 'workspace.js'), 'utf8');
   assert.ok(workspaceSrc.includes('coverTowardTime'));
   assert.ok(workspaceSrc.includes('enterStarHistory'));
+  assert.ok(workspaceSrc.includes('data-slot-star-sync'));
+  assert.ok(workspaceSrc.includes('StarSync.syncSlot'));
+  const extraBar = workspaceSrc.slice(
+    workspaceSrc.indexOf('function buildSlotDom'),
+    workspaceSrc.indexOf('function bindToolbar'),
+  );
+  const primaryBar = workspaceSrc.slice(
+    workspaceSrc.indexOf('function wrapPrimary'),
+    workspaceSrc.indexOf('function copyLiveRsxVis'),
+  );
+  assert.ok(extraBar.includes('data-slot-star-sync'));
+  assert.ok(extraBar.includes('>Sync tf</button>'));
+  assert.ok(extraBar.indexOf('data-slot-star-sync') > extraBar.indexOf('data-slot-down'));
+  assert.ok(extraBar.indexOf('data-slot-star-sync') < extraBar.indexOf('maximizeButtonHtml()'));
+  assert.ok(!primaryBar.includes('data-slot-star-sync'));
   assert.ok(!workspaceSrc.includes('seekHistoryIsland'));
   const compositorSrc = fs.readFileSync(path.join(__dirname, 'chart-compositor.js'), 'utf8');
   assert.ok(compositorSrc.includes('this._prependCameraPending = true'));
@@ -891,6 +915,133 @@ async function main() {
     });
     assert.strictEqual(histTicks, 0);
     assert.ok(liveTicks >= 1);
+  });
+
+  await test('syncSlot moves only the requested extra and ignores the gear checkbox', async () => {
+    TimeCamera._resetRegistryForTests();
+    ChartSlot._resetForTests();
+    Workspace._resetForTests();
+    StarResearch._resetForTests();
+    StarSync._resetForTests();
+    const lines = paintLog();
+    ChartSlot.ensure('primary', { timeframe: '15m' });
+    ChartSlot.ensure('slot-2', { timeframe: '1h' });
+    ChartSlot.ensure('slot-3', { timeframe: '4h' });
+    const t0 = 1_700_000_000;
+    const decisionAt = (t0 + 4 * 3600 + 20 * 60) * 1000;
+    Workspace._installRuntimeForTests('primary', store(m15Times(t0, 40)));
+    Workspace._installRuntimeForTests('slot-2', store(hourTimes(t0, 12)));
+    Workspace._installRuntimeForTests('slot-3', store(hourTimes(t0, 12)));
+    const primary = bindCam('primary');
+    const extra = bindCam('slot-2');
+    const other = bindCam('slot-3');
+    seedRange(primary, 2, 18, 6);
+    seedRange(extra, 0, 8, 6);
+    seedRange(other, 1, 7, 9);
+    StarResearch.init({
+      fetchStar: async (index) => row(index, 10, decisionAt),
+      seek: () => true,
+    });
+    StarSync.init();
+    await StarResearch.selectNumber(1);
+    StarSync.setChecked('slot-2', false);
+    StarSync.sync();
+    assert.ok(StarSync.guideState().primary);
+    assert.ok(!StarSync.guideState()['slot-2']);
+    const primaryAfterGlobal = primary.getCanonicalVisibleRange();
+    const otherAfterGlobal = other.getCanonicalVisibleRange();
+    const otherGuide = StarSync.guideState()['slot-3'];
+    const report = await StarSync.syncSlot('slot-2');
+    assert.strictEqual(report.ok, true);
+    assert.strictEqual(report.items[0].id, 'slot-2');
+    assert.strictEqual(report.items[0].reason, 'ok');
+    assert.deepStrictEqual(primary.getCanonicalVisibleRange(), primaryAfterGlobal);
+    assert.deepStrictEqual(other.getCanonicalVisibleRange(), otherAfterGlobal);
+    assert.strictEqual(other.getCanonical().barSpacing, 9);
+    assert.ok(StarSync.guideState().primary);
+    assert.deepStrictEqual(StarSync.guideState()['slot-3'], otherGuide);
+    assert.ok(StarSync.guideState()['slot-2']);
+    assert.ok(lines.some((c) => c.id === 'slot-2' && c.data && c.data.openMs));
+  });
+
+  await test('syncSlot failure does not clear another slot guide', async () => {
+    TimeCamera._resetRegistryForTests();
+    ChartSlot._resetForTests();
+    Workspace._resetForTests();
+    StarResearch._resetForTests();
+    StarSync._resetForTests();
+    paintLog();
+    ChartSlot.ensure('primary', { timeframe: '15m' });
+    ChartSlot.ensure('slot-2', { timeframe: '1h' });
+    ChartSlot.ensure('slot-3', { timeframe: '1h' });
+    const t0 = 1_700_000_000;
+    const decisionAt = (t0 + 4 * 3600 + 20 * 60) * 1000;
+    Workspace._installRuntimeForTests('primary', store(m15Times(t0, 40)));
+    Workspace._installRuntimeForTests('slot-2', store(hourTimes(t0 + 40 * 3600, 8)));
+    Workspace._installRuntimeForTests('slot-3', store(hourTimes(t0, 12)));
+    seedRange(bindCam('primary'), 0, 20, 6);
+    seedRange(bindCam('slot-2'), 0, 6, 6);
+    seedRange(bindCam('slot-3'), 0, 8, 6);
+    StarResearch.init({
+      fetchStar: async (index) => row(index, 10, decisionAt),
+      seek: () => true,
+    });
+    StarSync.init();
+    await StarResearch.selectNumber(1);
+    StarSync.setChecked('slot-2', false);
+    StarSync.sync();
+    assert.ok(StarSync.guideState()['slot-3']);
+    assert.ok(!StarSync.guideState()['slot-2']);
+    global.API = {
+      fetchColumnarHistory: async () => { throw new Error('network'); },
+    };
+    const report = await StarSync.syncSlot('slot-2');
+    assert.strictEqual(report.ok, false);
+    assert.strictEqual(report.items[0].reason, 'outside');
+    assert.ok(StarSync.guideState()['slot-3']);
+    assert.ok(StarSync.guideState().primary);
+    assert.ok(!StarSync.guideState()['slot-2']);
+  });
+
+  await test('syncSlot outside loads only that extra HISTORY island', async () => {
+    TimeCamera._resetRegistryForTests();
+    ChartSlot._resetForTests();
+    Workspace._resetForTests();
+    MarketStore._resetForTests();
+    StarResearch._resetForTests();
+    StarSync._resetForTests();
+    paintLog();
+    ChartSlot.ensure('primary', { timeframe: '15m', symbol: 'BTCUSDT' });
+    ChartSlot.ensure('slot-2', { timeframe: '1m', symbol: 'BTCUSDT' });
+    const t0 = 1_700_000_000;
+    const liveStart = t0 + 80 * 60;
+    const decisionAt = (t0 + 5 * 60) * 1000 + 1;
+    const primaryTimes = m15Times(t0, 40);
+    const live = liveMonolith(tfTimes('1m', liveStart * 1000, 40).times);
+    MarketStore.register('BTCUSDT', '1m', live);
+    Workspace._installRuntimeForTests('primary', store(primaryTimes));
+    Workspace._installRuntimeForTests('slot-2', live);
+    seedRange(bindCam('primary'), 0, 20, 6);
+    seedRange(bindCam('slot-2'), 0, 20, 6);
+    const primaryBefore = TimeCamera.for('primary').getCanonicalVisibleRange();
+    const liveTimes = live.timesSec().slice();
+    global.ChartAdapter.ddrFactory = () => ({ requestedPlotIds: () => ['line_rsx'] });
+    global.API = {
+      fetchColumnarHistory: async ({ endTimeSec, limit }) => olderChunk(endTimeSec, limit, 60),
+    };
+    StarResearch.init({
+      fetchStar: async (index) => row(index, 10, decisionAt),
+      seek: () => true,
+    });
+    StarSync.init();
+    await StarResearch.selectNumber(1);
+    const report = await StarSync.syncSlot('slot-2');
+    assert.strictEqual(report.ok, true);
+    assert.strictEqual(Workspace.storeFor('slot-2').windowMode, 'history');
+    assert.deepStrictEqual(live.timesSec(), liveTimes);
+    assert.strictEqual(live.windowMode, 'live');
+    assert.deepStrictEqual(TimeCamera.for('primary').getCanonicalVisibleRange(), primaryBefore);
+    assert.deepStrictEqual(Workspace.storeFor('primary').timesSec(), primaryTimes);
   });
 
   console.log('star_sync_test: ALL PASS');

@@ -665,6 +665,7 @@ const Workspace = (() => {
       </div>
       <button type="button" class="chart-slot-btn" data-slot-up title="Move up">↑</button>
       <button type="button" class="chart-slot-btn" data-slot-down title="Move down">↓</button>
+      <button type="button" class="chart-slot-btn chart-slot-btn--star-sync" data-slot-star-sync disabled title="Sync this chart to the selected Star">Sync tf</button>
       ${maximizeButtonHtml()}
       <button type="button" class="chart-slot-btn" data-slot-remove title="Remove chart">×</button>
     `;
@@ -730,6 +731,15 @@ const Workspace = (() => {
     section.querySelector('[data-slot-tf]').addEventListener('change', (e) => {
       setSlotTimeframe(slotId, e.target.value);
     });
+    const slotSync = section.querySelector('[data-slot-star-sync]');
+    if (slotSync) {
+      slotSync.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (typeof StarSync !== 'undefined' && typeof StarSync.syncSlot === 'function') {
+          void StarSync.syncSlot(slotId);
+        }
+      });
+    }
     section.querySelector('[data-slot-style]').addEventListener('change', (e) => {
       if (typeof ChartAdapter !== 'undefined' && ChartAdapter.setPriceStyleFor) {
         ChartAdapter.setPriceStyleFor(slotId, e.target.value);

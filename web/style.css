@@ -1109,6 +1109,18 @@
   padding: 0 5px;
 }
 .chart-slot-btn:hover { color: #d1d4dc; }
+.chart-slot-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
+}
+.chart-slot-btn--star-sync {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.chart-slot-btn--star-sync ~ .chart-slot-btn--maximize {
+  margin-left: 0;
+}
 .chart-slot-btn--maximize {
   margin-left: auto;
   display: inline-flex;
@@ -1163,6 +1175,10 @@
   background: rgba(41, 98, 255, 0.7);
 }
 .workspace-cols { display: inline-flex; gap: 2px; }
+.matrix-btn[data-star-sync-global]:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 
 .charts-stack {
   display: flex;

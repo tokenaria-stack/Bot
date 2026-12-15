@@ -141,6 +141,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STAR-SYNC-SLOT-LOCAL-UI-1 — extra Sync tf and toolbar global Sync (Dec 2026)
+
+**Context:** Global microscope Sync moves every checked chart. Operators needed one extra chart to jump to a Star without moving 15m or other extras, plus a toolbar copy of global Sync next to MTF columns.
+
+**Decision:** `StarSync.syncSlot(slotId)` reuses `syncOne` + extra `enterStarHistory` and applies the yellow guide only on that slot. Extra header **Sync tf** sits with maximize/close. Toolbar **Sync** (`data-star-sync-global`) calls the same `syncAsync` as `#star-sync`. Gear and microscope Sync stay. Primary header has no local Sync.
+
+**Rejected:** Calling `applySyncItems` from local Sync — **Reason:** it clears other slots’ guides. Primary-header Sync — **Reason:** deferred. A second engine — **Reason:** existing `StarSync`.
+
+**Consequences:** Operator accepted freeze. Timing and HISTORY isolation remain `STAR-SYNC-TO-STAR-2B` / `STAR-SYNC-EXTRA-HISTORY-1`. Follow Star is not this freeze.
+
+---
+
 ## STAR-SYNC-EXTRA-HISTORY-1 — slot-isolated extra HISTORY island (Dec 2026)
 
 **Context:** Frozen 2B rejected extra HISTORY islands and used loaded series only. Live-tail prepend (`coverTowardTime`, 3000/9000) cannot reach a Star months behind on 1m–45m. Primary Microscope already hydrates a bounded BeforeEnd window around `centerTimeMs` and `replaceMonolith` `windowMode: 'history'`. Extra slots share `MarketStore` by symbol/timeframe, including primary when TFs match, so a HISTORY replace on that store would rewrite every chart on the key.
