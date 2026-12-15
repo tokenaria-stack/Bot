@@ -111,6 +111,26 @@ func TestTimelineStateRequestReply(t *testing.T) {
 	}
 }
 
+func TestTimelineRetryRequestRepliesState(t *testing.T) {
+	srv := timelineStateTestServer(t, nil)
+	defer srv.Close()
+	conn := dialDashboardWS(t, srv)
+	_ = readWSMap(t, conn)
+	_ = readWSMap(t, conn)
+	if err := conn.WriteJSON(map[string]string{"type": "timeline_retry_request"}); err != nil {
+		t.Fatal(err)
+	}
+	st := readWSMap(t, conn)
+	if st["type"] != "timeline_state" || st["publishable"] != true {
+		t.Fatalf("reply=%v", st)
+	}
+}
+
+func TestRequestTimelineRetryNilMasterNoPanic(t *testing.T) {
+	d := &DashboardServer{}
+	d.requestTimelineRetry()
+}
+
 func TestSubscribeDoesNotEmitTimelineState(t *testing.T) {
 	srv := timelineStateTestServer(t, nil)
 	defer srv.Close()

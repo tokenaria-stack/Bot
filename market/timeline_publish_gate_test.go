@@ -151,3 +151,54 @@ func TestTimelineHeal_TipMatchesReplayAfterLoadHistorical(t *testing.T) {
 			liveRSX, repRSX, liveWoz, repWoz)
 	}
 }
+
+func TestScheduleTimelineRetryArmsWithoutFiveMinuteWait(t *testing.T) {
+	klines := synthOHLCV(40)
+	frame := NewFrame(klines, "1m", testChaos())
+	rt := NewRuntime(map[string]*Frame{"1m": frame}, nil, nil, true, false, "BTCUSDT", "1m")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	rt.timelineRetryWait = 5 * time.Second
+	rt.timelinePublishable.Store(false)
+	start := time.Now()
+	rt.scheduleTimelineRetry(ctx)
+	if !rt.timelineRetryPending.Load() {
+		t.Fatal("auto-retry must arm immediately (not the 5m ticker)")
+	}
+	if time.Since(start) > 200*time.Millisecond {
+		t.Fatal("scheduleTimelineRetry must not block")
+	}
+	rt.scheduleTimelineRetry(ctx)
+	if !rt.timelineRetryPending.Load() {
+		t.Fatal("second schedule must join the pending wait")
+	}
+	cancel()
+}
+
+func TestScheduleTimelineRetryStopsWhenPublishable(t *testing.T) {
+	klines := synthOHLCV(40)
+	frame := NewFrame(klines, "1m", testChaos())
+	rt := NewRuntime(map[string]*Frame{"1m": frame}, nil, nil, true, false, "BTCUSDT", "1m")
+	var healing atomic.Int32
+	rt.SetOnTimelineHealing(func() { healing.Add(1) })
+	rt.timelineRetryWait = 20 * time.Millisecond
+	ctx := context.Background()
+	rt.scheduleTimelineRetry(ctx)
+	rt.timelinePublishable.Store(true)
+	time.Sleep(60 * time.Millisecond)
+	if healing.Load() != 0 {
+		t.Fatalf("publishable must skip auto-retry ReconcileTimeline, healing=%d", healing.Load())
+	}
+}
+
+func TestOnBinanceReconnectJoinsInFlightReconcile(t *testing.T) {
+	klines := synthOHLCV(40)
+	frame := NewFrame(klines, "1m", testChaos())
+	rt := NewRuntime(map[string]*Frame{"1m": frame}, nil, nil, true, false, "BTCUSDT", "1m")
+	rt.timelineReconciling.Store(true)
+	rt.OnBinanceReconnect(context.Background())
+	time.Sleep(30 * time.Millisecond)
+	if !rt.timelineReconciling.Load() {
+		t.Fatal("in-flight reconcile flag must stay set (join, not a second stack)")
+	}
+}

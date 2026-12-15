@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## EXCHANGE-CONNECTION-RECOVERY-1 freeze
+
+- Operator accepted exchange heartbeat, Wake, Offline/Connecting/Synchronizing badge, Retry on Synchronizing, and 32s auto-retry after failed reconcile. 5-minute ticker stays fallback. Tests: `web/timeline_recovery_test.js`, `web/timeline_recovery_state_test.js`, `exchange` wake/heartbeat tests, `market` schedule/join tests. CDN LWC / offline F5 not this freeze.
+
 ## WOZDUH-CROSSOVER-HOST-ISOLATION-1 freeze
 
 - Operator accepted fail-closed Wozduh crossover targeting (`b5a6c10`). Missing host updates no overlay. Compositor does not `setEvents` when the slot pane is null. Tests: `wozduh_crossover_paint_test.js`. Operator: no flicker. Detection, Lens, roster unchanged.

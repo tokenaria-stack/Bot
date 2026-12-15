@@ -168,6 +168,13 @@ func main() {
 	var binanceHadDisconnect atomic.Bool
 	master.SetOnTimelineHealing(dashboard.BroadcastTimelineHealing)
 	master.SetOnTimelinePublishable(dashboard.BroadcastTimelinePublishable)
+	dashboard.SetExchangeWake(func() { wsClient.Wake() })
+	wsClient.SetOnTransport(func(phase string) {
+		if !timelineMidSession.Load() {
+			return
+		}
+		dashboard.BroadcastExchangeStatus(phase)
+	})
 	wsClient.SetOnDisconnect(func() {
 		if !timelineMidSession.Load() {
 			return

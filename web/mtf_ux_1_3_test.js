@@ -100,7 +100,7 @@ test('primary header is ChartSlot identity, not a 15m literal', () => {
 test('cache bump', () => {
   assert.ok(html.includes('workspace.js?v=1.8.4-roster-p1'));
   assert.ok(html.includes('chart-slot.js?v=1.0.1-mtf-ux-1'));
-  assert.ok(html.includes('boot.js?v=5.7.7-roster-p1'));
+  assert.ok(html.includes('boot.js?v=5.7.8-exchange-status'));
 });
 
 console.log('mtf_ux_1_3_test ok');

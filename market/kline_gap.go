@@ -141,15 +141,56 @@ func (m *Runtime) ReconcileTimeline(ctx context.Context) {
 	}
 
 	if !healthy {
-		// Stay unpublishable; pending keeps absorbing live ticks. 5m loop / next reconnect retries.
 		log.Printf("[Master] Timeline Reconcile incomplete — remaining unpublishable")
+		m.scheduleTimelineRetry(ctx)
 		return
 	}
 
 	if !m.finalizeTimelineHealFlush() {
 		log.Printf("[Master] Timeline Reconcile incomplete — heal flush / continuity failed (remaining unpublishable)")
+		m.scheduleTimelineRetry(ctx)
 		return
 	}
+}
+
+func (m *Runtime) timelineRetryDelay() time.Duration {
+	if m != nil && m.timelineRetryWait > 0 {
+		return m.timelineRetryWait
+	}
+	return 32 * time.Second
+}
+
+// scheduleTimelineRetry arms one delayed ReconcileTimeline after a failed cycle.
+// The 5m gap-fill ticker stays a fallback. CAS still serializes REST stacks.
+func (m *Runtime) scheduleTimelineRetry(ctx context.Context) {
+	if m == nil {
+		return
+	}
+	if ctx == nil {
+		ctx = m.feedContext()
+	}
+	if ctx.Err() != nil || m.IsTimelinePublishable() {
+		return
+	}
+	if !m.timelineRetryPending.CompareAndSwap(false, true) {
+		return
+	}
+	wait := m.timelineRetryDelay()
+	log.Printf("[Master] Timeline Reconcile auto-retry in %s (5m ticker is fallback only)", wait)
+	go func() {
+		defer m.timelineRetryPending.Store(false)
+		timer := time.NewTimer(wait)
+		defer timer.Stop()
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+		}
+		if m.IsTimelinePublishable() {
+			return
+		}
+		m.ReconcileTimeline(ctx)
+	}()
 }
 
 // finalizeTimelineHealFlush implements ADR-017 Publishability Contract:

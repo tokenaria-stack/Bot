@@ -67,6 +67,8 @@ type Runtime struct {
 	// Publish gate — atomic flag + narrow pending buffer (no HealingManager).
 	timelinePublishable   atomic.Bool
 	timelineReconciling   atomic.Bool
+	timelineRetryPending  atomic.Bool
+	timelineRetryWait     time.Duration // 0 → 32s between failed ReconcileTimeline cycles
 	feedCtx               context.Context // set by StartDataFeed for gap-triggered reconcile
 	pendingMu             sync.Mutex
 	pendingTicks          []exchange.WsTick

@@ -818,9 +818,12 @@
     if (why === 'browser_transport_loss' || why === 'manual_retry') {
       logFEGap({ reason: why, masterState: 'unknown' });
     }
-    if (typeof WS !== 'undefined' && typeof WS.isOpen === 'function' && WS.isOpen()
-      && typeof WS.requestTimelineState === 'function') {
-      WS.requestTimelineState();
+    if (typeof WS !== 'undefined' && typeof WS.isOpen === 'function' && WS.isOpen()) {
+      if (why === 'manual_retry' && typeof WS.requestTimelineRetry === 'function') {
+        WS.requestTimelineRetry();
+      } else if (typeof WS.requestTimelineState === 'function') {
+        WS.requestTimelineState();
+      }
     }
   }
 
@@ -2019,6 +2022,11 @@
       onTimelineHealing: onTimelineHealingFromServer,
       onTimelinePublishable: onTimelinePublishableFromServer,
       onTimelineState: onTimelineStateFromServer,
+      onExchangeStatus: (data) => {
+        if (timelineRecovery && typeof timelineRecovery.setExchangePhase === 'function') {
+          timelineRecovery.setExchangePhase(data && (data.phase || data.status));
+        }
+      },
       // Browser↔bot reconnect ≠ Binance heal. Sparse: Shot 10B. Dense: requestDenseRecovery.
       onReconnect: onBrowserReconnect,
     });

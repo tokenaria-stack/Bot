@@ -1282,6 +1282,13 @@
       border-color: #f7931a;
       color: #f7931a;
     }
+    #timeline-sync-badge.is-busy {
+      pointer-events: auto;
+      cursor: progress;
+      border-color: #f7931a;
+      color: #f7931a;
+      opacity: 0.88;
+    }
     #timeline-sync-badge::before {
       content: '';
       width: 6px;
@@ -1290,7 +1297,8 @@
       background: #2962ff;
       flex-shrink: 0;
     }
-    #timeline-sync-badge.is-stalled::before {
+    #timeline-sync-badge.is-stalled::before,
+    #timeline-sync-badge.is-busy::before {
       background: #f7931a;
     }
   </style>
@@ -1555,8 +1563,8 @@
   <script src="/chart-core.js?v=5.23.3-star-pane-local" defer></script>
   <script src="/ui/viewport-manager.js?v=4.5.0-mtf-workspace-1" defer></script>
   <script src="/api.js?v=3.5.1-nav-v1-1" defer></script>
-  <script src="/ws.js?v=4.8.0-slots-by-tf" defer></script>
-  <script src="/timeline-recovery.js?v=1.1.0-state-1" defer></script>
+  <script src="/ws.js?v=4.8.1-exchange-status" defer></script>
+  <script src="/timeline-recovery.js?v=1.2.1-sync-retry" defer></script>
   <script src="/ui/tabs-controller.js?v=3.2.0" defer></script>
   <script src="/ui/strategy-controller.js?v=3.1.0" defer></script>
   <script src="/ui/navigator-prefs.js?v=1.1.0-nav-ch1" defer></script>
@@ -1751,6 +1759,6 @@
     <button type="button" class="legend-btn drawing-object-trash" data-obj="trash" title="Delete" aria-label="Delete drawing">🗑</button>
   </div>
   <script src="/ui/drawing-object-chrome.js?v=1.0.2-obj-pos-1" defer></script>
-  <script src="/boot.js?v=5.7.7-roster-p1" defer></script>
+  <script src="/boot.js?v=5.7.8-exchange-status" defer></script>
 </body>
 </html>

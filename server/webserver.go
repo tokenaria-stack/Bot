@@ -100,6 +100,7 @@ type DashboardServer struct {
 	liveNavMu        sync.RWMutex
 	liveNavigators   map[string]market.NavigatorUISettings
 	master           *market.Runtime
+	exchangeWake     func()
 	persistQ         *data.PersistenceQueue
 	ensureFetch      closedRangeFetchFunc
 	ensureMu         sync.Mutex
@@ -578,6 +579,21 @@ func (d *DashboardServer) BroadcastTimelinePublishable() {
 	})
 }
 
+// BroadcastExchangeStatus is WS transport only (offline|connecting|up). Not timeline publishable.
+func (d *DashboardServer) BroadcastExchangeStatus(phase string) {
+	if d == nil {
+		return
+	}
+	p := strings.TrimSpace(phase)
+	if p == "" {
+		return
+	}
+	d.broadcast(wsEnvelope{
+		Type: "exchange_status",
+		Data: map[string]string{"phase": p},
+	})
+}
+
 // routeTick delivers a chart tick only to clients whose subscribed TF matches (Transport purity).
 // Case-sensitive: Binance "1m" (minute) ≠ "1M" (month) — never fold case.
 func (d *DashboardServer) routeTick(timeframe string, msg wsEnvelope) {
@@ -908,6 +924,26 @@ func defaultLiveNavigatorPanes() map[string]market.NavigatorUISettings {
 func (d *DashboardServer) BindMaster(m *market.Runtime) {
 	d.master = m
 	d.syncMasterNavigatorPanes()
+}
+
+func (d *DashboardServer) SetExchangeWake(fn func()) {
+	if d == nil {
+		return
+	}
+	d.exchangeWake = fn
+}
+
+// requestTimelineRetry wakes WS reconnect sleep (if idle) then starts/joins ReconcileTimeline.
+func (d *DashboardServer) requestTimelineRetry() {
+	if d == nil {
+		return
+	}
+	if d.exchangeWake != nil {
+		d.exchangeWake()
+	}
+	if d.master != nil {
+		d.master.OnBinanceReconnect(nil)
+	}
 }
 
 func (d *DashboardServer) syncNavigatorDemand(tf string) {
@@ -1933,6 +1969,14 @@ func (d *DashboardServer) handleWS(w http.ResponseWriter, r *http.Request) {
 		if msg.Type == "timeline_state_request" {
 			if err := d.writeTimelineState(client); err != nil {
 				log.Printf("[Dashboard] ws timeline_state reply: %v", err)
+				return
+			}
+			continue
+		}
+		if msg.Type == "timeline_retry_request" {
+			d.requestTimelineRetry()
+			if err := d.writeTimelineState(client); err != nil {
+				log.Printf("[Dashboard] ws timeline_retry reply: %v", err)
 				return
 			}
 		}

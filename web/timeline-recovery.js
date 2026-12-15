@@ -32,18 +32,21 @@
       : null;
   }
 
-  function setBadge(visible, text, stalled) {
+  function setBadge(visible, text, opts) {
     const el = resolveBadgeEl();
     if (!el) return;
+    const retry = !!(opts && opts.retry);
+    const busy = !!(opts && opts.busy);
     if (!visible) {
       el.hidden = true;
-      el.classList.remove('is-stalled');
+      el.classList.remove('is-stalled', 'is-busy');
       el.textContent = '';
       return;
     }
     el.hidden = false;
-    el.classList.toggle('is-stalled', !!stalled);
-    el.textContent = text || 'Synchronizing live data…';
+    el.classList.toggle('is-stalled', retry);
+    el.classList.toggle('is-busy', busy);
+    el.textContent = text || 'Synchronizing…';
   }
 
   /**
@@ -65,6 +68,26 @@
     let lastReason = '';
     let snapshotRequired = false;
     let recoveryGeneration = 0;
+    let retryBusy = false;
+    let exchangePhase = '';
+
+    function paintBadge() {
+      if (state !== STATE_HEALING) {
+        unbindRetryControl();
+        setBadge(false);
+        return;
+      }
+      bindRetryControl();
+      if (exchangePhase === 'up') {
+        setBadge(true, 'Synchronizing… — Retry to connect', { retry: true, busy: retryBusy });
+        return;
+      }
+      if (exchangePhase === 'offline' && !retryBusy) {
+        setBadge(true, 'Offline — Retry to connect', { retry: true, busy: false });
+        return;
+      }
+      setBadge(true, 'Connecting… — Retry to connect', { retry: true, busy: true });
+    }
 
     function clearWatchdog() {
       if (watchdogTimer != null) {
@@ -73,19 +96,87 @@
       }
     }
 
+    function onRetryClick() {
+      retry();
+    }
+
+    function onRetryKey(ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        retry();
+      }
+    }
+
+    function unbindRetryControl() {
+      const el = resolveBadgeEl();
+      if (!el) return;
+      el.removeEventListener('click', onRetryClick);
+      el.removeEventListener('keydown', onRetryKey);
+      el.removeAttribute('role');
+      el.removeAttribute('tabindex');
+    }
+
+    function bindRetryControl() {
+      const el = resolveBadgeEl();
+      if (!el) return;
+      unbindRetryControl();
+      el.setAttribute('role', 'button');
+      el.tabIndex = 0;
+      el.addEventListener('click', onRetryClick);
+      el.addEventListener('keydown', onRetryKey);
+    }
+
     function clearHealingUi() {
       clearWatchdog();
+      unbindRetryControl();
+      retryBusy = false;
+      exchangePhase = '';
       state = STATE_LIVE;
       enteredAt = 0;
       setBadge(false);
     }
 
     function retry() {
+      if (retryBusy) return;
+      retryBusy = true;
       snapshotRequired = true;
       lastReason = 'manual_retry';
       recoveryGeneration += 1;
+      if (exchangePhase !== 'up') {
+        exchangePhase = 'connecting';
+      }
+      if (state !== STATE_HEALING) {
+        state = STATE_HEALING;
+        enteredAt = Date.now();
+      }
+      paintBadge();
+      armWatchdog();
       try { onRetry?.(); } catch (err) {
         logError('[Timeline] onRetry failed:', err);
+      }
+    }
+
+    function setExchangePhase(phase) {
+      const p = String(phase || '');
+      if (p === 'up') {
+        exchangePhase = 'up';
+        retryBusy = false;
+        if (state === STATE_HEALING) {
+          lastReason = 'exchange_up';
+          paintBadge();
+        }
+        return;
+      }
+      if (p === 'connecting' || p === 'offline') {
+        exchangePhase = p;
+        if (p === 'offline') retryBusy = false;
+        snapshotRequired = true;
+        lastReason = 'exchange_' + p;
+        if (state !== STATE_HEALING) {
+          enter('exchange_' + p);
+          return;
+        }
+        paintBadge();
       }
     }
 
@@ -94,28 +185,10 @@
       watchdogTimer = setTimeout(() => {
         watchdogTimer = null;
         if (state !== STATE_HEALING) return;
+        retryBusy = false;
+        if (exchangePhase !== 'up') exchangePhase = 'offline';
         logWarn('[Timeline] WATCHDOG', { reason: lastReason, watchdogMs });
-        setBadge(true, 'Reconnect stalled — Retry', true);
-        const el = resolveBadgeEl();
-        if (el) {
-          el.setAttribute('role', 'button');
-          el.tabIndex = 0;
-          const retry = () => {
-            el.removeEventListener('click', retry);
-            el.removeEventListener('keydown', onKey);
-            el.removeAttribute('role');
-            el.removeAttribute('tabindex');
-            retry();
-          };
-          const onKey = (ev) => {
-            if (ev.key === 'Enter' || ev.key === ' ') {
-              ev.preventDefault();
-              retry();
-            }
-          };
-          el.addEventListener('click', retry);
-          el.addEventListener('keydown', onKey);
-        }
+        paintBadge();
       }, watchdogMs);
     }
 
@@ -138,7 +211,7 @@
       state = STATE_HEALING;
       enteredAt = Date.now();
       logInfo('[Timeline] ENTER healing', { reason: why });
-      setBadge(true, 'Synchronizing live data…', false);
+      paintBadge();
       armWatchdog();
       try { onEnter?.(); } catch (err) {
         logError('[Timeline] onEnter failed:', err);
@@ -225,11 +298,14 @@
         snapshotRequired,
         recoveryGeneration,
         watchdogArmed: watchdogTimer != null,
+        exchangePhase,
+        retryBusy,
       };
     }
 
     return {
       enter,
+      setExchangePhase,
       markSnapshotRequired,
       onTimelineState,
       snapshotCommitted,

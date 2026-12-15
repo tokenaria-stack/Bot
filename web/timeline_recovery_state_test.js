@@ -100,6 +100,23 @@ test('Retry uses same recovery contract', () => {
   assert.ok(!recovery.includes('exitToLive(\'WATCHDOG retry\')'));
 });
 
+test('manual Retry requests immediate reconcile, not only timeline_state', () => {
+  const req = extractFn(boot, 'requestDenseRecovery');
+  assert.ok(req.includes("why === 'manual_retry'"));
+  assert.ok(req.includes('requestTimelineRetry'));
+  assert.ok(ws.includes("type: 'timeline_retry_request'"));
+  assert.ok(recovery.includes('retryBusy'));
+});
+
+test('exchange_status drives badge; WS connected is not LIVE', () => {
+  assert.ok(ws.includes("msg.type === 'exchange_status'"));
+  assert.ok(boot.includes('onExchangeStatus'));
+  assert.ok(boot.includes('setExchangePhase'));
+  assert.ok(recovery.includes("Connecting… — Retry to connect"));
+  assert.ok(recovery.includes("Offline — Retry to connect"));
+  assert.ok(recovery.includes('Synchronizing… — Retry to connect'));
+});
+
 test('FEGap diagnostics present', () => {
   assert.ok(boot.includes('[FEGap]'));
   assert.ok(boot.includes('[FEGapRecovered]'));

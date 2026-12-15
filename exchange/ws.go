@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"strconv"
 	"strings"
 	"sync"
@@ -54,6 +55,12 @@ type wsForceOrderEvent struct {
 //
 // Set hooks via SetOnDisconnect / SetOnReconnect before Start (or under the
 // same mutex contract: setters are safe; callbacks must not re-enter setters).
+const (
+	wsReadWait  = 8 * time.Second
+	wsPingEvery = 4 * time.Second
+	wsWriteWait = 2 * time.Second
+)
+
 type WsClient struct {
 	symbol    string
 	OutCh     chan WsTick
@@ -61,10 +68,19 @@ type WsClient struct {
 	orderFlow OrderFlowSink
 
 	aggTradeCount atomic.Uint64
+	inSession     atomic.Bool
+	wakeCh        chan struct{}
+	writeMu       sync.Mutex
+
+	// test hooks (zero = production defaults)
+	testDialURL string
+	readWait    time.Duration
+	pingEvery   time.Duration
 
 	hookMu       sync.Mutex
 	onDisconnect func()
 	onReconnect  func()
+	onTransport  func(phase string) // "connecting" | "offline" | "up"
 }
 
 // NewWsClient creates a WebSocket client for the given symbol.
@@ -74,6 +90,7 @@ func NewWsClient(symbol string, orderFlow OrderFlowSink) *WsClient {
 		OutCh:     make(chan WsTick, 1000),
 		AggCh:     make(chan AggTrade, 8192),
 		orderFlow: orderFlow,
+		wakeCh:    make(chan struct{}, 1),
 	}
 }
 
@@ -109,6 +126,75 @@ func (c *WsClient) fireReconnect() {
 	}
 }
 
+// SetOnTransport registers connecting / offline / up (WS Connected ≠ timeline publishable).
+func (c *WsClient) SetOnTransport(fn func(phase string)) {
+	c.hookMu.Lock()
+	c.onTransport = fn
+	c.hookMu.Unlock()
+}
+
+func (c *WsClient) fireTransport(phase string) {
+	c.hookMu.Lock()
+	fn := c.onTransport
+	c.hookMu.Unlock()
+	if fn != nil {
+		fn(phase)
+	}
+}
+
+// Wake interrupts reconnect sleep for a manual retry. No-op while Dial/listen is in progress
+// so a second connection is never opened.
+func (c *WsClient) Wake() {
+	if c == nil {
+		return
+	}
+	log.Printf("[WS] Manual retry requested")
+	if c.inSession.Load() {
+		log.Printf("[WS] Manual retry ignored (connection attempt already in progress)")
+		return
+	}
+	select {
+	case c.wakeCh <- struct{}{}:
+	default:
+	}
+}
+
+func (c *WsClient) effectiveReadWait() time.Duration {
+	if c.readWait > 0 {
+		return c.readWait
+	}
+	return wsReadWait
+}
+
+func (c *WsClient) effectivePingEvery() time.Duration {
+	if c.pingEvery > 0 {
+		return c.pingEvery
+	}
+	return wsPingEvery
+}
+
+func (c *WsClient) streamURL() string {
+	if c.testDialURL != "" {
+		return c.testDialURL
+	}
+	streams := CombinedLiveStreamNames(c.symbol)
+	return FuturesWSCombinedURL() + strings.Join(streams, "/")
+}
+
+func (c *WsClient) waitReconnect(ctx context.Context, backoff time.Duration) (woke bool) {
+	timer := time.NewTimer(backoff)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-c.wakeCh:
+		log.Printf("[WS] Immediate reconnect started")
+		return true
+	case <-timer.C:
+		return false
+	}
+}
+
 // AggTradeCount returns the number of aggTrade events ingested since start.
 func (c *WsClient) AggTradeCount() uint64 {
 	return c.aggTradeCount.Load()
@@ -126,52 +212,99 @@ func (c *WsClient) run(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if err := c.connectAndListen(ctx); err != nil && ctx.Err() != nil {
+		log.Printf("[WS] Attempt started")
+		dialed, err := c.connectAndListen(ctx)
+		if ctx.Err() != nil {
 			return
 		}
-		log.Printf("[WS] disconnected, reconnecting in %s", backoff)
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(backoff):
+		if err != nil {
+			log.Printf("[WS] Attempt failed: %v", err)
 		}
-		if backoff < 30*time.Second {
+		if dialed {
+			backoff = time.Second
+		}
+		log.Printf("[WS] Retry scheduled in %s", backoff)
+		c.waitReconnect(ctx, backoff)
+		if ctx.Err() != nil {
+			return
+		}
+		if !dialed && backoff < 30*time.Second {
 			backoff *= 2
 		}
 	}
 }
 
-func (c *WsClient) connectAndListen(ctx context.Context) error {
-	streams := CombinedLiveStreamNames(c.symbol)
-	// forceOrder stays unsubscribed (debt #44). aggTrade feeds the 1s builder only.
+func (c *WsClient) connectAndListen(ctx context.Context) (dialed bool, err error) {
+	c.inSession.Store(true)
+	defer c.inSession.Store(false)
 
-	url := FuturesWSCombinedURL() + strings.Join(streams, "/")
+	url := c.streamURL()
 	log.Printf("[WS] Connecting to %s (mainnet=%v)", url, !futures.UseTestnet)
+	c.fireTransport("connecting")
 
-	conn, _, err := websocket.DefaultDialer.Dial(url, nil)
+	dialer := *websocket.DefaultDialer
+	dialer.HandshakeTimeout = c.effectiveReadWait()
+	conn, _, err := dialer.Dial(url, nil)
 	if err != nil {
-		// Dial failure: no session was established — do not fire OnDisconnect.
-		return fmt.Errorf("websocket dial: %w", err)
+		c.fireTransport("offline")
+		return false, fmt.Errorf("websocket dial: %w", err)
 	}
+	dialed = true
 	defer conn.Close()
+
+	readWait := c.effectiveReadWait()
+	if err := conn.SetReadDeadline(time.Now().Add(readWait)); err != nil {
+		c.fireTransport("offline")
+		return dialed, err
+	}
+	conn.SetPongHandler(func(string) error {
+		return conn.SetReadDeadline(time.Now().Add(readWait))
+	})
+	defaultPing := conn.PingHandler()
+	conn.SetPingHandler(func(appData string) error {
+		_ = conn.SetReadDeadline(time.Now().Add(readWait))
+		if defaultPing != nil {
+			return defaultPing(appData)
+		}
+		c.writeMu.Lock()
+		defer c.writeMu.Unlock()
+		return conn.WriteControl(websocket.PongMessage, []byte(appData), time.Now().Add(wsWriteWait))
+	})
+
+	pingStop := make(chan struct{})
+	go c.pingLoop(conn, pingStop, c.effectivePingEvery())
+	defer close(pingStop)
 
 	// Transport recovered (or first connect). Runtime may still need Timeline Reconcile
 	// before ticks are publishable — WS Connected ≠ Timeline Publishable.
+	log.Printf("[WS] Connection established")
 	c.fireReconnect()
-	defer c.fireDisconnect()
+	c.fireTransport("up")
+	defer func() {
+		c.fireDisconnect()
+		c.fireTransport("offline")
+	}()
 
 	var msgCount int
 	for {
 		select {
 		case <-ctx.Done():
 			log.Println("[WS] Shutting down connection...")
-			return ctx.Err()
+			return dialed, ctx.Err()
 		default:
 		}
 
 		_, message, err := conn.ReadMessage()
 		if err != nil {
-			return fmt.Errorf("read: %w", err)
+			if isTimeoutErr(err) {
+				log.Printf("[WS] Connection lost (heartbeat timeout)")
+				return dialed, fmt.Errorf("heartbeat timeout: %w", err)
+			}
+			log.Printf("[WS] Connection lost: %v", err)
+			return dialed, fmt.Errorf("read: %w", err)
+		}
+		if err := conn.SetReadDeadline(time.Now().Add(readWait)); err != nil {
+			return dialed, err
 		}
 
 		msgCount++
@@ -194,6 +327,35 @@ func (c *WsClient) connectAndListen(ctx context.Context) error {
 			continue
 		}
 	}
+}
+
+func (c *WsClient) pingLoop(conn *websocket.Conn, stop <-chan struct{}, every time.Duration) {
+	if every <= 0 {
+		return
+	}
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-t.C:
+			c.writeMu.Lock()
+			err := conn.WriteControl(websocket.PingMessage, nil, time.Now().Add(wsWriteWait))
+			c.writeMu.Unlock()
+			if err != nil {
+				return
+			}
+		}
+	}
+}
+
+func isTimeoutErr(err error) bool {
+	if err == nil {
+		return false
+	}
+	ne, ok := err.(net.Error)
+	return ok && ne.Timeout()
 }
 
 func (c *WsClient) handleKline(ctx context.Context, raw json.RawMessage) {

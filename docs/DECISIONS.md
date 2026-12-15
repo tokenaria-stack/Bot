@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## EXCHANGE-CONNECTION-RECOVERY-1 — heartbeat, badge, auto-retry (Dec 2026)
+
+**Context:** WAN loss was silent (no ping/deadline). Retry was a recursive handler and only polled `timeline_state`. After reconnect, failed `ReconcileTimeline` waited on the 5-minute gap-fill ticker. The badge said Synchronizing/stalled and hid Retry while Synchronizing. Cached `?v=` kept old JS live.
+
+**Decision:** Binance WS read deadline 8s + ping 4s. `Wake()` interrupts reconnect sleep; `inSession` blocks a second Dial. Badge Offline / Connecting / Synchronizing; hide only after snapshot commit. Retry on all three. Failed reconcile arms one 32s `scheduleTimelineRetry` (CAS). 5-minute ticker remains fallback. Bump script `?v=` when this JS changes.
+
+**Rejected:** HealingManager / extra reconnect loop — **Reason:** Rule 6; extend `WsClient` + `ReconcileTimeline`. LIVE on WS up — **Reason:** publishable + snapshot. Shortening the 5-minute interval — **Reason:** not the primary retry. CDN LWC / offline F5 Nav spam — **Reason:** other chapter.
+
+**Consequences:** Operator accepted freeze `EXCHANGE-CONNECTION-RECOVERY-1`. Continuity math unchanged. Hard-refresh required after `?v=` bumps.
+
+---
+
 ## WOZDUH-CROSSOVER-HOST-ISOLATION-1 — fail-closed overlay targeting (Dec 2026)
 
 **Context:** After MTF extras existed at reload, Wozduh Stars flickered and appeared on the wrong chart. Detection and timestamps were fine. `WozduhCrossovers.attachmentMatches(att, null)` treated a missing pane as every attachment, so compositor `setEvents` during extra init could broadcast one slot’s events.
