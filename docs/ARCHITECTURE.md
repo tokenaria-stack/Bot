@@ -462,6 +462,8 @@ Future strategies live under `decision/`. They consume market state without impo
 
 **STAR-SYNC-TO-STAR-2B ✅ frozen `4e2357e`.** Operator Sync coordinates existing slot cameras to Star `decisionAt`. Gear lists mounted charts only. Yellow containing-bar primitive on successful slots. Extra pan can drop that extra’s line. No Follow Star.
 
+**STAR-SYNC-EXTRA-HISTORY-1 ✅ frozen.** Extra `outside` Sync binds a slot-owned HISTORY island around `decisionAt`. Shared LIVE `MarketStore` is not replaced.
+
 **LEGACY-CHART-TOGGLE-CLEANUP-V1 ✅ frozen.** Dead spike painter and toggle shims removed. Frame/wire Volume Spike facts stay dormant.
 
 **STAR-MICROSCOPE-SHELL-V1 ✅ frozen.** The rail header is the only Star navigator. Population/Lens stays collapsible underneath. Chart style prefs live in the microscope style menu. The timeframe toolbar has no Star strip. The dead indicator checkbox bar is gone.

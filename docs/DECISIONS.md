@@ -141,6 +141,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STAR-SYNC-EXTRA-HISTORY-1 — slot-isolated extra HISTORY island (Dec 2026)
+
+**Context:** Frozen 2B rejected extra HISTORY islands and used loaded series only. Live-tail prepend (`coverTowardTime`, 3000/9000) cannot reach a Star months behind on 1m–45m. Primary Microscope already hydrates a bounded BeforeEnd window around `centerTimeMs` and `replaceMonolith` `windowMode: 'history'`. Extra slots share `MarketStore` by symbol/timeframe, including primary when TFs match, so a HISTORY replace on that store would rewrite every chart on the key.
+
+**Decision:** Extra Star Sync `outside` calls `Workspace.enterStarHistory`, not `seekHistoryIsland` and not live-tail prepend. Fetch uses the Microscope shape (`resolveHistoryTfFetchEndSec` when present, slot TF, `requestedPlotIds`, `rsxSettings`, chunk limit). Install on a **new** `ColumnarStore` owned by that slot runtime; bind `rt.store` / compositor `_store` to it; **never** `MarketStore.register`. `hydrate` / extra TF switch drop `historyStore` and rebind `MarketStore.get` LIVE `replaceMonolith`. `routeTick` skips `windowMode === 'history'`. In-window 1h/2h/4h/1d stay on the loaded series.
+
+**Rejected:** Growing `STAR_SYNC_COVER_MAX_CHUNKS` — **Reason:** 9 000 1m bars are days, not months. Dual live+island in one store — **Reason:** dense join refuses holes. `seekHistoryIsland` from Sync — **Reason:** that is primary `loadDashboard`. Slot keys inside `MarketStore` — **Reason:** would redesign LIVE sharing; isolation is HISTORY-only.
+
+**Consequences:** Operator accepted freeze `STAR-SYNC-EXTRA-HISTORY-1`. Intentional extension of frozen `STAR-SYNC-TO-STAR-2B` (extra islands authorized for Star Sync `outside` only). Extra Return-to-Live is existing `hydrate` / TF change, not a second live buffer. Follow Star is not this freeze.
+
+---
+
 ## DRAWING-OBJECT-SETTINGS-V1 — object toolbar and per-drawing settings (Dec 2026)
 
 **Context:** Selected drawings had no TradingView-style object chrome. Trendlines had no persistable color/width. Settings panels lived under `#price-wrap`, so chart pointer capture deselected on any dialog click.

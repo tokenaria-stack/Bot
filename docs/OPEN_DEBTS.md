@@ -167,7 +167,9 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **STAR-LENS-STARTUP-VISIBILITY-1 ✅ frozen `aaa6d98`.** Boot must not `evaluate()` or paint population glyphs. Show defaults off. Appearance stays in `star-population-display-v1`. Do not persist Show-on.
 
-**STAR-SYNC-TO-STAR-2B ✅ frozen `4e2357e`.** One-shot Sync; open-chart gear; containing-candle HISTORY per `TimeCamera`; no extra island fetch; yellow LWC guide; extra pan clears that extra only. Do not reopen except a real regression. Follow Star is not this freeze.
+**STAR-SYNC-EXTRA-HISTORY-1 ✅ frozen.** Extra Star Sync `outside` uses a slot-owned HISTORY island around `decisionAt`. Shared LIVE `MarketStore` is not replaced. Return via extra `hydrate` / TF switch. Do not grow prepend chunks. Do not reopen except a real regression. Follow Star is not this freeze.
+
+**STAR-SYNC-TO-STAR-2B ✅ frozen `4e2357e`.** One-shot Sync; open-chart gear; containing-candle HISTORY per `TimeCamera`; yellow LWC guide; extra pan clears that extra only. Extra HISTORY islands are `STAR-SYNC-EXTRA-HISTORY-1`. Do not reopen except a real regression. Follow Star is not this freeze.
 
 **WOZDUH-STAR-INTERACTION-2A ✅ frozen `9541e6e`.** Wozduh STAR_PAIR: grab on hover, click selects Microscope without seek, Star dblclick does not maximize, empty Wozduh dblclick still does. LWC `param.point` is pane-local. Hit is `canonicalOpenSec`. Primary 15m. Price/RSX out. Operator verified stacked and fullscreen. Do not reopen except a real regression.
 

@@ -17,12 +17,15 @@ const StarSync = (() => {
   };
 
   function intervalMs(tf) {
+    const raw = String(tf || '').trim();
+    // TimeNormalizer maps unknown labels to 1m. Sync must not inherit that default.
+    if (!raw || !/^(\d+)(ticks?|[smhdwM])$/i.test(raw)) return null;
     if (typeof TimeNormalizer !== 'undefined' && typeof TimeNormalizer.getIntervalMs === 'function') {
-      const n = Number(TimeNormalizer.getIntervalMs(tf));
+      const n = Number(TimeNormalizer.getIntervalMs(raw));
       if (Number.isFinite(n) && n > 0) return n;
     }
     if (typeof getIntervalMs === 'function') {
-      const n = Number(getIntervalMs(tf));
+      const n = Number(getIntervalMs(raw));
       if (Number.isFinite(n) && n > 0) return n;
     }
     return null;
@@ -207,7 +210,21 @@ const StarSync = (() => {
       seed,
     });
     if (ok) return true;
-    return alreadyAtTarget(cam, hit.index, bars);
+    const want = desiredRange(hit.index, bars);
+    if (alreadyAtTarget(cam, hit.index, bars)) {
+      const lwc = typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.getVisibleLogicalRange === 'function'
+        ? ChartAdapter.getVisibleLogicalRange(slotId)
+        : null;
+      if (!lwc || sameRange(lwc, want)) return true;
+      if (typeof cam.commit === 'function') {
+        return !!cam.commit({
+          visibleRange: want,
+          sourceHostId: 'system',
+        }, { force: true });
+      }
+      return true;
+    }
+    return false;
   }
 
   function reasonLabel(reason) {
@@ -245,11 +262,30 @@ const StarSync = (() => {
     applyLine(slotId, null);
   }
 
+  function rememberView(slotId, range, width) {
+    const g = guides[slotId];
+    if (!g) return;
+    if (Number.isFinite(Number(width))) g.width = Number(width);
+    if (range && Number.isFinite(range.from) && Number.isFinite(range.to)) {
+      g.from = range.from;
+      g.to = range.to;
+    }
+  }
+
   function setGuide(slotId, decisionAt, openMs, width) {
+    const cam = cameraFor(slotId);
+    const range = cam && typeof cam.getCanonicalVisibleRange === 'function'
+      ? cam.getCanonicalVisibleRange()
+      : null;
+    const w = Number.isFinite(Number(width))
+      ? Number(width)
+      : (range && Number.isFinite(range.to) && Number.isFinite(range.from) ? range.to - range.from : null);
     guides[slotId] = {
       decisionAt: Number(decisionAt),
       openMs: Number(openMs),
-      width: Number.isFinite(Number(width)) ? Number(width) : null,
+      width: Number.isFinite(w) ? w : null,
+      from: range && Number.isFinite(range.from) ? range.from : null,
+      to: range && Number.isFinite(range.to) ? range.to : null,
     };
     applyLine(slotId, { decisionAt: guides[slotId].decisionAt, openMs: guides[slotId].openMs });
   }
@@ -277,10 +313,13 @@ const StarSync = (() => {
     if (!Number.isFinite(width) || width <= 0) return false;
     const prev = guides[id].width;
     if (prev != null && Math.abs(width - prev) < 0.51) {
+      const committed = { from: guides[id].from, to: guides[id].to };
+      // Same-width HISTORY echo after Sync is not a user pan.
+      if (committed.from != null && sameRange(range, committed)) return false;
       clearGuide(id);
       return true;
     }
-    guides[id].width = width;
+    rememberView(id, range, width);
     return false;
   }
 
@@ -377,13 +416,7 @@ const StarSync = (() => {
     };
   }
 
-  function sync() {
-    const decisionAt = selectedDecisionAt();
-    if (decisionAt == null || !hasSelectedStar()) {
-      const items = [{ id: null, label: '', reason: REASON.none, moved: false }];
-      return { ok: false, items };
-    }
-    const items = listTargets().map((target) => syncOne(target, decisionAt));
+  function applySyncItems(decisionAt, items) {
     const okIds = Object.create(null);
     items.forEach((item) => {
       if (item.reason === REASON.ok) okIds[item.id] = item;
@@ -401,6 +434,48 @@ const StarSync = (() => {
     return { ok: items.some((item) => item.reason === REASON.ok), items };
   }
 
+  function sync() {
+    const decisionAt = selectedDecisionAt();
+    if (decisionAt == null || !hasSelectedStar()) {
+      const items = [{ id: null, label: '', reason: REASON.none, moved: false }];
+      return { ok: false, items };
+    }
+    return applySyncItems(decisionAt, listTargets().map((target) => syncOne(target, decisionAt)));
+  }
+
+  async function syncAsync() {
+    const decisionAt = selectedDecisionAt();
+    if (decisionAt == null || !hasSelectedStar()) {
+      const items = [{ id: null, label: '', reason: REASON.none, moved: false }];
+      return { ok: false, items };
+    }
+    const items = [];
+    const targets = listTargets();
+    for (let i = 0; i < targets.length; i++) {
+      const target = targets[i];
+      let item = syncOne(target, decisionAt);
+      if (item.reason === REASON.outside && !isPrimarySlot(target.id)
+        && typeof Workspace !== 'undefined' && typeof Workspace.enterStarHistory === 'function') {
+        const island = await Workspace.enterStarHistory(target.id, decisionAt);
+        if (island && island.ok) {
+          const store = storeFor(target.id);
+          if (store && typeof store.invariantOk === 'function' && !store.invariantOk()) {
+            item = {
+              id: target.id,
+              label: target.label,
+              reason: REASON.unavailable,
+              moved: false,
+            };
+          } else {
+            item = syncOne(target, decisionAt);
+          }
+        }
+      }
+      items.push(item);
+    }
+    return applySyncItems(decisionAt, items);
+  }
+
   function bindUi() {
     if (typeof document === 'undefined') return;
     const btn = document.getElementById('star-sync');
@@ -408,7 +483,7 @@ const StarSync = (() => {
     const pop = document.getElementById('star-sync-pop');
     if (btn && !btn.dataset.starSync) {
       btn.dataset.starSync = '1';
-      btn.addEventListener('click', () => { sync(); });
+      btn.addEventListener('click', () => { void syncAsync(); });
     }
     if (gear && pop && !gear.dataset.starSync) {
       gear.dataset.starSync = '1';
@@ -474,6 +549,7 @@ const StarSync = (() => {
   return {
     init,
     sync,
+    syncAsync,
     listTargets,
     setChecked,
     isChecked,

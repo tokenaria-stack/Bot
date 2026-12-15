@@ -206,13 +206,24 @@ class ChartCompositor {
   /**
    * @param {{ mode: 'full'|'prepend'|'delta'|'indicators', addedBars?: number, viewport?: string, viewportRange?: object|null, anchor?: object, tick?: object, delta?: object }} intent
    */
+  _releasePrependIfNeeded(intent) {
+    if (intent && intent.mode === 'prepend') this._notifyPrependCameraSettled();
+  }
+
   flush(intent) {
     // Lonely candle: LWC cannot build a sane X-axis from <2 points (WS race vs REST).
     if (!this._store || (typeof this._store.barCount === 'function' && this._store.barCount() < 2)) {
+      this._releasePrependIfNeeded(intent);
       return;
     }
-    if (!this._shouldPaint()) return;
-    if (typeof ChartAdapter === 'undefined') return;
+    if (!this._shouldPaint()) {
+      this._releasePrependIfNeeded(intent);
+      return;
+    }
+    if (typeof ChartAdapter === 'undefined') {
+      this._releasePrependIfNeeded(intent);
+      return;
+    }
 
     if (intent.mode === 'delta') {
       this._flushDelta(intent);
@@ -226,6 +237,7 @@ class ChartCompositor {
 
     if (!this._store.invariantOk()) {
       console.error('[ChartCompositor] invariant failed — skip paint', this._store.invariantMeta());
+      this._releasePrependIfNeeded(intent);
       return;
     }
 
@@ -423,6 +435,7 @@ class ChartCompositor {
   _flushPrepend(storeData, snapshot, intent) {
     // Shot 7 atomic frame: setData → market-time restore (LEFT) → DDR (F2 no-op).
     if (intent.phase === 'F2') return;
+    this._prependCameraPending = true;
 
     const times = Array.isArray(snapshot?.times) ? snapshot.times : [];
     const leftEdge = intent?.edge !== 'right';

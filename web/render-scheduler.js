@@ -21,6 +21,7 @@ class RenderScheduler {
     this._pending = null;
     this._busy = false;
     this._epoch = 0;
+    this._idleWaiters = [];
     if (compositor && typeof compositor.bindQueuedDeltaInvalidator === 'function') {
       compositor.bindQueuedDeltaInvalidator(() => this.discardQueuedDeltas());
     }
@@ -40,6 +41,24 @@ class RenderScheduler {
     return this._busy;
   }
 
+  /** Fires once when no paint is in flight and the queue is empty. */
+  whenIdle(cb) {
+    if (typeof cb !== 'function') return;
+    if (!this._busy && !this._pending) {
+      cb();
+      return;
+    }
+    this._idleWaiters.push(cb);
+  }
+
+  _notifyIdle() {
+    if (this._busy || this._pending) return;
+    const waiters = this._idleWaiters.splice(0);
+    for (let i = 0; i < waiters.length; i++) {
+      try { waiters[i](); } catch { /* */ }
+    }
+  }
+
   /**
    * @param {{ mode: 'full'|'prepend'|'delta'|'indicators', phase?: string, addedBars?: number, viewport?: string, viewportRange?: object|null, anchor?: object, tick?: object, delta?: object }} intent
    */
@@ -52,11 +71,13 @@ class RenderScheduler {
   _runLoop() {
     if (!this._pending) {
       this._busy = false;
+      this._notifyIdle();
       return;
     }
     if (!this._compositor) {
       this._pending = null;
       this._busy = false;
+      this._notifyIdle();
       return;
     }
 

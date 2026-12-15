@@ -157,6 +157,13 @@ const Workspace = (() => {
     return runtime[id] && runtime[id].store ? runtime[id].store : null;
   }
 
+  function bindSlotStore(slotId, store) {
+    const rt = runtime[slotId];
+    if (!rt) return;
+    rt.store = store;
+    if (rt.compositor) rt.compositor._store = store;
+  }
+
   function onOrderChange(fn) {
     if (typeof fn === 'function') orderListeners.push(fn);
   }
@@ -1026,6 +1033,16 @@ const Workspace = (() => {
     return !!(range && Number.isFinite(range.from) && Number(range.from) < 50);
   }
 
+  function requestedPlotIds(slotId) {
+    if (typeof ChartAdapter === 'undefined' || typeof ChartAdapter.ddrFactory !== 'function') {
+      return null;
+    }
+    const ddr = ChartAdapter.ddrFactory(slotId);
+    if (!ddr || typeof ddr.requestedPlotIds !== 'function') return null;
+    const ids = ddr.requestedPlotIds();
+    return Array.isArray(ids) && ids.length ? ids : null;
+  }
+
   function resolveRsxSettings() {
     let rsxSettings = null;
     if (typeof RsxController !== 'undefined' && typeof RsxController.getSettings === 'function') {
@@ -1106,6 +1123,257 @@ const Workspace = (() => {
     }
   }
 
+  const STAR_SYNC_COVER_MARGIN_BARS = 32;
+  const STAR_SYNC_COVER_MAX_CHUNKS = 3;
+
+  /**
+   * Bounded LEFT prepend so an extra slot can include timeMs.
+   * Contiguous only (dense join). Does not replace the series or fetch a disjoint island.
+   */
+  async function coverTowardTime(slotId, timeMs) {
+    const id = typeof ChartSlot !== 'undefined' ? ChartSlot.resolveId(slotId) : slotId;
+    if (!id || id === PRIMARY) return { ok: true, fetched: false, added: 0 };
+    const rt = runtime[id];
+    if (!rt || !rt.store) return { ok: false, fetched: false, added: 0, reason: 'unavailable' };
+    if (typeof API === 'undefined' || typeof API.fetchColumnarHistory !== 'function') {
+      return { ok: false, fetched: false, added: 0, reason: 'unavailable' };
+    }
+    const mk = ChartSlot.marketKey(id);
+    if (!mk || !mk.timeframe) return { ok: false, fetched: false, added: 0, reason: 'unavailable' };
+    let ivMs = null;
+    if (typeof TimeNormalizer !== 'undefined' && typeof TimeNormalizer.getIntervalMs === 'function') {
+      ivMs = Number(TimeNormalizer.getIntervalMs(mk.timeframe));
+    }
+    if (!Number.isFinite(ivMs) || ivMs <= 0) {
+      return { ok: false, fetched: false, added: 0, reason: 'unavailable' };
+    }
+    const t = Number(timeMs);
+    if (!Number.isFinite(t) || t <= 0) {
+      return { ok: false, fetched: false, added: 0, reason: 'unavailable' };
+    }
+    if (rt.starCoverInFlight) return { ok: false, fetched: false, added: 0, reason: 'busy' };
+
+    const headNow = typeof rt.store.firstTimeSec === 'function' ? Number(rt.store.firstTimeSec()) : NaN;
+    if (Number.isFinite(headNow) && t >= headNow * 1000) {
+      delete rt.starCoverMiss;
+      return { ok: true, fetched: false, added: 0 };
+    }
+    const miss = rt.starCoverMiss;
+    if (miss && miss.decisionAt === t && Number.isFinite(miss.headSec)
+      && Number.isFinite(headNow) && !(headNow < miss.headSec)) {
+      return { ok: false, fetched: false, added: 0, reason: 'outside' };
+    }
+
+    const chunkCap = typeof HISTORY_CHUNK_LIMIT !== 'undefined' ? HISTORY_CHUNK_LIMIT : 3000;
+    const rsxSettings = resolveRsxSettings();
+    const seenEnd = Object.create(null);
+    let totalAdded = 0;
+    let fetched = false;
+    const cam = typeof TimeCamera !== 'undefined' && typeof TimeCamera.for === 'function'
+      ? TimeCamera.for(id)
+      : null;
+    const viewportRange = cam && typeof cam.getCanonicalVisibleRange === 'function'
+      ? cam.getCanonicalVisibleRange()
+      : null;
+    let viewportAnchor = null;
+    const preSnap = typeof rt.store.snapshot === 'function' ? rt.store.snapshot() : null;
+    if (typeof ChartCompositor !== 'undefined' && ChartCompositor.captureViewportAnchor) {
+      viewportAnchor = ChartCompositor.captureViewportAnchor(preSnap && preSnap.times, viewportRange);
+    }
+
+    function markCoverPrepend(added) {
+      if (!rt.scheduler || typeof rt.scheduler.markDirty !== 'function') return;
+      rt.scheduler.markDirty({
+        mode: 'prepend',
+        addedBars: added,
+        edge: 'left',
+        viewportRange,
+        viewportAnchor,
+      });
+    }
+
+    function waitPaint() {
+      if (!rt.scheduler || typeof rt.scheduler.whenIdle !== 'function') return Promise.resolve();
+      return new Promise((resolve) => { rt.scheduler.whenIdle(resolve); });
+    }
+
+    rt.starCoverInFlight = true;
+    try {
+      for (let n = 0; n < STAR_SYNC_COVER_MAX_CHUNKS; n++) {
+        const head = typeof rt.store.firstTimeSec === 'function' ? Number(rt.store.firstTimeSec()) : NaN;
+        if (!Number.isFinite(head) || head <= 0) {
+          return { ok: false, fetched, added: totalAdded, reason: 'unavailable' };
+        }
+        if (t >= head * 1000) {
+          delete rt.starCoverMiss;
+          return { ok: true, fetched, added: totalAdded };
+        }
+        if (seenEnd[head]) {
+          const h = Number(rt.store.firstTimeSec());
+          rt.starCoverMiss = { decisionAt: t, headSec: h };
+          return { ok: false, fetched, added: totalAdded, reason: 'outside' };
+        }
+        seenEnd[head] = true;
+        const barsBehind = Math.ceil((head * 1000 - t) / ivMs);
+        const limit = Math.min(chunkCap, Math.max(1, barsBehind + STAR_SYNC_COVER_MARGIN_BARS));
+        const slots = requestedPlotIds(id);
+        const columnar = await API.fetchColumnarHistory({
+          tf: mk.timeframe,
+          endTimeSec: head,
+          limit,
+          symbol: mk.symbol,
+          includeForming: true,
+          rsxSettings,
+          ...(slots ? { slots } : {}),
+        });
+        fetched = true;
+        if (!columnar || columnar.noData === true) {
+          const h = Number(rt.store.firstTimeSec());
+          rt.starCoverMiss = { decisionAt: t, headSec: h };
+          return { ok: false, fetched, added: totalAdded, reason: 'no-data' };
+        }
+        if (typeof rt.store.prependMonolith !== 'function') {
+          return { ok: false, fetched, added: totalAdded, reason: 'unavailable' };
+        }
+        const merge = rt.store.prependMonolith(columnar, {});
+        const added = Number(merge && merge.added) || 0;
+        if (added <= 0) {
+          const h = Number(rt.store.firstTimeSec());
+          rt.starCoverMiss = { decisionAt: t, headSec: h };
+          return { ok: false, fetched, added: totalAdded, reason: 'incomplete' };
+        }
+        if (typeof rt.store.invariantOk === 'function' && !rt.store.invariantOk()) {
+          return { ok: false, fetched, added: totalAdded, reason: 'unavailable' };
+        }
+        totalAdded += added;
+        markCoverPrepend(added);
+        await waitPaint();
+      }
+      const head = typeof rt.store.firstTimeSec === 'function' ? Number(rt.store.firstTimeSec()) : NaN;
+      if (Number.isFinite(head) && t >= head * 1000) {
+        delete rt.starCoverMiss;
+        return { ok: true, fetched, added: totalAdded };
+      }
+      rt.starCoverMiss = { decisionAt: t, headSec: head };
+      return { ok: false, fetched, added: totalAdded, reason: 'outside' };
+    } catch {
+      return { ok: false, fetched, added: totalAdded, reason: 'unavailable' };
+    } finally {
+      rt.starCoverInFlight = false;
+    }
+  }
+
+  function extraIntervalSec(tf) {
+    let ivMs = null;
+    if (typeof TimeNormalizer !== 'undefined' && typeof TimeNormalizer.getIntervalMs === 'function') {
+      ivMs = Number(TimeNormalizer.getIntervalMs(tf));
+    } else if (typeof getIntervalMs === 'function') {
+      ivMs = Number(getIntervalMs(tf));
+    }
+    if (!Number.isFinite(ivMs) || ivMs <= 0) return 0;
+    return Math.max(1, Math.floor(ivMs / 1000));
+  }
+
+  function historyIslandEndSec(centerTimeMs, limit, intervalSec) {
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (typeof ViewportManager !== 'undefined'
+      && typeof ViewportManager.resolveHistoryTfFetchEndSec === 'function') {
+      return ViewportManager.resolveHistoryTfFetchEndSec({
+        intent: 'HISTORY',
+        centerTimeMs,
+        nowSec,
+        limit,
+        intervalSec,
+      });
+    }
+    const centerSec = Math.floor(Number(centerTimeMs) / 1000);
+    if (!Number.isFinite(centerSec) || centerSec <= 0) return nowSec;
+    const bars = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 3000;
+    const iv = Number.isFinite(intervalSec) && intervalSec > 0 ? Math.floor(intervalSec) : 60;
+    return Math.min(centerSec + Math.floor(bars / 2) * iv, nowSec);
+  }
+
+  function waitForSlotPaint(slotId) {
+    const rt = runtime[slotId];
+    if (!rt || !rt.scheduler || typeof rt.scheduler.whenIdle !== 'function') {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      rt.scheduler.whenIdle(resolve);
+    });
+  }
+
+  /**
+   * Extra-only: replace this slot's paint store with a bounded HISTORY island
+   * around timeMs. Does not write MarketStore (shared LIVE).
+   */
+  async function enterStarHistory(slotId, timeMs) {
+    const id = typeof ChartSlot !== 'undefined' ? ChartSlot.resolveId(slotId) : slotId;
+    if (!id || id === PRIMARY) return { ok: false, fetched: false, reason: 'unavailable' };
+    const rt = runtime[id];
+    if (!rt) return { ok: false, fetched: false, reason: 'unavailable' };
+    if (typeof API === 'undefined' || typeof API.fetchColumnarHistory !== 'function') {
+      return { ok: false, fetched: false, reason: 'unavailable' };
+    }
+    if (typeof ColumnarStore === 'undefined') {
+      return { ok: false, fetched: false, reason: 'unavailable' };
+    }
+    const mk = ChartSlot.marketKey(id);
+    if (!mk || !mk.timeframe) return { ok: false, fetched: false, reason: 'unavailable' };
+    const intervalSec = extraIntervalSec(mk.timeframe);
+    if (!(intervalSec > 0)) return { ok: false, fetched: false, reason: 'unavailable' };
+    const t = Number(timeMs);
+    if (!Number.isFinite(t) || t <= 0) return { ok: false, fetched: false, reason: 'unavailable' };
+    if (rt.starHistoryInFlight) return { ok: false, fetched: false, reason: 'busy' };
+
+    rt.starHistoryInFlight = true;
+    try {
+      const limit = typeof HISTORY_CHUNK_LIMIT !== 'undefined' ? HISTORY_CHUNK_LIMIT : 3000;
+      const rsxSettings = resolveRsxSettings();
+      const slots = requestedPlotIds(id);
+      const endTimeSec = historyIslandEndSec(t, limit, intervalSec);
+      const columnar = await API.fetchColumnarHistory({
+        tf: mk.timeframe,
+        endTimeSec,
+        limit,
+        symbol: mk.symbol,
+        includeForming: false,
+        rsxSettings,
+        ...(slots ? { slots } : {}),
+      });
+      if (!columnar || columnar.noData === true || !Array.isArray(columnar.times) || !columnar.times.length) {
+        return { ok: false, fetched: true, reason: 'outside' };
+      }
+      const island = new ColumnarStore();
+      island.setTfInterval(intervalSec);
+      island.replaceMonolith(columnar, { commitPaired: true, windowMode: 'history' });
+      if (typeof island.invariantOk === 'function' && !island.invariantOk()) {
+        return { ok: false, fetched: true, reason: 'unavailable' };
+      }
+      const first = Number(island.firstTimeSec());
+      const last = Number(island.lastTimeSec());
+      if (!Number.isFinite(first) || !Number.isFinite(last)
+        || t < first * 1000 || t >= last * 1000 + intervalSec * 1000) {
+        return { ok: false, fetched: true, reason: 'outside' };
+      }
+      rt.historyStore = island;
+      bindSlotStore(id, island);
+      if (rt.scheduler && typeof rt.scheduler.markDirty === 'function') {
+        rt.scheduler.markDirty({
+          mode: 'full',
+          viewport: 'restore',
+          anchor: { intent: 'HISTORY', centerTimeMs: t },
+        });
+      }
+      await waitForSlotPaint(id);
+      return { ok: true, fetched: true, reason: 'ok' };
+    } catch {
+      return { ok: false, fetched: true, reason: 'unavailable' };
+    } finally {
+      rt.starHistoryInFlight = false;
+    }
+  }
+
   async function hydrate(slotId, opts) {
     if (typeof API === 'undefined' || typeof API.fetchColumnarHistory !== 'function') return false;
     const mk = ChartSlot.marketKey(slotId);
@@ -1116,17 +1384,13 @@ const Workspace = (() => {
       store.setTfInterval(Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1000) : 0);
     }
     const rt = runtime[slotId] || mountRuntime(slotId, store);
-    rt.store = store;
-    if (rt.compositor) rt.compositor._store = store;
+    rt.historyStore = null;
+    bindSlotStore(slotId, store);
     setLifecycle(slotId, 'loading');
     const limit = typeof HISTORY_CHUNK_LIMIT !== 'undefined' ? HISTORY_CHUNK_LIMIT : 3000;
     const rsxSettings = resolveRsxSettings();
     try {
-      const slots = (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.ddrFactory === 'function'
-        && ChartAdapter.ddrFactory(slotId)
-        && typeof ChartAdapter.ddrFactory(slotId).requestedPlotIds === 'function')
-        ? ChartAdapter.ddrFactory(slotId).requestedPlotIds()
-        : null;
+      const slots = requestedPlotIds(slotId);
       const columnar = await API.fetchColumnarHistory({
         tf: mk.timeframe,
         endTimeSec: Math.floor(Date.now() / 1000),
@@ -1134,7 +1398,7 @@ const Workspace = (() => {
         symbol: mk.symbol,
         includeForming: true,
         rsxSettings,
-        ...(Array.isArray(slots) && slots.length ? { slots } : {}),
+        ...(slots ? { slots } : {}),
       });
       if (!columnar || columnar.noData === true) {
         setLifecycle(slotId, 'error');
@@ -1311,8 +1575,8 @@ const Workspace = (() => {
     const mk = ChartSlot.marketKey(id);
     const store = MarketStore.get(mk.symbol, mk.timeframe);
     const rt = runtime[id] || mountRuntime(id, store);
-    rt.store = store;
-    if (rt.compositor) rt.compositor._store = store;
+    rt.historyStore = null;
+    bindSlotStore(id, store);
     await waitSlotLayout(id);
     if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.resizeSlot === 'function') {
       ChartAdapter.resizeSlot(id);
@@ -1402,6 +1666,7 @@ const Workspace = (() => {
       if (ChartSlot.timeframe(id) !== tf) return;
       const rt = runtime[id];
       if (!rt || !rt.store || typeof rt.store.appendTick !== 'function') return;
+      if (rt.store.windowMode === 'history') return;
       if (primaryStore && rt.store === primaryStore) {
         paintExtraDelta(rt, id, tick);
         return;
@@ -1586,6 +1851,8 @@ const Workspace = (() => {
     setSlotTimeframe,
     hydrate,
     noteHistoryNav,
+    coverTowardTime,
+    enterStarHistory,
     compositorFor,
     schedulerFor,
     paneLayoutFor,

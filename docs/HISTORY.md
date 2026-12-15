@@ -46,6 +46,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 - Operator accepted the ruler on every open chart. Frozen `41e0bd5`. One FSM; per-slot interaction and overlay; primary two-click semantics unchanged. Automated: `ruler_controller_test.js`, `drawing_controller_test.js` (drawing still wins when armed). Manual: primary and extra charts. Drawing-sync and indicators not in this chapter.
 
+## STAR-SYNC-EXTRA-HISTORY-1 freeze
+
+- Operator accepted extra-slot Microscope HISTORY islands for Star Sync `outside`. Slot-owned `ColumnarStore`; shared LIVE `MarketStore` unchanged. Tests: `star_sync_test.js`. SHA recorded in the follow-up commit. Follow Star not started.
+
 ## STAR-SYNC-TO-STAR-2B freeze
 
 - Operator accepted one-shot Sync to Star (`4e2357e`): gear of open charts, containing-candle HISTORY commit per slot, no auto-sync, no extra island fetch. Yellow pane guide; extra pan clears that extra only. Tests: `star_sync_test.js`. Follow Star not started.

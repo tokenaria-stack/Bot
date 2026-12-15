@@ -1309,16 +1309,41 @@ class ColumnarStore {
       prepended.volume[j] = src.volume?.[i];
     }
 
+    const absent = ColumnarStore.plotAbsent();
+    const oldN = this._times.length;
     const plotIds = new Set([...Object.keys(this._plots), ...Object.keys(incomingPlots)]);
     const mergedPlots = {};
     for (const id of plotIds) {
-      const cur = this._plots[id] || [];
-      const inc = incomingPlots[id] || [];
+      const cur = this._plots[id];
+      const inc = incomingPlots[id];
       const head = new Array(added);
       for (let j = 0; j < added; j++) {
-        head[j] = inc[useIndices[j]];
+        const idx = useIndices[j];
+        if (!Array.isArray(inc) || idx < 0 || idx >= inc.length) {
+          head[j] = absent;
+          continue;
+        }
+        const raw = inc[idx];
+        if (raw === undefined || raw === null) {
+          head[j] = absent;
+          continue;
+        }
+        const num = Number(raw);
+        head[j] = Number.isNaN(num) ? absent : num;
       }
-      mergedPlots[id] = head.concat(cur);
+      let tail;
+      if (Array.isArray(cur) && cur.length === oldN) {
+        tail = cur;
+      } else {
+        tail = new Array(oldN);
+        for (let k = 0; k < oldN; k++) {
+          const raw = Array.isArray(cur) ? cur[k] : undefined;
+          tail[k] = (raw === undefined || raw === null || Number.isNaN(Number(raw)))
+            ? absent
+            : Number(raw);
+        }
+      }
+      mergedPlots[id] = head.concat(tail);
     }
 
     const prependAnnTimes = new Set(prependTimes);

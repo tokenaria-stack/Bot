@@ -577,4 +577,36 @@ const adj = {
 const okAdj = gapStore.appendMonolith(adj);
 assert(okAdj.added === 1, 'adjacent 6h append allowed');
 
+{
+  const absent = ColumnarStore.plotAbsent();
+  const known = new ColumnarStore();
+  fillStore(known, 8);
+  const nBefore = known.barCount();
+  const olderKnown = makeOlderChunk(3, known.firstTimeSec());
+  const addKnown = known.prependMonolith(olderKnown);
+  assert(addKnown.added === 3, 'existing-plot prepend adds 3');
+  assert(known.invariantOk(), 'existing-plot prepend keeps invariant');
+  const snapKnown = known.snapshot();
+  assert(snapKnown.plots.line_rsx.length === known.barCount(), 'line_rsx length');
+  assert(snapKnown.plots.line_woz.length === known.barCount(), 'line_woz length');
+  assert(snapKnown.plots.line_rsx.length === nBefore + 3, 'series grew');
+
+  const fresh = new ColumnarStore();
+  fillStore(fresh, 8);
+  const olderNew = makeOlderChunk(3, fresh.firstTimeSec());
+  olderNew.plots.extra_slot = [9, 9, 9];
+  const addNew = fresh.prependMonolith(olderNew);
+  assert(addNew.added === 3, 'new-plot prepend adds 3');
+  assert(fresh.invariantOk(), 'new-plot prepend keeps invariant');
+  const snapNew = fresh.snapshot();
+  const n = snapNew.times.length;
+  assert(snapNew.plots.extra_slot.length === n, 'new plot matches times');
+  assert(snapNew.plots.line_rsx.length === n, 'old plot still matches');
+  for (let i = 3; i < n; i++) {
+    const v = snapNew.plots.extra_slot[i];
+    assert(v === absent || (Number.isNaN(absent) && Number.isNaN(v)), 'new plot tail is HISTORY_ABSENT');
+  }
+  assert(snapNew.plots.extra_slot[0] === 9, 'new plot head kept');
+}
+
 console.log('columnar-store_budget_test: OK');

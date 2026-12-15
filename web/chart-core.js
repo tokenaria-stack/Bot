@@ -514,6 +514,26 @@
     return TimeCamera;
   }
 
+  function armSlotCameraGesture(slotId, rootEl) {
+    const id = resolveSlotId(slotId);
+    if (id === PRIMARY) return;
+    const root = rootEl || (typeof document !== 'undefined'
+      ? document.querySelector('[data-charts-stack="' + id + '"]')
+      : null);
+    if (!root || root._cameraGestureArmBound) return;
+    root._cameraGestureArmBound = true;
+    const arm = (ev) => {
+      if (ev && ev.type === 'pointermove' && !(ev.buttons & 1)) return;
+      const cam = cameraForSlot(id);
+      if (cam && typeof cam.releasePreserveTransaction === 'function') {
+        cam.releasePreserveTransaction();
+      }
+    };
+    root.addEventListener('wheel', arm, { passive: true });
+    root.addEventListener('pointerdown', arm, { passive: true });
+    root.addEventListener('pointermove', arm, { passive: true });
+  }
+
   function bindTimeCamera(slotId) {
     if (typeof TimeCamera === 'undefined') return;
     const id = resolveSlotId(slotId);
@@ -3632,6 +3652,7 @@
     }
 
     bindTimeCamera(slotId);
+    armSlotCameraGesture(slotId, stack || priceHost);
     bindNativePaneMaximize(state, stack);
     bindResize(stack || priceHost, chart, state._disposers, slotId);
     requestNativeControlLayout(slotId);

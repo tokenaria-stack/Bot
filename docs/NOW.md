@@ -9,8 +9,8 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `MA-HIST-WINDOW-REUSE-1` — `a0ad930` MA refetch on loaded-window growth (accepted, not a freeze) |
-| Freeze baseline | `WOZDUH-RSX-DEFAULT-SETTINGS-V1` = `7d7e5a9`. `EXCHANGE-CONNECTION-RECOVERY-1` = `4c9ca96`. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` = `b5a6c10`. `WORKSPACE-ROSTER-P1` = `4c5574e`. `MTF-LEGEND-COLLAPSE-D` = `d7b9af7`. `MTF-NAV-MA-SLOT-SETTINGS-C1` = `6bf7b61`. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
+| **HEAD** | `STAR-SYNC-EXTRA-HISTORY-1` freeze — SHA in follow-up record commit |
+| Freeze baseline | `STAR-SYNC-EXTRA-HISTORY-1` (this freeze). `WOZDUH-RSX-DEFAULT-SETTINGS-V1` = `7d7e5a9`. `EXCHANGE-CONNECTION-RECOVERY-1` = `4c9ca96`. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` = `b5a6c10`. `WORKSPACE-ROSTER-P1` = `4c5574e`. `MTF-LEGEND-COLLAPSE-D` = `d7b9af7`. `MTF-NAV-MA-SLOT-SETTINGS-C1` = `6bf7b61`. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
 
@@ -28,7 +28,9 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 
 **MTF-RULER-EVERY-CHART-A** (operator accepted): Measuring tool on every open chart. One `RulerController` FSM. Pointers and overlay use that slot’s wrap and scales. Primary ids and two-click path unchanged. Drawing-sync extra read-only unchanged. Do not reopen except a real regression. Chapter B (Ind / Navigator / MA / SVP per extra chart) is not this freeze.
 
-**STAR-SYNC-TO-STAR-2B** (operator accepted): One-shot Sync in Star Microscope. Gear lists currently open charts only. Checked slots center on the selected Star `decisionAt` containing candle; zoom is kept. Unchecked and uncovered slots stay put. No auto-sync on Prev/Next, Star click, or timeframe change. No extra-slot HISTORY island fetch. Yellow LWC guide on successful slots (price + Wozduh + RSX). Extra pan of unchanged logical width clears that extra’s line only; primary pan keeps it; zoom/resize keep it; Sync again restores. No toolbar status text. Do not reopen except a real regression. Follow Star is not this freeze.
+**STAR-SYNC-EXTRA-HISTORY-1** (operator accepted freeze): Extra Star Sync `outside` loads a slot-owned `ColumnarStore` HISTORY island around `decisionAt` (Microscope BeforeEnd fetch). Shared `MarketStore` LIVE series is not replaced. Return via extra `hydrate` / TF switch. `routeTick` skips HISTORY. Do not grow prepend chunks. Do not call `seekHistoryIsland` from Sync. Do not reopen except a real regression. Follow Star and extra Return-to-Live chrome are not this freeze.
+
+**STAR-SYNC-TO-STAR-2B** (operator accepted): One-shot Sync in Star Microscope. Gear lists currently open charts only. Checked slots center on the selected Star `decisionAt` containing candle; zoom is kept. Unchecked and uncovered slots stay put. No auto-sync on Prev/Next, Star click, or timeframe change. Yellow LWC guide on successful slots (price + Wozduh + RSX). Extra pan of unchanged logical width clears that extra’s line only; primary pan keeps it; zoom/resize keep it; Sync again restores. No toolbar status text. Extra HISTORY islands are `STAR-SYNC-EXTRA-HISTORY-1`. Follow Star is not this freeze.
 
 **WOZDUH-STAR-INTERACTION-2A** (operator accepted): Wozduh STAR_PAIR grab on hover, single-click selects Microscope without seek, Star double-click does not maximize, empty Wozduh double-click still does. Shared `canonicalOpenSec`. LWC point is pane-local. Primary 15m. Price and RSX stay out. Operator verified stacked and fullscreen. Do not reopen except a real regression. Chapter 2B is `STAR-SYNC-TO-STAR-2B`.
 
@@ -81,7 +83,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-Operator-named work only. `MA-HIST-WINDOW-REUSE-1` is accepted, not frozen. `WOZDUH-RSX-DEFAULT-SETTINGS-V1` is frozen. `EXCHANGE-CONNECTION-RECOVERY-1` is frozen. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` is frozen. `WORKSPACE-ROSTER-P1` is frozen. Chapter A ruler is frozen. Chapter B extra indicators are accepted. Chapter C.1 settings isolation is frozen. Chapter D legend collapse is frozen. Chapter 2B Sync to Star is frozen. Do not implement Follow Star unless named. Wozduh STAR_PAIR click stays frozen. Drawing Chapter 5 and object-settings V1 stay closed. Chapter 2 MTF Period selector is not started. Do not implement camera, Star Lens, or legend persistence unless named.
+Operator-named work only. `MA-HIST-WINDOW-REUSE-1` is accepted, not frozen. `WOZDUH-RSX-DEFAULT-SETTINGS-V1` is frozen. `EXCHANGE-CONNECTION-RECOVERY-1` is frozen. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` is frozen. `WORKSPACE-ROSTER-P1` is frozen. Chapter A ruler is frozen. Chapter B extra indicators are accepted. Chapter C.1 settings isolation is frozen. Chapter D legend collapse is frozen. Chapter 2B Sync to Star is frozen. `STAR-SYNC-EXTRA-HISTORY-1` is frozen. Do not implement Follow Star unless named. Wozduh STAR_PAIR click stays frozen. Drawing Chapter 5 and object-settings V1 stay closed. Chapter 2 MTF Period selector is not started. Do not implement camera, Star Lens, or legend persistence unless named.
 
 ## Parked (classified, not abandoned)
 

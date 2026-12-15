@@ -10,6 +10,10 @@ const path = require('path');
 
 global.window = global;
 require('./time-normalizer.js');
+const { ColumnarStore } = require('./columnar-store.js');
+global.ColumnarStore = ColumnarStore;
+const MarketStore = require('./ui/market-store.js');
+global.MarketStore = MarketStore;
 const TimeCamera = require('./ui/time-camera.js');
 const ChartSlot = require('./ui/chart-slot.js');
 const Workspace = require('./ui/workspace.js');
@@ -97,6 +101,17 @@ async function main() {
   assert.ok(!camera.includes('StarSync'));
   assert.ok(!camera.includes('StarResearch'));
   assert.ok(!src.includes('seekHistoryIsland'));
+  assert.ok(src.includes('syncAsync'));
+  assert.ok(src.includes('enterStarHistory'));
+  assert.ok(!src.includes('coverTowardTime'));
+  const workspaceSrc = fs.readFileSync(path.join(__dirname, 'ui', 'workspace.js'), 'utf8');
+  assert.ok(workspaceSrc.includes('coverTowardTime'));
+  assert.ok(workspaceSrc.includes('enterStarHistory'));
+  assert.ok(!workspaceSrc.includes('seekHistoryIsland'));
+  const compositorSrc = fs.readFileSync(path.join(__dirname, 'chart-compositor.js'), 'utf8');
+  assert.ok(compositorSrc.includes('this._prependCameraPending = true'));
+  assert.ok(compositorSrc.includes('_releasePrependIfNeeded'));
+  assert.ok(core.includes('armSlotCameraGesture'));
   assert.ok(!src.includes('setVisibleLogicalRange'));
   assert.ok(src.includes('proposeAfterData'));
   assert.ok(research.includes('noteTimeframe'));
@@ -423,6 +438,459 @@ async function main() {
     assert.ok(!state['slot-3']);
     assert.ok(calls.some((c) => c.id === 'slot-2' && c.data == null));
     assert.ok(calls.some((c) => c.id === 'slot-3' && c.data == null));
+  });
+
+  function tfTimes(tf, startMs, n) {
+    const iv = TimeNormalizer.getIntervalMs(tf);
+    const origin = TimeNormalizer.snapToGrid(startMs, tf);
+    const originSec = origin / 1000;
+    const ivSec = iv / 1000;
+    const times = [];
+    for (let i = 0; i < n; i++) times.push(originSec + i * ivSec);
+    return { times, iv, origin };
+  }
+
+  await test('containing bar is the native candle that holds decisionAt on 1m–2h', () => {
+    const t0 = TimeNormalizer.snapToGrid(1_700_000_000_000, '45m');
+    let m15Open = TimeNormalizer.snapToGrid(t0 + 15 * 60 * 1000, '15m');
+    if (m15Open === TimeNormalizer.snapToGrid(m15Open, '2m')) {
+      m15Open += 15 * 60 * 1000;
+    }
+    const decisionAt = m15Open + 1;
+    const cases = [
+      { tf: '1m', wantOpen: TimeNormalizer.snapToGrid(decisionAt, '1m') },
+      { tf: '2m', wantOpen: TimeNormalizer.snapToGrid(decisionAt, '2m') },
+      { tf: '3m', wantOpen: TimeNormalizer.snapToGrid(decisionAt, '3m') },
+      { tf: '5m', wantOpen: TimeNormalizer.snapToGrid(decisionAt, '5m') },
+      { tf: '10m', wantOpen: TimeNormalizer.snapToGrid(decisionAt, '10m') },
+      { tf: '30m', wantOpen: TimeNormalizer.snapToGrid(decisionAt, '30m') },
+      { tf: '45m', wantOpen: TimeNormalizer.snapToGrid(decisionAt, '45m') },
+      { tf: '1h', wantOpen: TimeNormalizer.snapToGrid(decisionAt, '1h') },
+      { tf: '2h', wantOpen: TimeNormalizer.snapToGrid(decisionAt, '2h') },
+    ];
+    cases.forEach((row) => {
+      const { times, iv } = tfTimes(row.tf, t0, 400);
+      const hit = StarSync.containingIndex(times, decisionAt, iv);
+      assert.strictEqual(hit.ok, true, row.tf + ' ok');
+      assert.strictEqual(hit.openMs, row.wantOpen, row.tf + ' open');
+      assert.ok(decisionAt >= hit.openMs && decisionAt < hit.openMs + iv, row.tf + ' half-open');
+    });
+    const m15 = TimeNormalizer.snapToGrid(decisionAt, '15m');
+    const m2 = TimeNormalizer.snapToGrid(decisionAt, '2m');
+    const m10 = TimeNormalizer.snapToGrid(decisionAt, '10m');
+    assert.ok(m2 < m15);
+    assert.ok(m10 < m15);
+    assert.ok(decisionAt - m2 < TimeNormalizer.getIntervalMs('2m'));
+    assert.ok(decisionAt - m10 < TimeNormalizer.getIntervalMs('10m'));
+  });
+
+  await test('containingIndex reports outside when the Star is not in the loaded series', () => {
+    const t0 = TimeNormalizer.snapToGrid(1_700_000_000_000, '1m');
+    const { times, iv } = tfTimes('1m', t0, 30);
+    const first = times[0] * 1000;
+    const last = times[times.length - 1] * 1000;
+    const before = StarSync.containingIndex(times, first - 1, iv);
+    const after = StarSync.containingIndex(times, last + iv, iv);
+    assert.strictEqual(before.ok, false);
+    assert.strictEqual(before.reason, 'outside');
+    assert.strictEqual(after.ok, false);
+    assert.strictEqual(after.reason, 'outside');
+  });
+
+  await test('HISTORY echo after Sync does not clear the extra guide; a real pan does', async () => {
+    TimeCamera._resetRegistryForTests();
+    ChartSlot._resetForTests();
+    Workspace._resetForTests();
+    StarResearch._resetForTests();
+    StarSync._resetForTests();
+    paintLog();
+    ChartSlot.ensure('primary', { timeframe: '15m' });
+    ChartSlot.ensure('slot-2', { timeframe: '1h' });
+    const t0 = 1_700_000_000;
+    const decisionAt = (t0 + 4 * 3600 + 20 * 60) * 1000;
+    Workspace._installRuntimeForTests('primary', store(m15Times(t0, 40)));
+    Workspace._installRuntimeForTests('slot-2', store(hourTimes(t0, 12)));
+    seedRange(bindCam('primary'), 0, 20, 6);
+    seedRange(bindCam('slot-2'), 0, 8, 6);
+    StarResearch.init({
+      fetchStar: async (index) => row(index, 10, decisionAt),
+      seek: () => true,
+    });
+    StarSync.init();
+    await StarResearch.selectNumber(1);
+    StarSync.sync();
+    assert.ok(StarSync.guideState()['slot-2']);
+    const extra = TimeCamera.for('slot-2');
+    const synced = extra.getCanonicalVisibleRange();
+    assert.strictEqual(StarSync.noteUserView('slot-2', { from: synced.from, to: synced.to }), false);
+    assert.ok(StarSync.guideState()['slot-2']);
+    assert.strictEqual(StarSync.noteUserView('slot-2', { from: synced.from + 3, to: synced.to + 3 }), true);
+    assert.ok(!StarSync.guideState()['slot-2']);
+  });
+
+  await test('wheel zoom keeps the extra guide; pan then Sync restores it', async () => {
+    TimeCamera._resetRegistryForTests();
+    ChartSlot._resetForTests();
+    Workspace._resetForTests();
+    StarResearch._resetForTests();
+    StarSync._resetForTests();
+    paintLog();
+    ChartSlot.ensure('primary', { timeframe: '15m' });
+    ChartSlot.ensure('slot-2', { timeframe: '1h' });
+    const t0 = 1_700_000_000;
+    const decisionAt = (t0 + 4 * 3600 + 20 * 60) * 1000;
+    Workspace._installRuntimeForTests('primary', store(m15Times(t0, 40)));
+    Workspace._installRuntimeForTests('slot-2', store(hourTimes(t0, 12)));
+    seedRange(bindCam('primary'), 0, 20, 6);
+    seedRange(bindCam('slot-2'), 0, 8, 6);
+    StarResearch.init({
+      fetchStar: async (index) => row(index, 10, decisionAt),
+      seek: () => true,
+    });
+    StarSync.init();
+    await StarResearch.selectNumber(1);
+    StarSync.sync();
+    const extra = TimeCamera.for('slot-2');
+    const synced = extra.getCanonicalVisibleRange();
+    const zoomed = { from: synced.from - 2, to: synced.to + 2 };
+    assert.strictEqual(StarSync.noteUserView('slot-2', zoomed), false);
+    assert.ok(StarSync.guideState()['slot-2']);
+    extra.commit({
+      visibleRange: { from: zoomed.from + 4, to: zoomed.to + 4 },
+      sourceHostId: 'price',
+    });
+    assert.strictEqual(StarSync.noteUserView('slot-2', { from: zoomed.from + 4, to: zoomed.to + 4 }), true);
+    assert.ok(!StarSync.guideState()['slot-2']);
+    StarSync.sync();
+    assert.ok(StarSync.guideState()['slot-2']);
+    const after = extra.getCanonicalVisibleRange();
+    assert.ok(after.from <= 4 && after.to >= 4);
+  });
+
+  function mutableStore(times) {
+    let t = times.slice();
+    return {
+      timesSec: () => t.slice(),
+      firstTimeSec: () => (t.length ? t[0] : null),
+      prependMonolith(columnar) {
+        const incoming = Array.isArray(columnar && columnar.times) ? columnar.times : [];
+        const head = t[0];
+        const seen = new Set(t);
+        const add = incoming.filter((x) => x < head && !seen.has(x));
+        t = add.concat(t);
+        return { added: add.length };
+      },
+    };
+  }
+
+  function olderChunk(endSec, limit, ivSec) {
+    const times = [];
+    for (let i = limit; i >= 1; i--) times.push(endSec - i * ivSec);
+    const z = times.map(() => 1);
+    return { times, candles: { open: z, high: z, low: z, close: z, volume: z } };
+  }
+
+  function liveMonolith(times) {
+    const z = times.map(() => 1);
+    const store = new ColumnarStore();
+    store.replaceMonolith(
+      { times: times.slice(), candles: { open: z, high: z, low: z, close: z, volume: z } },
+      { commitPaired: true, windowMode: 'live' },
+    );
+    return store;
+  }
+
+  await test('syncAsync does not fetch when the Star is already loaded', async () => {
+    TimeCamera._resetRegistryForTests();
+    ChartSlot._resetForTests();
+    Workspace._resetForTests();
+    StarResearch._resetForTests();
+    StarSync._resetForTests();
+    const calls = [];
+    global.API = {
+      fetchColumnarHistory: async (opts) => {
+        calls.push(opts);
+        throw new Error('must not fetch');
+      },
+    };
+    ChartSlot.ensure('primary', { timeframe: '15m' });
+    ChartSlot.ensure('slot-2', { timeframe: '1m' });
+    const t0 = 1_700_000_000;
+    const decisionAt = (t0 + 20 * 60) * 1000 + 1;
+    Workspace._installRuntimeForTests('primary', store(m15Times(t0, 40)));
+    Workspace._installRuntimeForTests('slot-2', mutableStore(tfTimes('1m', t0 * 1000, 80).times));
+    seedRange(bindCam('primary'), 0, 20, 6);
+    seedRange(bindCam('slot-2'), 0, 20, 6);
+    StarResearch.init({
+      fetchStar: async (index) => row(index, 10, decisionAt),
+      seek: () => true,
+    });
+    StarSync.init();
+    await StarResearch.selectNumber(1);
+    const report = await StarSync.syncAsync();
+    const extra = report.items.find((item) => item.id === 'slot-2');
+    assert.strictEqual(extra.reason, 'ok');
+    assert.strictEqual(calls.length, 0);
+  });
+
+  await test('syncAsync loads a slot HISTORY island then syncs when the Star is older than the live tail', async () => {
+    TimeCamera._resetRegistryForTests();
+    ChartSlot._resetForTests();
+    Workspace._resetForTests();
+    StarResearch._resetForTests();
+    StarSync._resetForTests();
+    const calls = [];
+    ChartSlot.ensure('primary', { timeframe: '15m' });
+    ChartSlot.ensure('slot-2', { timeframe: '1m' });
+    const t0 = 1_700_000_000;
+    const liveStart = t0 + 80 * 60;
+    const decisionAt = (t0 + 5 * 60) * 1000 + 1;
+    global.API = {
+      fetchColumnarHistory: async ({ endTimeSec, limit, tf, symbol, slots }) => {
+        calls.push({ endTimeSec, limit, tf, symbol, slots });
+        return olderChunk(endTimeSec, limit, 60);
+      },
+    };
+    const prevAdapter = global.ChartAdapter;
+    global.ChartAdapter = {
+      setStarSyncLine() { return true; },
+      ddrFactory: () => ({ requestedPlotIds: () => ['line_rsx', 'line_woz'] }),
+    };
+    Workspace._installRuntimeForTests('primary', store(m15Times(t0, 40)));
+    Workspace._installRuntimeForTests('slot-2', mutableStore(tfTimes('1m', liveStart * 1000, 40).times));
+    seedRange(bindCam('primary'), 0, 20, 6);
+    seedRange(bindCam('slot-2'), 0, 20, 6);
+    StarResearch.init({
+      fetchStar: async (index) => row(index, 10, decisionAt),
+      seek: () => true,
+    });
+    StarSync.init();
+    await StarResearch.selectNumber(1);
+    const before = StarSync.sync();
+    assert.strictEqual(before.items.find((item) => item.id === 'slot-2').reason, 'outside');
+    const report = await StarSync.syncAsync();
+    const extra = report.items.find((item) => item.id === 'slot-2');
+    assert.strictEqual(calls.length, 1);
+    assert.strictEqual(calls[0].tf, '1m');
+    assert.ok(calls[0].limit <= 3000);
+    assert.ok(Array.isArray(calls[0].slots) && calls[0].slots[0] === 'line_rsx');
+    const centerSec = Math.floor(decisionAt / 1000);
+    const half = Math.floor(calls[0].limit / 2) * 60;
+    assert.strictEqual(calls[0].endTimeSec, centerSec + half);
+    assert.strictEqual(extra.reason, 'ok');
+    assert.ok(decisionAt >= extra.openMs && decisionAt < extra.openMs + 60 * 1000);
+    assert.strictEqual(Workspace.storeFor('slot-2').windowMode, 'history');
+    global.ChartAdapter = prevAdapter;
+  });
+
+  await test('syncAsync stays outside when the cover fetch fails', async () => {
+    TimeCamera._resetRegistryForTests();
+    ChartSlot._resetForTests();
+    Workspace._resetForTests();
+    StarResearch._resetForTests();
+    StarSync._resetForTests();
+    global.API = {
+      fetchColumnarHistory: async () => { throw new Error('network'); },
+    };
+    ChartSlot.ensure('primary', { timeframe: '15m' });
+    ChartSlot.ensure('slot-2', { timeframe: '5m' });
+    const t0 = 1_700_000_000;
+    Workspace._installRuntimeForTests('primary', store(m15Times(t0, 40)));
+    Workspace._installRuntimeForTests('slot-2', mutableStore(tfTimes('5m', (t0 + 200 * 60) * 1000, 20).times));
+    seedRange(bindCam('primary'), 0, 20, 6);
+    seedRange(bindCam('slot-2'), 0, 10, 6);
+    StarResearch.init({
+      fetchStar: async (index) => row(index, 10, t0 * 1000 + 1000),
+      seek: () => true,
+    });
+    StarSync.init();
+    await StarResearch.selectNumber(1);
+    const report = await StarSync.syncAsync();
+    assert.strictEqual(report.items.find((item) => item.id === 'slot-2').reason, 'outside');
+    assert.ok(!StarSync.guideState()['slot-2']);
+  });
+
+  await test('coverTowardTime drops duplicate incoming times and does not write another slot', async () => {
+    TimeCamera._resetRegistryForTests();
+    ChartSlot._resetForTests();
+    Workspace._resetForTests();
+    ChartSlot.ensure('primary', { timeframe: '15m' });
+    ChartSlot.ensure('slot-2', { timeframe: '1m' });
+    ChartSlot.ensure('slot-3', { timeframe: '3m' });
+    const t0 = 1_700_000_000;
+    const extra = mutableStore([t0 + 100 * 60, t0 + 101 * 60]);
+    const other = mutableStore([t0 + 500 * 60]);
+    const otherBefore = other.timesSec().slice();
+    Workspace._installRuntimeForTests('primary', store(m15Times(t0, 10)));
+    Workspace._installRuntimeForTests('slot-2', extra);
+    Workspace._installRuntimeForTests('slot-3', other);
+    global.API = {
+      fetchColumnarHistory: async ({ endTimeSec }) => ({
+        times: [endTimeSec - 120, endTimeSec - 60, endTimeSec],
+        candles: {},
+      }),
+    };
+    const cover = await Workspace.coverTowardTime('slot-2', (t0 + 98 * 60) * 1000);
+    assert.strictEqual(cover.ok, true);
+    assert.strictEqual(cover.added, 2);
+    assert.deepStrictEqual(other.timesSec(), otherBefore);
+    const times = extra.timesSec();
+    assert.strictEqual(new Set(times).size, times.length);
+  });
+
+  await test('cover prepend reuses one viewportAnchor and does not repeat a missed walk', async () => {
+    TimeCamera._resetRegistryForTests();
+    ChartSlot._resetForTests();
+    Workspace._resetForTests();
+    ChartSlot.ensure('primary', { timeframe: '15m' });
+    ChartSlot.ensure('slot-2', { timeframe: '1m' });
+    const t0 = 1_700_000_000;
+    const liveStart = t0 + 400 * 60;
+    const decisionAt = t0 * 1000 + 1000;
+    const dirties = [];
+    const calls = [];
+    global.ChartCompositor = {
+      captureViewportAnchor() {
+        return { anchorTimeMs: liveStart * 1000, rightTimeMs: (liveStart + 20 * 60) * 1000 };
+      },
+    };
+    global.API = {
+      fetchColumnarHistory: async ({ endTimeSec, limit }) => {
+        calls.push({ endTimeSec, limit });
+        return olderChunk(endTimeSec, 1, 60);
+      },
+    };
+    Workspace._installRuntimeForTests('primary', store(m15Times(t0, 10)));
+    Workspace._installRuntimeForTests('slot-2', mutableStore(tfTimes('1m', liveStart * 1000, 20).times), {
+      markDirty(intent) { dirties.push(intent); },
+      whenIdle(cb) { cb(); },
+    });
+    seedRange(bindCam('slot-2'), 0, 10, 6);
+    const first = await Workspace.coverTowardTime('slot-2', decisionAt);
+    assert.strictEqual(first.ok, false);
+    assert.strictEqual(first.reason, 'outside');
+    assert.ok(calls.length >= 1 && calls.length <= 3);
+    assert.ok(dirties.every((d) => d.viewportAnchor && d.viewportAnchor.anchorTimeMs === liveStart * 1000));
+    const n = calls.length;
+    const second = await Workspace.coverTowardTime('slot-2', decisionAt);
+    assert.strictEqual(second.ok, false);
+    assert.strictEqual(second.fetched, false);
+    assert.strictEqual(calls.length, n);
+  });
+
+  await test('two extras on the same TF keep isolated HISTORY islands and the shared LIVE store', async () => {
+    TimeCamera._resetRegistryForTests();
+    ChartSlot._resetForTests();
+    Workspace._resetForTests();
+    MarketStore._resetForTests();
+    ChartSlot.ensure('primary', { timeframe: '15m', symbol: 'BTCUSDT' });
+    ChartSlot.ensure('slot-2', { timeframe: '1m', symbol: 'BTCUSDT' });
+    ChartSlot.ensure('slot-3', { timeframe: '1m', symbol: 'BTCUSDT' });
+    const liveTimes = tfTimes('1m', 1_800_000_000 * 1000, 40).times;
+    const live = liveMonolith(liveTimes);
+    MarketStore.register('BTCUSDT', '1m', live);
+    Workspace._installRuntimeForTests('primary', store(m15Times(1_700_000_000, 10)));
+    Workspace._installRuntimeForTests('slot-2', live);
+    Workspace._installRuntimeForTests('slot-3', live);
+    const liveHead = live.firstTimeSec();
+    global.HISTORY_CHUNK_LIMIT = 40;
+    global.API = {
+      fetchColumnarHistory: async ({ endTimeSec, limit }) => olderChunk(endTimeSec, limit, 60),
+    };
+    const a = 1_700_000_000 * 1000 + 1000;
+    const b = 1_700_200_000 * 1000 + 1000;
+    const first = await Workspace.enterStarHistory('slot-2', a);
+    const second = await Workspace.enterStarHistory('slot-3', b);
+    assert.strictEqual(first.ok, true);
+    assert.strictEqual(second.ok, true);
+    const s2 = Workspace.storeFor('slot-2');
+    const s3 = Workspace.storeFor('slot-3');
+    assert.ok(s2 !== live);
+    assert.ok(s3 !== live);
+    assert.ok(s2 !== s3);
+    assert.strictEqual(s2.windowMode, 'history');
+    assert.strictEqual(s3.windowMode, 'history');
+    assert.strictEqual(live.windowMode, 'live');
+    assert.deepStrictEqual(live.timesSec(), liveTimes);
+    assert.strictEqual(live.firstTimeSec(), liveHead);
+    const hit2 = StarSync.containingIndex(s2.timesSec(), a, 60 * 1000);
+    const hit3 = StarSync.containingIndex(s3.timesSec(), b, 60 * 1000);
+    assert.strictEqual(hit2.ok, true);
+    assert.strictEqual(hit3.ok, true);
+    assert.ok(hit2.openMs !== hit3.openMs);
+  });
+
+  await test('hydrate restores the shared LIVE store and later ticks skip the HISTORY island', async () => {
+    TimeCamera._resetRegistryForTests();
+    ChartSlot._resetForTests();
+    Workspace._resetForTests();
+    MarketStore._resetForTests();
+    ChartSlot.ensure('primary', { timeframe: '15m', symbol: 'BTCUSDT' });
+    ChartSlot.ensure('slot-2', { timeframe: '1m', symbol: 'BTCUSDT' });
+    ChartSlot.ensure('slot-3', { timeframe: '1m', symbol: 'BTCUSDT' });
+    const liveTimes = tfTimes('1m', 1_800_000_000 * 1000, 20).times;
+    const live = liveMonolith(liveTimes);
+    MarketStore.register('BTCUSDT', '1m', live);
+    Workspace._installRuntimeForTests('primary', store(m15Times(1_700_000_000, 10)));
+    Workspace._installRuntimeForTests('slot-2', live);
+    Workspace._installRuntimeForTests('slot-3', live);
+    global.HISTORY_CHUNK_LIMIT = 40;
+    let histTicks = 0;
+    global.API = {
+      fetchColumnarHistory: async ({ endTimeSec, limit }) => olderChunk(endTimeSec, limit, 60),
+    };
+    const decisionAt = 1_700_000_000 * 1000 + 1000;
+    assert.strictEqual((await Workspace.enterStarHistory('slot-2', decisionAt)).ok, true);
+    const island = Workspace.storeFor('slot-2');
+    island.appendTick = () => {
+      histTicks += 1;
+      return { candle: {} };
+    };
+    let liveTicks = 0;
+    const prevAppend = live.appendTick.bind(live);
+    live.appendTick = function wrapped(tick) {
+      liveTicks += 1;
+      return prevAppend(tick);
+    };
+    Workspace.routeTick({
+      timeframe: '1m',
+      time: (liveTimes[liveTimes.length - 1] + 60) * 1000,
+      open: 1,
+      high: 1,
+      low: 1,
+      close: 1,
+      volume: 1,
+    });
+    assert.strictEqual(histTicks, 0);
+    assert.ok(liveTicks >= 1);
+    const restoredTimes = liveTimes.map((x) => x + 3600);
+    global.API = {
+      fetchColumnarHistory: async () => {
+        const z = restoredTimes.map(() => 1);
+        return {
+          times: restoredTimes.slice(),
+          candles: { open: z, high: z, low: z, close: z, volume: z },
+        };
+      },
+    };
+    assert.strictEqual(await Workspace.hydrate('slot-2', { paint: false }), true);
+    assert.strictEqual(Workspace.storeFor('slot-2'), live);
+    assert.strictEqual(live.windowMode, 'live');
+    assert.deepStrictEqual(live.timesSec(), restoredTimes);
+    assert.strictEqual(Workspace.storeFor('slot-3'), live);
+    histTicks = 0;
+    liveTicks = 0;
+    Workspace.routeTick({
+      timeframe: '1m',
+      time: (restoredTimes[restoredTimes.length - 1] + 60) * 1000,
+      open: 1,
+      high: 1,
+      low: 1,
+      close: 1,
+      volume: 1,
+    });
+    assert.strictEqual(histTicks, 0);
+    assert.ok(liveTicks >= 1);
   });
 
   console.log('star_sync_test: ALL PASS');
