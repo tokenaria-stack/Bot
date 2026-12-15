@@ -149,7 +149,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Growing `STAR_SYNC_COVER_MAX_CHUNKS` — **Reason:** 9 000 1m bars are days, not months. Dual live+island in one store — **Reason:** dense join refuses holes. `seekHistoryIsland` from Sync — **Reason:** that is primary `loadDashboard`. Slot keys inside `MarketStore` — **Reason:** would redesign LIVE sharing; isolation is HISTORY-only.
 
-**Consequences:** Operator accepted freeze `STAR-SYNC-EXTRA-HISTORY-1`. Intentional extension of frozen `STAR-SYNC-TO-STAR-2B` (extra islands authorized for Star Sync `outside` only). Extra Return-to-Live is existing `hydrate` / TF change, not a second live buffer. Follow Star is not this freeze.
+**Consequences:** Operator accepted freeze `STAR-SYNC-EXTRA-HISTORY-1` at `53b072b`. Intentional extension of frozen `STAR-SYNC-TO-STAR-2B` (extra islands authorized for Star Sync `outside` only). Extra Return-to-Live is existing `hydrate` / TF change, not a second live buffer. Follow Star is not this freeze.
 
 ---
 
