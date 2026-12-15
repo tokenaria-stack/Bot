@@ -464,7 +464,7 @@ Future strategies live under `decision/`. They consume market state without impo
 
 **STAR-SYNC-EXTRA-HISTORY-1 ✅ frozen `53b072b`.** Extra `outside` Sync binds a slot-owned HISTORY island around `decisionAt`. Shared LIVE `MarketStore` is not replaced.
 
-**STAR-SYNC-SLOT-LOCAL-UI-1 ✅ frozen.** Extra **Sync tf** is `syncSlot`. Toolbar **Sync** is global `syncAsync`. Gear remains on the microscope.
+**STAR-SYNC-SLOT-LOCAL-UI-1 ✅ frozen `d506ccd`.** Extra **Sync tf** is `syncSlot`. Toolbar **Sync** is global `syncAsync`. Gear remains on the microscope.
 
 **LEGACY-CHART-TOGGLE-CLEANUP-V1 ✅ frozen.** Dead spike painter and toggle shims removed. Frame/wire Volume Spike facts stay dormant.
 

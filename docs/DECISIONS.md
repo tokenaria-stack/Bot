@@ -149,7 +149,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Calling `applySyncItems` from local Sync — **Reason:** it clears other slots’ guides. Primary-header Sync — **Reason:** deferred. A second engine — **Reason:** existing `StarSync`.
 
-**Consequences:** Operator accepted freeze. Timing and HISTORY isolation remain `STAR-SYNC-TO-STAR-2B` / `STAR-SYNC-EXTRA-HISTORY-1`. Follow Star is not this freeze.
+**Consequences:** Operator accepted freeze `STAR-SYNC-SLOT-LOCAL-UI-1` at `d506ccd`. Timing and HISTORY isolation remain `STAR-SYNC-TO-STAR-2B` / `STAR-SYNC-EXTRA-HISTORY-1`. Follow Star is not this freeze.
 
 ---
 

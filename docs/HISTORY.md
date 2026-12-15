@@ -48,7 +48,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## STAR-SYNC-SLOT-LOCAL-UI-1 freeze
 
-- Operator accepted extra-header **Sync tf** (`syncSlot`, slot-local guide) and a toolbar **Sync** that shares microscope `syncAsync`. Tests: `star_sync_test.js`. SHA in the follow-up record commit. Follow Star not started.
+- Operator accepted extra-header **Sync tf** (`syncSlot`, slot-local guide) and a toolbar **Sync** that shares microscope `syncAsync` (`d506ccd`). Tests: `star_sync_test.js`. Follow Star not started.
 
 ## STAR-SYNC-EXTRA-HISTORY-1 freeze
 
