@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Per-slot RSX length / per-slot crossover stores — **Reason:** existing ownership; OPEN_DEBTS still says RSX length and crossover overlay stay global. Extra Default rewriting live calc — **Reason:** would change every chart. Blind MA `enabled:false` seed on Wozduh — **Reason:** Wozduh vis maps have no enable flag. Persisting extra RSX vis to localStorage — **Reason:** out of existing persistence model.
 
-**Consequences:** Operator accepted freeze `WOZDUH-RSX-DEFAULT-SETTINGS-V1`. Tests: `web/wozduh_rsx_default_prefs_test.js`. Color row Default / Default all colors unchanged. Extra RSX vis remains session RAM.
+**Consequences:** Operator accepted freeze `WOZDUH-RSX-DEFAULT-SETTINGS-V1` at `7d7e5a9`. Tests: `web/wozduh_rsx_default_prefs_test.js`. Color row Default / Default all colors unchanged. Extra RSX vis remains session RAM.
 
 ---
 

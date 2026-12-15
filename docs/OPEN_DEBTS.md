@@ -100,7 +100,7 @@ Do **not** change TimeCamera, hydration, RenderScheduler, store/render-window, c
 
 **TIMELINE-RECOVERY-STATE-1 ✅ frozen** (live 2026-09-16 16:26 +08). Current Master bool + snapshot replace. Do not reopen browser reconnect / dense `gapDetected` recovery / native gap heal except a real regression.
 
-**WOZDUH-RSX-DEFAULT-SETTINGS-V1 ✅ frozen.** Save as default / Default for Wozduh vis and RSX, MA mechanic. Baselines `wozduh_visibility_prefs_default_v1`, `wozduh_crossover_prefs_default_v1`, `dashboard_rsx_settings_default_v1`. Extra Wozduh seed does not rewrite an existing slot key. Extra RSX Default is vis-only. Do not reopen except a real regression. RSX length stays live-global. Crossover overlay prefs stay global. Extra RSX vis stays session RAM.
+**WOZDUH-RSX-DEFAULT-SETTINGS-V1 ✅ frozen `7d7e5a9`.** Save as default / Default for Wozduh vis and RSX, MA mechanic. Baselines `wozduh_visibility_prefs_default_v1`, `wozduh_crossover_prefs_default_v1`, `dashboard_rsx_settings_default_v1`. Extra Wozduh seed does not rewrite an existing slot key. Extra RSX Default is vis-only. Do not reopen except a real regression. RSX length stays live-global. Crossover overlay prefs stay global. Extra RSX vis stays session RAM.
 
 **EXCHANGE-CONNECTION-RECOVERY-1 ✅ frozen `4c9ca96`.** Heartbeat 8s/ping 4s, `Wake`, badge Offline/Connecting/Synchronizing, Retry on all three, 32s auto-retry after failed reconcile. 5-minute ticker is fallback. Do not reopen except a real regression. CDN LWC / offline F5 Nav spam are not this freeze.
 

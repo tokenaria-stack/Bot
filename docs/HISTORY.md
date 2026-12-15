@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## WOZDUH-RSX-DEFAULT-SETTINGS-V1 freeze
 
-- Operator accepted Save as default / Default for Wozduh visibility and RSX (MA mechanic). Shared baselines; Wozduh live vis per slot; extra seed without rewriting existing keys; extra RSX Default is vis-only. RSX calc and crossover overlay stay global. Tests: `wozduh_rsx_default_prefs_test.js`.
+- Operator accepted Save as default / Default for Wozduh visibility and RSX (MA mechanic) (`7d7e5a9`). Shared baselines; Wozduh live vis per slot; extra seed without rewriting existing keys; extra RSX Default is vis-only. RSX calc and crossover overlay stay global. Tests: `wozduh_rsx_default_prefs_test.js`.
 
 ## EXCHANGE-CONNECTION-RECOVERY-1 freeze
 
