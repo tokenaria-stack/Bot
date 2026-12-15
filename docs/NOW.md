@@ -60,6 +60,8 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## Implemented, not frozen
 
+**MA-HIST-WINDOW-REUSE-1** (operator accepted): `reusePaint` requires the loaded window `count:endMs` as well as `sameCalc`. History prepend refetches MA. Color/reorder still skip `/api/ma`. Caps 9000/5000/3000 unchanged. Math freeze remains `MA-LINES-1`.
+
 **MTF-EXTRA-INDICATORS-B** (operator accepted the extra Navigator overlay): Extra price legend. SVP per slot and that slot’s loaded window. Navigator `TrendlinePrimitive` on the extra price series, with a pack for that TF. MA already per slot; chips use the new legend. Settings isolation is `MTF-NAV-MA-SLOT-SETTINGS-C1`.
 
 **MA-MENU-POLISH-AND-REORDER-1** (operator accepted, `d29f180`). Inline MA rows, content-fitted dialog, row-grip reorder, last-payload reuse for order/color/width. Math freeze remains `MA-LINES-1`.
@@ -79,7 +81,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-Operator-named work only. `WOZDUH-RSX-DEFAULT-SETTINGS-V1` is frozen. `EXCHANGE-CONNECTION-RECOVERY-1` is frozen. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` is frozen. `WORKSPACE-ROSTER-P1` is frozen. Chapter A ruler is frozen. Chapter B extra indicators are accepted. Chapter C.1 settings isolation is frozen. Chapter D legend collapse is frozen. Chapter 2B Sync to Star is frozen. Do not implement Follow Star unless named. Wozduh STAR_PAIR click stays frozen. Drawing Chapter 5 and object-settings V1 stay closed. Chapter 2 MTF Period selector is not started. Do not implement camera, Star Lens, or legend persistence unless named.
+Operator-named work only. `MA-HIST-WINDOW-REUSE-1` is accepted, not frozen. `WOZDUH-RSX-DEFAULT-SETTINGS-V1` is frozen. `EXCHANGE-CONNECTION-RECOVERY-1` is frozen. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` is frozen. `WORKSPACE-ROSTER-P1` is frozen. Chapter A ruler is frozen. Chapter B extra indicators are accepted. Chapter C.1 settings isolation is frozen. Chapter D legend collapse is frozen. Chapter 2B Sync to Star is frozen. Do not implement Follow Star unless named. Wozduh STAR_PAIR click stays frozen. Drawing Chapter 5 and object-settings V1 stay closed. Chapter 2 MTF Period selector is not started. Do not implement camera, Star Lens, or legend persistence unless named.
 
 ## Parked (classified, not abandoned)
 

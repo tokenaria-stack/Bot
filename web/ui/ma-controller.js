@@ -69,10 +69,18 @@
     ChartAdapter.setMovingAverages(slotId, drawingFrom(pref, body));
   }
 
+  function windowKey(slotId) {
+    const window = (global.ChartAdapter && ChartAdapter.loadedCandleWindow)
+      ? ChartAdapter.loadedCandleWindow(slotId) : null;
+    if (!window || !(window.count > 0) || !(window.endMs > 0)) return '';
+    return String(window.count) + ':' + String(window.endMs);
+  }
+
   function reusePaint(slotId, pref) {
     const last = lastPaint.get(slotId);
     if (!last || !last.body) return false;
     if (last.tf !== timeframe(slotId)) return false;
+    if (last.windowKey !== windowKey(slotId)) return false;
     return prefs().sameCalc(last.pref, pref);
   }
 
@@ -97,6 +105,7 @@
     const token = bump(slotId);
     const window = (global.ChartAdapter && ChartAdapter.loadedCandleWindow)
       ? ChartAdapter.loadedCandleWindow(slotId) : null;
+    const key = windowKey(slotId);
     const body = await API.fetchMA({
       tf,
       limit: window && window.count > 0 ? String(window.count) : '',
@@ -108,7 +117,7 @@
     });
     if (requestToken.get(slotId) !== token) return;
     if (timeframe(slotId) !== tf) return;
-    lastPaint.set(slotId, { tf, pref, body: body || { lines: [] } });
+    lastPaint.set(slotId, { tf, pref, windowKey: key, body: body || { lines: [] } });
     applyDrawing(slotId, pref, body);
   }
 

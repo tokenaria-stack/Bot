@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## MA-HIST-WINDOW-REUSE-1 — MA paint follows the loaded island (Dec 2026)
+
+**Context:** `/api/ma` already used `loadedCandleWindow` (same request shape as BB/SVP/Weekend/Moon). After the first paint, `reusePaint` skipped refetch whenever `sameCalc` matched, including after history prepend. Lines stayed on the first ~3000-bar body while the chart store grew toward 9000.
+
+**Decision:** Keep paint-only reuse for color/order/width. Also require `windowKey` = `count:endMs`. History prepend or a new last bar refetches. Forming ticks with the same last open time still reuse. No second history loader and no cap retune.
+
+**Rejected:** Dropping `reusePaint` entirely — **Reason:** Rule D; paint-only edits must not replay math. Raising `HISTORY_CHUNK_LIMIT` / store 9000 — **Reason:** `CHART_FROZEN`; the defect was reuse, not the cap. A client-side MA series from candles — **Reason:** math stays on `/api/ma`.
+
+**Consequences:** Operator accepted (not a freeze). Tests: `ma_lifecycle_test.js`, `ma_interaction_test.js`. `ma_render_test.js` remains stale vs the primitive path. Math freeze stays `MA-LINES-1`.
+
+---
+
 ## WOZDUH-RSX-DEFAULT-SETTINGS-V1 — Save as default / Default (Dec 2026)
 
 **Context:** MA already had a shared default key plus per-slot live keys (`MTF-NAV-MA-SLOT-SETTINGS-C1`). Wozduh extra visibility was per slot but always wrote factory vis on mount, so a user default could not seed new extras. RSX had no default key. Extra RSX only stores signal visibility in RAM. Calc and crossover chrome stay global.

@@ -142,6 +142,7 @@ assert.ok(controller.includes('⚙️'), 'legend gear matches SVP and Bollinger'
 assert.ok(!controller.includes('ma-detail') && !controller.includes('Line settings'), 'no expandable line strip');
 assert.ok(controller.includes('ma-grip') && controller.includes('bindRowDrag'), 'row grip starts reorder');
 assert.ok(controller.includes('reusePaint') && controller.includes('sameCalc'), 'reorder does not refetch averages');
+assert.ok(controller.includes('last.windowKey !== windowKey(slotId)'), 'sameCalc reuse still requires the loaded window');
 assert.ok(html.includes('width: max-content'), 'dialog width follows the rows');
 assert.ok(!html.includes('width: 520px'), 'fixed 520px width is gone');
 assert.ok(controller.includes("label: 'SMA'") && controller.includes("label: 'Close'"), 'type and source are on the row');
