@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** HealingManager / extra reconnect loop — **Reason:** Rule 6; extend `WsClient` + `ReconcileTimeline`. LIVE on WS up — **Reason:** publishable + snapshot. Shortening the 5-minute interval — **Reason:** not the primary retry. CDN LWC / offline F5 Nav spam — **Reason:** other chapter.
 
-**Consequences:** Operator accepted freeze `EXCHANGE-CONNECTION-RECOVERY-1`. Continuity math unchanged. Hard-refresh required after `?v=` bumps.
+**Consequences:** Operator accepted freeze `EXCHANGE-CONNECTION-RECOVERY-1` at `4c9ca96`. Continuity math unchanged. Hard-refresh required after `?v=` bumps.
 
 ---
 

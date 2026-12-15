@@ -100,7 +100,7 @@ Do **not** change TimeCamera, hydration, RenderScheduler, store/render-window, c
 
 **TIMELINE-RECOVERY-STATE-1 ✅ frozen** (live 2026-09-16 16:26 +08). Current Master bool + snapshot replace. Do not reopen browser reconnect / dense `gapDetected` recovery / native gap heal except a real regression.
 
-**EXCHANGE-CONNECTION-RECOVERY-1 ✅ frozen.** Heartbeat 8s/ping 4s, `Wake`, badge Offline/Connecting/Synchronizing, Retry on all three, 32s auto-retry after failed reconcile. 5-minute ticker is fallback. Do not reopen except a real regression. CDN LWC / offline F5 Nav spam are not this freeze.
+**EXCHANGE-CONNECTION-RECOVERY-1 ✅ frozen `4c9ca96`.** Heartbeat 8s/ping 4s, `Wake`, badge Offline/Connecting/Synchronizing, Retry on all three, 32s auto-retry after failed reconcile. 5-minute ticker is fallback. Do not reopen except a real regression. CDN LWC / offline F5 Nav spam are not this freeze.
 
 **PANE-WORKSPACE-MAXIMIZE-1 ✅ frozen** (`51272a9`). Maximize = one `#charts-stack` track. Do not reopen viewport-fixed pane fullscreen, header-height offsets, or z-index wars vs `#app-chrome`. Layout suppression ≠ `visible[]`.
 
