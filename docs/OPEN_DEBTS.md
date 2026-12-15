@@ -100,6 +100,8 @@ Do **not** change TimeCamera, hydration, RenderScheduler, store/render-window, c
 
 **TIMELINE-RECOVERY-STATE-1 ✅ frozen** (live 2026-09-16 16:26 +08). Current Master bool + snapshot replace. Do not reopen browser reconnect / dense `gapDetected` recovery / native gap heal except a real regression.
 
+**WOZDUH-RSX-DEFAULT-SETTINGS-V1 ✅ frozen.** Save as default / Default for Wozduh vis and RSX, MA mechanic. Baselines `wozduh_visibility_prefs_default_v1`, `wozduh_crossover_prefs_default_v1`, `dashboard_rsx_settings_default_v1`. Extra Wozduh seed does not rewrite an existing slot key. Extra RSX Default is vis-only. Do not reopen except a real regression. RSX length stays live-global. Crossover overlay prefs stay global. Extra RSX vis stays session RAM.
+
 **EXCHANGE-CONNECTION-RECOVERY-1 ✅ frozen `4c9ca96`.** Heartbeat 8s/ping 4s, `Wake`, badge Offline/Connecting/Synchronizing, Retry on all three, 32s auto-retry after failed reconcile. 5-minute ticker is fallback. Do not reopen except a real regression. CDN LWC / offline F5 Nav spam are not this freeze.
 
 **PANE-WORKSPACE-MAXIMIZE-1 ✅ frozen** (`51272a9`). Maximize = one `#charts-stack` track. Do not reopen viewport-fixed pane fullscreen, header-height offsets, or z-index wars vs `#app-chrome`. Layout suppression ≠ `visible[]`.
@@ -221,9 +223,9 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **M2-B/C/D + Step 1 `0e0c4b2`.** Extra stack + vis intent. **Primary candle gaps ✅ `d90fe4d`.** **Step 3 overlay position ✅ `e4ce3f5`.** — `chart.resize(..., true)`, slot pane `getHTMLElement()` observers, pane-sum vs host before `style.top`. Operator verified. No retry loop / stretch estimates. **Step 2 (working tree):** extra TF replace paints after layout (`viewport: 'fresh'` once); visible missing DDR `setData([])`; oscillator chrome takes slot context. **Primary TF replace (working tree):** factory hydrates **attached** plot ids and `applyTimeframeReplace` `setData`s the entire `seriesMap` (or `[]`). Ordinary `applyHydratedData` / `updateTick` still skip hidden. Camera / extra choreography unchanged. **Step 4 extra-key fetch + plot-demand routing frozen `224a8b5`.** `slotsByTf` per TF; ticks do not allocate plot columns; same-key drop union uses `demandSlotIds`. **M2-E maximize frozen `32ae2c5`.** Snapshot `cols`/`oneColRowHeights`; hide other slots; `chart.resize(w,h,true)` via existing `resizeAll`. Cache `workspace.js?v=1.7.0-m2-e`. **MTF-UX-1 frozen `d605e0b`.** `exitBoard` + 1-col last-row **right-edge visible grip** + live primary header. Cache `workspace.js?v=1.8.1-last-row-grip`. **MTF-4 frozen `e9a483a`.** **MTF-5 frozen `e0630e7`.** Per-slot native pane maximize (stretch snapshot, not `fullscreenPaneId`). Cache `chart-core.js?v=5.16.0-mtf-5`. **M3 board persist ✅ `WORKSPACE-ROSTER-P1` `4c5574e`.** Extra IDs/TFs/layout/maximize in `dashboard_workspace_roster_v1`. Not cameras, Star, or legend. M2-F blocked.
 
-**Wozduh Save as default (debt, not Step 4):** persist line visibility + crossover prefs; seed newly created extra slots; leave already-customized slots alone.
+**Wozduh Save as default ✅ frozen `WOZDUH-RSX-DEFAULT-SETTINGS-V1`.** Line vis default + extra seed; existing slot keys kept. Crossover default is primary/global. RSX default is a separate key.
 
-**Later:** M3 headers (slot chrome only; board roster is `WORKSPACE-ROSTER-P1`). M2-F. M5 Star. Camera/Star/legend persist not authorized. M6 drawing-sync (Ch5 remains uncommitted). 15m reconnect holes are Frame/heal, not this board. RSX length stays live-global. Crossover overlay prefs stay global.
+**Later:** M3 headers (slot chrome only; board roster is `WORKSPACE-ROSTER-P1`). M2-F. M5 Star. Camera/Star/legend persist not authorized. M6 drawing-sync (Ch5 remains uncommitted). 15m reconnect holes are Frame/heal, not this board. RSX length stays live-global. Crossover overlay prefs stay global. Extra RSX vis stays session RAM.
 
 **NEXT order (do not start inside this freeze):**
 

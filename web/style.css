@@ -235,6 +235,30 @@
   margin: 6px 0 0;
 }
 
+.wozduh-defaults-foot {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0 6px;
+}
+
+.wozduh-defaults-foot button {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--tv-border, #363a45);
+  background: #1e222d;
+  color: var(--tv-text, #d1d4dc);
+  font-family: inherit;
+  font-size: 0.68rem;
+  cursor: pointer;
+}
+
+.wozduh-defaults-foot button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .wozduh-style-channel {
   --woz-eye-col: 22px;
   margin-bottom: 8px;

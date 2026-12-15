@@ -9,10 +9,12 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `EXCHANGE-CONNECTION-RECOVERY-1` — `4c9ca96` heartbeat, badge, auto-retry |
-| Freeze baseline | `EXCHANGE-CONNECTION-RECOVERY-1` = `4c9ca96`. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` = `b5a6c10`. `WORKSPACE-ROSTER-P1` = `4c5574e`. `MTF-LEGEND-COLLAPSE-D` = `d7b9af7`. `MTF-NAV-MA-SLOT-SETTINGS-C1` = `6bf7b61`. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
+| **HEAD** | `WOZDUH-RSX-DEFAULT-SETTINGS-V1` — Save as default / Default for Wozduh vis and RSX |
+| Freeze baseline | `WOZDUH-RSX-DEFAULT-SETTINGS-V1` = this freeze. `EXCHANGE-CONNECTION-RECOVERY-1` = `4c9ca96`. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` = `b5a6c10`. `WORKSPACE-ROSTER-P1` = `4c5574e`. `MTF-LEGEND-COLLAPSE-D` = `d7b9af7`. `MTF-NAV-MA-SLOT-SETTINGS-C1` = `6bf7b61`. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
+
+**WOZDUH-RSX-DEFAULT-SETTINGS-V1** (operator accepted): Save as default / Default for Wozduh line vis and RSX, same mechanic as MA. Shared baselines; Wozduh live vis per `slotId`; new extras seed from the vis default and do not rewrite an existing slot key. Extra RSX Default applies vis on that extra only. Primary RSX Default restores live calc+vis. Crossover default is primary/global. Color row Default unchanged. Do not reopen except a real regression. Extra RSX vis RAM, RSX length global, and per-slot crossover stores are not this freeze.
 
 **EXCHANGE-CONNECTION-RECOVERY-1** (operator accepted): Binance WS heartbeat (8s read / 4s ping). Manual Retry wakes reconnect sleep (`inSession` = one Dial). Badge Offline / Connecting / Synchronizing; hide after snapshot commit. Retry on all three. Failed `ReconcileTimeline` schedules a 32s auto-retry; 5-minute ticker is fallback. CAS serializes REST. Continuity math unchanged. Do not reopen except a real regression. CDN LWC and offline F5 Nav spam are not this freeze.
 
@@ -77,7 +79,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-Operator-named work only. `EXCHANGE-CONNECTION-RECOVERY-1` is frozen. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` is frozen. `WORKSPACE-ROSTER-P1` is frozen. Chapter A ruler is frozen. Chapter B extra indicators are accepted. Chapter C.1 settings isolation is frozen. Chapter D legend collapse is frozen. Chapter 2B Sync to Star is frozen. Do not implement Follow Star unless named. Wozduh STAR_PAIR click stays frozen. Drawing Chapter 5 and object-settings V1 stay closed. Chapter 2 MTF Period selector is not started. Do not implement camera, Star Lens, or legend persistence unless named.
+Operator-named work only. `WOZDUH-RSX-DEFAULT-SETTINGS-V1` is frozen. `EXCHANGE-CONNECTION-RECOVERY-1` is frozen. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` is frozen. `WORKSPACE-ROSTER-P1` is frozen. Chapter A ruler is frozen. Chapter B extra indicators are accepted. Chapter C.1 settings isolation is frozen. Chapter D legend collapse is frozen. Chapter 2B Sync to Star is frozen. Do not implement Follow Star unless named. Wozduh STAR_PAIR click stays frozen. Drawing Chapter 5 and object-settings V1 stay closed. Chapter 2 MTF Period selector is not started. Do not implement camera, Star Lens, or legend persistence unless named.
 
 ## Parked (classified, not abandoned)
 

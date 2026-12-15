@@ -9,6 +9,7 @@ const SettingsRenderer = (() => {
   const PREFS_LEGACY_KEY = (typeof WOZDUH_PREFS_KEY !== 'undefined')
     ? WOZDUH_PREFS_KEY
     : 'wozduh_visibility_prefs';
+  const DEFAULT_KEY = 'wozduh_visibility_prefs_default_v1';
 
   function parseRenderOpts(raw) {
     if (!raw) return {};
@@ -137,6 +138,62 @@ const SettingsRenderer = (() => {
     } catch {
       /* quota / private mode */
     }
+  }
+
+  function copyPrefs(prefs) {
+    if (!prefs || typeof prefs !== 'object') return {};
+    try { return JSON.parse(JSON.stringify(prefs)); } catch { return { ...prefs }; }
+  }
+
+  function slotPrefsKey(slotId) {
+    if (!slotId || slotId === 'live' || slotId === 'primary') return PREFS_LIVE_KEY;
+    return `${PREFS_LIVE_KEY}_${slotId}`;
+  }
+
+  function hasPrefsKey(key) {
+    try {
+      if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') return false;
+      return localStorage.getItem(key) != null;
+    } catch {
+      return false;
+    }
+  }
+
+  function loadDefault() {
+    try {
+      if (typeof localStorage === 'undefined') return null;
+      const raw = localStorage.getItem(DEFAULT_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+      return copyPrefs(parsed);
+    } catch {
+      return null;
+    }
+  }
+
+  function saveDefault(prefs) {
+    const next = copyPrefs(prefs);
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(DEFAULT_KEY, JSON.stringify(next));
+    } catch {
+      /* quota / private mode */
+    }
+    return loadDefault() || next;
+  }
+
+  function seedFromDefault(slotId, components) {
+    const key = slotPrefsKey(slotId);
+    if (hasPrefsKey(key)) return migrateLegacyPrefs(loadPrefsMap(key), components);
+    const saved = loadDefault();
+    const prefs = migrateLegacyPrefs(saved ? copyPrefs(saved) : loadPrefsMap(key), components);
+    savePrefsMap(prefs, key);
+    return prefs;
+  }
+
+  function menuOwnsCrossover(menu) {
+    const live = (typeof window !== 'undefined') ? window.DDRFactory : null;
+    return !menu || !menu._ddrFactory || menu._ddrFactory === live;
   }
 
   function isChecked(prefs, component) {
@@ -750,6 +807,48 @@ const SettingsRenderer = (() => {
     allBtn.className = 'wozduh-style-default wozduh-style-default-all';
     menu.appendChild(allBtn);
 
+    const foot = document.createElement('div');
+    foot.className = 'wozduh-defaults-foot';
+    const saveDef = document.createElement('button');
+    saveDef.type = 'button';
+    saveDef.setAttribute('data-wozduh-save-default', '');
+    saveDef.textContent = 'Save as default';
+    const applyDef = document.createElement('button');
+    applyDef.type = 'button';
+    applyDef.setAttribute('data-wozduh-default', '');
+    applyDef.textContent = 'Default';
+    applyDef.disabled = !loadDefault();
+    saveDef.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const key = (menu && menu._prefsKey) || PREFS_LIVE_KEY;
+      saveDefault(loadPrefsMap(key));
+      if (menuOwnsCrossover(menu) && WozduhCrossoverPrefsApi && typeof WozduhCrossoverPrefsApi.saveDefault === 'function') {
+        WozduhCrossoverPrefsApi.saveDefault();
+      }
+      applyDef.disabled = !loadDefault();
+    });
+    applyDef.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const saved = loadDefault();
+      if (!saved) return;
+      const key = (menu && menu._prefsKey) || PREFS_LIVE_KEY;
+      const next = copyPrefs(saved);
+      savePrefsMap(next, key);
+      syncMenuVisibility(menu, components, next);
+      applyVisibility(components, next, (menu && menu._ddrFactory) || ddrFactory());
+      if (menuOwnsCrossover(menu) && WozduhCrossoverPrefsApi && typeof WozduhCrossoverPrefsApi.applyDefault === 'function') {
+        WozduhCrossoverPrefsApi.applyDefault();
+        noteCrossoverDemand();
+        notifyCrossoverPaint();
+        rebuildMenu(menu, components, next);
+      }
+    });
+    foot.appendChild(saveDef);
+    foot.appendChild(applyDef);
+    menu.appendChild(foot);
+
     const ok = document.createElement('button');
     ok.type = 'button';
     ok.className = 'risk-save-btn';
@@ -790,8 +889,7 @@ const SettingsRenderer = (() => {
     if (!components.length || !slotId) return;
     const prefsKey = `${PREFS_LIVE_KEY}_${slotId}`;
     const muteKey = `${MUTE_SNAP_KEY}_${slotId}`;
-    let prefs = migrateLegacyPrefs(loadPrefsMap(prefsKey), components);
-    savePrefsMap(prefs, prefsKey);
+    let prefs = seedFromDefault(slotId, components);
     const root = typeof document !== 'undefined'
       ? document.querySelector(`[data-slot-id="${slotId}"]`)
       : null;
@@ -845,6 +943,12 @@ const SettingsRenderer = (() => {
     collectConfigurable,
     migrateLegacyPrefs,
     rebuildMenu,
+    DEFAULT_KEY,
+    slotPrefsKey,
+    loadDefault,
+    saveDefault,
+    seedFromDefault,
+    hasPrefsKey,
     FAMILY_MEMBERS,
     MUTE_SNAP_KEY,
     orderMenuComponents,

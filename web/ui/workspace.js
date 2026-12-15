@@ -705,6 +705,10 @@ const Workspace = (() => {
             <label class="menu-row"><input type="checkbox" class="slot-rsx-vis-chk" data-vis-key="show_fractal_div" checked /> Fractal Divergence</label>
             <label class="menu-row"><input type="checkbox" class="slot-rsx-vis-chk" data-vis-key="show_fractal_pivot" checked /> Fractal Pivots</label>
           </div>
+          <div class="wozduh-defaults-foot">
+            <button type="button" data-rsx-save-default>Save as default</button>
+            <button type="button" data-rsx-default>Default</button>
+          </div>
         </div>
       </div>
     `;
@@ -846,6 +850,45 @@ const Workspace = (() => {
     return {};
   }
 
+  function rsxVisFlags(settings) {
+    if (typeof RsxController !== 'undefined' && typeof RsxController.visFlags === 'function') {
+      return RsxController.visFlags(settings);
+    }
+    if (typeof rsxVisibilityFlagsFrom === 'function') {
+      return rsxVisibilityFlagsFrom(settings);
+    }
+    return Object.assign({}, settings);
+  }
+
+  function seedSlotRsxVis(slotId) {
+    const rt = runtime[slotId];
+    if (!rt || rt.rsxVisibility) return rt && rt.rsxVisibility;
+    const saved = (typeof RsxController !== 'undefined' && typeof RsxController.loadDefault === 'function')
+      ? RsxController.loadDefault()
+      : null;
+    rt.rsxVisibility = saved ? rsxVisFlags(saved) : copyLiveRsxVis();
+    return rt.rsxVisibility;
+  }
+
+  function syncSlotRsxVisChecks(section, vis) {
+    if (!section || !vis) return;
+    section.querySelectorAll('.slot-rsx-vis-chk').forEach((el) => {
+      const key = el.getAttribute('data-vis-key');
+      if (key && Object.prototype.hasOwnProperty.call(vis, key)) el.checked = !!vis[key];
+    });
+  }
+
+  function paintSlotRsx(slotId) {
+    const r = runtime[slotId];
+    if (!r) return;
+    if (r.compositor && typeof r.compositor.invalidateAnnotationPaintTarget === 'function') {
+      r.compositor.invalidateAnnotationPaintTarget();
+    }
+    if (r.scheduler && typeof r.scheduler.markDirty === 'function') {
+      r.scheduler.markDirty({ mode: 'indicators' });
+    }
+  }
+
   function applyExtraOverlayChrome(slotId, layoutState) {
     const stack = typeof document !== 'undefined'
       ? document.querySelector(`[data-charts-stack="${slotId}"]`)
@@ -864,7 +907,11 @@ const Workspace = (() => {
   function bindSlotRsxVis(section, slotId) {
     const rt = runtime[slotId];
     if (!rt) return;
-    if (!rt.rsxVisibility) rt.rsxVisibility = copyLiveRsxVis();
+    seedSlotRsxVis(slotId);
+    const applyDef = section.querySelector('[data-rsx-default]');
+    if (applyDef && typeof RsxController !== 'undefined' && typeof RsxController.loadDefault === 'function') {
+      applyDef.disabled = !RsxController.loadDefault();
+    }
     section.querySelectorAll('.slot-rsx-vis-chk').forEach((el) => {
       const key = el.getAttribute('data-vis-key');
       if (key && Object.prototype.hasOwnProperty.call(rt.rsxVisibility, key)) {
@@ -875,13 +922,24 @@ const Workspace = (() => {
         if (!r) return;
         r.rsxVisibility = r.rsxVisibility || copyLiveRsxVis();
         r.rsxVisibility[key] = el.checked;
-        if (r.compositor && typeof r.compositor.invalidateAnnotationPaintTarget === 'function') {
-          r.compositor.invalidateAnnotationPaintTarget();
-        }
-        if (r.scheduler && typeof r.scheduler.markDirty === 'function') {
-          r.scheduler.markDirty({ mode: 'indicators' });
-        }
+        paintSlotRsx(slotId);
       });
+    });
+    section.querySelector('[data-rsx-save-default]')?.addEventListener('click', () => {
+      const r = runtime[slotId];
+      if (!r || typeof RsxController === 'undefined' || typeof RsxController.saveDefaultKeepingCalc !== 'function') return;
+      RsxController.saveDefaultKeepingCalc(r.rsxVisibility || copyLiveRsxVis());
+      if (applyDef) applyDef.disabled = !RsxController.loadDefault();
+    });
+    applyDef?.addEventListener('click', () => {
+      if (typeof RsxController === 'undefined' || typeof RsxController.loadDefault !== 'function') return;
+      const saved = RsxController.loadDefault();
+      if (!saved) return;
+      const r = runtime[slotId];
+      if (!r) return;
+      r.rsxVisibility = rsxVisFlags(saved);
+      syncSlotRsxVisChecks(section, r.rsxVisibility);
+      paintSlotRsx(slotId);
     });
   }
 

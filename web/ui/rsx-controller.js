@@ -4,6 +4,7 @@
 const RsxController = (() => {
   let liveSettings = defaultRsxSettings();
   let settingsChangedCallbacks = [];
+  const DEFAULT_KEY = 'dashboard_rsx_settings_default_v1';
 
   function contextFromWrap() {
     return 'live';
@@ -34,6 +35,62 @@ const RsxController = (() => {
 
   function persist(context, settings) {
     localStorage.setItem(storageKey(context), JSON.stringify(settings));
+  }
+
+  function storageOf(store) {
+    if (store) return store;
+    if (typeof localStorage !== 'undefined') return localStorage;
+    return null;
+  }
+
+  function loadDefault(store) {
+    const s = storageOf(store);
+    if (!s || typeof s.getItem !== 'function') return null;
+    let raw = null;
+    try { raw = JSON.parse(s.getItem(DEFAULT_KEY) || 'null'); } catch { raw = null; }
+    if (!raw || typeof raw !== 'object') return null;
+    return normalizeRsxSettingsFromAPI(raw, defaultRsxSettings());
+  }
+
+  function saveDefault(settings, store) {
+    const next = normalizeRsxSettingsFromAPI(settings, defaultRsxSettings());
+    const s = storageOf(store);
+    if (s && typeof s.setItem === 'function') s.setItem(DEFAULT_KEY, JSON.stringify(next));
+    return loadDefault(store) || next;
+  }
+
+  function visFlags(settings) {
+    if (typeof rsxVisibilityFlagsFrom === 'function') {
+      return rsxVisibilityFlagsFrom(settings, defaultRsxSettings());
+    }
+    return {
+      show_tv_div: settings && settings.show_tv_div !== false,
+      show_tv_pivot: settings && settings.show_tv_pivot !== false,
+      show_zz_div: settings && settings.show_zz_div !== false,
+      show_fractal_div: settings && settings.show_fractal_div !== false,
+      show_fractal_pivot: settings && settings.show_fractal_pivot !== false,
+    };
+  }
+
+  function saveDefaultKeepingCalc(visSource, store) {
+    const prev = loadDefault(store) || getSettings('live');
+    return saveDefault({ ...prev, ...visFlags(visSource) }, store);
+  }
+
+  function applyDefaultToLive() {
+    const saved = loadDefault();
+    if (!saved) return null;
+    const applied = setSettings('live', saved);
+    persist('live', applied);
+    applyToMenu('live', applied);
+    notifySettingsChanged('live');
+    if (typeof wsSubscribeTf === 'function' && typeof window !== 'undefined') {
+      wsSubscribeTf(window.currentTf);
+    }
+    if (typeof liveRenderScheduler !== 'undefined' && liveRenderScheduler) {
+      liveRenderScheduler.markDirty({ mode: 'indicators' });
+    }
+    return applied;
   }
 
   function loadFromStorage(context) {
@@ -243,6 +300,18 @@ const RsxController = (() => {
       menu.querySelector('.rsx-save-btn')?.addEventListener('click', async () => {
         await saveSettingsFromMenu(menu, context);
       });
+
+      if (wrap.id === 'rsx-wrap') {
+        const applyDef = menu.querySelector('[data-rsx-default]');
+        if (applyDef) applyDef.disabled = !loadDefault();
+        menu.querySelector('[data-rsx-save-default]')?.addEventListener('click', () => {
+          saveDefault(readSettingsFromMenu(wrap, 'live') || getSettings('live'));
+          if (applyDef) applyDef.disabled = !loadDefault();
+        });
+        applyDef?.addEventListener('click', () => {
+          applyDefaultToLive();
+        });
+      }
     });
   }
 
@@ -257,8 +326,19 @@ const RsxController = (() => {
     readSettingsFromMenu,
     persist,
     loadFromStorage,
+    DEFAULT_KEY,
+    loadDefault,
+    saveDefault,
+    saveDefaultKeepingCalc,
+    applyDefaultToLive,
+    visFlags,
   };
 })();
 
-window.RsxController = RsxController;
-window.hideRsxSettingsMenus = () => RsxController.hideMenus();
+if (typeof window !== 'undefined') {
+  window.RsxController = RsxController;
+  window.hideRsxSettingsMenus = () => RsxController.hideMenus();
+}
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = RsxController;
+}

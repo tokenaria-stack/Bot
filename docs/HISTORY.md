@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## WOZDUH-RSX-DEFAULT-SETTINGS-V1 freeze
+
+- Operator accepted Save as default / Default for Wozduh visibility and RSX (MA mechanic). Shared baselines; Wozduh live vis per slot; extra seed without rewriting existing keys; extra RSX Default is vis-only. RSX calc and crossover overlay stay global. Tests: `wozduh_rsx_default_prefs_test.js`.
+
 ## EXCHANGE-CONNECTION-RECOVERY-1 freeze
 
 - Operator accepted exchange heartbeat, Wake, Offline/Connecting/Synchronizing badge, Retry on Synchronizing, and 32s auto-retry after failed reconcile (`4c9ca96`). 5-minute ticker stays fallback. Tests: `web/timeline_recovery_test.js`, `web/timeline_recovery_state_test.js`, `exchange` wake/heartbeat tests, `market` schedule/join tests. CDN LWC / offline F5 not this freeze.

@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## WOZDUH-RSX-DEFAULT-SETTINGS-V1 — Save as default / Default (Dec 2026)
+
+**Context:** MA already had a shared default key plus per-slot live keys (`MTF-NAV-MA-SLOT-SETTINGS-C1`). Wozduh extra visibility was per slot but always wrote factory vis on mount, so a user default could not seed new extras. RSX had no default key. Extra RSX only stores signal visibility in RAM. Calc and crossover chrome stay global.
+
+**Decision:** Reuse the MA mechanic, not a new settings framework. Wozduh vis baseline `wozduh_visibility_prefs_default_v1`; live keys stay per slot. New extra slots seed from that baseline when the slot key is absent. Primary Save as default also snapshots crossover to `wozduh_crossover_prefs_default_v1`. Extra Wozduh Save as default / Default touch vis for that slot only. RSX baseline `dashboard_rsx_settings_default_v1`. Primary Default restores calc+vis onto live RSX. Extra Save as default updates vis in the baseline and keeps stored calc. Extra Default copies vis onto that extra’s runtime object only.
+
+**Rejected:** Per-slot RSX length / per-slot crossover stores — **Reason:** existing ownership; OPEN_DEBTS still says RSX length and crossover overlay stay global. Extra Default rewriting live calc — **Reason:** would change every chart. Blind MA `enabled:false` seed on Wozduh — **Reason:** Wozduh vis maps have no enable flag. Persisting extra RSX vis to localStorage — **Reason:** out of existing persistence model.
+
+**Consequences:** Operator accepted freeze `WOZDUH-RSX-DEFAULT-SETTINGS-V1`. Tests: `web/wozduh_rsx_default_prefs_test.js`. Color row Default / Default all colors unchanged. Extra RSX vis remains session RAM.
+
+---
+
 ## EXCHANGE-CONNECTION-RECOVERY-1 — heartbeat, badge, auto-retry (Dec 2026)
 
 **Context:** WAN loss was silent (no ping/deadline). Retry was a recursive handler and only polled `timeline_state`. After reconnect, failed `ReconcileTimeline` waited on the 5-minute gap-fill ticker. The badge said Synchronizing/stalled and hid Retry while Synchronizing. Cached `?v=` kept old JS live.

@@ -6,6 +6,7 @@
   'use strict';
 
   const STORAGE_KEY = 'wozduh_crossover_prefs_v1';
+  const DEFAULT_KEY = 'wozduh_crossover_prefs_default_v1';
   const SHAPES = Object.freeze(['circle', 'square', 'triangle', 'star4']);
   const OUTLINE_STYLES = Object.freeze(['solid', 'dashed']);
 
@@ -278,6 +279,49 @@
     notify('demand');
   }
 
+  function snapshotPairs() {
+    const pairs = {};
+    for (const row of allResolved()) {
+      pairs[row.id] = {
+        visible: row.visible,
+        shape: row.shape,
+        size: row.size,
+        upFill: row.upFill,
+        downFill: row.downFill,
+        outlineColor: row.outlineColor,
+        outlineWidth: row.outlineWidth,
+        outlineStyle: row.outlineStyle,
+      };
+    }
+    return pairs;
+  }
+
+  function loadDefault() {
+    try {
+      const raw = storage().getItem(DEFAULT_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || parsed.v !== 1 || !parsed.pairs || typeof parsed.pairs !== 'object') return null;
+      return parsed.pairs;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveDefault() {
+    const pairs = snapshotPairs();
+    storage().setItem(DEFAULT_KEY, JSON.stringify({ v: 1, pairs }));
+    return loadDefault();
+  }
+
+  function applyDefault() {
+    const saved = loadDefault();
+    if (!saved) return null;
+    persistMap(saved);
+    notify('demand');
+    return allResolved();
+  }
+
   /** Isolate DDR hydrate tests from factory-on pair-1 demand. */
   function disableAllForTests() {
     setStorage(createMemoryStorage());
@@ -288,6 +332,7 @@
 
   const api = {
     STORAGE_KEY,
+    DEFAULT_KEY,
     SHAPES,
     OUTLINE_STYLES,
     FACTORY,
@@ -302,6 +347,9 @@
     resetPair,
     resetAll,
     disableAllForTests,
+    loadDefault,
+    saveDefault,
+    applyDefault,
     onChange,
     loadMap,
     normalizeHex,
