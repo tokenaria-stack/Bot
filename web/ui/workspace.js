@@ -1155,6 +1155,7 @@ const Workspace = (() => {
     if (edge === 'left') {
       const head = typeof rt.store.firstTimeSec === 'function' ? Number(rt.store.firstTimeSec()) : NaN;
       if (!Number.isFinite(head) || head <= 0) return false;
+      rt.extraRightPending = null;
       rt.navInFlight = true;
       pageExtraHistory(id, rt, range, 'left', head).finally(() => {
         rt.navInFlight = false;
@@ -1166,8 +1167,11 @@ const Workspace = (() => {
       : null;
     const endTimeSec = extraRightFetchEndSec(rt.store, mk && mk.timeframe);
     if (endTimeSec == null) {
-      rt.historyHasNewer = false;
+      rt.extraRightPending = null;
       return false;
+    }
+    if (!(rt.historyStore && rt.store === rt.historyStore)) {
+      rt.extraRightPending = { cause: 'userNav' };
     }
     rt.navInFlight = true;
     pageExtraHistory(id, rt, range, 'right', endTimeSec).finally(() => {
@@ -1197,7 +1201,10 @@ const Workspace = (() => {
       });
       if (!columnar || columnar.noData === true) {
         if (leftEof) rt.historyHasMore = false;
-        else rt.historyHasNewer = false;
+        else {
+          rt.historyHasNewer = false;
+          rt.extraRightPending = null;
+        }
         return;
       }
       const mergeFn = leftEof ? rt.store.prependMonolith : rt.store.appendMonolith;
@@ -1207,7 +1214,9 @@ const Workspace = (() => {
       const added = Number(merge && merge.added) || 0;
       if (added <= 0) {
         if (leftEof) rt.historyHasMore = false;
-        else rt.historyHasNewer = false;
+        else {
+          rt.extraRightPending = null;
+        }
         return;
       }
       if (rt.scheduler) {
@@ -1220,8 +1229,31 @@ const Workspace = (() => {
         });
         await waitExtraPagingSettled(rt);
       }
+      if (!leftEof) await extraContinueRightPending(slotId, rt, range);
     } catch {
       /* keep that edge open; next user pan may retry */
+    }
+  }
+
+  async function extraContinueRightPending(slotId, rt, range) {
+    if (!rt || !rt.extraRightPending) return;
+    if (rt.historyStore && rt.store === rt.historyStore) return;
+    if (rt.extraRightContinuing) return;
+    rt.extraRightContinuing = true;
+    try {
+      const mk = typeof ChartSlot !== 'undefined' && typeof ChartSlot.marketKey === 'function'
+        ? ChartSlot.marketKey(slotId)
+        : null;
+      while (rt.extraRightPending) {
+        const endTimeSec = extraRightFetchEndSec(rt.store, mk && mk.timeframe);
+        if (endTimeSec == null) {
+          rt.extraRightPending = null;
+          return;
+        }
+        await pageExtraHistory(slotId, rt, range, 'right', endTimeSec);
+      }
+    } finally {
+      rt.extraRightContinuing = false;
     }
   }
 
@@ -2058,6 +2090,7 @@ const Workspace = (() => {
       compositor: {},
       scheduler: scheduler || { markDirty() {} },
       store,
+      historyStore: scheduler && scheduler.historyStore ? scheduler.historyStore : null,
       lifecycle: 'waiting-live',
     };
     if (order.indexOf(slotId) < 0) order.push(slotId);

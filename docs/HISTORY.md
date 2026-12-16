@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## EXTRA-RIGHT-PAGING-V1
+
+- Operator accepted extra right paging: last-N overlap / `added <= 0` is a recoverable stall, not `historyHasNewer = false`. Pending cleared; later userNav may retry. Live-edge `endTimeSec == null` still does not latch EOF. Tests: `web/extra_history_paging_test.js`, `web/extra_slot_microscope_tf_test.js`. Not mixed with overlay lifecycle. SHA recorded after accept commit.
+
 ## EXTRA-SLOT-MICROSCOPE-V1
 
 - Operator accepted independent extra historical browsing. Extra TimeCamera vs now decides HISTORY vs LIVE. HISTORY TF switch preserves market-time center on a slot-owned `ColumnarStore`; failed fetch stays on the old TF; extra prepend rejects B3. Tests: `web/extra_slot_microscope_test.js`, `web/extra_slot_microscope_tf_test.js`. Checkpoint `e82e706`. Not a freeze. Overlay lifecycle remains uncommitted.

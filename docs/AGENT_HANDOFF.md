@@ -46,14 +46,14 @@ Then stop. Identify the user’s task. Open **only** matching sections. Do not r
 
 ## Frozen tip
 
-`STAR-SYNC-SLOT-LOCAL-UI-1` is the current freeze. `STAR-SYNC-EXTRA-HISTORY-1`, `STAR-SYNC-TO-STAR-2B`, `WOZDUH-RSX-DEFAULT-SETTINGS-V1`, `EXCHANGE-CONNECTION-RECOVERY-1`, `WOZDUH-CROSSOVER-HOST-ISOLATION-1`, `WORKSPACE-ROSTER-P1`, `MTF-LEGEND-COLLAPSE-D`, `MTF-NAV-MA-SLOT-SETTINGS-C1`, `MTF-RULER-EVERY-CHART-A`, `WOZDUH-STAR-INTERACTION-2A`, `DRAWING-OBJECT-SETTINGS-V1`, `DRAWING-CHAPTER-5-V1`, `WEEKEND-RANGE-1`, `MOON-PHASES-1`, `BB-BANDS-1`, and `MA-LINES-1` stay frozen. Status and limits: `docs/NOW.md` and `docs/OPEN_DEBTS.md`. Do not start Follow Star unless the operator asks. Extra-chart Navigator, MA, and SVP are accepted in `MTF-EXTRA-INDICATORS-B`.
+`EXTRA-RIGHT-PAGING-V1` is the current freeze. Extra right overlap is not EOF. `STAR-SYNC-SLOT-LOCAL-UI-1` stays frozen. `STAR-SYNC-EXTRA-HISTORY-1`, `STAR-SYNC-TO-STAR-2B`, `WOZDUH-RSX-DEFAULT-SETTINGS-V1`, `EXCHANGE-CONNECTION-RECOVERY-1`, `WOZDUH-CROSSOVER-HOST-ISOLATION-1`, `WORKSPACE-ROSTER-P1`, `MTF-LEGEND-COLLAPSE-D`, `MTF-NAV-MA-SLOT-SETTINGS-C1`, `MTF-RULER-EVERY-CHART-A`, `WOZDUH-STAR-INTERACTION-2A`, `DRAWING-OBJECT-SETTINGS-V1`, `DRAWING-CHAPTER-5-V1`, `WEEKEND-RANGE-1`, `MOON-PHASES-1`, `BB-BANDS-1`, and `MA-LINES-1` stay frozen. Status and limits: `docs/NOW.md` and `docs/OPEN_DEBTS.md`. Do not start Follow Star unless the operator asks. Extra-chart Navigator, MA, and SVP are accepted in `MTF-EXTRA-INDICATORS-B`.
 
 ## Working state
 
 - `git status` and the diff of the files this task changed. Do not reread the cleanup archive or the debt register unless the task depends on them.
 - HEAD is the tip. A freeze SHA (e.g. `be441bb`) may be an ancestor of HEAD.
 - Dirty and untracked files are unfinished or parked unless `docs/NOW.md` / the freeze catalog says frozen **and** that path is committed.
-- Parked research stays dirty. **NEXT** is overlay lifecycle (`docs/NOW.md`; dirty, not committed). Extra History Paging V1 and Extra Slot Microscope V1 are accepted, not freezes.
+- Parked research stays dirty. **NEXT** is overlay lifecycle (`docs/NOW.md`; dirty, not committed). Extra History Paging V1 and Extra Slot Microscope V1 are accepted, not freezes. Extra Right Paging V1 is frozen.
 - Do not stash, reset, clean, checkout, commit, or push unless the user asks.
 
 ## Progress

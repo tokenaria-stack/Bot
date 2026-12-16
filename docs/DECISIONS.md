@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## EXTRA-RIGHT-PAGING-V1 — extra right zero-progress is not EOF (Dec 2026)
+
+**Context:** Extra general-view right paging used the same dense last-N `/api/history` cursor as primary (`endTimeSec = min(storeLast + 3000 × intervalSec, now)`). Overlapping tails are expected; `appendMonolith` skips `t <= tip`. Extra treated `added <= 0` as `historyHasNewer = false`, so `wantRight` stayed false after one overlap. Runtime trace (`[EXTRA-RIGHT-TRACE]`, removed) showed 3000/3001-bar responses, `added = 0`, then skip not-at-edge. Scheduler/`whenIdle` was not the stall. Left prepend still added ~2999 bars.
+
+**Decision:** Extra right `pageExtraHistory` on `added <= 0` / `refusedNonAdjacent` clears `extraRightPending` only. Do not write `historyHasNewer`. Lock still drops in `finally`. Later `userNav` may retry. Right `noData` still sets `historyHasNewer = false`. Live-edge `endTimeSec == null` still does not. `extraContinueRightPending` stays for general-view pending (not microscope `historyStore === store`). Cursor, `appendMonolith`, `/api/history`, primary hydrator, and left paging unchanged.
+
+**Rejected:** Last-N overlap as EOF — **Reason:** not an end-of-history signal on this contract. Copying primary `HydrationOrchestrator` onto extras — **Reason:** hydrator is bound to `liveColumnarStore`. Changing `resolveRightHistoryFetchEndSec` in this chapter — **Reason:** overlap is valid last-N; the defect was the extra latch.
+
+**Consequences:** Operator accepted freeze `EXTRA-RIGHT-PAGING-V1` (manual extra right paging continues after overlap). Tests: `web/extra_history_paging_test.js` (overlap + later nav), `web/extra_slot_microscope_tf_test.js`. SHA in `docs/NOW.md` after the accept commit.
+
+---
+
 ## EXTRA-SLOT-MICROSCOPE-V1 — independent extra historical browsing (Dec 2026)
 
 **Context:** Extra charts could page HISTORY (`EXTRA-HISTORY-PAGING-V1`) but TF switch always LIVE-hydrated (`historyStore = null`, `MarketStore.get`, FreshLive). B3 prepend could pin the island tip. `windowMode` / `historyStore` / primary camera cannot decide Microscope: a 1h extra can browse 2020 on a registry store with `windowMode: 'live'`. Star Sync must not own extra Microscope.

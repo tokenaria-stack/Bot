@@ -9,10 +9,12 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `EXTRA-SLOT-MICROSCOPE-V1` — `e82e706` |
-| Freeze baseline | `STAR-SYNC-SLOT-LOCAL-UI-1` = `d506ccd`. `STAR-SYNC-EXTRA-HISTORY-1` = `53b072b`. `WOZDUH-RSX-DEFAULT-SETTINGS-V1` = `7d7e5a9`. `EXCHANGE-CONNECTION-RECOVERY-1` = `4c9ca96`. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` = `b5a6c10`. `WORKSPACE-ROSTER-P1` = `4c5574e`. `MTF-LEGEND-COLLAPSE-D` = `d7b9af7`. `MTF-NAV-MA-SLOT-SETTINGS-C1` = `6bf7b61`. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
+| **HEAD** | `EXTRA-RIGHT-PAGING-V1` accept (SHA after commit) |
+| Freeze baseline | `EXTRA-RIGHT-PAGING-V1` (this HEAD). `STAR-SYNC-SLOT-LOCAL-UI-1` = `d506ccd`. `STAR-SYNC-EXTRA-HISTORY-1` = `53b072b`. `WOZDUH-RSX-DEFAULT-SETTINGS-V1` = `7d7e5a9`. `EXCHANGE-CONNECTION-RECOVERY-1` = `4c9ca96`. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` = `b5a6c10`. `WORKSPACE-ROSTER-P1` = `4c5574e`. `MTF-LEGEND-COLLAPSE-D` = `d7b9af7`. `MTF-NAV-MA-SLOT-SETTINGS-C1` = `6bf7b61`. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
+
+**EXTRA-RIGHT-PAGING-V1** (operator accepted): Extra right last-N overlap / `added <= 0` is a recoverable stall. Clear `extraRightPending`; do not set `historyHasNewer = false`. Later userNav may retry. Right `noData` still EOF. Live-edge `endTimeSec == null` does not latch. Do not reopen except a real regression. Left paging, primary, cursor, `appendMonolith`, and overlay lifecycle are not this freeze.
 
 **WOZDUH-RSX-DEFAULT-SETTINGS-V1** (operator accepted): Save as default / Default for Wozduh line vis and RSX, same mechanic as MA. Shared baselines; Wozduh live vis per `slotId`; new extras seed from the vis default and do not rewrite an existing slot key. Extra RSX Default applies vis on that extra only. Primary RSX Default restores live calc+vis. Crossover default is primary/global. Color row Default unchanged. Do not reopen except a real regression. Extra RSX vis RAM, RSX length global, and per-slot crossover stores are not this freeze.
 
@@ -64,7 +66,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## Implemented, not frozen
 
-**EXTRA-HISTORY-PAGING-V1** (operator accepted `571fc1b`; extra-slot scroll verified): Extra slots page left and right on Workspace `noteHistoryNav` / `pageExtraHistory`. Merge-time viewport capture; `navInFlight` until scheduler idle. Independent `historyHasMore` / `historyHasNewer`. HISTORY may extend toward now without LIVE rebind or tick ingest. Not a freeze. Overlay pack after paging is overlay lifecycle.
+**EXTRA-HISTORY-PAGING-V1** (operator accepted `571fc1b`; extra-slot scroll verified): Extra slots page left and right on Workspace `noteHistoryNav` / `pageExtraHistory`. Merge-time viewport capture; `navInFlight` until scheduler idle. Independent `historyHasMore` / `historyHasNewer`. HISTORY may extend toward now without LIVE rebind or tick ingest. Not a freeze. Right overlap latch is `EXTRA-RIGHT-PAGING-V1`. Overlay pack after paging is overlay lifecycle.
 
 **EXTRA-SLOT-MICROSCOPE-V1** (operator accepted `e82e706`): Extra owns window, TimeCamera, TF, and market-time center. Behind-LIVE is extra camera vs now. HISTORY TF switch keeps that center on a slot-owned series. Extra prepend rejects B3. Explicit Return-to-LIVE is `hydrate`. Not a freeze. Return-to-LIVE UI and extra 15m LIVE share remain debts.
 
@@ -97,7 +99,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-**NAVIGATOR OVERLAY LIFECYCLE V1** (dirty working tree; not committed). Do not mix into Extra Slot Microscope. Extra History Paging V1 and Extra Slot Microscope V1 are accepted (not freezes). Return-to-LIVE UI and extra 15m LIVE share stay debts. `MA-HIST-WINDOW-REUSE-1` is accepted, not frozen. Frozen tags in this file stay closed. Do not implement Follow Star, camera, Star Lens, or legend persistence unless named. Chapter 2 MTF Period selector is not started.
+**NAVIGATOR OVERLAY LIFECYCLE V1** (dirty working tree; not committed). Do not mix into Extra Right Paging. Extra History Paging V1 and Extra Slot Microscope V1 remain accepted (not those freezes). `EXTRA-RIGHT-PAGING-V1` is frozen. Return-to-LIVE UI and extra 15m LIVE share stay debts. `MA-HIST-WINDOW-REUSE-1` is accepted, not frozen. Frozen tags in this file stay closed. Do not implement Follow Star, camera, Star Lens, or legend persistence unless named. Chapter 2 MTF Period selector is not started.
 
 ## Parked (classified, not abandoned)
 

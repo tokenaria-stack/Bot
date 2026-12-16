@@ -191,7 +191,9 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **NAVIGATOR-RENDERING-V1** (operator accepted Steps 1–3 + slot-settings demand). Pack READY-EMPTY/READY range-merge; per-slot C.1 decorate; HISTORY window pack; `UnionNavigatorPriceSpecs` admission. Extra 15m and extra 1h Navigator display. Not a freeze. Do not reopen N3.1 math, C.1 keys, or compositor keep-last.
 
-**EXTRA-HISTORY-PAGING-V1** (operator accepted `571fc1b`; extra-slot scroll verified). Extra left prepend + right append on Workspace paging. Merge-time viewport capture; lock through paint. Independent EOF flags. HISTORY right extend without LIVE rebind. Overlay may stay stale until overlay lifecycle. Not a freeze.
+**EXTRA-HISTORY-PAGING-V1** (operator accepted `571fc1b`; extra-slot scroll verified). Extra left prepend + right append on Workspace paging. Merge-time viewport capture; lock through paint. Independent EOF flags. HISTORY right extend without LIVE rebind. Overlay may stay stale until overlay lifecycle. Not a freeze. Right zero-progress latch is `EXTRA-RIGHT-PAGING-V1`.
+
+**EXTRA-RIGHT-PAGING-V1 ✅ frozen** (operator accepted; SHA in `docs/NOW.md`). Dense `/api/history` is last N with open ≤ `endTime`. Extra right `added <= 0` / `refusedNonAdjacent` clears pending and does not set `historyHasNewer = false`. Right `noData` still latches. Live-edge `endTimeSec == null` does not. Do not reopen except a real regression. Left paging, primary hydrator, cursor math, `appendMonolith`, and overlay lifecycle are not this freeze.
 
 **EXTRA-SLOT-MICROSCOPE-V1** (operator accepted `e82e706`; not a freeze). Extra owns candle window, TimeCamera, TF, and market-time center. Behind-LIVE uses that slot’s camera vs now, not `windowMode` / `historyStore` / primary. HISTORY TF switch keeps market-time center on a slot-owned series (`keepSource`). Extra prepend rejects B3. Primary must not drive extra Microscope. Star Sync may consume later; it must not own it. No `seekHistoryIsland` / `loadDashboard`.
 

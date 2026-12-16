@@ -23,6 +23,14 @@ function wait() {
   return new Promise((r) => setTimeout(r, 20));
 }
 
+async function waitUntil(pred, tries = 100) {
+  for (let i = 0; i < tries; i++) {
+    if (pred()) return true;
+    await wait();
+  }
+  return pred();
+}
+
 function monolith(n, startSec, iv) {
   const times = Array.from({ length: n }, (_, i) => startSec + i * iv);
   return {
@@ -105,14 +113,18 @@ async function test(name, fn) {
     installExtra(store, dirties);
     const range = { from: n0 - 80, to: n0 - 2 };
     assert.strictEqual(Workspace.noteHistoryNav('slot-2', range), true);
-    await wait();
-    const n1 = store.barCount();
-    assert.strictEqual(Workspace.noteHistoryNav('slot-2', { from: n1 - 80, to: n1 - 2 }), true);
-    await wait();
+    const nowSec = Math.floor(Date.now() / 1000);
+    assert.ok(await waitUntil(() => store.lastTimeSec() >= nowSec - iv));
     assert.ok(calls.length >= 2);
     assert.ok(calls[0].endTimeSec > tip0);
     assert.strictEqual(calls[0].limit, 3000);
     assert.ok(store.lastTimeSec() > tip0);
+    const nLive = store.barCount();
+    assert.strictEqual(
+      Workspace.noteHistoryNav('slot-2', { from: nLive - 80, to: nLive - 2 }),
+      false,
+      'continuation stops at LIVE',
+    );
     assert.ok(store.invariantOk());
     assert.ok(dirties.some((d) => d.edge === 'right'));
     assert.ok(dirties.filter((d) => d.edge === 'right')[0].viewportAnchor);
@@ -135,7 +147,7 @@ async function test(name, fn) {
     await wait();
     assert.strictEqual(Workspace.noteHistoryNav('slot-2', { from: 8, to: 180 }), false);
     assert.strictEqual(Workspace.noteHistoryNav('slot-2', { from: n0 - 80, to: n0 - 2 }), true);
-    await wait();
+    assert.ok(await waitUntil(() => dirties.some((d) => d && d.edge === 'right')));
     assert.ok(dirties.some((d) => d.edge === 'right'));
     assert.ok(store.invariantOk());
   });
@@ -184,7 +196,10 @@ async function test(name, fn) {
     };
     Workspace._resetForTests();
     Workspace._installRuntimeForTests('primary', live);
-    Workspace._installRuntimeForTests('slot-2', island, { markDirty: (i) => dirties.push(i) });
+    Workspace._installRuntimeForTests('slot-2', island, {
+      markDirty: (i) => dirties.push(i),
+      historyStore: island,
+    });
     ChartSlot.ensure('slot-2', { symbol: 'BTCUSDT', timeframe: '1h' });
     const rtStore = Workspace.storeFor('slot-2');
     assert.strictEqual(rtStore.windowMode, 'history');
@@ -305,6 +320,153 @@ async function test(name, fn) {
     await wait();
     assert.ok(calls.length >= 2);
     holdA();
+  });
+
+  await test('LIVE extra: live-edge no-op then left-prune then right chunk loads', async () => {
+    const dirties = [];
+    const nowSec = Math.floor(Date.now() / 1000);
+    const store = new ColumnarStore();
+    store.setTfInterval(iv);
+    store.replaceMonolith(monolith(3000, nowSec - 2998 * iv, iv), {
+      commitPaired: true,
+      windowMode: 'live',
+    });
+    const liveTip = store.lastTimeSec();
+    assert.ok(liveTip >= nowSec);
+    const calls = [];
+    global.API = {
+      fetchColumnarHistory: async (opts) => {
+        calls.push({ ...opts });
+        const end = Number(opts.endTimeSec);
+        return monolith(3000, end - 2999 * iv, iv);
+      },
+    };
+    installExtra(store, dirties);
+    const n0 = store.barCount();
+    assert.strictEqual(
+      Workspace.noteHistoryNav('slot-2', { from: n0 - 80, to: n0 - 2 }),
+      false,
+      'already at LIVE: no right fetch and no exhaustion latch',
+    );
+    assert.strictEqual(calls.length, 0);
+    for (let i = 0; i < 3; i++) {
+      assert.strictEqual(Workspace.noteHistoryNav('slot-2', { from: 8, to: 180 }), true);
+      await wait();
+    }
+    assert.ok(store.lastTimeSec() < liveTip, 'left prepend must prune newest');
+    const n1 = store.barCount();
+    const right = Workspace.noteHistoryNav('slot-2', { from: n1 - 80, to: n1 - 2 });
+    assert.strictEqual(right, true);
+    await wait();
+    assert.ok(calls.some((c) => Number(c.endTimeSec) > store.firstTimeSec()));
+    assert.ok(store.lastTimeSec() > store.firstTimeSec());
+    assert.ok(dirties.some((d) => d && d.edge === 'right'));
+    assert.ok(store.invariantOk());
+  });
+
+  await test('LIVE extra: multi-chunk right continuation after left-side pruning', async () => {
+    const dirties = [];
+    const nowSec = Math.floor(Date.now() / 1000);
+    const store = new ColumnarStore();
+    store.setTfInterval(iv);
+    store.replaceMonolith(monolith(3000, nowSec - 2998 * iv, iv), {
+      commitPaired: true,
+      windowMode: 'live',
+    });
+    const liveTip = store.lastTimeSec();
+    let inflight = 0;
+    let maxInflight = 0;
+    const calls = [];
+    global.API = {
+      fetchColumnarHistory: async (opts) => {
+        inflight += 1;
+        maxInflight = Math.max(maxInflight, inflight);
+        calls.push({ ...opts });
+        const end = Number(opts.endTimeSec);
+        inflight -= 1;
+        return monolith(3000, end - 2999 * iv, iv);
+      },
+    };
+    installExtra(store, dirties);
+    for (let i = 0; i < 5; i++) {
+      assert.strictEqual(Workspace.noteHistoryNav('slot-2', { from: 8, to: 180 }), true);
+      await wait();
+    }
+    assert.ok(store.lastTimeSec() < liveTip - 4000 * iv, 'several newest chunks pruned');
+    const n1 = store.barCount();
+    const view = { from: n1 - 80, to: n1 - 2 };
+    const rightCallsBefore = calls.length;
+    assert.strictEqual(Workspace.noteHistoryNav('slot-2', view), true);
+    assert.strictEqual(Workspace.noteHistoryNav('slot-2', view), false, 'lock blocks overlap');
+    assert.ok(await waitUntil(() => store.lastTimeSec() >= liveTip - iv));
+    const rightCalls = calls.slice(rightCallsBefore);
+    assert.ok(rightCalls.length >= 2, 'pending right intent continues past the first append');
+    assert.ok(rightCalls.every((c) => Number(c.endTimeSec) > store.firstTimeSec() - 1));
+    assert.ok(dirties.filter((d) => d && d.edge === 'right' && d.viewportAnchor).length >= 2);
+    assert.strictEqual(maxInflight, 1, 'no overlapping right fetches');
+    const atLive = store.barCount();
+    assert.strictEqual(
+      Workspace.noteHistoryNav('slot-2', { from: atLive - 80, to: atLive - 2 }),
+      false,
+      'stops at LIVE',
+    );
+    const afterLive = calls.length;
+    dirties.length = 0;
+    const sched = Workspace.schedulerFor && Workspace.schedulerFor('slot-2');
+    if (sched && typeof sched.markDirty === 'function') {
+      sched.markDirty({ mode: 'full', viewport: 'restore' });
+    }
+    await wait();
+    assert.strictEqual(calls.length, afterLive, 'paint/restore without userNav does not continue');
+    assert.ok(store.invariantOk());
+  });
+
+  await test('right overlap added=0 does not latch EOF; later nav can append', async () => {
+    const dirties = [];
+    const store = new ColumnarStore();
+    store.setTfInterval(iv);
+    store.replaceMonolith(monolith(3000, histStart, iv), { commitPaired: true, windowMode: 'history' });
+    const tip0 = store.lastTimeSec();
+    const n0 = store.barCount();
+    const view = { from: n0 - 80, to: n0 - 2 };
+    let n = 0;
+    global.API = {
+      fetchColumnarHistory: async (opts) => {
+        n += 1;
+        if (n === 1) {
+          const times = store.timesSec().slice();
+          return {
+            times,
+            candles: {
+              open: times.map(() => 1),
+              high: times.map(() => 1),
+              low: times.map(() => 1),
+              close: times.map(() => 1),
+              volume: times.map(() => 1),
+            },
+            plots: {},
+          };
+        }
+        return monolith(40, tip0 + iv, iv);
+      },
+    };
+    installExtra(store, dirties);
+    assert.strictEqual(Workspace.noteHistoryNav('slot-2', view), true);
+    await wait();
+    assert.strictEqual(n, 1);
+    assert.strictEqual(store.lastTimeSec(), tip0);
+    assert.strictEqual(store.barCount(), n0);
+    const n1 = store.barCount();
+    const view2 = { from: n1 - 80, to: n1 - 2 };
+    assert.strictEqual(
+      Workspace.noteHistoryNav('slot-2', view2),
+      true,
+      'zero-progress must not set historyHasNewer false',
+    );
+    await wait();
+    assert.ok(n >= 2, 'later userNav must fetch again');
+    assert.ok(store.lastTimeSec() > tip0);
+    assert.ok(dirties.some((d) => d && d.edge === 'right'));
   });
 
   await test('fetch failure releases the paging lock', async () => {
