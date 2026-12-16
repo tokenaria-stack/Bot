@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## EXTRA-RIGHT-PAGING-V1
 
-- Operator accepted extra right paging: last-N overlap / `added <= 0` is a recoverable stall, not `historyHasNewer = false`. Pending cleared; later userNav may retry. Live-edge `endTimeSec == null` still does not latch EOF. Tests: `web/extra_history_paging_test.js`, `web/extra_slot_microscope_tf_test.js`. Not mixed with overlay lifecycle. SHA recorded after accept commit.
+- Operator accepted extra right paging: last-N overlap / `added <= 0` is a recoverable stall, not `historyHasNewer = false`. Pending cleared; later userNav may retry. Live-edge `endTimeSec == null` still does not latch EOF. Tests: `web/extra_history_paging_test.js`, `web/extra_slot_microscope_tf_test.js`. Not mixed with overlay lifecycle. Checkpoint `5894552`.
 
 ## EXTRA-SLOT-MICROSCOPE-V1
 

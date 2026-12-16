@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Last-N overlap as EOF — **Reason:** not an end-of-history signal on this contract. Copying primary `HydrationOrchestrator` onto extras — **Reason:** hydrator is bound to `liveColumnarStore`. Changing `resolveRightHistoryFetchEndSec` in this chapter — **Reason:** overlap is valid last-N; the defect was the extra latch.
 
-**Consequences:** Operator accepted freeze `EXTRA-RIGHT-PAGING-V1` (manual extra right paging continues after overlap). Tests: `web/extra_history_paging_test.js` (overlap + later nav), `web/extra_slot_microscope_tf_test.js`. SHA in `docs/NOW.md` after the accept commit.
+**Consequences:** Operator accepted freeze `EXTRA-RIGHT-PAGING-V1` at `5894552` (manual extra right paging continues after overlap). Tests: `web/extra_history_paging_test.js` (overlap + later nav), `web/extra_slot_microscope_tf_test.js`.
 
 ---
 
