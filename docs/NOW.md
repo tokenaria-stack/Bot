@@ -9,7 +9,7 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `EXTRA-HISTORY-PAGING-V1` record — `d6af64a` (update after Extra Slot Microscope commit) |
+| **HEAD** | `EXTRA-SLOT-MICROSCOPE-V1` — `e82e706` |
 | Freeze baseline | `STAR-SYNC-SLOT-LOCAL-UI-1` = `d506ccd`. `STAR-SYNC-EXTRA-HISTORY-1` = `53b072b`. `WOZDUH-RSX-DEFAULT-SETTINGS-V1` = `7d7e5a9`. `EXCHANGE-CONNECTION-RECOVERY-1` = `4c9ca96`. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` = `b5a6c10`. `WORKSPACE-ROSTER-P1` = `4c5574e`. `MTF-LEGEND-COLLAPSE-D` = `d7b9af7`. `MTF-NAV-MA-SLOT-SETTINGS-C1` = `6bf7b61`. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
@@ -66,7 +66,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 **EXTRA-HISTORY-PAGING-V1** (operator accepted `571fc1b`; extra-slot scroll verified): Extra slots page left and right on Workspace `noteHistoryNav` / `pageExtraHistory`. Merge-time viewport capture; `navInFlight` until scheduler idle. Independent `historyHasMore` / `historyHasNewer`. HISTORY may extend toward now without LIVE rebind or tick ingest. Not a freeze. Overlay pack after paging is overlay lifecycle.
 
-**EXTRA-SLOT-MICROSCOPE-V1** (operator accepted; SHA in Git after this commit): Extra owns window, TimeCamera, TF, and market-time center. Behind-LIVE is extra camera vs now. HISTORY TF switch keeps that center on a slot-owned series. Extra prepend rejects B3. Explicit Return-to-LIVE is `hydrate`. Not a freeze. Return-to-LIVE UI and extra 15m LIVE share remain debts.
+**EXTRA-SLOT-MICROSCOPE-V1** (operator accepted `e82e706`): Extra owns window, TimeCamera, TF, and market-time center. Behind-LIVE is extra camera vs now. HISTORY TF switch keeps that center on a slot-owned series. Extra prepend rejects B3. Explicit Return-to-LIVE is `hydrate`. Not a freeze. Return-to-LIVE UI and extra 15m LIVE share remain debts.
 
 **NAVIGATOR-SLOT-SETTINGS-ADMISSION-V1** (operator accepted): Demand `navSettings` + `UnionNavigatorPriceSpecs`. Extra 1h 60/30/10 and primary 15m both pack READY. `island: true` is requested-settings coverage. Not a freeze.
 

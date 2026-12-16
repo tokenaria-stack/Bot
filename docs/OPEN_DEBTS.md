@@ -193,7 +193,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **EXTRA-HISTORY-PAGING-V1** (operator accepted `571fc1b`; extra-slot scroll verified). Extra left prepend + right append on Workspace paging. Merge-time viewport capture; lock through paint. Independent EOF flags. HISTORY right extend without LIVE rebind. Overlay may stay stale until overlay lifecycle. Not a freeze.
 
-**EXTRA-SLOT-MICROSCOPE-V1** (operator accepted; not a freeze). Extra owns candle window, TimeCamera, TF, and market-time center. Behind-LIVE uses that slot’s camera vs now, not `windowMode` / `historyStore` / primary. HISTORY TF switch keeps market-time center on a slot-owned series (`keepSource`). Extra prepend rejects B3. Primary must not drive extra Microscope. Star Sync may consume later; it must not own it. No `seekHistoryIsland` / `loadDashboard`.
+**EXTRA-SLOT-MICROSCOPE-V1** (operator accepted `e82e706`; not a freeze). Extra owns candle window, TimeCamera, TF, and market-time center. Behind-LIVE uses that slot’s camera vs now, not `windowMode` / `historyStore` / primary. HISTORY TF switch keeps market-time center on a slot-owned series (`keepSource`). Extra prepend rejects B3. Primary must not drive extra Microscope. Star Sync may consume later; it must not own it. No `seekHistoryIsland` / `loadDashboard`.
 
 **EXTRA-RETURN-TO-LIVE-UI** (open). Explicit Return-to-LIVE is `Workspace.hydrate` + FreshLive. No extra-header chrome in Microscope V1.
 
