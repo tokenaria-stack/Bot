@@ -189,6 +189,16 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **TRENDLINE-NAVIGATOR-LIFECYCLE-1 ✅ frozen `4b97103`.** Island lifecycle checkpoint `98a7b7c`; compile follow-up `e8e6eb7`; demand-driven startup `0783744`. Browser demand is the only Price-engine consumer. Do not reopen except a real regression. Extra-chart overlay, Chapter 2, 1w/1M, N3.2, V2 prefetch stay out.
 
+**NAVIGATOR-RENDERING-V1** (operator accepted Steps 1–3 + slot-settings demand). Pack READY-EMPTY/READY range-merge; per-slot C.1 decorate; HISTORY window pack; `UnionNavigatorPriceSpecs` admission. Extra 15m and extra 1h Navigator display. Not a freeze. Do not reopen N3.1 math, C.1 keys, or compositor keep-last.
+
+**EXTRA-HISTORY-PAGING-V1** (operator accepted; extra-slot scroll verified). Extra left prepend + right append on Workspace paging. Merge-time viewport capture; lock through paint. Independent EOF flags. HISTORY right extend without LIVE rebind. Overlay may stay stale until Chapter 2. Not a freeze.
+
+**NAVIGATOR-OVERLAY-LIFECYCLE-V1** (not started; NEXT). Drop incompatible extra overlay on store/TF generation; coalesce pack after completed history window. Same-TF `liveNavigatorResult` fallback and `applyLivePresentation` parked here.
+
+**EXTRA-MICROSCOPE-LIFECYCLE-V1** (not started). Isolated HISTORY generation vs LIVE return; pack coverage owned by that store.
+
+**NAVIGATOR-SAME-TF-FALLBACK** (parked). Extra same-TF still may paint primary pack when extra result is missing.
+
 **NAVIGATOR-SETTINGS-MENU-INTERACT-1 ✅ frozen `201c61a`.** Operator accepted. Default cursor on `.nav-info`; tip show/hide/switch; outside chart click confirms like OK; empty menu click never opens a tip. Not Chapter 1 freeze. Not Chapter 2.
 
 **CHROME-ZOOM-STACK-OWNER-1 ✅ frozen `be441bb`.** Operator verified: Chrome full-screen / reduced-view no longer leaves an empty board under the price chart. Size owner is `#charts-stack` client box → `chart.resize`. Single-chart `window.resize` only `resizeSlot`s. Single/max `gridAutoRows` is `auto`, not a second `1fr`. Do not observe `#workspace-grid` for chart size. Do not treat that hole as an extra LWC pane.

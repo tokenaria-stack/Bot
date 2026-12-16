@@ -123,10 +123,11 @@ test('Defaults must not disable the slot', () => {
   assert.ok(!body.includes('enabled: false'));
 });
 
-test('empty pack still refuses to replace a committed result', () => {
-  assert.ok(boot.includes("!packStatus || packStatus === 'incomplete' || packStatus === 'failed'"));
-  assert.ok(boot.includes("packStatus === 'ready' && lineN === 0 && markN === 0"));
-  assert.ok(boot.includes("setNavigatorOverlay('primary', readyEmpty ? null : liveNavigatorResult)"));
+test('incomplete pack does not paint null over a committed result', () => {
+  assert.ok(boot.includes('function navigatorReadyPackPayload'));
+  assert.ok(boot.includes("if (packStatus !== 'ready') return null"));
+  assert.ok(boot.includes("ChartAdapter.setNavigatorOverlay('primary', liveNavigatorResult)"));
+  assert.ok(!boot.includes("readyEmpty ? null : liveNavigatorResult"));
   assert.ok(boot.includes('clearNavigatorDisabledState'));
 });
 

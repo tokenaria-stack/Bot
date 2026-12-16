@@ -961,10 +961,11 @@ func (d *DashboardServer) handleNavigatorDemand(w http.ResponseWriter, r *http.R
 		return
 	}
 	var req struct {
-		TF             string `json:"tf"`
-		Hold           bool   `json:"hold"`
-		CoverageFromMs int64  `json:"coverageFromMs"`
-		CoverageToMs   int64  `json:"coverageToMs"`
+		TF             string          `json:"tf"`
+		Hold           bool            `json:"hold"`
+		CoverageFromMs int64           `json:"coverageFromMs"`
+		CoverageToMs   int64           `json:"coverageToMs"`
+		NavSettings    json.RawMessage `json:"navSettings"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid json", http.StatusBadRequest)
@@ -990,7 +991,11 @@ func (d *DashboardServer) handleNavigatorDemand(w http.ResponseWriter, r *http.R
 		writeJSON(w, map[string]any{"ok": true, "tf": tf, "hold": false})
 		return
 	}
-	if err := d.master.SyncNavigatorWorkspaceIsland(tf, req.CoverageFromMs, req.CoverageToMs); err != nil {
+	paneSets := decodeDemandNavigatorPanes(req.NavSettings)
+	if len(paneSets) == 0 {
+		paneSets = []map[string]market.NavigatorUISettings{d.getLiveNavigatorPanes()}
+	}
+	if err := d.master.SyncNavigatorWorkspaceIsland(tf, req.CoverageFromMs, req.CoverageToMs, paneSets); err != nil {
 		if errors.Is(err, market.ErrNavigatorAdmission) {
 			http.Error(w, err.Error(), http.StatusConflict)
 			return
@@ -998,7 +1003,9 @@ func (d *DashboardServer) handleNavigatorDemand(w http.ResponseWriter, r *http.R
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	fromMs, toMs, seriesFirst, seriesLast, islandOK := market.NavigatorIslandPublished(d.master.TradingSymbol(), tf)
+	fromMs, toMs, seriesFirst, seriesLast, metaOK := market.NavigatorIslandPublished(d.master.TradingSymbol(), tf)
+	specs := market.UnionNavigatorPriceSpecs(d.symbol, tf, paneSets)
+	islandOK := metaOK && market.NavigatorStreamsCoverPublishedIsland(specs, d.symbol, tf)
 	writeJSON(w, map[string]any{
 		"ok":          true,
 		"tf":          tf,
@@ -1009,6 +1016,34 @@ func (d *DashboardServer) handleNavigatorDemand(w http.ResponseWriter, r *http.R
 		"seriesFirst": seriesFirst,
 		"seriesLast":  seriesLast,
 	})
+}
+
+func decodeDemandNavigatorPanes(raw json.RawMessage) []map[string]market.NavigatorUISettings {
+	if len(raw) == 0 {
+		return nil
+	}
+	var many []map[string]market.NavigatorUISettings
+	if err := json.Unmarshal(raw, &many); err == nil && len(many) > 0 {
+		out := make([]map[string]market.NavigatorUISettings, 0, len(many))
+		for _, panes := range many {
+			resolved := market.ResolveNavigatorPanes(panes, market.NavigatorUISettings{})
+			if len(resolved) > 0 {
+				out = append(out, resolved)
+			}
+		}
+		if len(out) > 0 {
+			return out
+		}
+	}
+	var one map[string]market.NavigatorUISettings
+	if err := json.Unmarshal(raw, &one); err != nil || len(one) == 0 {
+		return nil
+	}
+	resolved := market.ResolveNavigatorPanes(one, market.NavigatorUISettings{})
+	if len(resolved) == 0 {
+		return nil
+	}
+	return []map[string]market.NavigatorUISettings{resolved}
 }
 
 func (d *DashboardServer) syncMasterNavigatorPanes() {

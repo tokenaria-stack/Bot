@@ -30,17 +30,20 @@ func (m *Runtime) navigatorHolder(interval string) string {
 
 // SyncNavigatorWorkspace admits Price streams for one timeframe holder and bootstraps missing engines.
 func (m *Runtime) SyncNavigatorWorkspace(interval string) error {
-	return m.SyncNavigatorWorkspaceIsland(interval, 0, 0)
+	return m.SyncNavigatorWorkspaceIsland(interval, 0, 0, nil)
 }
 
 // SyncNavigatorWorkspaceIsland is demand+bootstrap, optionally replacing the calculation window
 // with the loaded chart island [fromMs, toMs] (inclusive open times, unix ms).
-func (m *Runtime) SyncNavigatorWorkspaceIsland(interval string, fromMs, toMs int64) error {
+// paneSets are pack identities to admit. Nil/empty uses primary live panes (unchanged).
+func (m *Runtime) SyncNavigatorWorkspaceIsland(interval string, fromMs, toMs int64, paneSets []map[string]NavigatorUISettings) error {
 	if m == nil || interval == "" {
 		return nil
 	}
-	panes := m.navigatorPanesCopy()
-	specs := NavigatorPriceSpecs(m.symbol, interval, panes)
+	if len(paneSets) == 0 {
+		paneSets = []map[string]NavigatorUISettings{m.navigatorPanesCopy()}
+	}
+	specs := UnionNavigatorPriceSpecs(m.symbol, interval, paneSets)
 	keys := make([]string, len(specs))
 	for i, s := range specs {
 		keys[i] = s.Key
@@ -54,7 +57,7 @@ func (m *Runtime) SyncNavigatorWorkspaceIsland(interval string, fromMs, toMs int
 	}
 	var missing []NavigatorStreamSpec
 	for _, s := range specs {
-		if !NavigatorHasStream(s.Key) {
+		if !NavigatorStreamUsable(s.Key) {
 			missing = append(missing, s)
 		}
 	}

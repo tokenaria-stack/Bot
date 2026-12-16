@@ -64,6 +64,16 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## Implemented, not frozen
 
+**EXTRA-HISTORY-PAGING-V1** (operator accepted; extra-slot scroll verified): Extra slots page left and right on Workspace `noteHistoryNav` / `pageExtraHistory`. Merge-time viewport capture; `navInFlight` until scheduler idle. Independent `historyHasMore` / `historyHasNewer`. HISTORY may extend toward now without LIVE rebind or tick ingest. Not a freeze. Overlay pack after paging is Chapter 2.
+
+**NAVIGATOR-SLOT-SETTINGS-ADMISSION-V1** (operator accepted): Demand `navSettings` + `UnionNavigatorPriceSpecs`. Extra 1h 60/30/10 and primary 15m both pack READY. `island: true` is requested-settings coverage. Not a freeze.
+
+**NAVIGATOR-RENDERING-HISTORY-3** (operator accepted): Extra HISTORY / microscope demand uses that slot window; same-TF demand unions islands. READY-EMPTY/READY commit range-replaces `[fromMs,toMs]` and keeps outside stubs. Incomplete packs still do not replace last READY. Forming tip is not incomplete closed coverage. Not a freeze.
+
+**NAVIGATOR-RENDERING-SLOT-DECORATE-2** (operator accepted): Overlay `slotId` is consistent through `mapPriceNavigatorLines` → `filterNavigatorLinesByTerm` → `decorateOverlay`. C.1 documents and Save as default unchanged. Pack commit Step 1 is in the same tree (`navigatorReadyPackPayload`). Not a freeze.
+
+
+
 **MA-HIST-WINDOW-REUSE-1** (operator accepted, `a0ad930`): `reusePaint` requires the loaded window `count:endMs` as well as `sameCalc`. History prepend refetches MA. Color/reorder still skip `/api/ma`. Caps 9000/5000/3000 unchanged. Math freeze remains `MA-LINES-1`.
 
 **MTF-EXTRA-INDICATORS-B** (operator accepted the extra Navigator overlay): Extra price legend. SVP per slot and that slot’s loaded window. Navigator `TrendlinePrimitive` on the extra price series, with a pack for that TF. MA already per slot; chips use the new legend. Settings isolation is `MTF-NAV-MA-SLOT-SETTINGS-C1`.
@@ -85,7 +95,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-Operator-named work only. `MA-HIST-WINDOW-REUSE-1` is accepted, not frozen. `WOZDUH-RSX-DEFAULT-SETTINGS-V1` is frozen. `EXCHANGE-CONNECTION-RECOVERY-1` is frozen. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` is frozen. `WORKSPACE-ROSTER-P1` is frozen. Chapter A ruler is frozen. Chapter B extra indicators are accepted. Chapter C.1 settings isolation is frozen. Chapter D legend collapse is frozen. Chapter 2B Sync to Star is frozen. `STAR-SYNC-EXTRA-HISTORY-1` is frozen. `STAR-SYNC-SLOT-LOCAL-UI-1` is frozen. Do not implement Follow Star unless named. Wozduh STAR_PAIR click stays frozen. Drawing Chapter 5 and object-settings V1 stay closed. Chapter 2 MTF Period selector is not started. Do not implement camera, Star Lens, or legend persistence unless named.
+**NAVIGATOR OVERLAY LIFECYCLE V1**. Do not start unless named. Extra History Paging V1 is accepted (not a freeze). Overlay generation, same-TF fallback, `applyLivePresentation`, and extra Microscope lifecycle stay debts. `MA-HIST-WINDOW-REUSE-1` is accepted, not frozen. Frozen tags in this file stay closed. Do not implement Follow Star, camera, Star Lens, or legend persistence unless named. Chapter 2 MTF Period selector is not started.
 
 ## Parked (classified, not abandoned)
 

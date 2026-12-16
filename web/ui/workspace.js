@@ -1043,6 +1043,48 @@ const Workspace = (() => {
     return !!(range && Number.isFinite(range.from) && Number(range.from) < 50);
   }
 
+  function extraStoreBarCount(store) {
+    if (!store) return 0;
+    if (typeof store.barCount === 'function') {
+      const n = Number(store.barCount());
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    }
+    if (typeof store.snapshot === 'function') {
+      const times = store.snapshot() && store.snapshot().times;
+      return Array.isArray(times) ? times.length : 0;
+    }
+    return 0;
+  }
+
+  function extraApproachingRight(range, store) {
+    const n = extraStoreBarCount(store);
+    const tip = n > 0 ? n - 1 : NaN;
+    if (typeof ViewportManager !== 'undefined'
+      && typeof ViewportManager.isWithinRightEdgePrefetch === 'function') {
+      return ViewportManager.isWithinRightEdgePrefetch(range, tip, { hardMin: 50, frac: 0.25 });
+    }
+    return !!(range && Number.isFinite(range.to) && Number.isFinite(tip) && Number(range.to) >= tip - 50);
+  }
+
+  function extraRightFetchEndSec(store, tf) {
+    const last = typeof store.lastTimeSec === 'function' ? Number(store.lastTimeSec()) : NaN;
+    const nowSec = Math.floor(Date.now() / 1000);
+    const limit = typeof HISTORY_CHUNK_LIMIT !== 'undefined' ? HISTORY_CHUNK_LIMIT : 3000;
+    const intervalSec = extraIntervalSec(tf);
+    if (typeof ViewportManager !== 'undefined'
+      && typeof ViewportManager.resolveRightHistoryFetchEndSec === 'function') {
+      return ViewportManager.resolveRightHistoryFetchEndSec({
+        lastTimeSec: last,
+        nowSec,
+        limit,
+        intervalSec,
+      });
+    }
+    if (!Number.isFinite(last) || last <= 0 || last >= nowSec) return null;
+    const iv = intervalSec > 0 ? intervalSec : 60;
+    return Math.min(last + limit * iv, nowSec);
+  }
+
   function requestedPlotIds(slotId) {
     if (typeof ChartAdapter === 'undefined' || typeof ChartAdapter.ddrFactory !== 'function') {
       return null;
@@ -1066,6 +1108,38 @@ const Workspace = (() => {
     return rsxSettings;
   }
 
+  function extraCloneLogicalRange(range) {
+    if (!range || !Number.isFinite(range.from) || !Number.isFinite(range.to)) return null;
+    return { from: range.from, to: range.to };
+  }
+
+  function extraVisibleLogicalRange(slotId, fallback) {
+    if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.getVisibleLogicalRange === 'function') {
+      const live = extraCloneLogicalRange(ChartAdapter.getVisibleLogicalRange(slotId));
+      if (live && live.to > live.from) return live;
+    }
+    return extraCloneLogicalRange(fallback);
+  }
+
+  function extraCaptureViewportAtMerge(slotId, rt, fallbackRange) {
+    const viewportRange = extraVisibleLogicalRange(slotId, fallbackRange);
+    let viewportAnchor = null;
+    const preSnap = typeof rt.store.snapshot === 'function' ? rt.store.snapshot() : null;
+    if (typeof ChartCompositor !== 'undefined' && ChartCompositor.captureViewportAnchor) {
+      viewportAnchor = ChartCompositor.captureViewportAnchor(preSnap && preSnap.times, viewportRange);
+    }
+    return { viewportRange, viewportAnchor };
+  }
+
+  function waitExtraPagingSettled(rt) {
+    if (!rt || !rt.scheduler || typeof rt.scheduler.whenIdle !== 'function') {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      rt.scheduler.whenIdle(resolve);
+    });
+  }
+
   function noteHistoryNav(slotId, range) {
     const id = typeof ChartSlot !== 'undefined' ? ChartSlot.resolveId(slotId) : slotId;
     if (!id || id === PRIMARY) return false;
@@ -1073,50 +1147,67 @@ const Workspace = (() => {
     if (!rt || !rt.store) return false;
     const primaryStore = runtime[PRIMARY] && runtime[PRIMARY].store;
     if (primaryStore && rt.store === primaryStore) return false;
-    if (rt.historyHasMore === false) return false;
     if (rt.navInFlight) return false;
-    if (!extraApproachingLeft(range)) return false;
-    const head = typeof rt.store.firstTimeSec === 'function' ? Number(rt.store.firstTimeSec()) : NaN;
-    if (!Number.isFinite(head) || head <= 0) return false;
+    const wantLeft = rt.historyHasMore !== false && extraApproachingLeft(range);
+    const wantRight = rt.historyHasNewer !== false && extraApproachingRight(range, rt.store);
+    if (!wantLeft && !wantRight) return false;
+    const edge = wantLeft ? 'left' : 'right';
+    if (edge === 'left') {
+      const head = typeof rt.store.firstTimeSec === 'function' ? Number(rt.store.firstTimeSec()) : NaN;
+      if (!Number.isFinite(head) || head <= 0) return false;
+      rt.navInFlight = true;
+      pageExtraHistory(id, rt, range, 'left', head).finally(() => {
+        rt.navInFlight = false;
+      });
+      return true;
+    }
+    const mk = typeof ChartSlot !== 'undefined' && typeof ChartSlot.marketKey === 'function'
+      ? ChartSlot.marketKey(id)
+      : null;
+    const endTimeSec = extraRightFetchEndSec(rt.store, mk && mk.timeframe);
+    if (endTimeSec == null) {
+      rt.historyHasNewer = false;
+      return false;
+    }
     rt.navInFlight = true;
-    prependExtraHistory(id, rt, range, head).finally(() => {
+    pageExtraHistory(id, rt, range, 'right', endTimeSec).finally(() => {
       rt.navInFlight = false;
     });
     return true;
   }
 
-  async function prependExtraHistory(slotId, rt, range, head) {
+  async function pageExtraHistory(slotId, rt, range, edge, cursorSec) {
     if (typeof API === 'undefined' || typeof API.fetchColumnarHistory !== 'function') return;
     const mk = ChartSlot.marketKey(slotId);
     if (!mk || !mk.timeframe) return;
     const limit = typeof HISTORY_CHUNK_LIMIT !== 'undefined' ? HISTORY_CHUNK_LIMIT : 3000;
     const rsxSettings = resolveRsxSettings();
-    const viewportRange = range && Number.isFinite(range.from) && Number.isFinite(range.to)
-      ? { from: range.from, to: range.to }
-      : null;
-    let viewportAnchor = null;
-    const preSnap = typeof rt.store.snapshot === 'function' ? rt.store.snapshot() : null;
-    if (typeof ChartCompositor !== 'undefined' && ChartCompositor.captureViewportAnchor) {
-      viewportAnchor = ChartCompositor.captureViewportAnchor(preSnap?.times, viewportRange);
-    }
+    const slots = requestedPlotIds(slotId);
+    const historyIsland = rt.store.windowMode === 'history';
+    const leftEof = edge === 'left';
     try {
       const columnar = await API.fetchColumnarHistory({
         tf: mk.timeframe,
-        endTimeSec: head,
+        endTimeSec: cursorSec,
         limit,
         symbol: mk.symbol,
-        includeForming: true,
+        includeForming: historyIsland ? false : true,
         rsxSettings,
+        ...(slots ? { slots } : {}),
       });
       if (!columnar || columnar.noData === true) {
-        rt.historyHasMore = false;
+        if (leftEof) rt.historyHasMore = false;
+        else rt.historyHasNewer = false;
         return;
       }
-      if (typeof rt.store.prependMonolith !== 'function') return;
-      const merge = rt.store.prependMonolith(columnar, {});
+      const mergeFn = leftEof ? rt.store.prependMonolith : rt.store.appendMonolith;
+      if (typeof mergeFn !== 'function') return;
+      const { viewportRange, viewportAnchor } = extraCaptureViewportAtMerge(slotId, rt, range);
+      const merge = mergeFn.call(rt.store, columnar, {});
       const added = Number(merge && merge.added) || 0;
       if (added <= 0) {
-        rt.historyHasMore = false;
+        if (leftEof) rt.historyHasMore = false;
+        else rt.historyHasNewer = false;
         return;
       }
       if (rt.scheduler) {
@@ -1125,11 +1216,12 @@ const Workspace = (() => {
           addedBars: added,
           viewportRange,
           viewportAnchor,
-          edge: 'left',
+          edge: leftEof ? 'left' : 'right',
         });
+        await waitExtraPagingSettled(rt);
       }
     } catch {
-      /* keep historyHasMore; next user pan may retry */
+      /* keep that edge open; next user pan may retry */
     }
   }
 
@@ -1367,6 +1459,8 @@ const Workspace = (() => {
         return { ok: false, fetched: true, reason: 'outside' };
       }
       rt.historyStore = island;
+      rt.historyHasMore = true;
+      rt.historyHasNewer = true;
       bindSlotStore(id, island);
       if (rt.scheduler && typeof rt.scheduler.markDirty === 'function') {
         rt.scheduler.markDirty({
@@ -1376,6 +1470,12 @@ const Workspace = (() => {
         });
       }
       await waitForSlotPaint(id);
+      if (typeof window !== 'undefined' && typeof window.syncWorkspaceNavigatorDemand === 'function') {
+        await window.syncWorkspaceNavigatorDemand();
+      }
+      if (typeof window !== 'undefined' && typeof window.packNavigatorsForSlot === 'function') {
+        await window.packNavigatorsForSlot(id, { force: true });
+      }
       return { ok: true, fetched: true, reason: 'ok' };
     } catch {
       return { ok: false, fetched: true, reason: 'unavailable' };
@@ -1395,6 +1495,8 @@ const Workspace = (() => {
     }
     const rt = runtime[slotId] || mountRuntime(slotId, store);
     rt.historyStore = null;
+    rt.historyHasMore = true;
+    rt.historyHasNewer = true;
     bindSlotStore(slotId, store);
     setLifecycle(slotId, 'loading');
     const limit = typeof HISTORY_CHUNK_LIMIT !== 'undefined' ? HISTORY_CHUNK_LIMIT : 3000;
@@ -1421,6 +1523,12 @@ const Workspace = (() => {
       }
       if (!opts || opts.paint !== false) {
         rt.scheduler.markDirty({ mode: 'full', viewport: 'fresh' });
+      }
+      if (typeof window !== 'undefined' && typeof window.syncWorkspaceNavigatorDemand === 'function') {
+        await window.syncWorkspaceNavigatorDemand();
+      }
+      if (typeof window !== 'undefined' && typeof window.packNavigatorsForSlot === 'function') {
+        await window.packNavigatorsForSlot(slotId, { force: true });
       }
       setLifecycle(slotId, 'waiting-live');
       return true;

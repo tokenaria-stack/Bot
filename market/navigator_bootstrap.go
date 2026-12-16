@@ -163,6 +163,61 @@ func withholdStreamsLocked(specs []NavigatorStreamSpec) {
 	}
 }
 
+type navigatorStreamHead struct {
+	usable            bool
+	reconcileRequired bool
+	engine            *NavigatorEngine
+	can               navigatorCanonical
+	fp                uint64
+	n                 int
+	coverageFirst     int64
+	coverageLast      int64
+}
+
+func snapshotStreamHeadsLocked(specs []NavigatorStreamSpec) map[string]navigatorStreamHead {
+	out := make(map[string]navigatorStreamHead, len(specs))
+	for _, spec := range specs {
+		st := navCache.streams[spec.Key]
+		if st == nil {
+			continue
+		}
+		out[spec.Key] = navigatorStreamHead{
+			usable:            streamUsableLocked(st),
+			reconcileRequired: st.reconcileRequired,
+			engine:            st.engine,
+			can:               st.can,
+			fp:                st.fp,
+			n:                 st.n,
+			coverageFirst:     st.coverageFirst,
+			coverageLast:      st.coverageLast,
+		}
+	}
+	return out
+}
+
+func restoreStreamHeadsAfterFailedHandoff(specs []NavigatorStreamSpec, heads map[string]navigatorStreamHead) {
+	navCache.mu.Lock()
+	defer navCache.mu.Unlock()
+	for _, spec := range specs {
+		st := navCache.streams[spec.Key]
+		if st == nil {
+			continue
+		}
+		prev, had := heads[spec.Key]
+		if had && prev.usable {
+			st.reconcileRequired = prev.reconcileRequired
+			st.engine = prev.engine
+			st.can = prev.can
+			st.fp = prev.fp
+			st.n = prev.n
+			st.coverageFirst = prev.coverageFirst
+			st.coverageLast = prev.coverageLast
+			continue
+		}
+		st.reconcileRequired = true
+	}
+}
+
 func executeNativeCandidates(specs []NavigatorStreamSpec, closed []exchange.Kline) []navigatorCandidate {
 	out := make([]navigatorCandidate, 0, len(specs))
 	if len(closed) == 0 {

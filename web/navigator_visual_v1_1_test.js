@@ -194,9 +194,10 @@ async function main() {
     assert.ok(!boot.includes('NAVIGATOR_ISLAND_PACK_DEBOUNCE_MS'));
   });
 
-  await test('15b. empty pack cannot clear a committed overlay', () => {
-    assert.ok(boot.includes("!packStatus || packStatus === 'incomplete' || packStatus === 'failed'"));
-    assert.ok(boot.includes("packStatus === 'ready' && lineN === 0 && markN === 0"));
+  await test('15b. incomplete pack cannot replace a committed overlay', () => {
+    assert.ok(boot.includes('function navigatorReadyPackPayload'));
+    assert.ok(boot.includes("if (packStatus !== 'ready') return null"));
+    assert.ok(!boot.includes("readyEmpty ? null : liveNavigatorResult"));
     assert.ok(!boot.includes('navigatorPackIslandMatches'));
     assert.ok(!apiSrc.includes('__navigatorDemandMeta'));
   });

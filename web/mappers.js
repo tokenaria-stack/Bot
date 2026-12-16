@@ -216,12 +216,119 @@ function navigatorPackRequestMatches(request, current) {
   return true;
 }
 
+function navigatorPackWindowBounds(fromMs, toMs) {
+  const lo = fromMs > 0 ? fromMs : 1;
+  const hi = toMs > 0 ? toMs : Number.MAX_SAFE_INTEGER;
+  return { lo, hi };
+}
+
+function navigatorLinePriceAtMs(line, tMs) {
+  const t1 = Number(line && line.time1);
+  const t2 = Number(line && line.time2);
+  const y1 = Number(line && line.y1);
+  const y2 = Number(line && line.y2);
+  if (!Number.isFinite(t1) || !Number.isFinite(t2) || t2 === t1) return y1;
+  return y1 + (y2 - y1) * (tMs - t1) / (t2 - t1);
+}
+
+/** True when the line does not intersect [fromMs, toMs] (Go clip keep=false outside). */
+function navigatorLineOutsideMsRange(line, fromMs, toMs) {
+  const t1 = Number(line && line.time1);
+  const t2 = Number(line && line.time2);
+  if (!Number.isFinite(t1) || !Number.isFinite(t2) || t1 <= 0 || t2 <= 0) return true;
+  const { lo, hi } = navigatorPackWindowBounds(fromMs, toMs);
+  return t2 < lo || t1 > hi;
+}
+
+/** Complement of Go clipNavigatorLineToWindow: keep stubs strictly outside [fromMs, toMs]. */
+function navigatorLineStubsOutsideMsRange(line, fromMs, toMs) {
+  const t1 = Number(line && line.time1);
+  const t2 = Number(line && line.time2);
+  if (!Number.isFinite(t1) || !Number.isFinite(t2) || t1 <= 0 || t2 <= 0) return [line];
+  const { lo, hi } = navigatorPackWindowBounds(fromMs, toMs);
+  if (t2 < lo || t1 > hi) return [line];
+  if (t1 >= lo && t2 <= hi) return [];
+  const stubs = [];
+  if (t1 < lo) {
+    stubs.push({ ...line, time2: lo, y2: navigatorLinePriceAtMs(line, lo) });
+  }
+  if (t2 > hi) {
+    stubs.push({ ...line, time1: hi, y1: navigatorLinePriceAtMs(line, hi) });
+  }
+  return stubs;
+}
+
+function navigatorMarkerOutsideMsRange(marker, fromMs, toMs) {
+  const t = Number(marker && marker.time);
+  if (!Number.isFinite(t) || t <= 0) return true;
+  const { lo, hi } = navigatorPackWindowBounds(fromMs, toMs);
+  return t < lo || t > hi;
+}
+
+function navigatorZoneStubsOutsideMsRange(zone, fromMs, toMs) {
+  const t1 = Number(zone && (zone.startTime ?? zone.time1));
+  const t2 = Number(zone && (zone.endTime ?? zone.time2));
+  if (!Number.isFinite(t1) || !Number.isFinite(t2) || t1 <= 0 || t2 <= 0) return [zone];
+  const { lo, hi } = navigatorPackWindowBounds(fromMs, toMs);
+  if (t2 < lo || t1 > hi) return [zone];
+  if (t1 >= lo && t2 <= hi) return [];
+  const stubs = [];
+  const startKey = Object.prototype.hasOwnProperty.call(zone, 'startTime') ? 'startTime' : 'time1';
+  const endKey = Object.prototype.hasOwnProperty.call(zone, 'endTime') ? 'endTime' : 'time2';
+  if (t1 < lo) {
+    stubs.push({ ...zone, [endKey]: lo });
+  }
+  if (t2 > hi) {
+    stubs.push({ ...zone, [startKey]: hi });
+  }
+  return stubs;
+}
+
 /**
- * Commit gate: same island left edge, same identity.
- * Tip (toMs) may advance while the GET is in flight; a pack that still
- * covers [fromMs, request.toMs] inside the current island is valid.
- * A pack whose fromMs is later than the loaded island is stale coverage — reject.
+ * READY / READY-EMPTY replacement: next pack owns [fromMs,toMs].
+ * Previous geometry outside that range is kept (including clipped stubs).
+ * Same chart TF only.
  */
+function mergeNavigatorCommittedPack(prevPayload, nextPayload, fromMs, toMs, tf) {
+  if (!nextPayload) return prevPayload || null;
+  if (!prevPayload || !prevPayload.navigators || !prevPayload.navigators.price) return nextPayload;
+  const prevPrice = prevPayload.navigators.price;
+  const nextPrice = nextPayload.navigators && nextPayload.navigators.price;
+  if (!nextPrice) return nextPayload;
+  const wantTf = String(tf || '');
+  const prevLines = Array.isArray(prevPrice.lines) ? prevPrice.lines : [];
+  if (wantTf) {
+    const sample = prevLines.find((ln) => ln && ln.interval);
+    if (sample && String(sample.interval) !== wantTf) return nextPayload;
+  }
+  const keptLines = [];
+  for (let i = 0; i < prevLines.length; i++) {
+    const stubs = navigatorLineStubsOutsideMsRange(prevLines[i], fromMs, toMs);
+    for (let j = 0; j < stubs.length; j++) keptLines.push(stubs[j]);
+  }
+  const nextLines = Array.isArray(nextPrice.lines) ? nextPrice.lines : [];
+  const keptMarkers = (Array.isArray(prevPrice.markers) ? prevPrice.markers : [])
+    .filter((m) => navigatorMarkerOutsideMsRange(m, fromMs, toMs));
+  const nextMarkers = Array.isArray(nextPrice.markers) ? nextPrice.markers : [];
+  const prevZones = Array.isArray(prevPrice.backgroundZones) ? prevPrice.backgroundZones : [];
+  const keptZones = [];
+  for (let i = 0; i < prevZones.length; i++) {
+    const stubs = navigatorZoneStubsOutsideMsRange(prevZones[i], fromMs, toMs);
+    for (let j = 0; j < stubs.length; j++) keptZones.push(stubs[j]);
+  }
+  const nextZones = Array.isArray(nextPrice.backgroundZones) ? nextPrice.backgroundZones : [];
+  const price = {
+    ...nextPrice,
+    lines: keptLines.concat(nextLines),
+    markers: keptMarkers.concat(nextMarkers),
+    backgroundZones: keptZones.concat(nextZones),
+  };
+  return {
+    ...nextPayload,
+    navigators: { ...nextPayload.navigators, price },
+  };
+}
+
 function navigatorPackCommitMatches(request, current) {
   if (!request || !current) return false;
   if (Number(request.epoch) !== Number(current.epoch)) return false;
@@ -650,6 +757,8 @@ if (typeof window !== 'undefined') {
     navigatorPackRequestKey,
     navigatorPackRequestMatches,
     navigatorPackCommitMatches,
+    mergeNavigatorCommittedPack,
+    navigatorLineOutsideMsRange,
     navigatorLineEndpointRange,
     measureNavigatorCoverage,
     normalizeStrategyMatrix,
@@ -675,6 +784,8 @@ if (typeof module !== 'undefined' && module.exports) {
     navigatorPackRequestKey,
     navigatorPackRequestMatches,
     navigatorPackCommitMatches,
+    mergeNavigatorCommittedPack,
+    navigatorLineOutsideMsRange,
     navigatorLineEndpointRange,
     measureNavigatorCoverage,
     mapNavigatorLinesForChart,

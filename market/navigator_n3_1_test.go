@@ -780,6 +780,64 @@ func TestN31_PackClipPreservesCanonicalTimes(t *testing.T) {
 	_ = anchor
 }
 
+func TestN31_FormingTipPackReady(t *testing.T) {
+	market.ResetNavigatorCacheForTest()
+	kl := n31Closed(40, 60_000)
+	last := kl[len(kl)-1]
+	formingOpen, err := data.NextBarOpen(last.OpenTime, "1m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ct, err := data.BarCloseTimeMs(formingOpen, "1m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := ct - 1
+	if !data.IsFormingCloseTime(ct, now) {
+		t.Fatal("clock")
+	}
+	market.SetNavigatorNowMsForTest(func() int64 { return now })
+	defer market.SetNavigatorNowMsForTest(nil)
+	specs := market.NavigatorPriceSpecs("BTCUSDT", "1m", n31Panes())
+	if err := market.NavigatorSyncHolder("tf:1m", keysOf(specs)); err != nil {
+		t.Fatal(err)
+	}
+	market.NavigatorBootstrapPrice(specs, kl)
+	got := market.PackLiveNavigators("BTCUSDT", "1m", n31Panes(), kl[0].OpenTime, formingOpen)
+	if got["price"].PackStatus != market.NavigatorPackReady {
+		t.Fatalf("packStatus=%q want ready", got["price"].PackStatus)
+	}
+}
+
+func TestN31_MissingClosedPackIncomplete(t *testing.T) {
+	market.ResetNavigatorCacheForTest()
+	kl := n31Closed(40, 60_000)
+	last := kl[len(kl)-1]
+	missingOpen, err := data.NextBarOpen(last.OpenTime, "1m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ct, err := data.BarCloseTimeMs(missingOpen, "1m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := ct + 1
+	if data.IsFormingCloseTime(ct, now) {
+		t.Fatal("want closed")
+	}
+	market.SetNavigatorNowMsForTest(func() int64 { return now })
+	defer market.SetNavigatorNowMsForTest(nil)
+	specs := market.NavigatorPriceSpecs("BTCUSDT", "1m", n31Panes())
+	if err := market.NavigatorSyncHolder("tf:1m", keysOf(specs)); err != nil {
+		t.Fatal(err)
+	}
+	market.NavigatorBootstrapPrice(specs, kl)
+	got := market.PackLiveNavigators("BTCUSDT", "1m", n31Panes(), kl[0].OpenTime, missingOpen)
+	if got["price"].PackStatus != market.NavigatorPackIncomplete {
+		t.Fatalf("packStatus=%q want incomplete", got["price"].PackStatus)
+	}
+}
+
 func keysOf(specs []market.NavigatorStreamSpec) []string {
 	out := make([]string, len(specs))
 	for i, s := range specs {

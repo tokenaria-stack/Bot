@@ -9,6 +9,30 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## EXTRA-HISTORY-PAGING-V1 — extra slots page both edges (Dec 2026)
+
+**Context:** Extra charts hydrated a 3000-bar chunk and could prepend only. Truncated HISTORY islands (e.g. April tip) could not grow toward live. Navigator demand/pack does not own candles or TimeCamera.
+
+**Decision:** Extend Workspace `noteHistoryNav` with right fetch via `ViewportManager.resolveRightHistoryFetchEndSec`, `appendMonolith`, independent `historyHasNewer`. Same `HISTORY_CHUNK_LIMIT`. HISTORY `includeForming: false`; `routeTick` still skips HISTORY.
+
+**Rejected:** Per-slot `HydrationOrchestrator` — **Reason:** second pipeline; primary hydrator is bound to `liveColumnarStore`. Packing Navigator after every chunk — **Reason:** Chapter 2 overlay generation. Rebinding HISTORY to LIVE on right page — **Reason:** microscope ownership.
+
+**Consequences:** Operator accepted. Extra-slot history scroll verified (no jump). Viewport recapture at merge; `navInFlight` until `whenIdle`. Stale Navigator overlay after paging remains Chapter 2.
+
+---
+
+## NAVIGATOR-SLOT-SETTINGS-ADMISSION-V1 — demand uses pack pane sets (Dec 2026)
+
+**Context:** Demand admitted primary `navigatorPanesCopy()` while extra pack used slot `navSettings`. Different swing lengths → different stream keys → extra INCOMPLETE.
+
+**Decision:** Pass unique enabled-slot pane maps on `POST /api/navigator/demand`. `UnionNavigatorPriceSpecs` + `SyncNavigatorWorkspaceIsland(..., paneSets)`. Empty body still live panes. `island` = published meta ∧ cover of those specs.
+
+**Rejected:** Extra-only holder replace — **Reason:** would unpin primary digest on the same TF. New stream identity — **Reason:** keep `NavigatorPriceSpecs`.
+
+**Consequences:** Operator accepted. Extra 1h and primary 15m both display.
+
+---
+
 ## MA-HIST-WINDOW-REUSE-1 — MA paint follows the loaded island (Dec 2026)
 
 **Context:** `/api/ma` already used `loadedCandleWindow` (same request shape as BB/SVP/Weekend/Moon). After the first paint, `reusePaint` skipped refetch whenever `sameCalc` matched, including after history prepend. Lines stayed on the first ~3000-bar body while the chart store grew toward 9000.
@@ -306,6 +330,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 **Rejected:** `overflow-x` on `.toolbar` itself — **Reason:** CSS overflow-x:auto forces overflow-y auto and clips absolute menus. Keeping the labeled current-TF chip — **Reason:** duplicates `.tf-btn.active`. Visible scrollbar — **Reason:** operator rejected. Restoring Candles/Bars/Line text — **Reason:** PRICE-SERIES-STYLE-1.1 freeze.
 
 **Consequences:** Frozen `f8f5ef4`. Do not reopen TimeCamera, `#charts-stack` resize, or Chapter 2 MTF Period. Parked drawing/Star/research stay uncommitted.
+
+---
+
+## NAVIGATOR-RENDERING-SLOT-DECORATE-2 — overlay style/length from slot C.1 (Dec 2026)
+
+**Context:** Navigator Rendering Across Slots V1. Eye/HHLL already used `args.slotId`. `decorateOverlay` and `filterNavigatorLinesByTerm` still loaded pane settings via `getContext()` (`live` → primary). Extra charts inherited primary `linesVisible` and Long/Medium/Short. Pack commit Step 1 is separate (`navigatorReadyPackPayload`).
+
+**Decision:** Mapping, line filter, and decorate all take `state.slotId`. Pane Inputs/Style come from `dashboard_nav_settings_v1_{slot}_{pane}`. Prefs eye and Save as default / Default stay `MTF-NAV-MA-SLOT-SETTINGS-C1`. No compositor, no N3.1 math, no HTF overlay.
+
+**Rejected:** Keep `getContext()` for overlay presentation — **Reason:** that is the leak. A second settings store — **Reason:** C.1 is the document. True freeze of this step — **Reason:** uncommitted; origin freeze waits for commit/push.
+
+**Consequences:** Operator accepted Step 2. READY-EMPTY range clip, extra HISTORY / microscope pack, forming-tip coverage are Step 3. Do not reopen C.1 keys.
 
 ---
 

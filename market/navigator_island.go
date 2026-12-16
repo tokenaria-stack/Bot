@@ -197,6 +197,12 @@ func islandUnchanged(symbol, interval string, fromMs, toMs int64) bool {
 	return false
 }
 
+// NavigatorStreamsCoverPublishedIsland is true when every spec is usable and
+// its histTimes cover the published island series bounds.
+func NavigatorStreamsCoverPublishedIsland(specs []NavigatorStreamSpec, symbol, interval string) bool {
+	return navigatorStreamsCoverPublishedIsland(specs, symbol, interval)
+}
+
 func navigatorStreamsCoverPublishedIsland(specs []NavigatorStreamSpec, symbol, interval string) bool {
 	if len(specs) == 0 {
 		return false
@@ -209,7 +215,7 @@ func navigatorStreamsCoverPublishedIsland(specs []NavigatorStreamSpec, symbol, i
 	}
 	for _, spec := range specs {
 		st := navCache.streams[spec.Key]
-		if st == nil || st.reconcileRequired || st.engine == nil {
+		if !streamUsableLocked(st) {
 			return false
 		}
 		ht := st.engine.histTimes
@@ -365,8 +371,15 @@ func finishNativeIslandAfterJoin(specs []NavigatorStreamSpec, rest *exchange.Bin
 
 func runNativePriceIslandHandoff(specs []NavigatorStreamSpec, rest *exchange.BinanceExchange, symbol, interval string, snapFn func() []exchange.Kline) bool {
 	navCache.mu.Lock()
+	heads := snapshotStreamHeadsLocked(specs)
 	withholdStreamsLocked(specs)
 	navCache.mu.Unlock()
+	ok := false
+	defer func() {
+		if !ok {
+			restoreStreamHeadsAfterFailedHandoff(specs, heads)
+		}
+	}()
 	for attempt := 0; attempt < navigatorHandoffMaxAttempts; attempt++ {
 		fromMs, toMs := takePendingIsland(symbol, interval)
 		if fromMs <= 0 || toMs <= 0 {
@@ -422,6 +435,7 @@ func runNativePriceIslandHandoff(specs []NavigatorStreamSpec, rest *exchange.Bin
 		tagIslandOnStreams(specs, fromMs, toMs, liveTip)
 		sFirst, sLast := islandSeriesOpenBounds(series)
 		publishIslandMeta(symbol, interval, fromMs, toMs, sFirst, sLast, liveTip, true)
+		ok = true
 		return true
 	}
 	return false

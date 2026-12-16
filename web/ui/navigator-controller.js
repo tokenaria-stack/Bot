@@ -1259,10 +1259,10 @@ const NavigatorController = (() => {
     const pref = (typeof NavigatorPrefs !== 'undefined')
       ? NavigatorPrefs.loadSlotPref(slotId)
       : { hhll: 'None', markerStyles: {} };
-    const settings = loadNavigatorPaneSettings('price', getContext());
+    const settings = loadNavigatorPaneSettings('price', slotId);
     const overlayOn = typeof NavigatorPrefs === 'undefined' || NavigatorPrefs.isVisible(slotId);
     let lines = args && args.lines ? args.lines.slice() : [];
-    lines = filterNavigatorLinesByTerm(lines, 'price');
+    lines = filterNavigatorLinesByTerm(lines, 'price', slotId);
     let markers = args && args.markers ? args.markers : [];
     if (typeof NavigatorPrefs !== 'undefined' && NavigatorPrefs.filterMarkersForDisplay) {
       markers = NavigatorPrefs.filterMarkersForDisplay(markers, pref);
@@ -1297,8 +1297,9 @@ const NavigatorController = (() => {
     syncPriceNavigatorLegend();
   }
 
-  function filterNavigatorLinesByTerm(lines, pane) {
-    const settings = loadNavigatorPaneSettings(pane, getContext());
+  function filterNavigatorLinesByTerm(lines, pane, slotId) {
+    const slot = slotId || activeSettingsSlotId || 'primary';
+    const settings = loadNavigatorPaneSettings(pane, slot);
     const allowed = [];
     if (settings.useLong !== false) allowed.push('solid');
     if (settings.useMedium !== false) allowed.push('dashed');

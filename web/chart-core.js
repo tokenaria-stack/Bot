@@ -3861,13 +3861,13 @@
     return null;
   }
 
-  function mapPriceNavigatorLines(dto, candles) {
+  function mapPriceNavigatorLines(dto, candles, slotId) {
     const raw = Array.isArray(dto && dto.lines) ? dto.lines : [];
     const mapped = (typeof window !== 'undefined' && window.Mappers && typeof window.Mappers.mapNavigatorLinesForChart === 'function')
       ? window.Mappers.mapNavigatorLinesForChart(raw, candles)
       : (typeof mapNavigatorLinesForChart === 'function' ? mapNavigatorLinesForChart(raw, candles) : []);
     if (typeof filterNavigatorLinesByTerm === 'function') {
-      return filterNavigatorLinesByTerm(mapped, 'price');
+      return filterNavigatorLinesByTerm(mapped, 'price', slotId);
     }
     return mapped;
   }
@@ -3951,7 +3951,7 @@
       return [];
     }
     const primitive = ensurePriceNavigatorPrimitive(state);
-    let lines = mapPriceNavigatorLines(dto, candles);
+    let lines = mapPriceNavigatorLines(dto, candles, state && state.slotId);
     const zones = mapPriceNavigatorZones(dto);
     let markers = mapPriceNavigatorMarkers(dto, candles);
     let visLines = true;

@@ -102,9 +102,15 @@ await test('far-from-left extra pan does not fetch', () => {
 
 await test('m4 does not use fitContent', () => {
   const ws = read('ui/workspace.js');
-  const nav = ws.slice(ws.indexOf('function noteHistoryNav'), ws.indexOf('async function hydrate'));
+  const nav = ws.slice(ws.indexOf('function extraCloneLogicalRange'), ws.indexOf('async function hydrate'));
   assert.ok(nav.includes('prependMonolith'));
+  assert.ok(nav.includes('appendMonolith'));
+  assert.ok(nav.includes('historyHasNewer'));
+  assert.ok(nav.includes('extraCaptureViewportAtMerge'));
+  assert.ok(nav.includes('waitExtraPagingSettled'));
+  assert.ok(nav.includes('getVisibleLogicalRange'));
   assert.ok(!nav.includes('fitContent'));
+  assert.ok(!nav.includes('HydrationOrchestrator'));
 });
 console.log('mtf_m4_history_nav_test ok');
 })().catch((err) => {

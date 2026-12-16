@@ -10,6 +10,22 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## EXTRA-HISTORY-PAGING-V1
+
+- Operator accepted extra left/right paging on Workspace (no extra hydrator). Merge-time viewport capture; in-flight until scheduler idle. Operator: extra-slot history scroll is smooth. Tests: `web/extra_history_paging_test.js`, `web/mtf_m4_history_nav_test.js`. Not a freeze. Overlay lifecycle is next.
+
+## NAVIGATOR-SLOT-SETTINGS-ADMISSION-V1
+
+- Operator accepted demand `UnionNavigatorPriceSpecs` for enabled slot pane sets. Extra 1h and primary 15m both READY. Tests: `market/navigator_demand_settings_test.go`. Not a freeze.
+
+## NAVIGATOR-RENDERING-HISTORY-3
+
+- Operator accepted extra HISTORY pack on that slot window; READY-EMPTY/READY range-merge; forming tip is not incomplete closed coverage. Tests: `web/navigator_history_pack_test.js`. Not a freeze.
+
+## NAVIGATOR-RENDERING-SLOT-DECORATE-2
+
+- Operator accepted per-slot overlay style/length (`decorateOverlay` + `filterNavigatorLinesByTerm` + `mapPriceNavigatorLines` `slotId`). C.1 Save as default untouched. Tests: `navigator_slot_decorate_test.js`. Pack Step 1 in the same tree. Not a freeze.
+
 ## MA-HIST-WINDOW-REUSE-1
 
 - Operator accepted MA `reusePaint` keyed by loaded `count:endMs` so history prepend refetches `/api/ma` (`a0ad930`). Color/reorder still skip math. Caps unchanged. Tests: `ma_lifecycle_test.js`, `ma_interaction_test.js`. Not a freeze.

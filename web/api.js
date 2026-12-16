@@ -344,13 +344,16 @@ const API = {
     return { settings: data, generation: 0, changed: true };
   },
 
-  async syncNavigatorDemand(tf, hold = true, coverage = null) {
+  async syncNavigatorDemand(tf, hold = true, coverage = null, navSettings = null) {
     const body = { tf, hold: hold !== false };
     const fromMs = coverage && Number(coverage.fromMs);
     const toMs = coverage && Number(coverage.toMs);
     if (Number.isFinite(fromMs) && fromMs > 0 && Number.isFinite(toMs) && toMs > 0) {
       body.coverageFromMs = Math.floor(fromMs);
       body.coverageToMs = Math.floor(toMs);
+    }
+    if (hold !== false && navSettings != null) {
+      body.navSettings = navSettings;
     }
     const resp = await fetch('/api/navigator/demand', {
       method: 'POST',

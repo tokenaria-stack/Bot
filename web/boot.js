@@ -944,6 +944,8 @@
     }
   }
   window.subscribeWorkspaceTfs = subscribeWorkspaceTfs;
+  window.packNavigatorsForSlot = packNavigatorsForSlot;
+  window.syncWorkspaceNavigatorDemand = syncWorkspaceNavigatorDemand;
 
   let navigatorHeldTfs = new Set();
 
@@ -1040,6 +1042,8 @@
     const id = resolveNavSlotId(slotId);
     if (id === 'primary') return liveNavigatorResult;
     if (Object.prototype.hasOwnProperty.call(extraNavigatorResult, id)) return extraNavigatorResult[id];
+    const store = extraSlotStore(id);
+    if (store && store.windowMode === 'history') return null;
     const tf = (typeof ChartSlot !== 'undefined' && typeof ChartSlot.timeframe === 'function')
       ? ChartSlot.timeframe(id)
       : '';
@@ -1058,21 +1062,57 @@
   }
   window.releaseNavigatorSlot = releaseNavigatorSlot;
 
+  function navigatorDemandSettingsForTf(tf) {
+    const want = String(tf || '');
+    if (!want) return [];
+    const slots = workspaceNavigatorSlots();
+    const out = [];
+    const seen = Object.create(null);
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i];
+      if (String(slot.tf || '') !== want) continue;
+      if (typeof NavigatorPrefs !== 'undefined' && typeof NavigatorPrefs.isEnabled === 'function'
+        && !NavigatorPrefs.isEnabled(slot.id)) continue;
+      let payload = null;
+      if (typeof NavigatorController !== 'undefined' && typeof NavigatorController.getNavigatorPayload === 'function') {
+        try {
+          payload = NavigatorController.getNavigatorPayload(slot.id) || {};
+        } catch {
+          payload = {};
+        }
+      }
+      const key = JSON.stringify(payload);
+      if (seen[key]) continue;
+      seen[key] = true;
+      out.push(payload);
+    }
+    return out;
+  }
+
   function navigatorIslandCoverage(tf) {
     const want = String(tf || '');
     if (!want) return null;
     const slots = workspaceNavigatorSlots();
+    let fromMs = 0;
+    let toMs = 0;
+    let any = false;
     for (let i = 0; i < slots.length; i++) {
       const slot = slots[i];
       if (String(slot.tf || '') !== want) continue;
       if (typeof NavigatorPrefs !== 'undefined' && typeof NavigatorPrefs.isEnabled === 'function'
         && !NavigatorPrefs.isEnabled(slot.id)) continue;
       const params = navigatorIslandParamsForSlot(slot.id);
-      if (params && params.fromMs > 0 && params.toMs > 0) {
-        return { fromMs: params.fromMs, toMs: params.toMs };
+      if (!params || !(params.fromMs > 0) || !(params.toMs > 0)) continue;
+      if (!any) {
+        fromMs = params.fromMs;
+        toMs = params.toMs;
+        any = true;
+      } else {
+        if (params.fromMs < fromMs) fromMs = params.fromMs;
+        if (params.toMs > toMs) toMs = params.toMs;
       }
     }
-    return null;
+    return any ? { fromMs, toMs } : null;
   }
 
   function navigatorPublishedCovers(tf, cov) {
@@ -1123,9 +1163,10 @@
       for (const tf of next) {
         try {
           const cov = navigatorShouldPostIsland(tf, navigatorIslandCoverage(tf));
-          let res = await API.syncNavigatorDemand(tf, true, cov);
+          const panes = navigatorDemandSettingsForTf(tf);
+          let res = await API.syncNavigatorDemand(tf, true, cov, panes);
           if (cov && res && res.ok !== false && res.island === false) {
-            res = await API.syncNavigatorDemand(tf, true, cov);
+            res = await API.syncNavigatorDemand(tf, true, cov, panes);
           }
           rememberNavigatorDemandCoverage(tf, cov, res);
         } catch (err) {
@@ -2100,7 +2141,27 @@
     }
   }
 
-  function commitLiveNavigatorPack(result, request) {
+  /** READY / READY-EMPTY → payload. INCOMPLETE / FAILED / missing → null (caller must not replace last READY). */
+  function navigatorReadyPackPayload(result) {
+    if (result?.warmingUp) return null;
+    const payload = result?.data || result || null;
+    const price = payload && payload.navigators && payload.navigators.price;
+    const packStatus = String(price && price.packStatus || '').toLowerCase();
+    if (packStatus !== 'ready') return null;
+    return payload;
+  }
+
+  function navigatorPackSettingsMatch(prevIdent, nextIdent) {
+    if (!prevIdent || !nextIdent) return true;
+    const a = String(prevIdent);
+    const b = String(nextIdent);
+    const ia = a.indexOf('|');
+    const ib = b.indexOf('|');
+    if (ia < 0 || ib < 0) return true;
+    return a.slice(ia) === b.slice(ib);
+  }
+
+  function commitLiveNavigatorPack(result, request, ident) {
     const matchFn = (typeof window !== 'undefined' && window.Mappers && window.Mappers.navigatorPackCommitMatches)
       || (typeof navigatorPackCommitMatches === 'function' ? navigatorPackCommitMatches : null);
     const current = navigatorLoadedIslandParams();
@@ -2108,28 +2169,23 @@
       navigatorLastPackNeedsRecovery = true;
       return false;
     }
-    if (result?.warmingUp) {
+    const payload = navigatorReadyPackPayload(result);
+    if (!payload) {
       navigatorLastPackNeedsRecovery = true;
       return false;
     }
-    const payload = result?.data || result || null;
-    const price = payload && payload.navigators && payload.navigators.price;
-    const packStatus = String(price && price.packStatus || '').toLowerCase();
-    const lineN = price && Array.isArray(price.lines) ? price.lines.length : 0;
-    const markN = price && Array.isArray(price.markers) ? price.markers.length : 0;
-    if (!packStatus || packStatus === 'incomplete' || packStatus === 'failed') {
-      navigatorLastPackNeedsRecovery = true;
-      return false;
-    }
-    const readyEmpty = packStatus === 'ready' && lineN === 0 && markN === 0;
     navigatorLastPackNeedsRecovery = false;
     navigatorRecoveryIdent = '';
-    liveNavigatorResult = payload;
+    const mergeFn = (typeof window !== 'undefined' && window.Mappers && window.Mappers.mergeNavigatorCommittedPack)
+      || (typeof mergeNavigatorCommittedPack === 'function' ? mergeNavigatorCommittedPack : null);
+    liveNavigatorResult = (mergeFn && navigatorPackSettingsMatch(navigatorPackedIslandKey, ident))
+      ? mergeFn(liveNavigatorResult, payload, request.fromMs, request.toMs, request.tf)
+      : payload;
     if (typeof window !== 'undefined') window.liveNavigatorResult = liveNavigatorResult;
     navigatorPackedIslandKey = navigatorIslandIdentity(request);
     if (typeof window !== 'undefined') window.navigatorPackedFromMs = request.fromMs;
     if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.setNavigatorOverlay === 'function') {
-      ChartAdapter.setNavigatorOverlay('primary', readyEmpty ? null : liveNavigatorResult);
+      ChartAdapter.setNavigatorOverlay('primary', liveNavigatorResult);
     }
     if (typeof window !== 'undefined' && window.__navigatorCoverageV111) {
       window.__navigatorCoverageV111.restPack.fromMs = request.fromMs;
@@ -2185,15 +2241,13 @@
         || (typeof navigatorPackCommitMatches === 'function' ? navigatorPackCommitMatches : null);
       const current = navigatorIslandParamsForSlot(id);
       if (!matchFn || !matchFn(request, current)) return false;
-      if (result?.warmingUp) return false;
-      const payload = result?.data || result || null;
-      const price = payload && payload.navigators && payload.navigators.price;
-      const packStatus = String(price && price.packStatus || '').toLowerCase();
-      const lineN = price && Array.isArray(price.lines) ? price.lines.length : 0;
-      const markN = price && Array.isArray(price.markers) ? price.markers.length : 0;
-      if (!packStatus || packStatus === 'incomplete' || packStatus === 'failed') return false;
-      const readyEmpty = packStatus === 'ready' && lineN === 0 && markN === 0;
-      extraNavigatorResult[id] = readyEmpty ? null : payload;
+      const payload = navigatorReadyPackPayload(result);
+      if (!payload) return false;
+      const mergeFn = (typeof window !== 'undefined' && window.Mappers && window.Mappers.mergeNavigatorCommittedPack)
+        || (typeof mergeNavigatorCommittedPack === 'function' ? mergeNavigatorCommittedPack : null);
+      extraNavigatorResult[id] = (mergeFn && navigatorPackSettingsMatch(extraNavigatorPackedKey[id], ident))
+        ? mergeFn(extraNavigatorResult[id], payload, request.fromMs, request.toMs, request.tf)
+        : payload;
       extraNavigatorPackedKey[id] = ident;
       if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.setNavigatorOverlay === 'function') {
         ChartAdapter.setNavigatorOverlay(id, extraNavigatorResult[id]);
@@ -2246,7 +2300,7 @@
         userTfChange: options.userTfChange === true,
         params: { fromMs: request.fromMs, toMs: request.toMs, symbol: request.symbol, navSettings: settings },
       });
-      const ok = commitLiveNavigatorPack(result, request);
+      const ok = commitLiveNavigatorPack(result, request, ident);
       if (ok) navigatorPackedIslandKey = ident;
       return ok;
     } catch (err) {
@@ -2522,6 +2576,7 @@
         const demanded = workspaceNavigatorTimeframes();
         if (demanded && demanded.size > 0) {
           await packLiveNavigatorsForIsland({ force: true });
+          await packExtraNavigatorOverlays({ force: true });
           await recoverNavigatorOverlayIfBlank();
         } else {
           clearNavigatorDisabledState();

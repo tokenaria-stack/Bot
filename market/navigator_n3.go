@@ -119,6 +119,25 @@ func NavigatorPriceSpecs(symbol, interval string, panes map[string]NavigatorUISe
 	return out
 }
 
+// UnionNavigatorPriceSpecs concatenates Price specs for each pane set, unique by stream key.
+func UnionNavigatorPriceSpecs(symbol, interval string, paneSets []map[string]NavigatorUISettings) []NavigatorStreamSpec {
+	if len(paneSets) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{})
+	var out []NavigatorStreamSpec
+	for _, panes := range paneSets {
+		for _, s := range NavigatorPriceSpecs(symbol, interval, panes) {
+			if _, ok := seen[s.Key]; ok {
+				continue
+			}
+			seen[s.Key] = struct{}{}
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 // NavigatorSyncHolder replaces one workspace holder's stream-key set. Admission is all-or-nothing.
 func NavigatorSyncHolder(holder string, keys []string) error {
 	return navCache.syncHolder(holder, keys)
@@ -373,6 +392,32 @@ func NavigatorHasStream(key string) bool {
 	defer navCache.mu.Unlock()
 	_, ok := navCache.streams[key]
 	return ok
+}
+
+func streamUsableLocked(st *navigatorRetain) bool {
+	return st != nil && st.engine != nil && !st.reconcileRequired
+}
+
+// NavigatorStreamUsable is true when PackLiveNavigators can clone this key.
+// Key existence alone is not enough (withheld / nil engine).
+func NavigatorStreamUsable(key string) bool {
+	navCache.mu.Lock()
+	defer navCache.mu.Unlock()
+	return streamUsableLocked(navCache.streams[key])
+}
+
+// NavigatorSetStreamUnusableForTest marks a retained key withheld (and optionally nil-engine).
+func NavigatorSetStreamUnusableForTest(key string, nilEngine bool) {
+	navCache.mu.Lock()
+	defer navCache.mu.Unlock()
+	st := navCache.streams[key]
+	if st == nil {
+		return
+	}
+	st.reconcileRequired = true
+	if nilEngine {
+		st.engine = nil
+	}
 }
 
 func NavigatorForceEvictForTest(key string) {
@@ -785,6 +830,19 @@ func navigatorEngineCoverageIncompleteLocked(st *navigatorRetain, fromMs, toMs, 
 		}
 	}
 	if requiredLast > 0 && histLast < requiredLast {
+		interval := ""
+		if st != nil {
+			interval = st.interval
+		}
+		if interval != "" {
+			ct, err := data.BarCloseTimeMs(requiredLast, interval)
+			if err == nil && data.IsFormingCloseTime(ct, navigatorNowMs()) {
+				prev, errPrev := data.PreviousBarOpen(requiredLast, interval)
+				if errPrev == nil && histLast >= prev {
+					return false
+				}
+			}
+		}
 		return true
 	}
 	return false
