@@ -191,7 +191,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **NAVIGATOR-RENDERING-V1** (operator accepted Steps 1–3 + slot-settings demand). Pack READY-EMPTY/READY range-merge; per-slot C.1 decorate; HISTORY window pack; `UnionNavigatorPriceSpecs` admission. Extra 15m and extra 1h Navigator display. Not a freeze. Do not reopen N3.1 math, C.1 keys, or compositor keep-last.
 
-**EXTRA-HISTORY-PAGING-V1** (operator accepted; extra-slot scroll verified). Extra left prepend + right append on Workspace paging. Merge-time viewport capture; lock through paint. Independent EOF flags. HISTORY right extend without LIVE rebind. Overlay may stay stale until Chapter 2. Not a freeze.
+**EXTRA-HISTORY-PAGING-V1** (operator accepted `571fc1b`; extra-slot scroll verified). Extra left prepend + right append on Workspace paging. Merge-time viewport capture; lock through paint. Independent EOF flags. HISTORY right extend without LIVE rebind. Overlay may stay stale until Chapter 2. Not a freeze.
 
 **NAVIGATOR-OVERLAY-LIFECYCLE-V1** (not started; NEXT). Drop incompatible extra overlay on store/TF generation; coalesce pack after completed history window. Same-TF `liveNavigatorResult` fallback and `applyLivePresentation` parked here.
 

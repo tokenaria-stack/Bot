@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## EXTRA-HISTORY-PAGING-V1
 
-- Operator accepted extra left/right paging on Workspace (no extra hydrator). Merge-time viewport capture; in-flight until scheduler idle. Operator: extra-slot history scroll is smooth. Tests: `web/extra_history_paging_test.js`, `web/mtf_m4_history_nav_test.js`. Not a freeze. Overlay lifecycle is next.
+- Operator accepted extra left/right paging on Workspace (no extra hydrator). Merge-time viewport capture; in-flight until scheduler idle. Operator: extra-slot history scroll is smooth. Tests: `web/extra_history_paging_test.js`, `web/mtf_m4_history_nav_test.js`. Checkpoint `571fc1b`. Not a freeze. Overlay lifecycle is next.
 
 ## NAVIGATOR-SLOT-SETTINGS-ADMISSION-V1
 

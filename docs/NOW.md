@@ -64,7 +64,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## Implemented, not frozen
 
-**EXTRA-HISTORY-PAGING-V1** (operator accepted; extra-slot scroll verified): Extra slots page left and right on Workspace `noteHistoryNav` / `pageExtraHistory`. Merge-time viewport capture; `navInFlight` until scheduler idle. Independent `historyHasMore` / `historyHasNewer`. HISTORY may extend toward now without LIVE rebind or tick ingest. Not a freeze. Overlay pack after paging is Chapter 2.
+**EXTRA-HISTORY-PAGING-V1** (operator accepted `571fc1b`; extra-slot scroll verified): Extra slots page left and right on Workspace `noteHistoryNav` / `pageExtraHistory`. Merge-time viewport capture; `navInFlight` until scheduler idle. Independent `historyHasMore` / `historyHasNewer`. HISTORY may extend toward now without LIVE rebind or tick ingest. Not a freeze. Overlay pack after paging is Chapter 2.
 
 **NAVIGATOR-SLOT-SETTINGS-ADMISSION-V1** (operator accepted): Demand `navSettings` + `UnionNavigatorPriceSpecs`. Extra 1h 60/30/10 and primary 15m both pack READY. `island: true` is requested-settings coverage. Not a freeze.
 
