@@ -1395,6 +1395,120 @@ const Workspace = (() => {
     return Math.min(centerSec + Math.floor(bars / 2) * iv, nowSec);
   }
 
+  function extraCaptureSlotView(slotId) {
+    const rt = runtime[slotId];
+    const store = rt && rt.store;
+    const times = store && typeof store.timesSec === 'function' ? store.timesSec() : [];
+    if (!Array.isArray(times) || !times.length) return null;
+    const cam = (typeof TimeCamera !== 'undefined' && typeof TimeCamera.for === 'function')
+      ? TimeCamera.for(slotId)
+      : null;
+    const range = cam && typeof cam.getCanonicalVisibleRange === 'function'
+      ? cam.getCanonicalVisibleRange()
+      : null;
+    if (!range || !Number.isFinite(range.from) || !Number.isFinite(range.to)
+      || !(range.to > range.from)) {
+      return null;
+    }
+    const n = times.length;
+    const mid = Math.floor((range.from + range.to) / 2);
+    const idx = Math.max(0, Math.min(n - 1, mid));
+    const rightIdx = Math.max(0, Math.min(n - 1, Math.floor(range.to)));
+    const centerSec = Number(times[idx]);
+    const rightSec = Number(times[rightIdx]);
+    if (!Number.isFinite(centerSec) || !Number.isFinite(rightSec)) return null;
+    let barSpacing = null;
+    if (cam && typeof cam.getCanonical === 'function') {
+      const spacing = Number(cam.getCanonical().barSpacing);
+      if (Number.isFinite(spacing) && spacing > 0) barSpacing = spacing;
+    }
+    return {
+      centerTimeMs: Math.floor(centerSec * 1000),
+      rightTimeMs: Math.floor(rightSec * 1000),
+      visibleBars: range.to - range.from,
+      barSpacing,
+    };
+  }
+
+  function extraSlotBehindLive(slotId, cap) {
+    if (!cap || !Number.isFinite(cap.rightTimeMs) || cap.rightTimeMs <= 0) return false;
+    const tf = (typeof ChartSlot !== 'undefined' && typeof ChartSlot.timeframe === 'function')
+      ? ChartSlot.timeframe(slotId)
+      : '';
+    const ivSec = extraIntervalSec(tf);
+    const ivMs = (ivSec > 0 ? ivSec : 60) * 1000;
+    return cap.rightTimeMs < Date.now() - 2 * ivMs;
+  }
+
+  async function extraHydrateHistory(slotId, cap) {
+    const id = typeof ChartSlot !== 'undefined' ? ChartSlot.resolveId(slotId) : slotId;
+    const rt = runtime[id];
+    if (!rt || !cap || !Number.isFinite(cap.centerTimeMs) || cap.centerTimeMs <= 0) {
+      return false;
+    }
+    if (typeof API === 'undefined' || typeof API.fetchColumnarHistory !== 'function') return false;
+    if (typeof ColumnarStore === 'undefined') return false;
+    const mk = ChartSlot.marketKey(id);
+    if (!mk || !mk.timeframe) return false;
+    const intervalSec = extraIntervalSec(mk.timeframe);
+    if (!(intervalSec > 0)) return false;
+    const limit = typeof HISTORY_CHUNK_LIMIT !== 'undefined' ? HISTORY_CHUNK_LIMIT : 3000;
+    const rsxSettings = resolveRsxSettings();
+    const slots = requestedPlotIds(id);
+    const endTimeSec = historyIslandEndSec(cap.centerTimeMs, limit, intervalSec);
+    try {
+      const columnar = await API.fetchColumnarHistory({
+        tf: mk.timeframe,
+        endTimeSec,
+        limit,
+        symbol: mk.symbol,
+        includeForming: false,
+        rsxSettings,
+        ...(slots ? { slots } : {}),
+      });
+      if (!columnar || columnar.noData === true || !Array.isArray(columnar.times) || !columnar.times.length) {
+        return false;
+      }
+      const island = new ColumnarStore();
+      island.setTfInterval(intervalSec);
+      island.replaceMonolith(columnar, { commitPaired: true, windowMode: 'history' });
+      if (typeof island.invariantOk === 'function' && !island.invariantOk()) return false;
+      const first = Number(island.firstTimeSec());
+      const last = Number(island.lastTimeSec());
+      const t = cap.centerTimeMs;
+      if (!Number.isFinite(first) || !Number.isFinite(last)
+        || t < first * 1000 || t >= last * 1000 + intervalSec * 1000) {
+        return false;
+      }
+      rt.historyStore = island;
+      rt.historyHasMore = true;
+      rt.historyHasNewer = true;
+      bindSlotStore(id, island);
+      if (rt.scheduler && typeof rt.scheduler.markDirty === 'function') {
+        rt.scheduler.markDirty({
+          mode: 'full',
+          viewport: 'restore',
+          anchor: {
+            intent: 'HISTORY',
+            centerTimeMs: cap.centerTimeMs,
+            visibleBars: cap.visibleBars,
+            barSpacing: cap.barSpacing,
+            isAtRightEdge: false,
+          },
+        });
+      }
+      if (typeof window !== 'undefined' && typeof window.syncWorkspaceNavigatorDemand === 'function') {
+        await window.syncWorkspaceNavigatorDemand();
+      }
+      if (typeof window !== 'undefined' && typeof window.packNavigatorsForSlot === 'function') {
+        await window.packNavigatorsForSlot(id, { force: true });
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   function waitForSlotPaint(slotId) {
     const rt = runtime[slotId];
     if (!rt || !rt.scheduler || typeof rt.scheduler.whenIdle !== 'function') {
@@ -1689,7 +1803,41 @@ const Workspace = (() => {
       }
       return ChartSlot.timeframe(PRIMARY);
     }
-    ChartSlot.setTimeframe(id, tf);
+    const nextTf = String(tf || '');
+    const prevTf = ChartSlot.timeframe(id);
+    if (!nextTf || nextTf === prevTf) return prevTf;
+    const cap = extraCaptureSlotView(id);
+    const behindLive = extraSlotBehindLive(id, cap);
+    if (behindLive) {
+      const prevStore = runtime[id] && runtime[id].store;
+      ChartSlot.setTimeframe(id, nextTf, { keepSource: true });
+      const rt = runtime[id] || mountRuntime(id, prevStore);
+      await waitSlotLayout(id);
+      if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.resizeSlot === 'function') {
+        ChartAdapter.resizeSlot(id);
+      }
+      const ok = await extraHydrateHistory(id, cap);
+      if (!ok) {
+        ChartSlot.setTimeframe(id, prevTf, { keepSource: true });
+        if (prevStore) bindSlotStore(id, prevStore);
+        if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.resizeSlot === 'function') {
+          ChartAdapter.resizeSlot(id);
+        }
+        syncSlotHeaders();
+        persistRosterNow();
+        return ChartSlot.timeframe(id);
+      }
+      if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.resizeSlot === 'function') {
+        ChartAdapter.resizeSlot(id);
+      }
+      if (typeof window !== 'undefined' && typeof window.subscribeWorkspaceTfs === 'function') {
+        window.subscribeWorkspaceTfs();
+      }
+      syncSlotHeaders();
+      persistRosterNow();
+      return ChartSlot.timeframe(id);
+    }
+    ChartSlot.setTimeframe(id, nextTf);
     const mk = ChartSlot.marketKey(id);
     const store = MarketStore.get(mk.symbol, mk.timeframe);
     const rt = runtime[id] || mountRuntime(id, store);
@@ -1706,7 +1854,9 @@ const Workspace = (() => {
     if (ok && rt.scheduler && typeof rt.scheduler.markDirty === 'function') {
       rt.scheduler.markDirty({ mode: 'full', viewport: 'fresh' });
     }
-    if (typeof window.subscribeWorkspaceTfs === 'function') window.subscribeWorkspaceTfs();
+    if (typeof window !== 'undefined' && typeof window.subscribeWorkspaceTfs === 'function') {
+      window.subscribeWorkspaceTfs();
+    }
     syncSlotHeaders();
     persistRosterNow();
     return ChartSlot.timeframe(id);

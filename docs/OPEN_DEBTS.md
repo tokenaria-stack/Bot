@@ -169,7 +169,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **STAR-SYNC-SLOT-LOCAL-UI-1 ✅ frozen `d506ccd`.** Extra-header **Sync tf** is `syncSlot` only. Toolbar **Sync** is the same `syncAsync` as microscope Sync. Gear stays on the microscope. Do not reopen except a real regression. Follow Star is not this freeze.
 
-**STAR-SYNC-EXTRA-HISTORY-1 ✅ frozen `53b072b`.** Extra Star Sync `outside` uses a slot-owned HISTORY island around `decisionAt`. Shared LIVE `MarketStore` is not replaced. Return via extra `hydrate` / TF switch. Do not grow prepend chunks. Do not reopen except a real regression. Follow Star is not this freeze.
+**STAR-SYNC-EXTRA-HISTORY-1 ✅ frozen `53b072b`.** Extra Star Sync `outside` uses a slot-owned HISTORY island around `decisionAt`. Shared LIVE `MarketStore` is not replaced. Return via extra `hydrate`. Independent extra TF HISTORY is `EXTRA-SLOT-MICROSCOPE-V1`. Do not grow prepend chunks. Do not reopen except a real regression. Follow Star is not this freeze.
 
 **STAR-SYNC-TO-STAR-2B ✅ frozen `4e2357e`.** One-shot Sync; open-chart gear; containing-candle HISTORY per `TimeCamera`; yellow LWC guide; extra pan clears that extra only. Extra HISTORY islands are `STAR-SYNC-EXTRA-HISTORY-1`. Do not reopen except a real regression. Follow Star is not this freeze.
 
@@ -191,13 +191,17 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **NAVIGATOR-RENDERING-V1** (operator accepted Steps 1–3 + slot-settings demand). Pack READY-EMPTY/READY range-merge; per-slot C.1 decorate; HISTORY window pack; `UnionNavigatorPriceSpecs` admission. Extra 15m and extra 1h Navigator display. Not a freeze. Do not reopen N3.1 math, C.1 keys, or compositor keep-last.
 
-**EXTRA-HISTORY-PAGING-V1** (operator accepted `571fc1b`; extra-slot scroll verified). Extra left prepend + right append on Workspace paging. Merge-time viewport capture; lock through paint. Independent EOF flags. HISTORY right extend without LIVE rebind. Overlay may stay stale until Chapter 2. Not a freeze.
+**EXTRA-HISTORY-PAGING-V1** (operator accepted `571fc1b`; extra-slot scroll verified). Extra left prepend + right append on Workspace paging. Merge-time viewport capture; lock through paint. Independent EOF flags. HISTORY right extend without LIVE rebind. Overlay may stay stale until overlay lifecycle. Not a freeze.
 
-**NAVIGATOR-OVERLAY-LIFECYCLE-V1** (not started; NEXT). Drop incompatible extra overlay on store/TF generation; coalesce pack after completed history window. Same-TF `liveNavigatorResult` fallback and `applyLivePresentation` parked here.
+**EXTRA-SLOT-MICROSCOPE-V1** (operator accepted; not a freeze). Extra owns candle window, TimeCamera, TF, and market-time center. Behind-LIVE uses that slot’s camera vs now, not `windowMode` / `historyStore` / primary. HISTORY TF switch keeps market-time center on a slot-owned series (`keepSource`). Extra prepend rejects B3. Primary must not drive extra Microscope. Star Sync may consume later; it must not own it. No `seekHistoryIsland` / `loadDashboard`.
 
-**EXTRA-MICROSCOPE-LIFECYCLE-V1** (not started). Isolated HISTORY generation vs LIVE return; pack coverage owned by that store.
+**EXTRA-RETURN-TO-LIVE-UI** (open). Explicit Return-to-LIVE is `Workspace.hydrate` + FreshLive. No extra-header chrome in Microscope V1.
 
-**NAVIGATOR-SAME-TF-FALLBACK** (parked). Extra same-TF still may paint primary pack when extra result is missing.
+**EXTRA-15M-LIVE-SHARE-1** (open). Extra 15m LIVE still shares `MarketStore.get(BTCUSDT, 15m)` / `liveColumnarStore`. HISTORY TF *into* 15m is isolated. Paging a LIVE 15m extra can still mutate the primary series.
+
+**NAVIGATOR-OVERLAY-LIFECYCLE-V1** (dirty working tree; not committed). Generation, invalidate, pack coalesce, same-TF fallback, `applyLivePresentation`. Do not mix into Extra Slot Microscope commits.
+
+**NAVIGATOR-SAME-TF-FALLBACK** (parked inside overlay lifecycle). Extra same-TF still may paint primary pack when extra result is missing.
 
 **NAVIGATOR-SETTINGS-MENU-INTERACT-1 ✅ frozen `201c61a`.** Operator accepted. Default cursor on `.nav-info`; tip show/hide/switch; outside chart click confirms like OK; empty menu click never opens a tip. Not Chapter 1 freeze. Not Chapter 2.
 

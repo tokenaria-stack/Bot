@@ -9,7 +9,7 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `STAR-SYNC-SLOT-LOCAL-UI-1` — `d506ccd` |
+| **HEAD** | `EXTRA-HISTORY-PAGING-V1` record — `d6af64a` (update after Extra Slot Microscope commit) |
 | Freeze baseline | `STAR-SYNC-SLOT-LOCAL-UI-1` = `d506ccd`. `STAR-SYNC-EXTRA-HISTORY-1` = `53b072b`. `WOZDUH-RSX-DEFAULT-SETTINGS-V1` = `7d7e5a9`. `EXCHANGE-CONNECTION-RECOVERY-1` = `4c9ca96`. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` = `b5a6c10`. `WORKSPACE-ROSTER-P1` = `4c5574e`. `MTF-LEGEND-COLLAPSE-D` = `d7b9af7`. `MTF-NAV-MA-SLOT-SETTINGS-C1` = `6bf7b61`. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
@@ -30,7 +30,7 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 
 **STAR-SYNC-SLOT-LOCAL-UI-1** (operator accepted freeze): Extra-header **Sync tf** calls `StarSync.syncSlot` (that slot only; ignores gear; does not use `applySyncItems`). Toolbar **Sync** after MTF 1/2/3 is the same global `syncAsync` as microscope Sync. Gear stays on the microscope. No primary-header Sync. Do not reopen except a real regression. Follow Star is not this freeze.
 
-**STAR-SYNC-EXTRA-HISTORY-1** (operator accepted freeze): Extra Star Sync `outside` loads a slot-owned `ColumnarStore` HISTORY island around `decisionAt` (Microscope BeforeEnd fetch). Shared `MarketStore` LIVE series is not replaced. Return via extra `hydrate` / TF switch. `routeTick` skips HISTORY. Do not grow prepend chunks. Do not call `seekHistoryIsland` from Sync. Do not reopen except a real regression. Follow Star and extra Return-to-Live chrome are not this freeze.
+**STAR-SYNC-EXTRA-HISTORY-1** (operator accepted freeze): Extra Star Sync `outside` loads a slot-owned `ColumnarStore` HISTORY island around `decisionAt` (Microscope BeforeEnd fetch). Shared `MarketStore` LIVE series is not replaced. Return via extra `hydrate`. Independent extra TF HISTORY is `EXTRA-SLOT-MICROSCOPE-V1`. `routeTick` skips HISTORY. Do not grow prepend chunks. Do not call `seekHistoryIsland` from Sync. Do not reopen except a real regression. Follow Star and extra Return-to-Live chrome are not this freeze.
 
 **STAR-SYNC-TO-STAR-2B** (operator accepted): One-shot Sync in Star Microscope. Gear lists currently open charts only. Checked slots center on the selected Star `decisionAt` containing candle; zoom is kept. Unchecked and uncovered slots stay put. No auto-sync on Prev/Next, Star click, or timeframe change. Yellow LWC guide on successful slots (price + Wozduh + RSX). Extra pan of unchanged logical width clears that extra’s line only; primary pan keeps it; zoom/resize keep it; Sync again restores. No toolbar status text. Extra HISTORY islands are `STAR-SYNC-EXTRA-HISTORY-1`. Follow Star is not this freeze.
 
@@ -64,7 +64,9 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## Implemented, not frozen
 
-**EXTRA-HISTORY-PAGING-V1** (operator accepted `571fc1b`; extra-slot scroll verified): Extra slots page left and right on Workspace `noteHistoryNav` / `pageExtraHistory`. Merge-time viewport capture; `navInFlight` until scheduler idle. Independent `historyHasMore` / `historyHasNewer`. HISTORY may extend toward now without LIVE rebind or tick ingest. Not a freeze. Overlay pack after paging is Chapter 2.
+**EXTRA-HISTORY-PAGING-V1** (operator accepted `571fc1b`; extra-slot scroll verified): Extra slots page left and right on Workspace `noteHistoryNav` / `pageExtraHistory`. Merge-time viewport capture; `navInFlight` until scheduler idle. Independent `historyHasMore` / `historyHasNewer`. HISTORY may extend toward now without LIVE rebind or tick ingest. Not a freeze. Overlay pack after paging is overlay lifecycle.
+
+**EXTRA-SLOT-MICROSCOPE-V1** (operator accepted; SHA in Git after this commit): Extra owns window, TimeCamera, TF, and market-time center. Behind-LIVE is extra camera vs now. HISTORY TF switch keeps that center on a slot-owned series. Extra prepend rejects B3. Explicit Return-to-LIVE is `hydrate`. Not a freeze. Return-to-LIVE UI and extra 15m LIVE share remain debts.
 
 **NAVIGATOR-SLOT-SETTINGS-ADMISSION-V1** (operator accepted): Demand `navSettings` + `UnionNavigatorPriceSpecs`. Extra 1h 60/30/10 and primary 15m both pack READY. `island: true` is requested-settings coverage. Not a freeze.
 
@@ -95,7 +97,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-**NAVIGATOR OVERLAY LIFECYCLE V1**. Do not start unless named. Extra History Paging V1 is accepted (not a freeze). Overlay generation, same-TF fallback, `applyLivePresentation`, and extra Microscope lifecycle stay debts. `MA-HIST-WINDOW-REUSE-1` is accepted, not frozen. Frozen tags in this file stay closed. Do not implement Follow Star, camera, Star Lens, or legend persistence unless named. Chapter 2 MTF Period selector is not started.
+**NAVIGATOR OVERLAY LIFECYCLE V1** (dirty working tree; not committed). Do not mix into Extra Slot Microscope. Extra History Paging V1 and Extra Slot Microscope V1 are accepted (not freezes). Return-to-LIVE UI and extra 15m LIVE share stay debts. `MA-HIST-WINDOW-REUSE-1` is accepted, not frozen. Frozen tags in this file stay closed. Do not implement Follow Star, camera, Star Lens, or legend persistence unless named. Chapter 2 MTF Period selector is not started.
 
 ## Parked (classified, not abandoned)
 

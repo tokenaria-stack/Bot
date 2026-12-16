@@ -53,7 +53,7 @@ Then stop. Identify the user’s task. Open **only** matching sections. Do not r
 - `git status` and the diff of the files this task changed. Do not reread the cleanup archive or the debt register unless the task depends on them.
 - HEAD is the tip. A freeze SHA (e.g. `be441bb`) may be an ancestor of HEAD.
 - Dirty and untracked files are unfinished or parked unless `docs/NOW.md` / the freeze catalog says frozen **and** that path is committed.
-- Parked research stays dirty. **NEXT** is overlay lifecycle (`docs/NOW.md`). Extra History Paging V1 is accepted, not a freeze.
+- Parked research stays dirty. **NEXT** is overlay lifecycle (`docs/NOW.md`; dirty, not committed). Extra History Paging V1 and Extra Slot Microscope V1 are accepted, not freezes.
 - Do not stash, reset, clean, checkout, commit, or push unless the user asks.
 
 ## Progress

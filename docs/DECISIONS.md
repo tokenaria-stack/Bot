@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## EXTRA-SLOT-MICROSCOPE-V1 — independent extra historical browsing (Dec 2026)
+
+**Context:** Extra charts could page HISTORY (`EXTRA-HISTORY-PAGING-V1`) but TF switch always LIVE-hydrated (`historyStore = null`, `MarketStore.get`, FreshLive). B3 prepend could pin the island tip. `windowMode` / `historyStore` / primary camera cannot decide Microscope: a 1h extra can browse 2020 on a registry store with `windowMode: 'live'`. Star Sync must not own extra Microscope.
+
+**Decision:** Each extra owns its candle window, TimeCamera, TF, and market-time center. Behind-LIVE = that slot’s camera right-edge market time vs wall clock (minus two bars), not store tip, `windowMode`, or primary. HISTORY TF switch captures center time / visible bars / bar spacing, fetches around that time, binds a slot-owned `ColumnarStore` (`keepSource` so `rekey` cannot move or overwrite primary 15m). Failed fetch reverts TF. LIVE extra TF switch stays hydrate + FreshLive. Explicit Return-to-LIVE is `Workspace.hydrate`. Extra prepend rejects camera case B3. No `seekHistoryIsland` / `loadDashboard` / `decisionAt`.
+
+**Rejected:** `historyStore` or `windowMode` as Microscope flag — **Reason:** 2020 browsing can sit on a live-mode registry store. Using the extra store tip as live — **Reason:** island tip is not the market tip. Rekey without `keepSource` — **Reason:** would overwrite `liveColumnarStore` on 15m. Star/`decisionAt` as the extra position — **Reason:** extra Microscope is independent; Sync may consume later.
+
+**Consequences:** Operator accepted (implemented + tests; not a freeze). `STAR-SYNC-EXTRA-HISTORY-1` return path is extra `hydrate`, not implicit TF LIVE. Return-to-LIVE UI and extra 15m *LIVE* shared-store paging remain debts. Overlay lifecycle stays a separate dirty chapter.
+
+---
+
 ## EXTRA-HISTORY-PAGING-V1 — extra slots page both edges (Dec 2026)
 
 **Context:** Extra charts hydrated a 3000-bar chunk and could prepend only. Truncated HISTORY islands (e.g. April tip) could not grow toward live. Navigator demand/pack does not own candles or TimeCamera.
@@ -185,7 +197,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Growing `STAR_SYNC_COVER_MAX_CHUNKS` — **Reason:** 9 000 1m bars are days, not months. Dual live+island in one store — **Reason:** dense join refuses holes. `seekHistoryIsland` from Sync — **Reason:** that is primary `loadDashboard`. Slot keys inside `MarketStore` — **Reason:** would redesign LIVE sharing; isolation is HISTORY-only.
 
-**Consequences:** Operator accepted freeze `STAR-SYNC-EXTRA-HISTORY-1` at `53b072b`. Intentional extension of frozen `STAR-SYNC-TO-STAR-2B` (extra islands authorized for Star Sync `outside` only). Extra Return-to-Live is existing `hydrate` / TF change, not a second live buffer. Follow Star is not this freeze.
+**Consequences:** Operator accepted freeze `STAR-SYNC-EXTRA-HISTORY-1` at `53b072b`. Intentional extension of frozen `STAR-SYNC-TO-STAR-2B` (extra islands authorized for Star Sync `outside` only). Extra Return-to-LIVE is `Workspace.hydrate`; independent extra TF HISTORY is `EXTRA-SLOT-MICROSCOPE-V1` (TF switch no longer implies LIVE). Follow Star is not this freeze.
 
 ---
 

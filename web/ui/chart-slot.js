@@ -31,14 +31,14 @@ const ChartSlot = (() => {
     return s ? s.symbol : '';
   }
 
-  function setTimeframe(id, tf) {
+  function setTimeframe(id, tf, opts) {
     const s = get(id);
     if (!s) return '';
     const next = String(tf || '');
     if (!next || next === s.timeframe) return s.timeframe;
     const prev = s.timeframe;
     s.timeframe = next;
-    const keep = ids().some((other) => {
+    const keep = (opts && opts.keepSource === true) || ids().some((other) => {
       if (other === s.id) return false;
       const o = slots[other];
       return o && o.symbol === s.symbol && o.timeframe === prev;

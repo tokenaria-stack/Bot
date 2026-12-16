@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## EXTRA-SLOT-MICROSCOPE-V1
+
+- Operator accepted independent extra historical browsing. Extra TimeCamera vs now decides HISTORY vs LIVE. HISTORY TF switch preserves market-time center on a slot-owned `ColumnarStore`; failed fetch stays on the old TF; extra prepend rejects B3. Tests: `web/extra_slot_microscope_test.js`, `web/extra_slot_microscope_tf_test.js`. Not a freeze. Overlay lifecycle remains uncommitted.
+
 ## EXTRA-HISTORY-PAGING-V1
 
 - Operator accepted extra left/right paging on Workspace (no extra hydrator). Merge-time viewport capture; in-flight until scheduler idle. Operator: extra-slot history scroll is smooth. Tests: `web/extra_history_paging_test.js`, `web/mtf_m4_history_nav_test.js`. Checkpoint `571fc1b`. Not a freeze. Overlay lifecycle is next.

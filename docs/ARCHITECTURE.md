@@ -464,6 +464,8 @@ Future strategies live under `decision/`. They consume market state without impo
 
 **STAR-SYNC-EXTRA-HISTORY-1 ✅ frozen `53b072b`.** Extra `outside` Sync binds a slot-owned HISTORY island around `decisionAt`. Shared LIVE `MarketStore` is not replaced.
 
+**EXTRA-SLOT-MICROSCOPE-V1 (accepted, not frozen).** Extra slot owns its HISTORY window, TimeCamera, TF, and market-time center. LIVE vs HISTORY is that camera’s market time vs now, not `windowMode` / `historyStore`. HISTORY TF switch uses `keepSource` + a slot-owned series; same-TF-as-primary HISTORY never mutates `liveColumnarStore`. Return-to-LIVE is extra `hydrate` only. Extra prepend rejects camera B3. Primary Microscope and Star Sync do not own extra position.
+
 **STAR-SYNC-SLOT-LOCAL-UI-1 ✅ frozen `d506ccd`.** Extra **Sync tf** is `syncSlot`. Toolbar **Sync** is global `syncAsync`. Gear remains on the microscope.
 
 **LEGACY-CHART-TOGGLE-CLEANUP-V1 ✅ frozen.** Dead spike painter and toggle shims removed. Frame/wire Volume Spike facts stay dormant.

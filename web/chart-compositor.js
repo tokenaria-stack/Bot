@@ -276,6 +276,7 @@ class ChartCompositor {
    * unless ChartAdapter writes setVisibleLogicalRange directly.
    */
   _pinSharedTimeView() {
+    if (this._isExtraSlot() && this._omitPinUntilExtraRestore) return;
     if (typeof ChartAdapter !== 'undefined'
       && typeof ChartAdapter.pinLiveTimeView === 'function') {
       ChartAdapter.pinLiveTimeView(this.chartContext());
@@ -419,8 +420,8 @@ class ChartCompositor {
       && typeof ChartAdapter.setNavigatorOverlay === 'function') {
       ChartAdapter.setNavigatorOverlay(this.chartContext(), this._getNavigatorResult(), storeData.candles);
     }
-    this._navigateAfterPaint(intent, snapshot);
-    this._pinSharedTimeView();
+    const navDeferred = this._navigateAfterPaint(intent, snapshot);
+    if (!navDeferred) this._pinSharedTimeView();
     const layoutCtx = this.chartContext();
     const afterPaintLayout = () => {
       if (typeof ChartAdapter !== 'undefined'
@@ -448,10 +449,14 @@ class ChartCompositor {
     this._observeShadowWorld(snapshot);
     this._bindDataResolve(times);
 
+    let restored = true;
     if (leftEdge) {
-      this._applyMarketTimeViewportSync(snapshot, intent?.viewportAnchor ?? null);
+      restored = this._applyMarketTimeViewportSync(snapshot, intent?.viewportAnchor ?? null) === true;
     } else {
       this._publishPrependViewportFacts(snapshot, intent?.viewportAnchor ?? null, intent);
+    }
+    if (this._isExtraSlot()) {
+      this._omitPinUntilExtraRestore = !restored;
     }
 
     this._applyAnnotations(storeData);
@@ -464,7 +469,7 @@ class ChartCompositor {
       && typeof ChartAdapter.setNavigatorOverlay === 'function') {
       ChartAdapter.setNavigatorOverlay(this.chartContext(), this._getNavigatorResult(), storeData.candles);
     }
-    this._pinSharedTimeView();
+    if (!(this._isExtraSlot() && !restored)) this._pinSharedTimeView();
   }
 
   /**
@@ -485,7 +490,7 @@ class ChartCompositor {
     }
     this._bindDataResolve(times);
     const cam = this._camera();
-    if (!cam || typeof cam.resolveMarketTimePreserve !== "function") return null;
+    if (!cam || typeof cam.resolveMarketTimePreserve !== "function") return false;
     const resolved = cam.resolveMarketTimePreserve({
       leftTimeMs: viewportAnchor.anchorTimeMs,
       rightTimeMs: viewportAnchor.rightTimeMs,
@@ -498,6 +503,8 @@ class ChartCompositor {
       || !(resolved.to > resolved.from)) {
       return false;
     }
+    // Extra paging: B3 is a false success (tip-anchored width). Primary B3 unchanged.
+    if (this._isExtraSlot() && resolved.caseId === 'B3') return false;
     if (typeof ChartAdapter.forceVisibleLogicalRange !== 'function') return false;
     return ChartAdapter.forceVisibleLogicalRange(this.chartContext(), {
       from: resolved.from,
@@ -578,9 +585,13 @@ class ChartCompositor {
    * @param {object} intent
    * @param {object} snapshot
    */
+  _isExtraSlot() {
+    return !!(this._slotId && this._slotId !== 'primary' && this._slotId !== 'live');
+  }
+
   _navigateAfterPaint(intent, snapshot) {
     const times = Array.isArray(snapshot?.times) ? snapshot.times : [];
-    if (!times.length || typeof TimeCamera === 'undefined') return;
+    if (!times.length || typeof TimeCamera === 'undefined') return false;
 
     this._observeShadowWorld(snapshot);
     this._bindDataResolve(times);
@@ -611,6 +622,9 @@ class ChartCompositor {
       if (viewport === 'fresh'
         || !(anchor && (historyTfRestore || liveTfRestore || anchor.centerTimeMs != null))) {
         if (historyTfRestore) return;
+        // Extra Microscope: HISTORY series must keep the inspected time. FreshLive is
+        // only the explicit LIVE rebind (viewport: 'fresh').
+        if (this._isExtraSlot() && viewport !== 'fresh') return;
         const cam = this._camera();
         if (cam && typeof cam.proposeFreshLive === "function") cam.proposeFreshLive({ tipLogical });
         return;
@@ -643,11 +657,15 @@ class ChartCompositor {
       && ViewportManager.hostHasLayout
       && !ViewportManager.hostHasLayout(this.chartContext())
       && ViewportManager.whenHostHasLayout) {
-      ViewportManager.whenHostHasLayout(this.chartContext(), runPropose);
-      return;
+      ViewportManager.whenHostHasLayout(this.chartContext(), () => {
+        runPropose();
+        this._pinSharedTimeView();
+      });
+      return true;
     }
 
     runPropose();
+    return false;
   }
 
   /**
