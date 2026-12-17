@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## WORKSPACE-NAV-LIFECYCLE-1
 
-- Operator accepted freeze: one-time UI boot vs LWC retry; idempotent workspace chrome; primary slot in HTML before chart create; wrap/unwrap toolbar-only; orphan Nav legends do not inherit primary. Tests: `web/workspace_nav_lifecycle_test.js`, `web/navigator_legend_lifecycle_test.js`. Overlay lifecycle not this chapter. Checkpoint SHA after freeze commit.
+- Operator accepted freeze: one-time UI boot vs LWC retry; idempotent workspace chrome; primary slot in HTML before chart create; wrap/unwrap toolbar-only; orphan Nav legends do not inherit primary. Tests: `web/workspace_nav_lifecycle_test.js`, `web/navigator_legend_lifecycle_test.js`. Overlay lifecycle not this chapter. Checkpoint `f03e414`.
 
 ## EXTRA-RIGHT-APPEND-V1
 

@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Retrying full `boot()` — **Reason:** that was the listener leak. Delaying layout to hide the wrap — **Reason:** still reparents LWC. Leaving `unwrapPrimary` as a stack lift — **Reason:** same reparent on return to one chart.
 
-**Consequences:** Operator accepted freeze `WORKSPACE-NAV-LIFECYCLE-1`. Tests: `web/workspace_nav_lifecycle_test.js`, `web/navigator_legend_lifecycle_test.js`. Overlay lifecycle stays dirty. Mid-session disconnect is not this freeze.
+**Consequences:** Operator accepted freeze `WORKSPACE-NAV-LIFECYCLE-1` at `f03e414`. Tests: `web/workspace_nav_lifecycle_test.js`, `web/navigator_legend_lifecycle_test.js`. Overlay lifecycle stays dirty. Mid-session disconnect is not this freeze.
 
 ---
 
