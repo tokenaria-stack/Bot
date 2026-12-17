@@ -14,6 +14,8 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 
 ## Frozen (do not reopen)
 
+**EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B** (operator accepted): Extra microscope HISTORY on 1m/3m/5m. Island reuse is series coverage of the requested window (`nativeIslandCoversRequest`). Explicit `[fromMs,toMs]` demand does not fall through to live-tip bootstrap. Failed HISTORY stays INCOMPLETE. Shared `symbol|interval|Price` engines. Do not reopen except a real regression. Overlay lifecycle, 10m/45m, seconds, extra 15m LIVE share, and expansion-uncapped (accepted, not this tag) are not this freeze.
+
 **WORKSPACE-NAV-LIFECYCLE-1** (operator accepted): Offline LWC miss retries `startLiveBoot` only (`bootUiOnce` once). `Workspace.bindChrome` is idempotent. Primary `#charts-stack` lives in `.chart-slot[data-slot-id="primary"]` before `initLiveCharts`. `wrapPrimary` adds the MTF toolbar only; `unwrapPrimary` removes the toolbar only — neither reparents a live LWC host. Extra slots append after primary. Orphan price legends do not inherit primary Navigator prefs. Do not reopen except a real regression. Overlay lifecycle, Navigator expansion, pack/READY, and mid-session offline (already-running app) are not this freeze.
 
 **EXTRA-RIGHT-APPEND-V1** (operator accepted): Extra right-append at the 9000-bar cap validates captured times against surviving `[head, tip]`. Misses are eviction, not index-0. Both-survive remaps; left-evicted right-anchors; both-evicted uses remaining-head width (never LIVE tip); right-evicted left-anchors. Pin only after successful restore or committed fallback. LIVE pending rechecks the current viewport; HISTORY is one chunk per nav. Browser verification outstanding. Do not reopen except a real regression. Overlay lifecycle, low-TF Navigator, `findIndexByTimeMs`, prune, and the 9000 cap are not this freeze.
@@ -74,6 +76,8 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 **EXTRA-SLOT-MICROSCOPE-V1** (operator accepted `e82e706`): Extra owns window, TimeCamera, TF, and market-time center. Behind-LIVE is extra camera vs now. HISTORY TF switch keeps that center on a slot-owned series. Extra prepend rejects B3. Explicit Return-to-LIVE is `hydrate`. Not a freeze. Return-to-LIVE UI and extra 15m LIVE share remain debts.
 
+**NAVIGATOR-NATIVE-EXPANSION-UNCAPPED-1** (operator accepted): No global 3 native-TF expansion cap. Eligible catalog islands expand to the 9000-bar output limit. 48-pin budget, catalog, warmup/READY, and island sharing unchanged. Experiment `NAVIGATOR_DISABLE_EXPANSION_CAP` removed. Single-instrument evidence (BTCUSDT). Not a freeze.
+
 **NAVIGATOR-SLOT-SETTINGS-ADMISSION-V1** (operator accepted): Demand `navSettings` + `UnionNavigatorPriceSpecs`. Extra 1h 60/30/10 and primary 15m both pack READY. `island: true` is requested-settings coverage. Not a freeze.
 
 **NAVIGATOR-RENDERING-HISTORY-3** (operator accepted): Extra HISTORY / microscope demand uses that slot window; same-TF demand unions islands. READY-EMPTY/READY commit range-replaces `[fromMs,toMs]` and keeps outside stubs. Incomplete packs still do not replace last READY. Forming tip is not incomplete closed coverage. Not a freeze.
@@ -103,7 +107,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-**NAVIGATOR OVERLAY LIFECYCLE V1** (dirty working tree; not committed). Do not mix into `WORKSPACE-NAV-LIFECYCLE-1`. Extra History Paging V1 and Extra Slot Microscope V1 remain accepted (not those freezes). `WORKSPACE-NAV-LIFECYCLE-1`, `EXTRA-RIGHT-APPEND-V1` and `EXTRA-RIGHT-PAGING-V1` are frozen. Low-TF Navigator defect B is open and unstarted. Return-to-LIVE UI and extra 15m LIVE share stay debts. `MA-HIST-WINDOW-REUSE-1` is accepted, not frozen. Frozen tags in this file stay closed. Do not implement Follow Star, camera, Star Lens, or legend persistence unless named. Chapter 2 MTF Period selector is not started.
+**NAVIGATOR OVERLAY LIFECYCLE V1** (dirty working tree; not committed). Do not mix into `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`. Extra History Paging V1 and Extra Slot Microscope V1 remain accepted (not those freezes). `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`, `WORKSPACE-NAV-LIFECYCLE-1`, `EXTRA-RIGHT-APPEND-V1` and `EXTRA-RIGHT-PAGING-V1` are frozen. Return-to-LIVE UI and extra 15m LIVE share stay debts. `MA-HIST-WINDOW-REUSE-1` is accepted, not frozen. Frozen tags in this file stay closed. Do not implement Follow Star, camera, Star Lens, or legend persistence unless named. Chapter 2 MTF Period selector is not started.
 
 ## Parked (classified, not abandoned)
 

@@ -62,8 +62,21 @@ func TestIsland_NeverExceeds9000(t *testing.T) {
 	if !market.NavigatorNativePriceIsland(specs, nil, "BTCUSDT", "1m", from, to, func() []exchange.Kline { return huge[len(huge)-400:] }) {
 		t.Fatal("island")
 	}
-	if market.NavigatorStreamN(specs[0].Key) > market.NavigatorMaxWindowBars {
-		t.Fatalf("n=%d", market.NavigatorStreamN(specs[0].Key))
+	n := market.NavigatorStreamN(specs[0].Key)
+	warm := market.NavigatorWarmupBars(specs)
+	if n > market.NavigatorMaxWindowBars+warm {
+		t.Fatalf("n=%d cap=%d+%d", n, market.NavigatorMaxWindowBars, warm)
+	}
+	output := huge[len(huge)-market.NavigatorMaxWindowBars:]
+	rows := market.InspectNavigatorCoverage("BTCUSDT", "1m")
+	if len(rows) == 0 {
+		t.Fatal("coverage")
+	}
+	if rows[0].HistLast != output[len(output)-1].OpenTime {
+		t.Fatalf("histLast=%d want %d", rows[0].HistLast, output[len(output)-1].OpenTime)
+	}
+	if rows[0].HistFirst > output[0].OpenTime {
+		t.Fatalf("histFirst=%d dropped requested output left %d", rows[0].HistFirst, output[0].OpenTime)
 	}
 }
 
@@ -405,5 +418,68 @@ func TestIsland_ExecuteTimingNear9000(t *testing.T) {
 		if market.NavigatorEngineHistNForTest(eng) != n {
 			t.Fatalf("hist")
 		}
+	}
+}
+
+func TestIsland_Requested9000ReadyKeepsWarmupAndOutput(t *testing.T) {
+	market.ResetNavigatorCacheForTest()
+	defer market.SetNavigatorLoadHistoryRangeForTest(nil)
+	specs := market.NavigatorPriceSpecs("BTCUSDT", "1m", n31Panes())
+	warm := market.NavigatorWarmupBars(specs)
+	full := v1Closed(market.NavigatorMaxWindowBars+warm, 60_000)
+	from := full[warm].OpenTime
+	to := full[len(full)-1].OpenTime
+	market.SetNavigatorLoadHistoryRangeForTest(func(_ *exchange.BinanceExchange, _, _ string, _, _ int64, n int) []exchange.Kline {
+		if n < len(full) {
+			return full[len(full)-n:]
+		}
+		return full
+	})
+	_ = market.NavigatorSyncHolder("tf:1m", []string{specs[0].Key})
+	if !market.NavigatorNativePriceIsland(specs, nil, "BTCUSDT", "1m", from, to, func() []exchange.Kline { return full[warm:] }) {
+		t.Fatal("island")
+	}
+	rows := market.InspectNavigatorCoverage("BTCUSDT", "1m")
+	if len(rows) == 0 {
+		t.Fatal("coverage")
+	}
+	if rows[0].HistFirst > from {
+		t.Fatalf("histFirst=%d > fromMs=%d", rows[0].HistFirst, from)
+	}
+	if rows[0].HistLast < full[len(full)-1].OpenTime {
+		t.Fatalf("histLast")
+	}
+	var outputN int
+	for _, k := range full[warm:] {
+		if k.OpenTime >= from && k.OpenTime <= to {
+			outputN++
+		}
+	}
+	if outputN != market.NavigatorMaxWindowBars {
+		t.Fatalf("outputN=%d", outputN)
+	}
+	packed := market.PackLiveNavigators("BTCUSDT", "1m", n31Panes(), from, to)
+	if packed["price"].PackStatus != market.NavigatorPackReady {
+		t.Fatalf("status=%s", packed["price"].PackStatus)
+	}
+}
+
+func TestIsland_ShortSeriesRemainsIncomplete(t *testing.T) {
+	market.ResetNavigatorCacheForTest()
+	defer market.SetNavigatorLoadHistoryRangeForTest(nil)
+	full := v1Closed(9000, 60_000)
+	short := full[len(full)-3000:]
+	from, to := full[0].OpenTime, full[len(full)-1].OpenTime
+	market.SetNavigatorLoadHistoryRangeForTest(func(*exchange.BinanceExchange, string, string, int64, int64, int) []exchange.Kline {
+		return short
+	})
+	specs := market.NavigatorPriceSpecs("BTCUSDT", "1m", n31Panes())
+	_ = market.NavigatorSyncHolder("tf:1m", []string{specs[0].Key})
+	if !market.NavigatorNativePriceIsland(specs, nil, "BTCUSDT", "1m", from, to, func() []exchange.Kline { return short }) {
+		t.Fatal("island")
+	}
+	packed := market.PackLiveNavigators("BTCUSDT", "1m", n31Panes(), from, to)
+	if packed["price"].PackStatus != market.NavigatorPackIncomplete {
+		t.Fatalf("status=%s want incomplete", packed["price"].PackStatus)
 	}
 }

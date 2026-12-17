@@ -660,7 +660,7 @@ func applyLivePrice(spec NavigatorStreamSpec, k exchange.Kline, epoch uint64, ct
 			deleteBusy(key, busy)
 			return NavigatorApplyNone
 		}
-		eng.BoundHistWindow(NavigatorMaxWindowBars)
+		eng.BoundHistWindow(navigatorIslandCalcBars(NavigatorWarmupBars([]NavigatorStreamSpec{spec})))
 		fp := navigatorSeriesFingerprint(eng.histHigh, eng.histLow, eng.histClose, eng.histTimes)
 		can := tagCanonicalLayer(canonicalFromEngine(eng, eng.histTimes), spec.Layer)
 		navCache.mu.Lock()

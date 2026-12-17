@@ -8,9 +8,6 @@ import (
 // NavigatorMaxWindowBars is the hard Execute and retained-hist cap for one active island window.
 const NavigatorMaxWindowBars = 9000
 
-// NavigatorMaxExpandedNativeTFs is how many native catalog TFs may hold a non-default island at once.
-const NavigatorMaxExpandedNativeTFs = 3
-
 type navigatorIslandGroup struct {
 	fromMs, toMs int64
 	pendingFrom  int64
@@ -96,32 +93,6 @@ func islandPublishedLocked(symbol, interval string) (fromMs, toMs, seriesFirst, 
 	return g.fromMs, g.toMs, g.seriesFirst, g.seriesLast, true
 }
 
-func expandedNativeTFCountLocked() int {
-	n := 0
-	for _, g := range navCache.islands {
-		if g != nil && g.expanded {
-			n++
-		}
-	}
-	return n
-}
-
-func admitIslandExpansion(symbol, interval string) bool {
-	op := navigatorSourceOpKey(symbol, interval)
-	navCache.mu.Lock()
-	defer navCache.mu.Unlock()
-	if navCache.islands == nil {
-		navCache.islands = make(map[string]*navigatorIslandGroup)
-	}
-	if g := navCache.islands[op]; g != nil && g.expanded {
-		return true
-	}
-	if expandedNativeTFCountLocked() >= NavigatorMaxExpandedNativeTFs {
-		return false
-	}
-	return true
-}
-
 func notePendingIsland(symbol, interval string, fromMs, toMs int64) {
 	op := navigatorSourceOpKey(symbol, interval)
 	navCache.mu.Lock()
@@ -175,28 +146,6 @@ func islandSeriesOpenBounds(series []exchange.Kline) (first, last int64) {
 	return series[0].OpenTime, series[len(series)-1].OpenTime
 }
 
-func islandUnchanged(symbol, interval string, fromMs, toMs int64) bool {
-	navCache.mu.Lock()
-	defer navCache.mu.Unlock()
-	g := navCache.islands[navigatorSourceOpKey(symbol, interval)]
-	if g == nil || fromMs <= 0 || toMs <= 0 || g.fromMs <= 0 || g.toMs <= 0 {
-		return false
-	}
-	if g.fromMs == fromMs && g.toMs == toMs {
-		return true
-	}
-	if fromMs >= g.fromMs && toMs <= g.toMs {
-		return true
-	}
-	if g.liveTip && fromMs >= g.fromMs {
-		next, err := data.NextBarOpen(g.toMs, interval)
-		if err == nil && toMs <= next {
-			return true
-		}
-	}
-	return false
-}
-
 // NavigatorStreamsCoverPublishedIsland is true when every spec is usable and
 // its histTimes cover the published island series bounds.
 func NavigatorStreamsCoverPublishedIsland(specs []NavigatorStreamSpec, symbol, interval string) bool {
@@ -231,6 +180,56 @@ func clipSeriesToLastN(ks []exchange.Kline, n int) []exchange.Kline {
 		return ks[len(ks)-n:]
 	}
 	return ks
+}
+
+// navigatorIslandCalcBars is output cap plus calculation warmup. Warmup is not publishable output.
+func navigatorIslandCalcBars(warmup int) int {
+	if warmup < 0 {
+		warmup = 0
+	}
+	return NavigatorMaxWindowBars + warmup
+}
+
+// clipIslandCalcSeries keeps at most NavigatorMaxWindowBars bars in [fromMs, toMs]
+// and up to warmup bars immediately before that output window.
+func clipIslandCalcSeries(ks []exchange.Kline, fromMs, toMs int64, warmup int) []exchange.Kline {
+	if len(ks) == 0 {
+		return nil
+	}
+	if fromMs <= 0 {
+		return clipSeriesToLastN(ks, NavigatorMaxWindowBars)
+	}
+	prefix := make([]exchange.Kline, 0)
+	body := make([]exchange.Kline, 0, len(ks))
+	for _, k := range ks {
+		if toMs > 0 && k.OpenTime > toMs {
+			continue
+		}
+		if k.OpenTime < fromMs {
+			prefix = append(prefix, k)
+			continue
+		}
+		body = append(body, k)
+	}
+	dropped := []exchange.Kline{}
+	if len(body) > NavigatorMaxWindowBars {
+		dropped = body[:len(body)-NavigatorMaxWindowBars]
+		body = body[len(body)-NavigatorMaxWindowBars:]
+	}
+	if warmup <= 0 {
+		return body
+	}
+	warmSrc := prefix
+	if len(dropped) > 0 {
+		warmSrc = append(append([]exchange.Kline{}, prefix...), dropped...)
+	}
+	if len(warmSrc) == 0 {
+		return body
+	}
+	if len(warmSrc) > warmup {
+		warmSrc = warmSrc[len(warmSrc)-warmup:]
+	}
+	return append(warmSrc, body...)
 }
 
 func seriesContainsOpen(ks []exchange.Kline, open int64) bool {
@@ -282,9 +281,10 @@ func clipKlinesToOpenRange(ks []exchange.Kline, fromMs, toMs int64) []exchange.K
 func buildIslandSeries(rest *exchange.BinanceExchange, symbol, interval string, fromMs, toMs int64, specs []NavigatorStreamSpec, snap1 []exchange.Kline) []exchange.Kline {
 	warmup := NavigatorWarmupBars(specs)
 	loadFrom := warmupFromMs(fromMs, interval, warmup)
+	loadN := navigatorIslandCalcBars(warmup)
 	var history []exchange.Kline
 	if exchange.IsSparseSecondChild(interval) {
-		history = LoadSparseSecondIslandSeries(symbol, interval, loadFrom, toMs, NavigatorMaxWindowBars)
+		history = LoadSparseSecondIslandSeries(symbol, interval, loadFrom, toMs, loadN)
 		snap := clipKlinesToOpenRange(snap1, loadFrom, toMs)
 		merged := history
 		if len(snap) > 0 {
@@ -295,16 +295,17 @@ func buildIslandSeries(rest *exchange.BinanceExchange, symbol, interval string, 
 			}
 		}
 		merged = clipKlinesToOpenRange(merged, loadFrom, toMs)
-		return clipSeriesToLastN(merged, NavigatorMaxWindowBars)
+		return clipIslandCalcSeries(merged, fromMs, toMs, warmup)
 	}
 	if exchange.IsLiveSecond(interval) {
-		history = loadNavigatorMicroRange(symbol, loadFrom, toMs, NavigatorMaxWindowBars)
+		history = loadNavigatorMicroRange(symbol, loadFrom, toMs, loadN)
 	} else {
-		history = loadNavigatorHistoryRange(rest, symbol, interval, loadFrom, toMs, NavigatorMaxWindowBars)
+		history = loadNavigatorHistoryRange(rest, symbol, interval, loadFrom, toMs, loadN)
 	}
 	snap := clipKlinesToOpenRange(snap1, loadFrom, toMs)
-	merged := MergeNavigatorBootstrapSeries(history, snap, navigatorNowMs(), NavigatorMaxWindowBars)
-	return clipSeriesToLastN(merged, NavigatorMaxWindowBars)
+	merged := MergeNavigatorBootstrapSeries(history, snap, navigatorNowMs(), loadN)
+	merged = clipKlinesToOpenRange(merged, loadFrom, toMs)
+	return clipIslandCalcSeries(merged, fromMs, toMs, warmup)
 }
 
 // NavigatorNativePriceIsland replaces engines for the loaded chart island (≤9000 bars).
@@ -312,12 +313,8 @@ func NavigatorNativePriceIsland(specs []NavigatorStreamSpec, rest *exchange.Bina
 	if !NavigatorUsesPriceIsland(interval) || len(specs) == 0 || fromMs <= 0 || toMs <= 0 {
 		return false
 	}
-	// 1s / 5s–45s are a different source class; do not let native extra-TF expansion cap block them.
-	if !exchange.IsLiveSecond(interval) && !exchange.IsSparseSecondChild(interval) && !admitIslandExpansion(symbol, interval) {
-		return false
-	}
 	notePendingIsland(symbol, interval, fromMs, toMs)
-	if islandUnchanged(symbol, interval, fromMs, toMs) && navigatorStreamsCoverPublishedIsland(specs, symbol, interval) {
+	if nativeIslandCoversRequest(specs, symbol, interval, fromMs, toMs) {
 		return true
 	}
 	keys := make([]string, len(specs))
@@ -336,8 +333,11 @@ func nativeIslandCoversRequest(specs []NavigatorStreamSpec, symbol, interval str
 	if !navigatorStreamsCoverPublishedIsland(specs, symbol, interval) {
 		return false
 	}
-	_, _, _, seriesLast, ok := navigatorIslandPublished(symbol, interval)
+	_, _, seriesFirst, seriesLast, ok := navigatorIslandPublished(symbol, interval)
 	if !ok || seriesLast <= 0 {
+		return false
+	}
+	if fromMs > 0 && (seriesFirst <= 0 || seriesFirst > fromMs) {
 		return false
 	}
 	if toMs > 0 && seriesLast < toMs {
@@ -346,7 +346,6 @@ func nativeIslandCoversRequest(specs []NavigatorStreamSpec, symbol, interval str
 			return false
 		}
 	}
-	_ = fromMs
 	return true
 }
 
@@ -394,9 +393,6 @@ func runNativePriceIslandHandoff(specs []NavigatorStreamSpec, rest *exchange.Bin
 		if len(series) == 0 {
 			continue
 		}
-		if len(series) > NavigatorMaxWindowBars {
-			series = series[len(series)-NavigatorMaxWindowBars:]
-		}
 		liveTip := liveOpen > 0 && liveOpen >= fromMs && liveOpen <= toMs && seriesContainsOpen(series, liveOpen)
 		cands := executeNativeCandidates(specs, series)
 		if len(cands) == 0 {
@@ -421,9 +417,10 @@ func runNativePriceIslandHandoff(specs []NavigatorStreamSpec, rest *exchange.Bin
 					cands[i].heal = true
 				}
 			}
+			boundN := navigatorIslandCalcBars(NavigatorWarmupBars(specs))
 			for i := range cands {
 				if cands[i].eng != nil {
-					cands[i].eng.BoundHistWindow(NavigatorMaxWindowBars)
+					cands[i].eng.BoundHistWindow(boundN)
 				}
 			}
 		}

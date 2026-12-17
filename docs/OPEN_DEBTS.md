@@ -199,7 +199,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **EXTRA-RIGHT-PAGING-V1 ✅ frozen** (`5894552`). Dense `/api/history` is last N with open ≤ `endTime`. Extra right `added <= 0` / `refusedNonAdjacent` clears pending and does not set `historyHasNewer = false`. Right `noData` still latches. Live-edge `endTimeSec == null` does not. Do not reopen except a real regression. Left paging, primary hydrator, cursor math, `appendMonolith`, and overlay lifecycle are not this freeze.
 
-**EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B** (open; not started). Extra low-TF microscope Navigator can stay blank: bind/TF invalidate, HISTORY no primary-pack fallback, INCOMPLETE on excluded 10m/45m and old 1s micro. Separate from extra right-append camera.
+**EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B ✅ frozen** (SHA in NOW). Extra microscope HISTORY on native 1m/3m/5m: reuse only `nativeIslandCoversRequest`; coverage demand does not live-tip bootstrap. 10m/45m and seconds stay excluded. Overlay lifecycle not this freeze.
 
 **EXTRA-SLOT-MICROSCOPE-V1** (operator accepted `e82e706`; not a freeze). Extra owns candle window, TimeCamera, TF, and market-time center. Behind-LIVE uses that slot’s camera vs now, not `windowMode` / `historyStore` / primary. HISTORY TF switch keeps market-time center on a slot-owned series (`keepSource`). Extra prepend rejects B3. Primary must not drive extra Microscope. Star Sync may consume later; it must not own it. No `seekHistoryIsland` / `loadDashboard`.
 

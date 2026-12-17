@@ -10,9 +10,17 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B
+
+- Operator accepted freeze: extra microscope HISTORY on native 1m/3m/5m reuses a Navigator island only when series coverage includes the requested window; coverage demand does not fall through to live-tip bootstrap. Tests: `market/navigator_hist_pack_invariant_test.go`, `market/navigator_demand_settings_test.go`, `web/navigator_history_pack_test.js`. Overlay lifecycle not this chapter. 10m/45m and seconds remain excluded.
+
 ## WORKSPACE-NAV-LIFECYCLE-1
 
 - Operator accepted freeze: one-time UI boot vs LWC retry; idempotent workspace chrome; primary slot in HTML before chart create; wrap/unwrap toolbar-only; orphan Nav legends do not inherit primary. Tests: `web/workspace_nav_lifecycle_test.js`, `web/navigator_legend_lifecycle_test.js`. Overlay lifecycle not this chapter. Checkpoint `f03e414`.
+
+## NAVIGATOR-NATIVE-EXPANSION-UNCAPPED-1
+
+- Operator accepted: drop the global 3 native-TF Navigator expansion cap after a live BTCUSDT session expanded 5m–1d extras to 9000-bar coverage. Catalog, 9000 output, warmup/completeness, 48-pin, and island sharing unchanged. Experiment env removed. Not a freeze. Overlay lifecycle remains dirty.
 
 ## EXTRA-RIGHT-APPEND-V1
 

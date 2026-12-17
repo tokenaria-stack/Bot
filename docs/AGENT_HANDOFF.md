@@ -46,14 +46,14 @@ Then stop. Identify the user’s task. Open **only** matching sections. Do not r
 
 ## Frozen tip
 
-`EXTRA-RIGHT-APPEND-V1` is the current freeze. Extra right-append at the 9000-bar cap preserves a valid extra viewport across oldest-prune eviction. `EXTRA-RIGHT-PAGING-V1` stays frozen (overlap is not EOF). `STAR-SYNC-SLOT-LOCAL-UI-1` stays frozen. `STAR-SYNC-EXTRA-HISTORY-1`, `STAR-SYNC-TO-STAR-2B`, `WOZDUH-RSX-DEFAULT-SETTINGS-V1`, `EXCHANGE-CONNECTION-RECOVERY-1`, `WOZDUH-CROSSOVER-HOST-ISOLATION-1`, `WORKSPACE-ROSTER-P1`, `MTF-LEGEND-COLLAPSE-D`, `MTF-NAV-MA-SLOT-SETTINGS-C1`, `MTF-RULER-EVERY-CHART-A`, `WOZDUH-STAR-INTERACTION-2A`, `DRAWING-OBJECT-SETTINGS-V1`, `DRAWING-CHAPTER-5-V1`, `WEEKEND-RANGE-1`, `MOON-PHASES-1`, `BB-BANDS-1`, and `MA-LINES-1` stay frozen. Status and limits: `docs/NOW.md` and `docs/OPEN_DEBTS.md`. Do not start Follow Star unless the operator asks. Extra-chart Navigator, MA, and SVP are accepted in `MTF-EXTRA-INDICATORS-B`.
+`EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B` is the current freeze. Extra microscope HISTORY on native 1m/3m/5m uses series-covered islands only; coverage demand does not live-tip bootstrap. `EXTRA-RIGHT-APPEND-V1` stays frozen. Extra right-append at the 9000-bar cap preserves a valid extra viewport across oldest-prune eviction. `EXTRA-RIGHT-PAGING-V1` stays frozen (overlap is not EOF). `STAR-SYNC-SLOT-LOCAL-UI-1` stays frozen. `STAR-SYNC-EXTRA-HISTORY-1`, `STAR-SYNC-TO-STAR-2B`, `WOZDUH-RSX-DEFAULT-SETTINGS-V1`, `EXCHANGE-CONNECTION-RECOVERY-1`, `WOZDUH-CROSSOVER-HOST-ISOLATION-1`, `WORKSPACE-ROSTER-P1`, `MTF-LEGEND-COLLAPSE-D`, `MTF-NAV-MA-SLOT-SETTINGS-C1`, `MTF-RULER-EVERY-CHART-A`, `WOZDUH-STAR-INTERACTION-2A`, `DRAWING-OBJECT-SETTINGS-V1`, `DRAWING-CHAPTER-5-V1`, `WEEKEND-RANGE-1`, `MOON-PHASES-1`, `BB-BANDS-1`, and `MA-LINES-1` stay frozen. Status and limits: `docs/NOW.md` and `docs/OPEN_DEBTS.md`. Do not start Follow Star unless the operator asks. Extra-chart Navigator, MA, and SVP are accepted in `MTF-EXTRA-INDICATORS-B`.
 
 ## Working state
 
 - `git status` and the diff of the files this task changed. Do not reread the cleanup archive or the debt register unless the task depends on them.
 - HEAD is the tip. A freeze SHA (e.g. `be441bb`) may be an ancestor of HEAD.
 - Dirty and untracked files are unfinished or parked unless `docs/NOW.md` / the freeze catalog says frozen **and** that path is committed.
-- Parked research stays dirty. **NEXT** is overlay lifecycle (`docs/NOW.md`; dirty, not committed). Extra History Paging V1 and Extra Slot Microscope V1 are accepted, not freezes. Extra Right Append V1 and Extra Right Paging V1 are frozen. Low-TF Navigator defect B is unstarted.
+- Parked research stays dirty. **NEXT** is overlay lifecycle (`docs/NOW.md`; dirty, not committed). Extra History Paging V1 and Extra Slot Microscope V1 are accepted, not freezes. Extra Navigator low-TF microscope B, Extra Right Append V1, Extra Right Paging V1, and Workspace Nav Lifecycle 1 are frozen.
 - Do not stash, reset, clean, checkout, commit, or push unless the user asks.
 
 ## Progress

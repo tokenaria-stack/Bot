@@ -70,13 +70,8 @@ func (m *Runtime) SyncNavigatorWorkspaceIsland(interval string, fromMs, toMs int
 	if NavigatorUsesPriceIsland(interval) {
 		snapFn := func() []exchange.Kline { return m.snapshotNavigatorClosed(interval) }
 		if fromMs > 0 && toMs > 0 {
-			if NavigatorNativePriceIsland(specs, m.exchangeClient, m.symbol, interval, fromMs, toMs, snapFn) {
-				return nil
-			}
-			// Bounded retry: old TF demand may have just released an expansion slot.
-			if NavigatorNativePriceIsland(specs, m.exchangeClient, m.symbol, interval, fromMs, toMs, snapFn) {
-				return nil
-			}
+			_ = NavigatorNativePriceIsland(specs, m.exchangeClient, m.symbol, interval, fromMs, toMs, snapFn)
+			return nil
 		}
 		if NavigatorUsesHistoricalBootstrap(interval) && len(missing) > 0 {
 			if NavigatorNativePriceBootstrap(missing, m.exchangeClient, m.symbol, interval, snapFn, false) {

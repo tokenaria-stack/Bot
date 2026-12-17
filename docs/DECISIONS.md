@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B — extra HISTORY island coverage (Dec 2026)
+
+**Context:** Extra microscope HISTORY on native 1m/3m/5m painted candles without Navigator lines. Demand, invalidate, and overlay were already slot-owned. Reuse used request-meta containment (`islandUnchanged`) plus streams covering the *published* series, not the requested `[fromMs,toMs]`. `SyncNavigatorWorkspaceIsland` fell through to live-tip `NavigatorNativePriceBootstrap` when the HISTORY island failed. Pack was INCOMPLETE; FE correctly refused; HISTORY has no primary-pack fallback.
+
+**Decision:** Reuse only `nativeIslandCoversRequest` (series first/last vs requested window, existing warmup/forming slack). An explicit coverage demand runs `NavigatorNativePriceIsland` and returns; it must not live-tip bootstrap. Shared `symbol|interval|Price` engines stay. Failed HISTORY stays INCOMPLETE. Extra hydrate still packs before `extraAppendOneTowardLive`; generation reject unchanged.
+
+**Rejected:** Copying primary Navigator into HISTORY — **Reason:** different window. Per-chart engines — **Reason:** same identity must share. Weakening READY/INCOMPLETE — **Reason:** honest miss. Admitting 10m/45m or seconds — **Reason:** out of catalog. Redesigning `navWindowGeneration` — **Reason:** first pack is awaited before append.
+
+**Consequences:** Operator accepted freeze `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`. Overlay lifecycle stays dirty. Expansion-uncapped remains accepted, not this freeze tag. Browser verification of extra 1m/3m/5m microscope paint is outstanding.
+
+---
+
 ## WORKSPACE-NAV-LIFECYCLE-1 — boot retry, wrap, legend slot (Dec 2026)
 
 **Context:** Offline F5 retried all of `boot()` every 500ms when the unpkg LWC script was missing, stacking `Workspace.bindChrome` and other UI inits. `+Chart` called `wrapPrimary`, which moved an already-created `#charts-stack` into a new `.chart-slot` and `appendChild` the section to the grid end (ghost Nav pane before primary). `slotIdFromLegend` defaulted orphans to `primary`. `unwrapPrimary` reparented the live host again on exitBoard.
@@ -18,6 +30,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 **Rejected:** Retrying full `boot()` — **Reason:** that was the listener leak. Delaying layout to hide the wrap — **Reason:** still reparents LWC. Leaving `unwrapPrimary` as a stack lift — **Reason:** same reparent on return to one chart.
 
 **Consequences:** Operator accepted freeze `WORKSPACE-NAV-LIFECYCLE-1` at `f03e414`. Tests: `web/workspace_nav_lifecycle_test.js`, `web/navigator_legend_lifecycle_test.js`. Overlay lifecycle stays dirty. Mid-session disconnect is not this freeze.
+
+---
+
+## NAVIGATOR-NATIVE-EXPANSION-UNCAPPED-1 — no global 3-TF island cap (Dec 2026)
+
+**Context:** `NavigatorMaxExpandedNativeTFs = 3` rationed expanded native Price islands process-wide. Extra charts on different catalog TFs stayed on 3000-bar bootstrap while candles paged to 9000. Operator experiment `NAVIGATOR_DISABLE_EXPANSION_CAP=1` on BTCUSDT expanded 5m, 15m, 30m, 1h, 2h, 4h, 1d with Navigator coverage as intended. Execute/hist cost is small versus the 48-pin stream budget. Repeated expand logs were window replacements (paging), not duplicate same-window Executes.
+
+**Decision:** Eligible active native catalog islands may expand to the existing 9000-bar output limit. Remove the three-island admission count and the experiment env/startup log. Keep catalog, warmup/completeness, same `symbol|interval|price` sharing, READY/INCOMPLETE, 48-pin budget, 1s/sparse loaders.
+
+**Rejected:** Keep the 3-cap as default — **Reason:** operator session showed it was an arbitrary ration, not a measured CPU/RAM wall. Resource-budget / eviction / visibility priority — **Reason:** no measured constraint; sockets without a consumer. Treating repeated expand logs as a bug — **Reason:** prepend/append changes `fromMs`; `islandUnchanged` correctly rebuilds.
+
+**Consequences:** Operator accepted (implemented, not frozen). Single-instrument BTCUSDT only. Multi-symbol/exchange scaling is a later chapter. Pin 48 remains the hard stream identity budget.
 
 ---
 

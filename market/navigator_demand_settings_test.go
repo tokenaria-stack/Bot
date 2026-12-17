@@ -138,6 +138,62 @@ func TestDemandIdenticalSettingsSameKeys(t *testing.T) {
 	}
 }
 
+func TestDemandHistoryWindowDoesNotLiveTipBootstrap(t *testing.T) {
+	market.ResetNavigatorCacheForTest()
+	defer market.SetNavigatorLoadHistoryForTest(nil)
+	defer market.SetNavigatorLoadHistoryRangeForTest(nil)
+	live := n31Closed(40, 60_000)
+	hist := n31Closed(80, 60_000)
+	olderFrom, olderTo := hist[0].OpenTime, hist[20].OpenTime
+	var bootLoads, rangeLoads int
+	market.SetNavigatorLoadHistoryForTest(func(*exchange.BinanceExchange, string, string, int) []exchange.Kline {
+		bootLoads++
+		return live
+	})
+	market.SetNavigatorLoadHistoryRangeForTest(func(_ *exchange.BinanceExchange, _, _ string, from, to int64, n int) []exchange.Kline {
+		rangeLoads++
+		if from <= olderFrom {
+			return hist
+		}
+		return live
+	})
+	frame := market.NewFrame(live, "1m", market.ChaosConfig{})
+	rt := market.NewRuntime(map[string]*market.Frame{"1m": frame}, nil, nil, true, false, "BTCUSDT", "15m")
+	rt.SetNavigatorPanes(n31Panes())
+	if err := rt.SyncNavigatorWorkspace("1m"); err != nil {
+		t.Fatal(err)
+	}
+	if bootLoads < 1 {
+		t.Fatal("zero-coverage demand still bootstraps live tip")
+	}
+	panes := n31Panes()
+	if err := rt.SyncNavigatorWorkspaceIsland("1m", olderFrom, olderTo, []map[string]market.NavigatorUISettings{panes}); err != nil {
+		t.Fatal(err)
+	}
+	if rangeLoads < 1 {
+		t.Fatal("history coverage must use range load")
+	}
+	got := market.PackLiveNavigators("BTCUSDT", "1m", panes, olderFrom, olderTo)
+	if got["price"].PackStatus != market.NavigatorPackReady {
+		t.Fatalf("history pack %q", got["price"].PackStatus)
+	}
+	bootAfter := bootLoads
+	market.SetNavigatorLoadHistoryRangeForTest(func(*exchange.BinanceExchange, string, string, int64, int64, int) []exchange.Kline {
+		return nil
+	})
+	missFrom := olderFrom - 80*60_000
+	if err := rt.SyncNavigatorWorkspaceIsland("1m", missFrom, olderTo, []map[string]market.NavigatorUISettings{panes}); err != nil {
+		t.Fatal(err)
+	}
+	if bootLoads != bootAfter {
+		t.Fatal("failed history must not fall through to live-tip bootstrap")
+	}
+	miss := market.PackLiveNavigators("BTCUSDT", "1m", panes, missFrom, olderTo)
+	if miss["price"].PackStatus != market.NavigatorPackIncomplete {
+		t.Fatalf("honest incomplete %q", miss["price"].PackStatus)
+	}
+}
+
 func TestDemandNoIslandWithoutUsableRequestedSpecs(t *testing.T) {
 	market.ResetNavigatorCacheForTest()
 	extra := extraLenPanes(60, 30, 10)

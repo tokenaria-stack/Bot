@@ -13,6 +13,7 @@ global.ChartDataStore = ChartDataStore;
 const {
   mergeNavigatorCommittedPack,
   navigatorLineOutsideMsRange,
+  navigatorShouldPostIslandDemand,
 } = require('./mappers.js');
 
 function test(name, fn) {
@@ -46,6 +47,16 @@ test('demand coverage unions enabled slots on the same TF', () => {
   const cov = boot.slice(boot.indexOf('function navigatorIslandCoverage'), boot.indexOf('function navigatorPublishedCovers'));
   assert.ok(cov.includes('params.fromMs < fromMs'));
   assert.ok(cov.includes('params.toMs > toMs'));
+});
+
+test('extraHydrateHistory packs before append and append reschedules pack', () => {
+  const hyd = ws.slice(ws.indexOf('async function extraHydrateHistory'), ws.indexOf('async function extraAppendOneTowardLive'));
+  const packAt = hyd.indexOf('packNavigatorsForSlot');
+  const appendAt = hyd.indexOf('extraAppendOneTowardLive');
+  assert.ok(packAt >= 0 && appendAt > packAt);
+  const page = ws.slice(ws.indexOf('async function pageExtraHistory'), ws.indexOf('async function extraContinueRightPending'));
+  assert.ok(page.includes('scheduleNavigatorPackForSlot'));
+  assert.ok(!page.includes('invalidateNavigatorSlot'));
 });
 
 test('microscope / extra HISTORY pack that slot window after store bind', () => {
@@ -115,13 +126,47 @@ test('different TF does not merge', () => {
   assert.strictEqual(got.navigators.price.lines[0].interval, '1h');
 });
 
+test('demand posts again when published left is short or pack is incomplete', () => {
+  const cov = { fromMs: 100, toMs: 9000 };
+  const posted = { fromMs: 100, toMs: 9000 };
+  const shortPub = { fromMs: 4000, toMs: 9000 };
+  const fullPub = { fromMs: 100, toMs: 9000 };
+  assert.deepStrictEqual(navigatorShouldPostIslandDemand(cov, shortPub, posted, false), cov);
+  assert.deepStrictEqual(navigatorShouldPostIslandDemand(cov, fullPub, posted, true), cov);
+  assert.strictEqual(navigatorShouldPostIslandDemand(cov, fullPub, posted, false), null);
+  const bootFn = boot.slice(boot.indexOf('function navigatorShouldPostIsland'), boot.indexOf('function rememberNavigatorDemandCoverage'));
+  assert.ok(bootFn.includes('navigatorShouldPostIslandDemand'));
+  assert.ok(bootFn.includes('navigatorIslandIncomplete'));
+  const extra = boot.slice(boot.indexOf('async function packNavigatorsForSlot'), boot.indexOf('async function packExtraNavigatorOverlays'));
+  assert.ok(extra.includes('navigatorIslandIncomplete[request.tf] = true'));
+});
+
+test('full-window READY commit merge replaces bootstrap interval and keeps older output', () => {
+  const prev = pricePack([
+    { time1: 4000, time2: 5000, y1: 1, y2: 2, interval: '15m' },
+  ]);
+  const next = pricePack([
+    { time1: 10, time2: 80, y1: 3, y2: 4, interval: '15m' },
+    { time1: 8000, time2: 8090, y1: 5, y2: 6, interval: '15m' },
+  ]);
+  const got = mergeNavigatorCommittedPack(prev, next, 1, 9000, '15m');
+  const t1 = got.navigators.price.lines.map((ln) => ln.time1);
+  assert.ok(t1.includes(10));
+  assert.ok(t1.includes(8000));
+  assert.ok(!t1.includes(4000));
+  const extra = boot.slice(boot.indexOf('async function packNavigatorsForSlot'), boot.indexOf('async function packExtraNavigatorOverlays'));
+  assert.ok(extra.includes('navigatorPackCommitMatches'));
+  assert.ok(extra.includes('mergeNavigatorCommittedPack'));
+});
+
 test('boot commit merges READY without replacing on incomplete', () => {
   const commit = boot.slice(boot.indexOf('function commitLiveNavigatorPack'), boot.indexOf('function navigatorSettingsQuery'));
   assert.ok(commit.includes('mergeNavigatorCommittedPack'));
   assert.ok(commit.includes('if (!payload)'));
   const extra = boot.slice(boot.indexOf('async function packNavigatorsForSlot'), boot.indexOf('async function packExtraNavigatorOverlays'));
   assert.ok(extra.includes('mergeNavigatorCommittedPack'));
-  assert.ok(extra.includes('if (!payload) return false'));
+  assert.ok(extra.includes('if (!payload)'));
+  assert.ok(extra.includes('navigatorIslandIncomplete[request.tf] = true'));
 });
 
 console.log('navigator_history_pack_test: ALL PASS');
