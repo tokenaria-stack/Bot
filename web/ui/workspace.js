@@ -32,6 +32,7 @@ const Workspace = (() => {
   let rosterRestoring = false;
   let rosterRestored = false;
   let rosterSaveTimer = 0;
+  let chromeBound = false;
 
   const ICON_MAXIMIZE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
   const ICON_RESTORE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="3.2" y="1.5" width="7.3" height="7.3" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.5 4.2h7.3v7.3H1.5z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
@@ -752,14 +753,25 @@ const Workspace = (() => {
     section.querySelector('[data-slot-remove]').addEventListener('click', () => remove(slotId));
   }
 
-  function wrapPrimary() {
-    const grid = gridEl();
+  function ensurePrimarySection() {
     const stack = typeof document !== 'undefined' ? document.getElementById('charts-stack') : null;
-    if (!grid || !stack) return;
-    if (stack.closest('[data-slot-id="primary"]')) return;
-    const section = document.createElement('section');
+    if (!stack) return null;
+    let section = stack.closest('[data-slot-id="primary"]');
+    if (section) return section;
+    const parent = stack.parentNode;
+    if (!parent) return null;
+    section = document.createElement('section');
     section.className = 'chart-slot';
     section.dataset.slotId = PRIMARY;
+    parent.insertBefore(section, stack);
+    section.appendChild(stack);
+    return section;
+  }
+
+  function wrapPrimary() {
+    const section = ensurePrimarySection();
+    if (!section) return;
+    if (section.querySelector(':scope > .chart-slot-toolbar')) return;
     const bar = document.createElement('div');
     bar.className = 'chart-slot-toolbar';
     bar.innerHTML = `
@@ -772,21 +784,17 @@ const Workspace = (() => {
     bar.querySelector('[data-slot-up]').addEventListener('click', () => move(PRIMARY, -1));
     bar.querySelector('[data-slot-down]').addEventListener('click', () => move(PRIMARY, 1));
     bar.querySelector('[data-slot-maximize]').addEventListener('click', () => maximize(PRIMARY));
-    stack.parentNode.insertBefore(section, stack);
-    section.appendChild(bar);
-    section.appendChild(stack);
-    grid.appendChild(section);
+    section.insertBefore(bar, section.firstChild);
     syncSlotHeaders();
   }
 
   function unwrapPrimary() {
-    const grid = gridEl();
     const stack = typeof document !== 'undefined' ? document.getElementById('charts-stack') : null;
-    if (!grid || !stack) return false;
+    if (!stack) return false;
     const section = stack.closest('[data-slot-id="primary"]');
     if (!section) return false;
-    grid.insertBefore(stack, section);
-    section.remove();
+    const bar = section.querySelector(':scope > .chart-slot-toolbar');
+    if (bar) bar.remove();
     return true;
   }
 
@@ -2094,6 +2102,8 @@ const Workspace = (() => {
   }
 
   function bindChrome() {
+    if (chromeBound) return;
+    chromeBound = true;
     const addBtn = document.getElementById('workspace-add-slot');
     if (addBtn) addBtn.addEventListener('click', () => { add(); });
     const mtfBtn = document.getElementById('workspace-mtf');
@@ -2153,6 +2163,7 @@ const Workspace = (() => {
     layoutSnapshot = null;
     rosterRestoring = false;
     rosterRestored = false;
+    chromeBound = false;
     if (rosterSaveTimer) {
       clearTimeout(rosterSaveTimer);
       rosterSaveTimer = 0;

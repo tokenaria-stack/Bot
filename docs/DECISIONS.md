@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## WORKSPACE-NAV-LIFECYCLE-1 — boot retry, wrap, legend slot (Dec 2026)
+
+**Context:** Offline F5 retried all of `boot()` every 500ms when the unpkg LWC script was missing, stacking `Workspace.bindChrome` and other UI inits. `+Chart` called `wrapPrimary`, which moved an already-created `#charts-stack` into a new `.chart-slot` and `appendChild` the section to the grid end (ghost Nav pane before primary). `slotIdFromLegend` defaulted orphans to `primary`. `unwrapPrimary` reparented the live host again on exitBoard.
+
+**Decision:** Split `bootUiOnce` / `startLiveBoot`. Guard `bindChrome`. Put primary in a `.chart-slot` in HTML before `initLiveCharts`. Toolbar-only wrap/unwrap. Skip Nav chips without a slot ancestor.
+
+**Rejected:** Retrying full `boot()` — **Reason:** that was the listener leak. Delaying layout to hide the wrap — **Reason:** still reparents LWC. Leaving `unwrapPrimary` as a stack lift — **Reason:** same reparent on return to one chart.
+
+**Consequences:** Operator accepted freeze `WORKSPACE-NAV-LIFECYCLE-1`. Tests: `web/workspace_nav_lifecycle_test.js`, `web/navigator_legend_lifecycle_test.js`. Overlay lifecycle stays dirty. Mid-session disconnect is not this freeze.
+
+---
+
 ## EXTRA-RIGHT-APPEND-V1 — extra viewport eviction at the 9000-bar cap (Dec 2026)
 
 **Context:** Extra left history below the store cap was acceptable after extra B3 V2. Right-scroll toward live at 9000 still jumped, loaded future chunks fast, and sometimes stretched candles. Right append uses `appendMonolith` (prune oldest) then compositor `_flushPrepend` `edge:'right'` → `proposePreserveViewport`. `findIndexByTimeMs` maps times before the surviving head to index 0. The right path ignored propose failure and pinned leftover canonical logical `{from,to}` onto the pruned series. LIVE `extraContinueRightPending` reused the first-nav logical range without rechecking `extraApproachingRight`.

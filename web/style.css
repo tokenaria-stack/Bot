@@ -1008,6 +1008,12 @@
   gap: 0;
   align-content: stretch;
 }
+.workspace-grid--single > .chart-slot {
+  min-height: 0;
+  height: 100%;
+  border: none;
+}
+.workspace-grid--single > .chart-slot > #charts-stack,
 .workspace-grid--single > #charts-stack {
   min-height: 0;
   height: 100%;

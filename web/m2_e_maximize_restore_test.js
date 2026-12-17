@@ -95,7 +95,7 @@ test('toggle maximize/restore keeps cols and 1-col row heights', () => {
 });
 
 test('same-slot click restores; cache bumped', () => {
-  assert.ok(html.includes('workspace.js?v=1.8.4-roster-p1'));
+  assert.ok(html.includes('workspace.js?v=1.8.9-slot-wrap-1'));
   ChartSlot._resetForTests();
   Workspace._resetForTests();
   assert.strictEqual(Workspace.maximize('missing'), false);

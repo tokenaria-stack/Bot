@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## WORKSPACE-NAV-LIFECYCLE-1
+
+- Operator accepted freeze: one-time UI boot vs LWC retry; idempotent workspace chrome; primary slot in HTML before chart create; wrap/unwrap toolbar-only; orphan Nav legends do not inherit primary. Tests: `web/workspace_nav_lifecycle_test.js`, `web/navigator_legend_lifecycle_test.js`. Overlay lifecycle not this chapter. Checkpoint SHA after freeze commit.
+
 ## EXTRA-RIGHT-APPEND-V1
 
 - Operator accepted extra right-append viewport eviction at the 9000-bar cap. Captured times outside surviving `[head, tip]` are eviction, not index-0 matches. Four survival cases: both remap; left-evicted right-anchor; both-evicted remaining-head width; right-evicted left-anchor. Failed restore does not pin stale logical coordinates. LIVE pending rechecks the current viewport; HISTORY stays one chunk per nav. Tests: `web/extra_slot_microscope_test.js`, `web/extra_history_paging_test.js`. Browser verification outstanding. Overlay lifecycle and low-TF Navigator not this chapter. Checkpoint `8caf2d6`.

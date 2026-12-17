@@ -117,13 +117,22 @@ function buildStack() {
   return { body, priceLegend, wozLegend, rsxLegend, priceWrap, oscWrap, rsxWrap, stray };
 }
 
+function slotIdFromLegend(legendEl) {
+  const host = legendEl && legendEl.closest && legendEl.closest('[data-slot-id]');
+  const raw = host && host.getAttribute('data-slot-id');
+  return raw || null;
+}
+
 function sync(root, storage) {
   const legends = collect(root, '[data-pane-host="price"] > .chart-legend[data-pane="price"]');
   legends.forEach((legendEl) => {
-    const slotHost = legendEl.closest('[data-slot-id]');
-    const slotId = slotHost ? slotHost.dataset.slotId : 'primary';
-    const pref = NavigatorPrefs.loadSlotPref(slotId, storage);
+    const slotId = slotIdFromLegend(legendEl);
     const existing = legendEl.querySelectorAll('[data-legend="trendlines"]');
+    if (!slotId) {
+      existing.forEach((n) => n.remove());
+      return;
+    }
+    const pref = NavigatorPrefs.loadSlotPref(slotId, storage);
     if (!pref.enabled) {
       existing.forEach((n) => n.remove());
       return;
@@ -177,6 +186,26 @@ test('enabled ON: one Nav inside price legend; stray price legend ignored', () =
   assert.strictEqual(collect(tree.oscWrap, '[data-legend="trendlines"]').length, 0);
   assert.strictEqual(collect(tree.rsxWrap, '[data-legend="trendlines"]').length, 0);
   assert.strictEqual(collect(tree.body, '.chart-wrap').length, wrapsBefore);
+});
+
+test('orphan price legend does not inherit primary Navigator prefs', () => {
+  const s = {
+    _m: new Map(),
+    getItem(k) { return this._m.has(k) ? this._m.get(k) : null; },
+    setItem(k, v) { this._m.set(k, String(v)); },
+  };
+  NavigatorPrefs.saveSlotPref('primary', { enabled: true, visible: true }, s);
+  const tree = buildStack();
+  const orphan = el('div', { className: 'chart-legend', dataset: { pane: 'price', context: 'ghost' } });
+  const orphanItem = el('div', { className: 'legend-item', dataset: { legend: 'trendlines' } });
+  orphan.appendChild(orphanItem);
+  const orphanWrap = el('div', { className: 'chart-wrap', dataset: { paneHost: 'price' } }, [orphan]);
+  tree.body.appendChild(orphanWrap);
+  sync(tree.body, s);
+  assert.strictEqual(collect(tree.priceLegend, '[data-legend="trendlines"]').length, 1);
+  assert.strictEqual(collect(orphan, '[data-legend="trendlines"]').length, 0);
+  assert.strictEqual(slotIdFromLegend(orphan), null);
+  assert.strictEqual(slotIdFromLegend(tree.priceLegend), 'primary');
 });
 
 test('repeated sync does not create wraps or extra Nav chips', () => {

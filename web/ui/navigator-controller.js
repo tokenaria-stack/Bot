@@ -1157,12 +1157,11 @@ const NavigatorController = (() => {
 
   function slotIdFromLegend(legendEl) {
     const host = legendEl && legendEl.closest && legendEl.closest('[data-slot-id]');
-    if (host && host.getAttribute('data-slot-id')) {
-      return (typeof ChartSlot !== 'undefined' && ChartSlot.resolveId)
-        ? ChartSlot.resolveId(host.getAttribute('data-slot-id'))
-        : host.getAttribute('data-slot-id');
-    }
-    return 'primary';
+    const raw = host && host.getAttribute('data-slot-id');
+    if (!raw) return null;
+    return (typeof ChartSlot !== 'undefined' && ChartSlot.resolveId)
+      ? ChartSlot.resolveId(raw)
+      : String(raw);
   }
 
   const PRICE_NAV_LEGEND_SEL = '[data-pane-host="price"] > .chart-legend[data-pane="price"]';
@@ -1191,10 +1190,14 @@ const NavigatorController = (() => {
     if (typeof document === 'undefined') return;
     priceNavigatorLegendElements().forEach((legendEl) => {
       const slotId = slotIdFromLegend(legendEl);
+      const existing = legendEl.querySelectorAll('[data-legend="trendlines"]');
+      if (!slotId) {
+        existing.forEach((n) => n.remove());
+        return;
+      }
       const pref = (typeof NavigatorPrefs !== 'undefined')
         ? NavigatorPrefs.loadSlotPref(slotId)
         : { enabled: false, visible: true };
-      const existing = legendEl.querySelectorAll('[data-legend="trendlines"]');
       if (!pref.enabled) {
         existing.forEach((n) => n.remove());
         return;
@@ -1447,6 +1450,7 @@ const NavigatorController = (() => {
     },
     openNavigatorPopup,
     syncPriceNavigatorLegend,
+    slotIdFromLegend,
     priceNavigatorLegendElements,
     PRICE_NAV_LEGEND_SEL,
     decorateOverlay,

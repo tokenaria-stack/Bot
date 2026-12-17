@@ -102,7 +102,9 @@ Do **not** change TimeCamera, hydration, RenderScheduler, store/render-window, c
 
 **WOZDUH-RSX-DEFAULT-SETTINGS-V1 ✅ frozen `7d7e5a9`.** Save as default / Default for Wozduh vis and RSX, MA mechanic. Baselines `wozduh_visibility_prefs_default_v1`, `wozduh_crossover_prefs_default_v1`, `dashboard_rsx_settings_default_v1`. Extra Wozduh seed does not rewrite an existing slot key. Extra RSX Default is vis-only. Do not reopen except a real regression. RSX length stays live-global. Crossover overlay prefs stay global. Extra RSX vis stays session RAM.
 
-**EXCHANGE-CONNECTION-RECOVERY-1 ✅ frozen `4c9ca96`.** Heartbeat 8s/ping 4s, `Wake`, badge Offline/Connecting/Synchronizing, Retry on all three, 32s auto-retry after failed reconcile. 5-minute ticker is fallback. Do not reopen except a real regression. CDN LWC / offline F5 Nav spam are not this freeze.
+**EXCHANGE-CONNECTION-RECOVERY-1 ✅ frozen `4c9ca96`.** Heartbeat 8s/ping 4s, `Wake`, badge Offline/Connecting/Synchronizing, Retry on all three, 32s auto-retry after failed reconcile. 5-minute ticker is fallback. Do not reopen except a real regression. CDN LWC / offline F5 Nav spam closed as `WORKSPACE-NAV-LIFECYCLE-1`.
+
+**WORKSPACE-NAV-LIFECYCLE-1 ✅ frozen.** One-time `bootUiOnce`; LWC retry is `startLiveBoot` only. Idempotent `bindChrome`. Primary slot wraps `#charts-stack` before `initLiveCharts`. Toolbar-only wrap/unwrap. Orphan Nav legends do not inherit primary. Do not reopen except a real regression. Overlay lifecycle and mid-session offline remain outside this freeze.
 
 **PANE-WORKSPACE-MAXIMIZE-1 ✅ frozen** (`51272a9`). Maximize = one `#charts-stack` track. Do not reopen viewport-fixed pane fullscreen, header-height offsets, or z-index wars vs `#app-chrome`. Layout suppression ≠ `visible[]`.
 

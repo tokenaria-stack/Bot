@@ -2614,7 +2614,9 @@
     try { fn(); } catch (err) { console.error(`[Renaissance] ${label}:`, err); }
   }
 
-  function boot() {
+  function bootUiOnce() {
+    if (window.__renaissanceUiBooted) return;
+    window.__renaissanceUiBooted = true;
     installGlobalShims();
     installChartAdapterShims();
     initLiveRenderPipeline();
@@ -2711,15 +2713,24 @@
         });
       }
     });
+  }
+
+  function startLiveBoot() {
+    if (window.__renaissanceLiveBooted || window.__renaissanceLiveStarting) return;
+    window.__renaissanceLiveStarting = true;
     (async () => {
       if (typeof LightweightCharts === 'undefined' || typeof ChartAdapter === 'undefined') {
-        setTimeout(boot, 500);
+        window.__renaissanceLiveStarting = false;
+        setTimeout(startLiveBoot, 500);
         return;
       }
       if (!ChartAdapter.initLiveCharts()) {
-        setTimeout(boot, 500);
+        window.__renaissanceLiveStarting = false;
+        setTimeout(startLiveBoot, 500);
         return;
       }
+      window.__renaissanceLiveBooted = true;
+      window.__renaissanceLiveStarting = false;
 
       // ADR-012: engine SSOT hydrates menu before first viewport paint.
       await fetchRsxIndicatorSettings();
@@ -2751,6 +2762,11 @@
       }
       window.isAppInitialized = true;
     })().catch((err) => console.error('[Renaissance] boot async failed:', err));
+  }
+
+  function boot() {
+    bootUiOnce();
+    startLiveBoot();
   }
 
   if (document.readyState === 'loading') {
