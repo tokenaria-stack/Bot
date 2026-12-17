@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Debounce / changing 9000 — **Reason:** not the first incorrect transition. Rewriting left V2 — **Reason:** left-below-cap was already acceptable; extra B3 helper is reused, not replaced. Removing `extraContinueRightPending` — **Reason:** accepted LIVE extra auto-continue; the defect was missing post-restore edge check. Treating `from === 0` as always invalid — **Reason:** a genuine surviving-head VIEW is legal.
 
-**Consequences:** Operator accepted freeze `EXTRA-RIGHT-APPEND-V1`. Tests: `web/extra_slot_microscope_test.js`, `web/extra_history_paging_test.js`. Browser/runtime verification outstanding. Overlay lifecycle and low-TF Navigator defect B remain separate.
+**Consequences:** Operator accepted freeze `EXTRA-RIGHT-APPEND-V1` at `8caf2d6`. Tests: `web/extra_slot_microscope_test.js`, `web/extra_history_paging_test.js`. Browser/runtime verification outstanding. Overlay lifecycle and low-TF Navigator defect B remain separate.
 
 ---
 
