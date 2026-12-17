@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Copying primary Navigator into HISTORY — **Reason:** different window. Per-chart engines — **Reason:** same identity must share. Weakening READY/INCOMPLETE — **Reason:** honest miss. Admitting 10m/45m or seconds — **Reason:** out of catalog. Redesigning `navWindowGeneration` — **Reason:** first pack is awaited before append.
 
-**Consequences:** Operator accepted freeze `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`. Overlay lifecycle stays dirty. Expansion-uncapped remains accepted, not this freeze tag. Browser verification of extra 1m/3m/5m microscope paint is outstanding.
+**Consequences:** Operator accepted freeze `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B` at `68bb0ae`. Overlay lifecycle stays dirty. Expansion-uncapped remains accepted, not this freeze tag. Browser verification of extra 1m/3m/5m microscope paint is outstanding.
 
 ---
 

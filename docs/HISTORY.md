@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B
 
-- Operator accepted freeze: extra microscope HISTORY on native 1m/3m/5m reuses a Navigator island only when series coverage includes the requested window; coverage demand does not fall through to live-tip bootstrap. Tests: `market/navigator_hist_pack_invariant_test.go`, `market/navigator_demand_settings_test.go`, `web/navigator_history_pack_test.js`. Overlay lifecycle not this chapter. 10m/45m and seconds remain excluded.
+- Operator accepted freeze: extra microscope HISTORY on native 1m/3m/5m reuses a Navigator island only when series coverage includes the requested window; coverage demand does not fall through to live-tip bootstrap. Tests: `market/navigator_hist_pack_invariant_test.go`, `market/navigator_demand_settings_test.go`, `web/navigator_history_pack_test.js`. Overlay lifecycle not this chapter. 10m/45m and seconds remain excluded. Checkpoint `68bb0ae`.
 
 ## WORKSPACE-NAV-LIFECYCLE-1
 
