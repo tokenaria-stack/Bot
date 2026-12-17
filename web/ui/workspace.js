@@ -1113,12 +1113,41 @@ const Workspace = (() => {
     return { from: range.from, to: range.to };
   }
 
+  /** One-candle / LWC default ranges are not a navigation VIEW (to>from still holds). */
+  function extraRangeIsNavigable(range) {
+    const r = extraCloneLogicalRange(range);
+    if (!r) return false;
+    return (r.to - r.from) >= 2;
+  }
+
+  function extraCanonicalSpacingPoisoned(slotId) {
+    if (typeof ViewportManager === 'undefined' || typeof ViewportManager.isPoisonCameraState !== 'function') {
+      return false;
+    }
+    const cam = (typeof TimeCamera !== 'undefined' && typeof TimeCamera.for === 'function')
+      ? TimeCamera.for(slotId)
+      : null;
+    if (!cam || typeof cam.getCanonical !== 'function') return false;
+    const spacing = Number(cam.getCanonical().barSpacing);
+    return ViewportManager.isPoisonCameraState({ barSpacing: spacing });
+  }
+
   function extraVisibleLogicalRange(slotId, fallback) {
+    const cam = (typeof TimeCamera !== 'undefined' && typeof TimeCamera.for === 'function')
+      ? TimeCamera.for(slotId)
+      : null;
+    if (cam && typeof cam.getCanonicalVisibleRange === 'function') {
+      const committed = extraCloneLogicalRange(cam.getCanonicalVisibleRange());
+      if (extraRangeIsNavigable(committed) && !extraCanonicalSpacingPoisoned(slotId)) {
+        return committed;
+      }
+    }
     if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.getVisibleLogicalRange === 'function') {
       const live = extraCloneLogicalRange(ChartAdapter.getVisibleLogicalRange(slotId));
-      if (live && live.to > live.from) return live;
+      if (extraRangeIsNavigable(live)) return live;
     }
-    return extraCloneLogicalRange(fallback);
+    const fb = extraCloneLogicalRange(fallback);
+    return extraRangeIsNavigable(fb) ? fb : null;
   }
 
   function extraCaptureViewportAtMerge(slotId, rt, fallbackRange) {
@@ -1148,6 +1177,7 @@ const Workspace = (() => {
     const primaryStore = runtime[PRIMARY] && runtime[PRIMARY].store;
     if (primaryStore && rt.store === primaryStore) return false;
     if (rt.navInFlight) return false;
+    if (!extraRangeIsNavigable(range)) return false;
     const wantLeft = rt.historyHasMore !== false && extraApproachingLeft(range);
     const wantRight = rt.historyHasNewer !== false && extraApproachingRight(range, rt.store);
     if (!wantLeft && !wantRight) return false;
@@ -1229,7 +1259,14 @@ const Workspace = (() => {
         });
         await waitExtraPagingSettled(rt);
       }
-      if (!leftEof) await extraContinueRightPending(slotId, rt, range);
+      if (!leftEof) {
+        const post = extraVisibleLogicalRange(slotId, null);
+        if (!extraRangeIsNavigable(post) || !extraApproachingRight(post, rt.store)) {
+          rt.extraRightPending = null;
+          return;
+        }
+        await extraContinueRightPending(slotId, rt, post);
+      }
     } catch {
       /* keep that edge open; next user pan may retry */
     }
@@ -1245,12 +1282,17 @@ const Workspace = (() => {
         ? ChartSlot.marketKey(slotId)
         : null;
       while (rt.extraRightPending) {
+        const post = extraVisibleLogicalRange(slotId, null);
+        if (!extraRangeIsNavigable(post) || !extraApproachingRight(post, rt.store)) {
+          rt.extraRightPending = null;
+          return;
+        }
         const endTimeSec = extraRightFetchEndSec(rt.store, mk && mk.timeframe);
         if (endTimeSec == null) {
           rt.extraRightPending = null;
           return;
         }
-        await pageExtraHistory(slotId, rt, range, 'right', endTimeSec);
+        await pageExtraHistory(slotId, rt, post, 'right', endTimeSec);
       }
     } finally {
       rt.extraRightContinuing = false;

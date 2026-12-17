@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## EXTRA-RIGHT-APPEND-V1 — extra viewport eviction at the 9000-bar cap (Dec 2026)
+
+**Context:** Extra left history below the store cap was acceptable after extra B3 V2. Right-scroll toward live at 9000 still jumped, loaded future chunks fast, and sometimes stretched candles. Right append uses `appendMonolith` (prune oldest) then compositor `_flushPrepend` `edge:'right'` → `proposePreserveViewport`. `findIndexByTimeMs` maps times before the surviving head to index 0. The right path ignored propose failure and pinned leftover canonical logical `{from,to}` onto the pruned series. LIVE `extraContinueRightPending` reused the first-nav logical range without rechecking `extraApproachingRight`.
+
+**Decision:** Extra right restore validates captured times against surviving `[head, tip]` (`capturedMarketTimeInSeries`). A miss is eviction, not a valid nearest-0. Both edges in series: existing `proposePreserveViewport`. Left gone / right in series: `_extraB3MarketTimeRange` right-anchor + previous width. Both gone: width-sized window on remaining head, never LIVE tip. Right gone / left in series: left-anchor + width. Pin and extra spacing follow-through only after successful restore or committed fallback. Failed restore drops canonical to a non-navigable range and does not pin pre-prune logical coordinates. LIVE pending rechecks post-restore `extraVisibleLogicalRange` + `extraApproachingRight` before each hop. HISTORY stays one chunk per userNav. Do not change `findIndexByTimeMs`, store prune, the 9000 cap, primary right pin, or Extra Right Paging V1 as a feature.
+
+**Rejected:** Debounce / changing 9000 — **Reason:** not the first incorrect transition. Rewriting left V2 — **Reason:** left-below-cap was already acceptable; extra B3 helper is reused, not replaced. Removing `extraContinueRightPending` — **Reason:** accepted LIVE extra auto-continue; the defect was missing post-restore edge check. Treating `from === 0` as always invalid — **Reason:** a genuine surviving-head VIEW is legal.
+
+**Consequences:** Operator accepted freeze `EXTRA-RIGHT-APPEND-V1`. Tests: `web/extra_slot_microscope_test.js`, `web/extra_history_paging_test.js`. Browser/runtime verification outstanding. Overlay lifecycle and low-TF Navigator defect B remain separate.
+
+---
+
 ## EXTRA-RIGHT-PAGING-V1 — extra right zero-progress is not EOF (Dec 2026)
 
 **Context:** Extra general-view right paging used the same dense last-N `/api/history` cursor as primary (`endTimeSec = min(storeLast + 3000 × intervalSec, now)`). Overlapping tails are expected; `appendMonolith` skips `t <= tip`. Extra treated `added <= 0` as `historyHasNewer = false`, so `wantRight` stayed false after one overlap. Runtime trace (`[EXTRA-RIGHT-TRACE]`, removed) showed 3000/3001-bar responses, `added = 0`, then skip not-at-edge. Scheduler/`whenIdle` was not the stall. Left prepend still added ~2999 bars.

@@ -193,7 +193,11 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **EXTRA-HISTORY-PAGING-V1** (operator accepted `571fc1b`; extra-slot scroll verified). Extra left prepend + right append on Workspace paging. Merge-time viewport capture; lock through paint. Independent EOF flags. HISTORY right extend without LIVE rebind. Overlay may stay stale until overlay lifecycle. Not a freeze. Right zero-progress latch is `EXTRA-RIGHT-PAGING-V1`.
 
+**EXTRA-RIGHT-APPEND-V1 ✅ frozen** (SHA in `docs/NOW.md` after push). Extra right append at the 9000-bar cap: captured market times must lie in surviving `[head, tip]`. Out-of-series is eviction. Pin only after successful restore or committed fallback. LIVE pending rechecks `extraApproachingRight` on the post-restore viewport. HISTORY remains one chunk per userNav. `findIndexByTimeMs`, prune direction, 9000 cap, left V2, and primary right pin unchanged. Browser/runtime verification outstanding. Overlay lifecycle and low-TF Navigator defect B are not this freeze.
+
 **EXTRA-RIGHT-PAGING-V1 ✅ frozen** (`5894552`). Dense `/api/history` is last N with open ≤ `endTime`. Extra right `added <= 0` / `refusedNonAdjacent` clears pending and does not set `historyHasNewer = false`. Right `noData` still latches. Live-edge `endTimeSec == null` does not. Do not reopen except a real regression. Left paging, primary hydrator, cursor math, `appendMonolith`, and overlay lifecycle are not this freeze.
+
+**EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B** (open; not started). Extra low-TF microscope Navigator can stay blank: bind/TF invalidate, HISTORY no primary-pack fallback, INCOMPLETE on excluded 10m/45m and old 1s micro. Separate from extra right-append camera.
 
 **EXTRA-SLOT-MICROSCOPE-V1** (operator accepted `e82e706`; not a freeze). Extra owns candle window, TimeCamera, TF, and market-time center. Behind-LIVE uses that slot’s camera vs now, not `windowMode` / `historyStore` / primary. HISTORY TF switch keeps market-time center on a slot-owned series (`keepSource`). Extra prepend rejects B3. Primary must not drive extra Microscope. Star Sync may consume later; it must not own it. No `seekHistoryIsland` / `loadDashboard`.
 

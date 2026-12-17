@@ -46,6 +46,15 @@ function monolith(n, startSec, iv) {
   };
 }
 
+function followTipRange(store) {
+  return {
+    getVisibleLogicalRange() {
+      const n = typeof store.barCount === 'function' ? store.barCount() : 0;
+      return { from: Math.max(0, n - 80), to: Math.max(2, n - 2) };
+    },
+  };
+}
+
 function installExtra(store, dirties, schedulerExtra) {
   Workspace._resetForTests();
   Workspace._installRuntimeForTests('primary', new ColumnarStore());
@@ -111,6 +120,7 @@ async function test(name, fn) {
       },
     };
     installExtra(store, dirties);
+    global.ChartAdapter = followTipRange(store);
     const range = { from: n0 - 80, to: n0 - 2 };
     assert.strictEqual(Workspace.noteHistoryNav('slot-2', range), true);
     const nowSec = Math.floor(Date.now() / 1000);
@@ -128,6 +138,7 @@ async function test(name, fn) {
     assert.ok(store.invariantOk());
     assert.ok(dirties.some((d) => d.edge === 'right'));
     assert.ok(dirties.filter((d) => d.edge === 'right')[0].viewportAnchor);
+    delete global.ChartAdapter;
   });
 
   await test('left EOF does not disable right paging', async () => {
@@ -388,6 +399,7 @@ async function test(name, fn) {
       },
     };
     installExtra(store, dirties);
+    global.ChartAdapter = followTipRange(store);
     for (let i = 0; i < 5; i++) {
       assert.strictEqual(Workspace.noteHistoryNav('slot-2', { from: 8, to: 180 }), true);
       await wait();
@@ -419,6 +431,86 @@ async function test(name, fn) {
     await wait();
     assert.strictEqual(calls.length, afterLive, 'paint/restore without userNav does not continue');
     assert.ok(store.invariantOk());
+    delete global.ChartAdapter;
+  });
+
+  await test('LIVE pending stops when post-restore viewport leaves the right runway', async () => {
+    const dirties = [];
+    const store = new ColumnarStore();
+    store.setTfInterval(iv);
+    store.replaceMonolith(monolith(3000, histStart, iv), { commitPaired: true, windowMode: 'live' });
+    const n0 = store.barCount();
+    const calls = [];
+    global.API = {
+      fetchColumnarHistory: async (opts) => {
+        calls.push(opts);
+        return monolith(40, store.lastTimeSec() + iv, iv);
+      },
+    };
+    installExtra(store, dirties);
+    global.ChartAdapter = { getVisibleLogicalRange: () => ({ from: 8, to: 180 }) };
+    assert.strictEqual(Workspace.noteHistoryNav('slot-2', { from: n0 - 80, to: n0 - 2 }), true);
+    await waitUntil(() => calls.length >= 1);
+    await wait();
+    const afterFirst = calls.length;
+    await wait();
+    assert.strictEqual(calls.length, afterFirst, 'must not continue off the right runway');
+    delete global.ChartAdapter;
+  });
+
+  await test('LIVE pending stops when post-restore viewport is not navigable', async () => {
+    const dirties = [];
+    const store = new ColumnarStore();
+    store.setTfInterval(iv);
+    store.replaceMonolith(monolith(3000, histStart, iv), { commitPaired: true, windowMode: 'live' });
+    const n0 = store.barCount();
+    const calls = [];
+    global.API = {
+      fetchColumnarHistory: async (opts) => {
+        calls.push(opts);
+        return monolith(40, store.lastTimeSec() + iv, iv);
+      },
+    };
+    installExtra(store, dirties);
+    global.ChartAdapter = { getVisibleLogicalRange: () => ({ from: 0, to: 1 }) };
+    assert.strictEqual(Workspace.noteHistoryNav('slot-2', { from: n0 - 80, to: n0 - 2 }), true);
+    await waitUntil(() => calls.length >= 1);
+    await wait();
+    const afterFirst = calls.length;
+    await wait();
+    assert.strictEqual(calls.length, afterFirst, 'failed/non-navigable restore must stop pending');
+    delete global.ChartAdapter;
+  });
+
+  await test('HISTORY remains one right chunk per user navigation', async () => {
+    const dirties = [];
+    const live = new ColumnarStore();
+    live.replaceMonolith(monolith(100, liveStart, iv), { commitPaired: true, windowMode: 'live' });
+    const island = new ColumnarStore();
+    island.setTfInterval(iv);
+    island.replaceMonolith(monolith(3000, histStart, iv), { commitPaired: true, windowMode: 'history' });
+    const n0 = island.barCount();
+    const calls = [];
+    global.API = {
+      fetchColumnarHistory: async (opts) => {
+        calls.push(opts);
+        return monolith(40, island.lastTimeSec() + iv, iv);
+      },
+    };
+    Workspace._resetForTests();
+    Workspace._installRuntimeForTests('primary', live);
+    Workspace._installRuntimeForTests('slot-2', island, {
+      markDirty: (i) => dirties.push(i),
+      historyStore: island,
+    });
+    ChartSlot.ensure('slot-2', { symbol: 'BTCUSDT', timeframe: '1h' });
+    global.ChartAdapter = followTipRange(island);
+    assert.strictEqual(Workspace.noteHistoryNav('slot-2', { from: n0 - 80, to: n0 - 2 }), true);
+    await wait();
+    assert.strictEqual(calls.length, 1);
+    await wait();
+    assert.strictEqual(calls.length, 1, 'HISTORY must not auto-continue');
+    delete global.ChartAdapter;
   });
 
   await test('right overlap added=0 does not latch EOF; later nav can append', async () => {
@@ -466,6 +558,37 @@ async function test(name, fn) {
     await wait();
     assert.ok(n >= 2, 'later userNav must fetch again');
     assert.ok(store.lastTimeSec() > tip0);
+    assert.ok(dirties.some((d) => d && d.edge === 'right'));
+  });
+
+  await test('collapsed tip range does not right-page; later wide view still can', async () => {
+    const dirties = [];
+    const store = new ColumnarStore();
+    store.setTfInterval(iv);
+    store.replaceMonolith(monolith(3000, histStart, iv), { commitPaired: true, windowMode: 'history' });
+    const n0 = store.barCount();
+    const tip0 = store.lastTimeSec();
+    const calls = [];
+    global.API = {
+      fetchColumnarHistory: async (opts) => {
+        calls.push(opts);
+        return monolith(40, tip0 + iv, iv);
+      },
+    };
+    installExtra(store, dirties);
+    assert.strictEqual(
+      Workspace.noteHistoryNav('slot-2', { from: n0 - 1.2, to: n0 - 0.1 }),
+      false,
+      'one-candle collapse near tip is not a right-page',
+    );
+    assert.strictEqual(calls.length, 0);
+    assert.strictEqual(
+      Workspace.noteHistoryNav('slot-2', { from: n0 - 80, to: n0 - 2 }),
+      true,
+      'legitimate right-edge view still pages',
+    );
+    await wait();
+    assert.ok(calls.length >= 1);
     assert.ok(dirties.some((d) => d && d.edge === 'right'));
   });
 

@@ -9,10 +9,12 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `EXTRA-RIGHT-PAGING-V1` — `5894552` |
-| Freeze baseline | `EXTRA-RIGHT-PAGING-V1` = `5894552`. `STAR-SYNC-SLOT-LOCAL-UI-1` = `d506ccd`. `STAR-SYNC-EXTRA-HISTORY-1` = `53b072b`. `WOZDUH-RSX-DEFAULT-SETTINGS-V1` = `7d7e5a9`. `EXCHANGE-CONNECTION-RECOVERY-1` = `4c9ca96`. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` = `b5a6c10`. `WORKSPACE-ROSTER-P1` = `4c5574e`. `MTF-LEGEND-COLLAPSE-D` = `d7b9af7`. `MTF-NAV-MA-SLOT-SETTINGS-C1` = `6bf7b61`. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
+| **HEAD** | `EXTRA-RIGHT-APPEND-V1` — (set after commit) |
+| Freeze baseline | `EXTRA-RIGHT-APPEND-V1` = (set after commit). `EXTRA-RIGHT-PAGING-V1` = `5894552`. `STAR-SYNC-SLOT-LOCAL-UI-1` = `d506ccd`. `STAR-SYNC-EXTRA-HISTORY-1` = `53b072b`. `WOZDUH-RSX-DEFAULT-SETTINGS-V1` = `7d7e5a9`. `EXCHANGE-CONNECTION-RECOVERY-1` = `4c9ca96`. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` = `b5a6c10`. `WORKSPACE-ROSTER-P1` = `4c5574e`. `MTF-LEGEND-COLLAPSE-D` = `d7b9af7`. `MTF-NAV-MA-SLOT-SETTINGS-C1` = `6bf7b61`. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
+
+**EXTRA-RIGHT-APPEND-V1** (operator accepted): Extra right-append at the 9000-bar cap validates captured times against surviving `[head, tip]`. Misses are eviction, not index-0. Both-survive remaps; left-evicted right-anchors; both-evicted uses remaining-head width (never LIVE tip); right-evicted left-anchors. Pin only after successful restore or committed fallback. LIVE pending rechecks the current viewport; HISTORY is one chunk per nav. Browser verification outstanding. Do not reopen except a real regression. Overlay lifecycle, low-TF Navigator, `findIndexByTimeMs`, prune, and the 9000 cap are not this freeze.
 
 **EXTRA-RIGHT-PAGING-V1** (operator accepted): Extra right last-N overlap / `added <= 0` is a recoverable stall. Clear `extraRightPending`; do not set `historyHasNewer = false`. Later userNav may retry. Right `noData` still EOF. Live-edge `endTimeSec == null` does not latch. Do not reopen except a real regression. Left paging, primary, cursor, `appendMonolith`, and overlay lifecycle are not this freeze.
 
@@ -99,7 +101,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-**NAVIGATOR OVERLAY LIFECYCLE V1** (dirty working tree; not committed). Do not mix into Extra Right Paging. Extra History Paging V1 and Extra Slot Microscope V1 remain accepted (not those freezes). `EXTRA-RIGHT-PAGING-V1` is frozen. Return-to-LIVE UI and extra 15m LIVE share stay debts. `MA-HIST-WINDOW-REUSE-1` is accepted, not frozen. Frozen tags in this file stay closed. Do not implement Follow Star, camera, Star Lens, or legend persistence unless named. Chapter 2 MTF Period selector is not started.
+**NAVIGATOR OVERLAY LIFECYCLE V1** (dirty working tree; not committed). Do not mix into Extra Right Append. Extra History Paging V1 and Extra Slot Microscope V1 remain accepted (not those freezes). `EXTRA-RIGHT-APPEND-V1` and `EXTRA-RIGHT-PAGING-V1` are frozen. Low-TF Navigator defect B is open and unstarted. Return-to-LIVE UI and extra 15m LIVE share stay debts. `MA-HIST-WINDOW-REUSE-1` is accepted, not frozen. Frozen tags in this file stay closed. Do not implement Follow Star, camera, Star Lens, or legend persistence unless named. Chapter 2 MTF Period selector is not started.
 
 ## Parked (classified, not abandoned)
 

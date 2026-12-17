@@ -26,6 +26,7 @@ class ChartCompositor {
       : () => null;
     /** @type {boolean} */
     this._prependCameraPending = false;
+    this._omitPinUntilExtraRestore = false;
     /** @type {Function[]} */
     this._prependCameraSettledCbs = [];
     /** @type {(() => void)|null} */
@@ -275,6 +276,170 @@ class ChartCompositor {
    * TimeCamera.commit is a no-op when VIEW is unchanged, so LWC Wozduh stay stretched
    * unless ChartAdapter writes setVisibleLogicalRange directly.
    */
+  _snapshotCanonicalSpacing() {
+    const cam = this._camera();
+    if (!cam || typeof cam.getCanonical !== 'function') return null;
+    const c = cam.getCanonical();
+    if (!c) return null;
+    const barSpacing = Number(c.barSpacing);
+    const rightOffset = Number(c.rightOffset);
+    const out = {};
+    if (Number.isFinite(barSpacing) && barSpacing > 0) out.barSpacing = barSpacing;
+    if (Number.isFinite(rightOffset)) out.rightOffset = rightOffset;
+    return (out.barSpacing != null || out.rightOffset != null) ? out : null;
+  }
+
+  _commitCanonicalSpacing(spacing) {
+    if (!spacing) return false;
+    const cam = this._camera();
+    if (!cam || typeof cam.commit !== 'function') return false;
+    const patch = { sourceHostId: 'system' };
+    if (Number.isFinite(spacing.barSpacing) && spacing.barSpacing > 0) {
+      patch.barSpacing = spacing.barSpacing;
+    }
+    if (Number.isFinite(spacing.rightOffset)) patch.rightOffset = spacing.rightOffset;
+    if (patch.barSpacing == null && patch.rightOffset == null) return false;
+    return cam.commit(patch, { force: true }) !== false;
+  }
+
+  /**
+   * Extra B3: original left time is gone. Do not use TimeCamera tip-snap (dataLast).
+   * Right edge still in series → right-anchored previous width.
+   * Otherwise nearest surviving head (dataFirst), never island tip.
+   */
+  _extraB3MarketTimeRange(viewportAnchor, timesSec) {
+    if (!viewportAnchor || !Array.isArray(timesSec) || timesSec.length < 2) return null;
+    const tip = timesSec.length - 1;
+    let width = Number(viewportAnchor.visibleBars);
+    if (!Number.isFinite(width) || width < 2) {
+      width = (typeof TimeCamera !== 'undefined' && Number.isFinite(TimeCamera.HEALTHY_VISIBLE_BARS))
+        ? TimeCamera.HEALTHY_VISIBLE_BARS
+        : 150;
+    }
+    const maxW = (typeof TimeCamera !== 'undefined' && Number.isFinite(TimeCamera.MAX_VISIBLE_LOGICAL_BARS))
+      ? TimeCamera.MAX_VISIBLE_LOGICAL_BARS
+      : 5000;
+    if (width > maxW) width = maxW;
+    const firstMs = ChartCompositor._chartSecToMs(timesSec[0]);
+    const lastMs = ChartCompositor._chartSecToMs(timesSec[tip]);
+    if (!(firstMs > 0) || !(lastMs >= firstMs)) return null;
+    const rightMs = Number(viewportAnchor.rightTimeMs);
+    const rightOk = Number.isFinite(rightMs) && rightMs >= firstMs && rightMs <= lastMs;
+    let from;
+    let to;
+    if (rightOk) {
+      const toIdx = ChartCompositor.findIndexByTimeMs(timesSec, rightMs);
+      let rightOff = Number(viewportAnchor.rightLogicalOffset);
+      if (!Number.isFinite(rightOff)) rightOff = 0;
+      to = toIdx + rightOff;
+      from = to - width;
+    } else {
+      let leftOff = Number(viewportAnchor.logicalOffset);
+      if (!Number.isFinite(leftOff)) leftOff = 0;
+      from = leftOff;
+      to = from + width;
+    }
+    if (from < 0) {
+      to -= from;
+      from = 0;
+    }
+    if (to > tip) {
+      const shift = to - tip;
+      to = tip;
+      from = Math.max(0, from - shift);
+    }
+    if (!(to > from)) return null;
+    if (to > tip - 1 && from > 0 && !rightOk) {
+      from = 0;
+      to = Math.min(width, tip);
+    }
+    if (!(to > from)) return null;
+    return { from, to };
+  }
+
+  /**
+   * Captured market time is in the surviving series (inclusive).
+   * Nearest-index 0 is not treated as survival.
+   */
+  static capturedMarketTimeInSeries(timesSec, timeMs) {
+    if (!Array.isArray(timesSec) || !timesSec.length) return false;
+    const t = Number(timeMs);
+    if (!Number.isFinite(t)) return false;
+    const firstMs = ChartCompositor._chartSecToMs(timesSec[0]);
+    const lastMs = ChartCompositor._chartSecToMs(timesSec[timesSec.length - 1]);
+    if (!(firstMs > 0) || !(lastMs >= firstMs)) return false;
+    return t >= firstMs && t <= lastMs;
+  }
+
+  /**
+   * Extra right-append when a captured edge is outside surviving [head, tip].
+   * Right time in series → same right-anchor as extra B3.
+   * Left only → left-anchor previous width.
+   * Both gone → width-sized window on remaining head, never island tip.
+   */
+  _extraRightEvictionRange(viewportAnchor, timesSec) {
+    if (!viewportAnchor || !Array.isArray(timesSec) || timesSec.length < 2) return null;
+    const tip = timesSec.length - 1;
+    const firstMs = ChartCompositor._chartSecToMs(timesSec[0]);
+    const lastMs = ChartCompositor._chartSecToMs(timesSec[tip]);
+    if (!(firstMs > 0) || !(lastMs >= firstMs)) return null;
+    const leftOk = ChartCompositor.capturedMarketTimeInSeries(timesSec, viewportAnchor.anchorTimeMs);
+    const rightOk = ChartCompositor.capturedMarketTimeInSeries(timesSec, viewportAnchor.rightTimeMs);
+    if (rightOk || !leftOk) {
+      return this._extraB3MarketTimeRange(viewportAnchor, timesSec);
+    }
+    let width = Number(viewportAnchor.visibleBars);
+    if (!Number.isFinite(width) || width < 2) {
+      width = (typeof TimeCamera !== 'undefined' && Number.isFinite(TimeCamera.HEALTHY_VISIBLE_BARS))
+        ? TimeCamera.HEALTHY_VISIBLE_BARS
+        : 150;
+    }
+    const maxW = (typeof TimeCamera !== 'undefined' && Number.isFinite(TimeCamera.MAX_VISIBLE_LOGICAL_BARS))
+      ? TimeCamera.MAX_VISIBLE_LOGICAL_BARS
+      : 5000;
+    if (width > maxW) width = maxW;
+    const leftIdx = ChartCompositor.findIndexByTimeMs(timesSec, viewportAnchor.anchorTimeMs);
+    let leftOff = Number(viewportAnchor.logicalOffset);
+    if (!Number.isFinite(leftOff)) leftOff = 0;
+    let from = leftIdx + leftOff;
+    let to = from + width;
+    if (from < 0) {
+      to -= from;
+      from = 0;
+    }
+    if (to > tip) to = tip;
+    if (!(to > from)) return null;
+    return { from, to };
+  }
+
+  _applyExtraRightViewportSync(paintSnapshot, viewportAnchor, intent) {
+    const times = paintSnapshot?.times;
+    if (!Array.isArray(times) || times.length < 2) return false;
+    if (!viewportAnchor || !Number.isFinite(Number(viewportAnchor.anchorTimeMs))) return false;
+    const leftOk = ChartCompositor.capturedMarketTimeInSeries(times, viewportAnchor.anchorTimeMs);
+    const rightOk = ChartCompositor.capturedMarketTimeInSeries(times, viewportAnchor.rightTimeMs);
+    if (leftOk && rightOk) {
+      return this._publishPrependViewportFacts(paintSnapshot, viewportAnchor, intent) === true;
+    }
+    const range = this._extraRightEvictionRange(viewportAnchor, times);
+    if (!range || !(range.to > range.from)) return false;
+    if (typeof ChartAdapter === 'undefined'
+      || typeof ChartAdapter.forceVisibleLogicalRange !== 'function') {
+      return false;
+    }
+    return ChartAdapter.forceVisibleLogicalRange(this.chartContext(), range) === true;
+  }
+
+  _dropStaleExtraCanonicalRange() {
+    const cam = this._camera();
+    if (!cam || typeof cam.commit !== 'function') return;
+    cam.commit({
+      visibleRange: { from: 0, to: 1 },
+      sourceHostId: 'system',
+      rangeOnly: true,
+    }, { force: true });
+  }
+
   _pinSharedTimeView() {
     if (this._isExtraSlot() && this._omitPinUntilExtraRestore) return;
     if (typeof ChartAdapter !== 'undefined'
@@ -440,6 +605,7 @@ class ChartCompositor {
 
     const times = Array.isArray(snapshot?.times) ? snapshot.times : [];
     const leftEdge = intent?.edge !== 'right';
+    const extraSpacing = this._isExtraSlot() ? this._snapshotCanonicalSpacing() : null;
 
     ChartAdapter.applyFullData(this.chartContext(), storeData, {
       skipAnnotations: true,
@@ -452,11 +618,21 @@ class ChartCompositor {
     let restored = true;
     if (leftEdge) {
       restored = this._applyMarketTimeViewportSync(snapshot, intent?.viewportAnchor ?? null) === true;
+    } else if (this._isExtraSlot()) {
+      restored = this._applyExtraRightViewportSync(
+        snapshot,
+        intent?.viewportAnchor ?? null,
+        intent,
+      ) === true;
     } else {
       this._publishPrependViewportFacts(snapshot, intent?.viewportAnchor ?? null, intent);
     }
-    if (this._isExtraSlot()) {
-      this._omitPinUntilExtraRestore = !restored;
+    const extraRightFailed = this._isExtraSlot() && !leftEdge && !restored;
+    this._omitPinUntilExtraRestore = false;
+    if (extraRightFailed) this._omitPinUntilExtraRestore = true;
+    if (extraRightFailed) this._dropStaleExtraCanonicalRange();
+    if (this._isExtraSlot() && extraSpacing && (leftEdge || restored)) {
+      this._commitCanonicalSpacing(extraSpacing);
     }
 
     this._applyAnnotations(storeData);
@@ -469,7 +645,7 @@ class ChartCompositor {
       && typeof ChartAdapter.setNavigatorOverlay === 'function') {
       ChartAdapter.setNavigatorOverlay(this.chartContext(), this._getNavigatorResult(), storeData.candles);
     }
-    if (!(this._isExtraSlot() && !restored)) this._pinSharedTimeView();
+    if (!extraRightFailed) this._pinSharedTimeView();
   }
 
   /**
@@ -503,13 +679,13 @@ class ChartCompositor {
       || !(resolved.to > resolved.from)) {
       return false;
     }
-    // Extra paging: B3 is a false success (tip-anchored width). Primary B3 unchanged.
-    if (this._isExtraSlot() && resolved.caseId === 'B3') return false;
+    let range = { from: resolved.from, to: resolved.to };
+    if (this._isExtraSlot() && resolved.caseId === 'B3') {
+      range = this._extraB3MarketTimeRange(viewportAnchor, times);
+      if (!range) return false;
+    }
     if (typeof ChartAdapter.forceVisibleLogicalRange !== 'function') return false;
-    return ChartAdapter.forceVisibleLogicalRange(this.chartContext(), {
-      from: resolved.from,
-      to: resolved.to,
-    });
+    return ChartAdapter.forceVisibleLogicalRange(this.chartContext(), range);
   }
 
   /**
@@ -518,18 +694,18 @@ class ChartCompositor {
    */
   _publishPrependViewportFacts(paintSnapshot, viewportAnchor, intent = null) {
     if (typeof TimeCamera === 'undefined' || typeof TimeCamera.proposePreserveViewport !== 'function') {
-      return;
+      return false;
     }
     if (!viewportAnchor || viewportAnchor.anchorTimeMs == null
       || !Number.isFinite(viewportAnchor.anchorTimeMs)) {
-      return;
+      return false;
     }
     const times = paintSnapshot?.times;
-    if (!Array.isArray(times) || !times.length) return;
+    if (!Array.isArray(times) || !times.length) return false;
 
     const cam = this._camera();
-    if (!cam || typeof cam.proposePreserveViewport !== "function") return;
-    cam.proposePreserveViewport({
+    if (!cam || typeof cam.proposePreserveViewport !== "function") return false;
+    return cam.proposePreserveViewport({
       anchorTimeMs: viewportAnchor.anchorTimeMs,
       rightTimeMs: viewportAnchor.rightTimeMs,
       logicalOffset: viewportAnchor.logicalOffset,
@@ -539,7 +715,7 @@ class ChartCompositor {
       timesSec: times,
       force: true,
       edge: intent?.edge || 'left',
-    });
+    }) === true;
   }
 
   /**
