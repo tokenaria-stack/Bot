@@ -1,18 +1,12 @@
 # MEMORY — Documentation Index
 
-**Index only.** Not architecture, debts, or protocol.
+**Index only.** Not architecture, debts, protocol, or current status.
 
 Human landing: [`README.md`](README.md).
-New agent: [`docs/AGENT_HANDOFF.md`](docs/AGENT_HANDOFF.md).
-**NOW / NEXT:** [`docs/NOW.md`](docs/NOW.md). Named debts: [`docs/OPEN_DEBTS.md`](docs/OPEN_DEBTS.md).
+**New chat:** [`docs/AGENT_HANDOFF.md`](docs/AGENT_HANDOFF.md), then [`docs/NOW.md`](docs/NOW.md). Do not start here.
+Named debts: [`docs/OPEN_DEBTS.md`](docs/OPEN_DEBTS.md).
 
-## Read (new chat)
-
-1. `docs/AGENT_HANDOFF.md`
-2. `docs/NOW.md`
-3. Laws already on: `.cursor/rules/jeweler-protocol.mdc`
-
-Then stop. Same chat, later task: do not reread those two. On demand: `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/HISTORY.md`, `docs/OPEN_DEBTS.md`. Overlay/MTF indicator: `docs/INDICATOR_RULES.md` once.
+On demand: `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/HISTORY.md`, `docs/OPEN_DEBTS.md`. Overlay/MTF indicator: `docs/INDICATOR_RULES.md` once.
 Context vs disk: [`docs/AI_CONTEXT_AUDIT.md`](docs/AI_CONTEXT_AUDIT.md).
 
 ## Snapshot
@@ -23,4 +17,11 @@ Context vs disk: [`docs/AI_CONTEXT_AUDIT.md`](docs/AI_CONTEXT_AUDIT.md).
 | DAG | live `exchange → market → server/web`; research `forecast → decision → decisionresearch` |
 | Branch / HEAD | `2026-07-06-puvo` — see `docs/NOW.md` (do not hard-code SHA here) |
 | Chart | Frozen family in OPEN_DEBTS; size owner CHROME-ZOOM-STACK-OWNER-1 |
-| NEXT | `docs/NOW.md` — overlay lifecycle (dirty, uncommitted); `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B` frozen |
+| NEXT | `docs/NOW.md` only |
+
+## Strategy Lab
+
+Specifications: [`docs/strategy-lab/PRODUCT.md`](docs/strategy-lab/PRODUCT.md), [`docs/strategy-lab/EVENT_DICTIONARY.md`](docs/strategy-lab/EVENT_DICTIONARY.md), [`docs/strategy-lab/DATA.md`](docs/strategy-lab/DATA.md), [`docs/strategy-lab/LENS-DIRECTIONAL-COMPARISON-V1.md`](docs/strategy-lab/LENS-DIRECTIONAL-COMPARISON-V1.md).
+
+Accepted status (Aligned-4, Compare V1–V1.2): [`docs/NOW.md`](docs/NOW.md). Not a freeze. Not committed (Go + remaining).
+Slice A dock freeze: [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-SLICE-A`.

@@ -502,6 +502,19 @@ const StarInspection = (() => {
     }
   }
 
+  function setDest(name) {
+    if (!root) return;
+    const lensOn = name === 'lens';
+    const inspectOn = name === 'inspect';
+    const lens = root.querySelector('#star-lens') ||
+      (typeof document !== 'undefined' ? document.getElementById('star-lens') : null);
+    const bar = root.querySelector('.star-inspection-bar');
+    const scroll = root.querySelector('[data-star-scroll]');
+    if (lens) lens.hidden = !lensOn;
+    if (bar) bar.hidden = !inspectOn;
+    if (scroll) scroll.hidden = !inspectOn;
+  }
+
   function applyWidth() {
     if (!root || typeof document === 'undefined' || !document.body) return;
     if (root.hidden) {
@@ -528,7 +541,7 @@ const StarInspection = (() => {
     }
   }
 
-  return { init, noteCursor, noteViewport, getWorkspace, applyWidth };
+  return { init, noteCursor, noteViewport, getWorkspace, applyWidth, setDest };
 })();
 
 if (typeof document !== 'undefined') {

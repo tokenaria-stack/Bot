@@ -1,6 +1,16 @@
 # Agent handoff
 
-Start here in a **new** conversation. Do not load architecture, decisions, or history in full unless the task needs them.
+Start here in a **new** conversation.
+
+## First read (mandatory)
+
+1. This file (`docs/AGENT_HANDOFF.md`).
+2. `docs/NOW.md`.
+3. Stop. Understand current state before opening anything else.
+
+Do **not** read `MEMORY.md` at startup. It is an optional index, not a handoff.
+
+Laws are already injected (jeweler protocol). Identify the user’s task. Open **only** matching sections. Do not reread HANDOFF/NOW for a later task in the same chat.
 
 ## What this is
 
@@ -19,19 +29,18 @@ Institutional streaming-first market analysis for Binance USD-M futures. Primary
 | How the system is built | `docs/ARCHITECTURE.md` |
 | Why a choice exists | `docs/DECISIONS.md` |
 | Closed chapters | `docs/HISTORY.md` |
+| Strategy Lab specs | `docs/strategy-lab/` (task-only) |
 | Human landing | `README.md` |
-| Index | `MEMORY.md` |
+| Optional index | `MEMORY.md` |
 | Context-load policy + Cursor disk | `docs/AI_CONTEXT_AUDIT.md` |
 
 One fact, one file. Link; do not copy. Chat is not long-term memory.
 
-## Mandatory new-chat read
+## Strategy Lab (accepted, uncommitted)
 
-1. This file.
-2. `docs/NOW.md`.
-3. Laws are already injected (jeweler protocol). Do not re-read it unless you need a specific invariant.
+Do not repeat Compare audits. Do not redesign completed Compare UI. Do not reopen Aligned-4 or Compare V1–V1.2 without a demonstrated defect.
 
-Then stop. Identify the user’s task. Open **only** matching sections. Do not reread this file or `NOW.md` for a later task in the same chat.
+Pointer: `docs/NOW.md` (status) and `docs/strategy-lab/` (product/data/event specs). NEXT in NOW is **plan first** — wait for the operator to name the chapter.
 
 ## Read only when the task needs it
 
@@ -46,27 +55,25 @@ Then stop. Identify the user’s task. Open **only** matching sections. Do not r
 
 ## Frozen tip
 
-`EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B` is the current freeze. Extra microscope HISTORY on native 1m/3m/5m uses series-covered islands only; coverage demand does not live-tip bootstrap. `EXTRA-RIGHT-APPEND-V1` stays frozen. Extra right-append at the 9000-bar cap preserves a valid extra viewport across oldest-prune eviction. `EXTRA-RIGHT-PAGING-V1` stays frozen (overlap is not EOF). `STAR-SYNC-SLOT-LOCAL-UI-1` stays frozen. `STAR-SYNC-EXTRA-HISTORY-1`, `STAR-SYNC-TO-STAR-2B`, `WOZDUH-RSX-DEFAULT-SETTINGS-V1`, `EXCHANGE-CONNECTION-RECOVERY-1`, `WOZDUH-CROSSOVER-HOST-ISOLATION-1`, `WORKSPACE-ROSTER-P1`, `MTF-LEGEND-COLLAPSE-D`, `MTF-NAV-MA-SLOT-SETTINGS-C1`, `MTF-RULER-EVERY-CHART-A`, `WOZDUH-STAR-INTERACTION-2A`, `DRAWING-OBJECT-SETTINGS-V1`, `DRAWING-CHAPTER-5-V1`, `WEEKEND-RANGE-1`, `MOON-PHASES-1`, `BB-BANDS-1`, and `MA-LINES-1` stay frozen. Status and limits: `docs/NOW.md` and `docs/OPEN_DEBTS.md`. Do not start Follow Star unless the operator asks. Extra-chart Navigator, MA, and SVP are accepted in `MTF-EXTRA-INDICATORS-B`.
+Research chrome: `STAR-RESEARCH-WORKSPACE-V1-SLICE-A` — two dock destinations, one `#star-inspection`. Navigator: `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B` — Extra microscope HISTORY on native 1m/3m/5m uses series-covered islands only. Status and limits: `docs/NOW.md` and `docs/OPEN_DEBTS.md`. Do not start Follow Star or Slice B unless the operator asks.
 
 ## Working state
 
-- `git status` and the diff of the files this task changed. Do not reread the cleanup archive or the debt register unless the task depends on them.
-- HEAD is the tip. A freeze SHA (e.g. `be441bb`) may be an ancestor of HEAD.
-- Dirty and untracked files are unfinished or parked unless `docs/NOW.md` / the freeze catalog says frozen **and** that path is committed.
-- Parked research stays dirty. **NEXT** is overlay lifecycle (`docs/NOW.md`; dirty, not committed). Extra History Paging V1 and Extra Slot Microscope V1 are accepted, not freezes. Extra Navigator low-TF microscope B, Extra Right Append V1, Extra Right Paging V1, and Workspace Nav Lifecycle 1 are frozen.
-- Do not stash, reset, clean, checkout, commit, or push unless the user asks.
+- Inspect `git status` and the diff of files **this task** changed. Large dirty/untracked tree: accepted Strategy Lab (uncommitted), parked Navigator Overlay Lifecycle V1, and other pre-existing work.
+- Preserve all dirty and untracked files. Do not stash, reset, clean, checkout, commit, or push unless the user asks.
+- **NAVIGATOR OVERLAY LIFECYCLE V1** is parked, not complete. Do not mix it into Strategy Lab.
+- Minimum tests for the assigned task only. Do not run the full suite unless the operator asks. `go test ./server/` currently fails to compile on parked overlay `buildNavigatorOnlyState` — do not “fix” that unless the task is overlay.
 
 ## Progress
 
 After a meaningful milestone: verify tests and git; write the owning SSOT (`save` / `accepted` / `freeze` in the role rule). Label implemented / tested / accepted / frozen honestly. Do not enlarge `MEMORY.md`. Do not paste ARCHITECTURE/DECISIONS/HISTORY into this file.
 
-End of a chapter: remaining work + next authorized task in `docs/NOW.md`. Start a fresh chat when this session is too long; that does not shrink Cursor storage (see `docs/AI_CONTEXT_AUDIT.md`).
+End of a chapter: remaining work + next authorized task in `docs/NOW.md`. Start a fresh chat when this session is too long; that does not shrink Cursor storage (`docs/AI_CONTEXT_AUDIT.md`).
 
 ## First-message template
 
 ```
-Read docs/AGENT_HANDOFF.md and docs/NOW.md.
-English only. Do not start Chapter 2 / MTF Period selector.
-Do not touch Star or research. Do not stash or reset dirty files. Drawing Chapter 5 and object-settings V1 are frozen.
-No browser/MCP. No commit/push unless I ask.
+Read docs/AGENT_HANDOFF.md then docs/NOW.md. Do not read MEMORY.md at startup.
+English only. Aligned-4 and Compare V1–V1.2 are accepted; do not reopen without a defect.
+Overlay lifecycle stays parked. Preserve dirty files. No browser/MCP. No full suite. No commit/push unless I ask.
 ```

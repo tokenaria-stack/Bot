@@ -246,8 +246,18 @@ async function main() {
   await test('rail is a scroll container', () => {
     const css = fs.readFileSync(path.join(__dirname, 'style.css'), 'utf8');
     assert.ok(css.includes('.star-inspection-scroll'));
+    assert.ok(css.includes('#star-lens'));
     assert.ok(css.includes('overflow-y: auto'));
     assert.ok(css.includes('overscroll-behavior: contain'));
+  });
+
+  await test('lens mounts inside inspection chrome, not microscope scroll', () => {
+    const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
+    assert.ok(src.includes("getElementById('star-inspection')"));
+    assert.ok(src.includes('host.insertBefore(root, bar)'));
+    assert.ok(!src.includes('scroll.insertBefore(root, scroll.firstChild)'));
+    assert.ok(!src.includes('Population / Lens'));
+    assert.ok(src.includes("if (document.getElementById('star-lens')) return"));
   });
 
   await test('panel source has no R math', () => {
@@ -280,6 +290,338 @@ async function main() {
     assert.ok(css.includes('star-lens-cat-resize'));
     const research = fs.readFileSync(path.join(__dirname, 'ui/star-research.js'), 'utf8');
     assert.ok(/paintNav\(\);\s*bindChartClick\(\);/.test(research));
+  });
+
+  await test('Aligned-4 template is four same_direction slope clauses', () => {
+    const clauses = StarLens.aligned4Clauses();
+    assert.strictEqual(clauses.length, 4);
+    assert.ok(StarLens.isAligned4(clauses));
+    assert.deepStrictEqual(clauses.map((c) => c.field), ['M15.Slope', 'H1.Slope', 'H4.Slope', 'D1.Slope']);
+    clauses.forEach((c) => assert.strictEqual(c.kind, 'same_direction'));
+    assert.strictEqual(StarLens.isAligned4(clauses.slice(0, 3)), false);
+  });
+
+  await test('Aligned-4 apply uses universe parent and existing evaluate counts', async () => {
+    StarLens._resetForTests();
+    let evalBody = null;
+    const empty = { checked: false, value: '', disabled: false };
+    const source = { value: 'up', options: [{ value: 'all' }, { value: 'up' }] };
+    const list = { textContent: '', innerHTML: '' };
+    const counts = {
+      '[data-count-pop]': { textContent: '' },
+      '[data-count-lens]': { textContent: '' },
+      '[data-count-view]': { textContent: '' },
+      '[data-count-mix]': { textContent: '' },
+      '[data-show]': { checked: false },
+    };
+    const root = {
+      querySelector(sel) {
+        if (sel === '[data-source]') return source;
+        if (sel === '[data-aligned4-list]') return list;
+        if (counts[sel]) return counts[sel];
+        return empty;
+      },
+    };
+    global.document = {
+      getElementById(id) { return id === 'star-lens' ? root : null; },
+    };
+    StarLens.init({
+      fetchEval: async (body) => {
+        evalBody = body;
+        return { population: 8783, lensPass: 1751, chartView: 3, discovery: 1, holdout: 0, pass: [], numbers: [], events: [] };
+      },
+    });
+    try {
+      const last = await StarLens.applyAligned4(root);
+      assert.strictEqual(evalBody.source, 'all');
+      assert.ok(StarLens.isAligned4(evalBody.clauses), JSON.stringify(evalBody.clauses));
+      assert.strictEqual(evalBody.clauses.length, 4);
+      assert.strictEqual(last.population, 8783);
+      assert.strictEqual(last.lensPass, 1751);
+      assert.notStrictEqual(last.lensPass, last.chartView);
+    } finally {
+      delete global.document;
+    }
+  });
+
+  await test('Compare labels, defaults, and identical-membership rules', () => {
+    const a4 = StarLens.aligned4Clauses();
+    assert.strictEqual(StarLens.compareLabel({ id: 'all', operation: 'universe', count: 8783 }), 'Universe');
+    assert.strictEqual(StarLens.compareLabel({ id: 'abc', operation: 'lens', count: 1751, clauses: a4 }), 'Aligned-4');
+    assert.strictEqual(StarLens.compareLabel({ id: '957a52bfdeadbeef', operation: 'lens', count: 10, clauses: [] }), 'Unfiltered child');
+    assert.strictEqual(StarLens.compareLabel({ id: '9f882057xxxx', operation: 'lens', count: 0, clauses: [] }), 'Empty · 0 Stars');
+    assert.strictEqual(StarLens.compareLabel({
+      id: 'be321c6cxxxx', operation: 'lens', count: 10,
+      clauses: [{ kind: 'r', level: 1, state: 'reached' }],
+    }), '1R reached');
+    assert.strictEqual(StarLens.compareLabel({
+      id: 'deadbeefxxxx', operation: 'lens', count: 10,
+      clauses: [{ kind: 'continuous', field: 'mfeAtr', cmp: '>=', bound: 1.5 }],
+    }), 'MFE ATR >= 1.5');
+    assert.strictEqual(StarLens.compareLabel({
+      id: 'unknowndeadxx', operation: 'lens', count: 10,
+      clauses: [{ kind: 'mystery' }],
+    }), 'Saved · unknownd');
+    assert.strictEqual(StarLens.isCompareEligible({ id: 'up', operation: 'source' }), false);
+    assert.strictEqual(StarLens.isCompareEligible({ id: 'old', operation: 'lens', compareEligible: false }), false);
+    const pops = [
+      { id: 'all', operation: 'universe', compareEligible: true, count: 8783 },
+      { id: 'up', operation: 'source', compareEligible: false, count: 1 },
+      { id: '957a52bf', operation: 'lens', compareEligible: true, count: 8783, clauses: [] },
+      { id: 'aligned-id', operation: 'lens', compareEligible: true, count: 1751, clauses: a4 },
+      { id: 'old', operation: 'lens', compareEligible: false, count: 4160, clauses: [{ kind: 'r', level: 1, state: 'reached' }] },
+    ];
+    assert.deepStrictEqual(StarLens.compareChoices({ populations: pops }).map((p) => p.id), ['all', '957a52bf', 'aligned-id']);
+    assert.deepStrictEqual(StarLens.defaultCompareIds(pops), { a: 'all', b: 'aligned-id' });
+    assert.deepStrictEqual(StarLens.defaultCompareIds(pops.filter((p) => p.id !== 'aligned-id')), { a: 'all', b: '957a52bf' });
+    const noA4 = pops.filter((p) => p.id !== 'aligned-id');
+    noA4.push({
+      id: 'r1', operation: 'lens', compareEligible: true, count: 10,
+      clauses: [{ kind: 'r', level: 1, state: 'reached' }],
+    });
+    assert.deepStrictEqual(StarLens.defaultCompareIds(noA4), { a: 'all', b: 'r1' });
+    assert.strictEqual(StarLens.identicalMembership({
+      a: { count: 8783 }, b: { count: 8783 }, intersection: 8783, aOnly: 0, bOnly: 0,
+    }), true);
+    assert.strictEqual(StarLens.identicalMembership({
+      a: { count: 8783 }, b: { count: 8783 }, intersection: 4000, aOnly: 4783, bOnly: 4783,
+    }), false);
+    assert.strictEqual(StarLens.statusLabel('SURVIVED_WINDOW'), 'Survived window');
+    assert.strictEqual(StarLens.mapCompareError('star lens: unknown population missing-id'), 'Unknown population.');
+    assert.strictEqual(StarLens.mapCompareError('star lens: missing parent de44'), 'This saved population has a missing parent and cannot be compared.');
+    assert.strictEqual(StarLens.mapCompareError('starlens: provenance differs'), 'This population belongs to a different research dataset and cannot be compared here.');
+    assert.strictEqual(StarLens.mapCompareError('star lens: unsupported source up'), 'This population type is not supported in Compare.');
+  });
+
+  await test('Compare submits two saved ids and leaves BUILD state', async () => {
+    StarLens._resetForTests();
+    let compareBody = null;
+    let evalCount = 0;
+    const source = { value: 'all', options: [{ value: 'all' }] };
+    const cmpA = { value: 'all', innerHTML: '' };
+    const cmpB = { value: 'child-1', innerHTML: '' };
+    const build = { hidden: false };
+    const compare = { hidden: true };
+    const box = { textContent: '', innerHTML: '' };
+    const modes = [
+      { getAttribute() { return 'build'; }, classList: { toggle() {} } },
+      { getAttribute() { return 'compare'; }, classList: { toggle() {} } },
+    ];
+    const lastEval = { population: 8783, lensPass: 12, chartView: 1, pass: [{ index: 1, decisionAt: 1500 }] };
+    const root = {
+      querySelector(sel) {
+        if (sel === '[data-source]') return source;
+        if (sel === '[data-compare-a]') return cmpA;
+        if (sel === '[data-compare-b]') return cmpB;
+        if (sel === '[data-build]') return build;
+        if (sel === '[data-compare]') return compare;
+        if (sel === '[data-compare-body]') return box;
+        if (sel === '[data-aligned4-list]') return { textContent: '', innerHTML: '' };
+        return { checked: false, value: '', disabled: false, textContent: '' };
+      },
+      querySelectorAll(sel) {
+        if (sel === '[data-mode]') return modes;
+        return [];
+      },
+    };
+    global.document = {
+      getElementById(id) { return id === 'star-lens' ? root : null; },
+    };
+    StarLens.init({
+      visibleRangeMs: () => ({ from: 1000, to: 2000 }),
+      fetchEval: async () => {
+        evalCount += 1;
+        return lastEval;
+      },
+      fetchCompare: async (body) => {
+        compareBody = body;
+        return {
+          a: {
+            id: 'all', name: 'All Stars', count: 8783, discovery: 1, holdout: 0, retentionOk: false, operation: 'universe',
+            numbers: [{ field: 'mfeAtr', missing: 1, observed: 8782 }],
+            events: [{ name: '1R / 0.15', reached: 4160, notReached: 4576, undefined: 47, base: 8783, rate: 4160 / 8783, rateOk: true }],
+            status: { SURVIVED_WINDOW: 2777, STOP_FIRST: 5887 },
+          },
+          b: {
+            id: 'child-1', name: 'Aligned-4', parentId: 'parent', count: 1751, discovery: 1, holdout: 0, retentionOk: true, retention: 1751 / 8783, operation: 'lens',
+            numbers: [{ field: 'mfeAtr', missing: 1, observed: 1750 }],
+            events: [{ name: '1R / 0.15', reached: 1, notReached: 2, undefined: 3, base: 6, rate: 1 / 6, rateOk: true }],
+            status: { SURVIVED_WINDOW: 10, STOP_FIRST: 20 },
+          },
+          intersection: 1751,
+          aOnly: 7032,
+          bOnly: 0,
+        };
+      },
+    });
+    StarLens._setLastForTests(lastEval);
+    try {
+      const a4 = StarLens.aligned4Clauses();
+      assert.deepStrictEqual(StarLens.compareChoices({
+        populations: [
+          { id: 'all', operation: 'universe', compareEligible: true, count: 8783 },
+          { id: 'up', operation: 'source', compareEligible: false, count: 1 },
+          { id: 'child-1', operation: 'lens', compareEligible: true, count: 1751, clauses: a4 },
+          { id: 'old', operation: 'lens', compareEligible: false, count: 4160 },
+        ],
+      }).map((p) => p.id), ['all', 'child-1']);
+      StarLens.fillCompareSources(root, {
+        populations: [
+          { id: 'all', operation: 'universe', compareEligible: true, count: 8783 },
+          { id: 'up', operation: 'source', compareEligible: false, count: 1 },
+          { id: 'child-1', operation: 'lens', compareEligible: true, count: 1751, clauses: a4 },
+          { id: '957a52bfxxxx', operation: 'lens', compareEligible: true, count: 8783, clauses: [] },
+          { id: 'old', operation: 'lens', compareEligible: false, count: 4160, clauses: [{ kind: 'r', level: 1, state: 'reached' }] },
+        ],
+      });
+      assert.strictEqual(cmpA.value, 'all');
+      assert.strictEqual(cmpB.value, 'child-1');
+      StarLens.setMode('compare', root);
+      const got = await StarLens.runCompare();
+      assert.deepStrictEqual(compareBody, { a: 'all', b: 'child-1' });
+      assert.strictEqual(got.intersection, 1751);
+      const html = String(box.innerHTML);
+      assert.ok(html.indexOf('1,751') >= 0);
+      assert.ok(html.indexOf('8,782 / 1 missing') >= 0);
+      assert.ok(html.indexOf('1,750 / 1 missing') >= 0);
+      assert.ok(html.indexOf('Undefined') >= 0);
+      assert.ok(html.indexOf('Survived window') >= 0);
+      assert.ok(html.indexOf('title="SURVIVED_WINDOW"') >= 0);
+      assert.ok(html.indexOf('Identical membership') < 0);
+      assert.ok(html.indexOf('A only') >= 0);
+      assert.strictEqual(evalCount, 0);
+      cmpB.value = '957a52bfxxxx';
+      await StarLens.runCompare();
+      StarLens.fillCompareSources(root, {
+        populations: [
+          { id: 'all', operation: 'universe', compareEligible: true, count: 8783 },
+          { id: 'child-1', operation: 'lens', compareEligible: true, count: 1751, clauses: a4 },
+          { id: '957a52bfxxxx', operation: 'lens', compareEligible: true, count: 8783, clauses: [] },
+        ],
+      });
+      StarLens.setMode('build', root);
+      StarLens.setMode('compare', root);
+      assert.strictEqual(cmpA.value, 'all');
+      assert.strictEqual(cmpB.value, '957a52bfxxxx');
+      assert.strictEqual(StarLens.getShowStars(), false);
+      StarLens.setShowStars(true);
+      StarLens.setMode('build', root);
+      assert.strictEqual(build.hidden, false);
+      assert.strictEqual(compare.hidden, true);
+      StarLens.noteViewport();
+      const marks = StarLens.getMarks();
+      assert.strictEqual(marks.length, 1);
+      assert.strictEqual(marks[0].index, 1);
+    } finally {
+      StarLens.setShowStars(false);
+      delete global.document;
+    }
+  });
+
+  await test('fillCompareSources in Compare requests the default eligible pair', async () => {
+    StarLens._resetForTests();
+    let n = 0;
+    let last = null;
+    const cmpA = { value: '', innerHTML: '' };
+    const cmpB = { value: '', innerHTML: '' };
+    const box = { textContent: '', innerHTML: '' };
+    const root = {
+      querySelector(sel) {
+        if (sel === '[data-compare-a]') return cmpA;
+        if (sel === '[data-compare-b]') return cmpB;
+        if (sel === '[data-compare-body]') return box;
+        if (sel === '[data-compare-note]') return { textContent: '' };
+        if (sel === '[data-build]') return { hidden: true };
+        if (sel === '[data-compare]') return { hidden: false };
+        return { checked: false, value: '', textContent: '', classList: { toggle() {} } };
+      },
+      querySelectorAll() { return []; },
+    };
+    global.document = { getElementById(id) { return id === 'star-lens' ? root : null; } };
+    StarLens.init({
+      fetchCompare: async (body) => {
+        n += 1;
+        last = body;
+        return {
+          a: { id: 'all', count: 8, numbers: [], events: [], status: {} },
+          b: { id: 'r1', count: 2, numbers: [], events: [], status: {} },
+          intersection: 2, aOnly: 6, bOnly: 0,
+        };
+      },
+    });
+    try {
+      StarLens.setMode('compare', root);
+      StarLens.fillCompareSources(root, {
+        populations: [
+          { id: 'all', operation: 'universe', compareEligible: true, count: 8 },
+          { id: 'old', operation: 'lens', compareEligible: false, count: 4, clauses: [{ kind: 'r', level: 1, state: 'reached' }] },
+          { id: 'r1', operation: 'lens', compareEligible: true, count: 2, clauses: [{ kind: 'r', level: 1, state: 'reached' }] },
+        ],
+      });
+      await new Promise((r) => setTimeout(r, 0));
+      assert.strictEqual(cmpA.value, 'all');
+      assert.strictEqual(cmpB.value, 'r1');
+      assert.ok(n >= 1);
+      assert.deepStrictEqual(last, { a: 'all', b: 'r1' });
+      const before = n;
+      StarLens.fillCompareSources(root, {
+        populations: [
+          { id: 'all', operation: 'universe', compareEligible: true, count: 8 },
+          { id: 'r1', operation: 'lens', compareEligible: true, count: 2, clauses: [{ kind: 'r', level: 1, state: 'reached' }] },
+        ],
+      });
+      await new Promise((r) => setTimeout(r, 0));
+      assert.strictEqual(n, before);
+    } finally {
+      delete global.document;
+    }
+  });
+
+  await test('Compare ignores a stale response after a newer selection', async () => {
+    StarLens._resetForTests();
+    const pending = [];
+    const box = { textContent: '', innerHTML: '' };
+    const cmpA = { value: 'all', innerHTML: '' };
+    const cmpB = { value: 'first', innerHTML: '' };
+    const root = {
+      querySelector(sel) {
+        if (sel === '[data-compare-a]') return cmpA;
+        if (sel === '[data-compare-b]') return cmpB;
+        if (sel === '[data-compare-body]') return box;
+        if (sel === '[data-build]') return { hidden: false };
+        if (sel === '[data-compare]') return { hidden: false };
+        return { checked: false, value: '', textContent: '' };
+      },
+      querySelectorAll() { return []; },
+    };
+    global.document = { getElementById(id) { return id === 'star-lens' ? root : null; } };
+    StarLens.init({
+      fetchCompare: (body) => new Promise((resolve) => { pending.push({ body, resolve }); }),
+    });
+    try {
+      const first = StarLens.runCompare();
+      cmpB.value = 'second';
+      const second = StarLens.runCompare();
+      pending[0].resolve({
+        a: { id: 'all', name: 'All Stars', count: 1, numbers: [], events: [], status: {} },
+        b: { id: 'first', name: 'first', count: 1, numbers: [], events: [], status: {} },
+        intersection: 1, aOnly: 0, bOnly: 0,
+      });
+      await first;
+      assert.ok(String(box.innerHTML).indexOf('Loading') >= 0 || String(box.innerHTML).indexOf('second') < 0);
+      pending[1].resolve({
+        a: { id: 'all', name: 'Universe', count: 3, numbers: [{ field: 'mfeAtr', observed: 3, missing: 0 }], events: [], status: {} },
+        b: { id: 'second', name: 'Aligned-4', count: 2, numbers: [{ field: 'mfeAtr', observed: 2, missing: 0 }], events: [], status: {} },
+        intersection: 2, aOnly: 1, bOnly: 0,
+      });
+      await second;
+      const html = String(box.innerHTML);
+      assert.ok(html.indexOf('Aligned-4') >= 0);
+      assert.ok(html.indexOf('A only') >= 0);
+      assert.ok(html.indexOf('Identical membership') < 0);
+    } finally {
+      delete global.document;
+    }
   });
 
   console.log('ALL PASS');

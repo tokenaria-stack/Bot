@@ -12,6 +12,7 @@ const html = read('index.html');
 const css = read('style.css');
 const dockSrc = read('ui/tool-dock.js');
 const panelSrc = read('ui/star-inspection-panel.js');
+const lensSrc = read('ui/star-lens-panel.js');
 const Dock = require('./ui/tool-dock.js');
 
 function test(name, fn) {
@@ -19,16 +20,35 @@ function test(name, fn) {
   console.log('ok', name);
 }
 
+function makeBtn(tool) {
+  let pressed = 'false';
+  return {
+    getAttribute(k) {
+      if (k === 'data-tool') return tool;
+      if (k === 'aria-pressed') return pressed;
+      return null;
+    },
+    setAttribute(k, v) {
+      if (k === 'aria-pressed') pressed = String(v);
+    },
+    classList: { toggle() {} },
+  };
+}
+
 test('research panel starts closed', () => {
-  assert.ok(dockSrc.includes('let researchOpen = false'));
+  assert.ok(dockSrc.includes("let dest = null"));
   assert.ok(dockSrc.includes('aria-pressed="false"'));
   assert.ok(panelSrc.includes('root.hidden = true'));
-  assert.ok(html.includes('tool-dock.js?v=1.0.2-dock-closed'));
+  assert.ok(html.includes('tool-dock.js?v=1.0.4-microscope'));
+  assert.ok(dockSrc.includes('M6 18h8'));
+  assert.ok(!dockSrc.includes('M16 16l5 5'));
 });
 
-test('one research tool, no second Ind, no panel OS', () => {
+test('two dest tools, no second Ind, no panel OS', () => {
   assert.ok(html.includes('tool-dock.js'));
-  assert.ok(dockSrc.includes('data-tool="research"'));
+  assert.ok(dockSrc.includes('data-tool="lens"'));
+  assert.ok(dockSrc.includes('data-tool="inspect"'));
+  assert.ok(!dockSrc.includes('data-tool="research"'));
   assert.ok(!dockSrc.includes('data-tool="indicators"'));
   assert.ok(!dockSrc.includes('activePanel'));
   assert.ok(!dockSrc.includes('evaluate('));
@@ -44,6 +64,8 @@ test('geometry is chart | research | dock', () => {
   assert.ok(css.includes('calc(var(--tool-dock-width'));
   assert.ok(panelSrc.includes('root.hidden'));
   assert.ok(panelSrc.includes('applyWidth'));
+  assert.ok(panelSrc.includes('function setDest'));
+  assert.ok(css.includes('#star-lens[hidden]'));
 });
 
 test('chartInset is dock only when closed, dock plus panel when open', () => {
@@ -63,10 +85,12 @@ test('chartInset is dock only when closed, dock plus panel when open', () => {
   };
   Dock.setOpen(true);
   panel.hidden = false;
+  assert.strictEqual(Dock.getDest(), 'lens');
   assert.strictEqual(Dock.chartInset(), 420);
   Dock.setOpen(false);
   panel.hidden = true;
   assert.strictEqual(Dock.isOpen(), false);
+  assert.strictEqual(Dock.getDest(), null);
   assert.strictEqual(Dock.chartInset(), 40);
   panel.classList.contains = (c) => c === 'is-overlay';
   Dock.setOpen(true);
@@ -79,8 +103,84 @@ test('chartInset is dock only when closed, dock plus panel when open', () => {
 test('open/close does not evaluate or unmount', () => {
   assert.ok(!dockSrc.includes('evaluate('));
   assert.ok(!dockSrc.includes('removeChild'));
-  assert.ok(!dockSrc.includes('innerHTML = \'\''));
+  assert.ok(!dockSrc.includes("innerHTML = ''"));
   assert.ok(dockSrc.includes('panel.hidden'));
+});
+
+test('dest buttons open, switch, and toggle closed', () => {
+  Dock._resetForTests();
+  const panel = {
+    hidden: true,
+    classList: { contains() { return false; } },
+    style: { width: '380px' },
+  };
+  const lensBtn = makeBtn('lens');
+  const inspectBtn = makeBtn('inspect');
+  const destCalls = [];
+  global.StarInspection = {
+    setDest(name) { destCalls.push(name); },
+    applyWidth() {},
+  };
+  const nav = {
+    setAttribute() {},
+    querySelectorAll() { return [lensBtn, inspectBtn]; },
+    addEventListener() {},
+  };
+  global.document = {
+    body: { style: { setProperty() {} }, classList: { remove() {}, toggle() {} } },
+    createElement() { return nav; },
+    getElementById(id) {
+      if (id === 'workspace-main') return { appendChild() {} };
+      if (id === 'star-inspection') return panel;
+      return null;
+    },
+  };
+  Dock.init();
+  assert.strictEqual(Dock.getDest(), null);
+  assert.strictEqual(Dock.isOpen(), false);
+  assert.strictEqual(panel.hidden, true);
+  assert.strictEqual(lensBtn.getAttribute('aria-pressed'), 'false');
+  assert.strictEqual(inspectBtn.getAttribute('aria-pressed'), 'false');
+
+  Dock.toggleDest('lens');
+  assert.strictEqual(Dock.getDest(), 'lens');
+  assert.strictEqual(Dock.isOpen(), true);
+  assert.strictEqual(panel.hidden, false);
+  assert.strictEqual(lensBtn.getAttribute('aria-pressed'), 'true');
+  assert.strictEqual(inspectBtn.getAttribute('aria-pressed'), 'false');
+  assert.deepStrictEqual(destCalls, ['lens']);
+
+  Dock.toggleDest('inspect');
+  assert.strictEqual(Dock.getDest(), 'inspect');
+  assert.strictEqual(Dock.isOpen(), true);
+  assert.strictEqual(panel.hidden, false);
+  assert.strictEqual(lensBtn.getAttribute('aria-pressed'), 'false');
+  assert.strictEqual(inspectBtn.getAttribute('aria-pressed'), 'true');
+  assert.deepStrictEqual(destCalls, ['lens', 'inspect']);
+
+  Dock.toggleDest('lens');
+  assert.strictEqual(Dock.getDest(), 'lens');
+  assert.strictEqual(panel.hidden, false);
+
+  Dock.toggleDest('lens');
+  assert.strictEqual(Dock.getDest(), null);
+  assert.strictEqual(Dock.isOpen(), false);
+  assert.strictEqual(panel.hidden, true);
+  assert.strictEqual(lensBtn.getAttribute('aria-pressed'), 'false');
+
+  Dock.setOpen(true);
+  assert.strictEqual(Dock.getDest(), 'lens');
+
+  delete global.StarInspection;
+  delete global.document;
+  Dock._resetForTests();
+});
+
+test('lens is a sibling destination, not inside microscope scroll', () => {
+  assert.ok(lensSrc.includes('host.insertBefore(root, bar)'));
+  assert.ok(!lensSrc.includes('scroll.insertBefore(root, scroll.firstChild)'));
+  assert.ok(!lensSrc.includes('Population / Lens'));
+  assert.ok(panelSrc.includes("querySelector('#star-lens')"));
 });
 
 console.log('tool_dock_shell_test: ALL PASS');

@@ -1,19 +1,24 @@
 /**
- * TOOL-DOCK-SHELL-V1. Right rail. One tool: show/hide #star-inspection.
- * Does not own Star/Lens/Evaluate.
+ * TOOL-DOCK-SHELL-V1. Right rail. Destinations: Star Lens | Star Microscope.
+ * Does not own Star/Lens/Evaluate. One #star-inspection chrome.
  */
 const ToolDock = (() => {
   const WIDTH = 40;
-  let researchOpen = false;
+  let dest = null;
+  let lastDest = null;
   let root = null;
 
   function isOpen() {
-    return researchOpen;
+    return dest === 'lens' || dest === 'inspect';
+  }
+
+  function getDest() {
+    return dest;
   }
 
   function chartInset() {
     const dock = WIDTH;
-    if (!researchOpen) return dock;
+    if (!isOpen()) return dock;
     const panel = typeof document !== 'undefined' ? document.getElementById('star-inspection') : null;
     if (!panel || panel.hidden) return dock;
     const overlay = panel.classList.contains('is-overlay');
@@ -22,29 +27,58 @@ const ToolDock = (() => {
     return dock + w;
   }
 
+  function paintButtons() {
+    if (!root) return;
+    const tools = root.querySelectorAll('[data-tool="lens"], [data-tool="inspect"]');
+    for (let i = 0; i < tools.length; i++) {
+      const btn = tools[i];
+      const on = dest === btn.getAttribute('data-tool');
+      btn.classList.toggle('is-open', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+
   function apply() {
     if (typeof document === 'undefined') return;
     document.body.style.setProperty('--tool-dock-width', WIDTH + 'px');
     const panel = document.getElementById('star-inspection');
-    if (panel) panel.hidden = !researchOpen;
-    const btn = root && root.querySelector('[data-tool="research"]');
-    if (btn) {
-      btn.classList.toggle('is-open', researchOpen);
-      btn.setAttribute('aria-pressed', researchOpen ? 'true' : 'false');
+    if (panel) panel.hidden = !isOpen();
+    paintButtons();
+    if (typeof StarInspection !== 'undefined') {
+      if (isOpen() && typeof StarInspection.setDest === 'function') {
+        StarInspection.setDest(dest);
+      }
+      if (typeof StarInspection.applyWidth === 'function') {
+        StarInspection.applyWidth();
+      }
     }
-    if (typeof StarInspection !== 'undefined' && typeof StarInspection.applyWidth === 'function') {
-      StarInspection.applyWidth();
+  }
+
+  function setDest(name) {
+    if (name === 'lens' || name === 'inspect') {
+      dest = name;
+      lastDest = name;
+    } else {
+      dest = null;
     }
+    apply();
+    return dest;
+  }
+
+  function toggleDest(name) {
+    if (name !== 'lens' && name !== 'inspect') return dest;
+    if (dest === name) return setDest(null);
+    return setDest(name);
   }
 
   function setOpen(on) {
-    researchOpen = !!on;
-    apply();
-    return researchOpen;
+    if (on) setDest(lastDest || 'lens');
+    else setDest(null);
+    return isOpen();
   }
 
   function toggle() {
-    return setOpen(!researchOpen);
+    return setOpen(!isOpen());
   }
 
   function ensureDom() {
@@ -55,16 +89,29 @@ const ToolDock = (() => {
     root.id = 'tool-dock';
     root.setAttribute('aria-label', 'Tools');
     root.innerHTML =
-      '<button type="button" class="tool-dock-btn" data-tool="research" title="Research" aria-pressed="false" aria-label="Research">' +
+      '<button type="button" class="tool-dock-btn" data-tool="lens" title="Star Lens" aria-pressed="false" aria-label="Star Lens">' +
       '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
-      '<rect x="4" y="5" width="10" height="14" rx="1"></rect>' +
-      '<path d="M16 8h4M16 12h4M16 16h4"></path>' +
+      '<rect x="4" y="4" width="7" height="7" rx="1"></rect>' +
+      '<rect x="13" y="4" width="7" height="7" rx="1"></rect>' +
+      '<rect x="4" y="13" width="7" height="7" rx="1"></rect>' +
+      '<rect x="13" y="13" width="7" height="7" rx="1"></rect>' +
+      '</svg></button>' +
+      '<button type="button" class="tool-dock-btn" data-tool="inspect" title="Star Microscope" aria-pressed="false" aria-label="Star Microscope">' +
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M6 18h8"></path>' +
+      '<path d="M3 22h18"></path>' +
+      '<path d="M14 22a7 7 0 1 0 0-14h-1"></path>' +
+      '<path d="M9 14h2"></path>' +
+      '<path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"></path>' +
+      '<path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"></path>' +
       '</svg></button>';
     host.appendChild(root);
     root.addEventListener('click', (ev) => {
-      const btn = ev.target && ev.target.closest ? ev.target.closest('[data-tool="research"]') : null;
+      const btn = ev.target && ev.target.closest ? ev.target.closest('[data-tool]') : null;
       if (!btn) return;
-      toggle();
+      const name = btn.getAttribute('data-tool');
+      if (name !== 'lens' && name !== 'inspect') return;
+      toggleDest(name);
     });
   }
 
@@ -74,11 +121,15 @@ const ToolDock = (() => {
   }
 
   function _resetForTests() {
-    researchOpen = false;
+    dest = null;
+    lastDest = null;
     root = null;
   }
 
-  return { init, isOpen, setOpen, toggle, chartInset, WIDTH, _resetForTests };
+  return {
+    init, isOpen, setOpen, toggle, toggleDest, setDest, getDest,
+    chartInset, WIDTH, _resetForTests,
+  };
 })();
 
 if (typeof document !== 'undefined') {

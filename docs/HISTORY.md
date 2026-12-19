@@ -10,6 +10,18 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## STAR-RESEARCH-WORKSPACE-V1-SLICE-A
+
+- Operator accepted freeze: Star Lens and Star Microscope are two exclusive dock destinations in one `#star-inspection` chrome. Lens un-nested from the microscope scroller. Lucide microscope icon. Tests: `web/tool_dock_shell_test.js`, `web/star_lens_panel_test.js`. Slices B–E and overlay lifecycle are not this freeze.
+
+## STRATEGY-LAB-COMPARE-V1
+
+- Operator accepted (not a freeze, not committed): two saved/Universe populations compared in Go on stored `StarRef` membership; certified Lens pictures reused; Compare rail isolated from BUILD. V1.1 presentation report. V1.2 sources eligibility + clause labels; historical Matrix-less children stay ineligible. Operator verified Universe 8783 vs Aligned-4 1751 (shared 1751 / A only 0 / B only 7032). Overlay lifecycle parked.
+
+## STRATEGY-LAB-ALIGNED-4
+
+- Operator accepted (not a freeze, not committed): `same_direction` Lens clause; Aligned-4 is four VWEMA-slope directional clauses on Universe. Automated `forecast/starlens` and `web/star_lens_panel_test.js`. Operator UI workflow green. 8783 parent, 1751 pass. Overlay lifecycle parked.
+
 ## EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B
 
 - Operator accepted freeze: extra microscope HISTORY on native 1m/3m/5m reuses a Navigator island only when series coverage includes the requested window; coverage demand does not fall through to live-tip bootstrap. Tests: `market/navigator_hist_pack_invariant_test.go`, `market/navigator_demand_settings_test.go`, `web/navigator_history_pack_test.js`. Overlay lifecycle not this chapter. 10m/45m and seconds remain excluded. Checkpoint `68bb0ae`.

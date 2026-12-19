@@ -9,6 +9,54 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STAR-RESEARCH-WORKSPACE-V1-SLICE-A — two destinations, one chrome (Dec 2026)
+
+**Context:** Lens was injected into the microscope scroller. One dock button opened a single long rail.
+
+**Decision:** Keep one `#star-inspection` aside (width, resize, overlay, Sync). Two ToolDock destinations (`lens` | `inspect`), exclusive, boot closed. Mount `#star-lens` as a sibling of the microscope bar and scroll. Hide destinations with `hidden`; do not remount. Shared population and Star state stay in existing modules.
+
+**Rejected:** Two asides / two widths — **Reason:** chart inset and Sync assume one chrome. A new navigation framework — **Reason:** ToolDock already owns visibility.
+
+**Consequences:** Operator accepted and froze Slice A. Compare remains inside Lens. Family grouping, rename, clause-checkbox sync, and microscope condition marks are later slices.
+
+---
+
+## STRATEGY-LAB-COMPARE-V1 — membership compare, provenance eligibility (Dec 2026)
+
+**Context:** Compare must use immutable saved populations and certified Lens pictures. Some on-disk children still carry a pre-Matrix Universe `parentId` and provenance.
+
+**Decision:** Go owns set algebra and pictures (`Evaluate` with empty clauses). Browser paints. Sources list exposes `clauses` / `compareEligible` using the same parent and provenance rules as Compare POST. Ineligible historical children stay on disk with original ids; they are not selectable in Compare. Do not retarget or recertify them onto the live Universe.
+
+**Rejected:** Migrating old children onto current provenance — **Reason:** would falsely certify a different data contract. A second population engine or new outcome metrics — **Reason:** pictures already exist. Ranking colors — **Reason:** Compare is descriptive.
+
+**Consequences:** Operator accepted Compare V1–V1.2 (not frozen, not committed). NEXT is an operator-named plan, not Simulate/30m by default.
+
+---
+
+## STRATEGY-LAB-ALIGNED-4 — directional Lens, one saved child (Dec 2026)
+
+**Context:** Aligned-4 is `d × VWEMA slope > 0` on 15m, 1h, 4h, and 1d. Scalar Lens can compare a field to a constant, not to Star side. Two side-split children are not one population identity.
+
+**Decision:** Add typed `same_direction` (`kind`, `field`; side from `Row.Side`). Aligned-4 is four such clauses AND-ed, one `SaveChild`. Reuse the existing rail. Go evaluates; the browser posts clauses.
+
+**Rejected:** Generic expression language / OR / NOT — **Reason:** frozen AND evaluator. Two up/down children as the product — **Reason:** later Compare/Simulate need one identity. Rebuilding snapshots or a second VWEMA path — **Reason:** Schema 3 already stores the four slopes. Special Aligned-4 evaluator — **Reason:** the clause is reusable.
+
+**Consequences:** Operator accepted 2026-12-18. Not frozen. Not committed. `go test ./server/` remains blocked by parked overlay tests. Compare V1–V1.2 followed this decision.
+
+---
+
+## NAVIGATOR-SAME-TF-SLOT-ISLAND-1 — defer per-slot islands on duplicate TF (Dec 2026)
+
+**Context:** Operator accepted Navigator load and paint when slots use **different** TFs (tests green). Setting the **same** TF on two slots still loads incorrectly: the later slot reuses the previous slot’s `symbol|interval|Price` island instead of its own window. Paint-only same-TF fallback is a separate parked item (`NAVIGATOR-SAME-TF-FALLBACK`).
+
+**Decision:** Keep current shared-engine loading. Do not split islands per slot. Reopen only when the operator actually needs the same TF on more than one slot.
+
+**Rejected:** Fix now (slot-owned Navigator series / demand identity) — **Reason:** unused product path; not worth the refactor until that use exists.
+
+**Consequences:** Debt `NAVIGATOR-SAME-TF-SLOT-ISLAND-1` in `docs/OPEN_DEBTS.md`. Distinct-TF Navigator remains accepted. Overlay lifecycle and `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B` stay out of this note.
+
+---
+
 ## EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B — extra HISTORY island coverage (Dec 2026)
 
 **Context:** Extra microscope HISTORY on native 1m/3m/5m painted candles without Navigator lines. Demand, invalidate, and overlay were already slot-owned. Reuse used request-meta containment (`islandUnchanged`) plus streams covering the *published* series, not the requested `[fromMs,toMs]`. `SyncNavigatorWorkspaceIsland` fell through to live-tip `NavigatorNativePriceBootstrap` when the HISTORY island failed. Pack was INCOMPLETE; FE correctly refused; HISTORY has no primary-pack fallback.

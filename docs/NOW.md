@@ -2,6 +2,8 @@
 
 **SSOT for current project status.** Named debts: `docs/OPEN_DEBTS.md`. Laws: always-on `.cursor/rules`. Do not copy this file into other docs.
 
+**New chat:** `docs/AGENT_HANDOFF.md`, then this file. Stop. Do not read `MEMORY.md` at startup. Do not reread the repository or historical docs. Open only files the assigned task needs. Do not repeat recorded audits. Do not reopen accepted Aligned-4 or Compare V1–V1.2 without a demonstrated defect. Do not reopen **STAR-RESEARCH-WORKSPACE-V1-SLICE-A** except a real regression. Do not resume parked overlay work unless asked. The next Strategy Lab chapter is a **plan-first** task: wait for the operator to name it.
+
 Verified against git in this checkout (update SHAs when HEAD or freeze tip moves).
 
 ## Git
@@ -13,6 +15,8 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | Freeze baseline | `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B` = `68bb0ae`. `WORKSPACE-NAV-LIFECYCLE-1` = `f03e414`. `EXTRA-RIGHT-APPEND-V1` = `8caf2d6`. `EXTRA-RIGHT-PAGING-V1` = `5894552`. `STAR-SYNC-SLOT-LOCAL-UI-1` = `d506ccd`. `STAR-SYNC-EXTRA-HISTORY-1` = `53b072b`. `WOZDUH-RSX-DEFAULT-SETTINGS-V1` = `7d7e5a9`. `EXCHANGE-CONNECTION-RECOVERY-1` = `4c9ca96`. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` = `b5a6c10`. `WORKSPACE-ROSTER-P1` = `4c5574e`. `MTF-LEGEND-COLLAPSE-D` = `d7b9af7`. `MTF-NAV-MA-SLOT-SETTINGS-C1` = `6bf7b61`. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
+
+**STAR-RESEARCH-WORKSPACE-V1-SLICE-A** (operator accepted / frozen): One `#star-inspection` chrome. Two dock destinations: Star Lens (`data-tool="lens"`) and Star Microscope (`data-tool="inspect"`), exclusive, boot closed. `#star-lens` is a sibling of the microscope bar/scroll, not inside `[data-star-scroll]`. Independent overflow. Shared `StarLens` / `StarResearch` / `StarInspection` state. Dest switch does not evaluate or remount. Lucide `microscope` icon. Compare stays in Lens. Overlay lifecycle and Slices B–E are not this freeze.
 
 **EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B** (operator accepted): Extra microscope HISTORY on 1m/3m/5m. Island reuse is series coverage of the requested window (`nativeIslandCoversRequest`). Explicit `[fromMs,toMs]` demand does not fall through to live-tip bootstrap. Failed HISTORY stays INCOMPLETE. Shared `symbol|interval|Price` engines. Do not reopen except a real regression. Overlay lifecycle, 10m/45m, seconds, extra 15m LIVE share, and expansion-uncapped (accepted, not this tag) are not this freeze.
 
@@ -72,6 +76,15 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## Implemented, not frozen
 
+**STRATEGY LAB V1 — ALIGNED-4 + COMPARE V1–V1.2** (operator accepted 2026-12-18; **not freeze tags**; **not committed**). Specs: `docs/strategy-lab/`. Dirty tree includes this work plus parked overlay and other uncommitted files — do not stash/reset.
+
+- **Aligned-4:** `same_direction` on `Row.Side` × one certified continuous field, strict `> 0`. One Go definition `Aligned4Clauses` / `IsAligned4`: `M15.Slope`, `H1.Slope`, `H4.Slope`, `D1.Slope`, existing AND, one `SaveChild`. Universe **8783**; Aligned-4 **1751**. Parent / lens-pass / chart-view stay distinct.
+- **Compare V1:** Go-owned two-population compare on stored `StarRef` membership (`Index`, `DecisionAt`, `Side`). Empty-clause `Evaluate` reuses certified Lens pictures (coverage + 1R/2R/3R/stop/status). No new outcome math. POST `{a,b}` unchanged after V1.
+- **Compare UI V1.1:** Same rail. Readable report; identical membership only when `aOnly===0`, `bOnly===0`, `intersection===a.count===b.count`. BUILD and chart markers isolated.
+- **Compare V1.2:** `GET .../sources` adds `clauses`, `compareEligible`, `compareUnavailableReason` via the same parent/provenance rules as Compare. A/B share the eligible list. Labels from stored clauses. Fill-while-Compare runs compare. Historical children with old Universe id / missing Matrix provenance stay on disk and stay ineligible (do not migrate).
+- **Operator UI (not automated):** Compare opens with a report; Universe vs Unfiltered child; Universe vs Aligned-4; 8783 / 1751; Shared 1751, A only 0, B only 7032; structure and excursion coverage OK.
+- **Automated:** `node web/star_lens_panel_test.js` ALL PASS; earlier `go test ./forecast/starlens/ -count=1` pass. Not a full suite. `go test ./server/` still fails to compile on parked overlay `buildNavigatorOnlyState`. Schema 3 / Matrix / Discovery / scalar Lens unchanged.
+
 **EXTRA-HISTORY-PAGING-V1** (operator accepted `571fc1b`; extra-slot scroll verified): Extra slots page left and right on Workspace `noteHistoryNav` / `pageExtraHistory`. Merge-time viewport capture; `navInFlight` until scheduler idle. Independent `historyHasMore` / `historyHasNewer`. HISTORY may extend toward now without LIVE rebind or tick ingest. Not a freeze. Right overlap latch is `EXTRA-RIGHT-PAGING-V1`. Overlay pack after paging is overlay lifecycle.
 
 **EXTRA-SLOT-MICROSCOPE-V1** (operator accepted `e82e706`): Extra owns window, TimeCamera, TF, and market-time center. Behind-LIVE is extra camera vs now. HISTORY TF switch keeps that center on a slot-owned series. Extra prepend rejects B3. Explicit Return-to-LIVE is `hydrate`. Not a freeze. Return-to-LIVE UI and extra 15m LIVE share remain debts.
@@ -83,6 +96,8 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 **NAVIGATOR-RENDERING-HISTORY-3** (operator accepted): Extra HISTORY / microscope demand uses that slot window; same-TF demand unions islands. READY-EMPTY/READY commit range-replaces `[fromMs,toMs]` and keeps outside stubs. Incomplete packs still do not replace last READY. Forming tip is not incomplete closed coverage. Not a freeze.
 
 **NAVIGATOR-RENDERING-SLOT-DECORATE-2** (operator accepted): Overlay `slotId` is consistent through `mapPriceNavigatorLines` → `filterNavigatorLinesByTerm` → `decorateOverlay`. C.1 documents and Save as default unchanged. Pack commit Step 1 is in the same tree (`navigatorReadyPackPayload`). Not a freeze.
+
+**Navigator load/paint (operator accepted, Dec 2026):** Distinct-TF slots and current loading are accepted. Duplicate TF across slots is **not** accepted as correct; parked as `NAVIGATOR-SAME-TF-SLOT-ISLAND-1`. Do not refactor until the operator uses same TF in more than one slot.
 
 
 
@@ -107,9 +122,11 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-**NAVIGATOR OVERLAY LIFECYCLE V1** (dirty working tree; not committed). Do not mix into `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`. Extra History Paging V1 and Extra Slot Microscope V1 remain accepted (not those freezes). `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`, `WORKSPACE-NAV-LIFECYCLE-1`, `EXTRA-RIGHT-APPEND-V1` and `EXTRA-RIGHT-PAGING-V1` are frozen. Return-to-LIVE UI and extra 15m LIVE share stay debts. `MA-HIST-WINDOW-REUSE-1` is accepted, not frozen. Frozen tags in this file stay closed. Do not implement Follow Star, camera, Star Lens, or legend persistence unless named. Chapter 2 MTF Period selector is not started.
+**STRATEGY LAB — next chapter (plan first).** Slice A is frozen. Compare V1–V1.2 remains accepted and uncommitted (Go + remaining). Do not start Slice B (family grouping) unless the operator names it. Do not redesign Compare UI or reopen Compare audits. Not authorized unless assigned: Simulate, 30m / Aligned-5, event history, histogram-overlay comparison, old-population migration, overlay lifecycle resume.
 
 ## Parked (classified, not abandoned)
+
+**NAVIGATOR OVERLAY LIFECYCLE V1** is deferred, not complete and not accepted. Dirty working tree stays. Do not mix it into a Strategy Lab commit. Resume from the same limits: do not mix into `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`. Extra History Paging V1 and Extra Slot Microscope V1 remain accepted (not those freezes). `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`, `WORKSPACE-NAV-LIFECYCLE-1`, `EXTRA-RIGHT-APPEND-V1` and `EXTRA-RIGHT-PAGING-V1` are frozen. Return-to-LIVE UI and extra 15m LIVE share stay debts. `NAVIGATOR-SAME-TF-SLOT-ISLAND-1` stays parked. `MA-HIST-WINDOW-REUSE-1` is accepted, not frozen. Frozen tags in this file stay closed. Do not implement Follow Star, camera, or legend persistence unless named. Chapter 2 MTF Period selector is not started.
 
 See **PARKED-WORK-INVENTORY-1**. Do not stash/reset/delete. Do not mix into Navigator freeze commits. **Do not commit** a bundle until the operator names it.
 
