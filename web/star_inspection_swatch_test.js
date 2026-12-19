@@ -41,6 +41,8 @@ test('a relation names both lines in subtraction order', () => {
   ]);
   assert.deepStrictEqual(ids('rel.h1.rsx'), ['line_rsx:color', 'line_rsx_signal:color']);
   assert.deepStrictEqual(ids('m15.rsxMinus'), ['line_rsx:color', 'line_rsx_signal:color']);
+  assert.deepStrictEqual(ids('M15H1Vwema'), ids('rel.m15h1.vwema'));
+  assert.deepStrictEqual(ids('M15Ema7MinusMacd'), ['woz_rsi_close_ema7:color', 'woz_macd_rsi_close:color']);
 });
 
 test('the factory swatch follows the paint override', () => {

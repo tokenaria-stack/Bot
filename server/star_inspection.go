@@ -4,6 +4,7 @@ import (
 	"math"
 	"sort"
 
+	"trading_bot/forecast/starlens"
 	"trading_bot/market"
 )
 
@@ -36,6 +37,7 @@ type inspectionReading struct {
 	Label    string   `json:"label"`
 	Group    string   `json:"group"`
 	Family   string   `json:"family"`
+	Band     string   `json:"band,omitempty"`
 	Arrow    string   `json:"arrow,omitempty"`
 	Value    float64  `json:"value"`
 	OK       bool     `json:"ok"`
@@ -359,6 +361,7 @@ func add(out *[]inspectionReading, id, label, group, family, arrow string, value
 		value = 0
 	}
 	*out = append(*out, inspectionReading{
-		ID: id, Label: label, Group: group, Family: family, Arrow: arrow, Value: value, OK: ok,
+		ID: id, Label: label, Group: group, Family: family,
+		Band: starlens.BandForInspectionID(id), Arrow: arrow, Value: value, OK: ok,
 	})
 }

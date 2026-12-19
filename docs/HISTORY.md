@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## STAR-RESEARCH-WORKSPACE-V1-SLICE-B
+
+- Operator accepted freeze: timeframe-first Wozduh / RSX / RSI / Relations / neighbor pairs in Lens and Microscope. Visible 1D. No OTHER for known fields. Lens catalog uses the destination scroller. Microscope RSX father is Value. Tests: `forecast/starlens` Catalog, `web/star_metric_group_test.js`, `web/star_inspection_swatch_test.js`, `web/star_lens_panel_test.js`. Slices C–E and overlay lifecycle are not this freeze.
+
 ## STAR-RESEARCH-WORKSPACE-V1-SLICE-A
 
 - Operator accepted freeze: Star Lens and Star Microscope are two exclusive dock destinations in one `#star-inspection` chrome. Lens un-nested from the microscope scroller. Lucide microscope icon. Tests: `web/tool_dock_shell_test.js`, `web/star_lens_panel_test.js`. Slices B–E and overlay lifecycle are not this freeze. Checkpoint `35320f8`.

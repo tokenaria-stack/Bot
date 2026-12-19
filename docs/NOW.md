@@ -2,7 +2,7 @@
 
 **SSOT for current project status.** Named debts: `docs/OPEN_DEBTS.md`. Laws: always-on `.cursor/rules`. Do not copy this file into other docs.
 
-**New chat:** `docs/AGENT_HANDOFF.md`, then this file. Stop. Do not read `MEMORY.md` at startup. Do not reread the repository or historical docs. Open only files the assigned task needs. Do not repeat recorded audits. Do not reopen accepted Aligned-4 or Compare V1–V1.2 without a demonstrated defect. Do not reopen **STAR-RESEARCH-WORKSPACE-V1-SLICE-A** except a real regression. Do not resume parked overlay work unless asked. The next Strategy Lab chapter is a **plan-first** task: wait for the operator to name it.
+**New chat:** `docs/AGENT_HANDOFF.md`, then this file. Stop. Do not read `MEMORY.md` at startup. Do not reread the repository or historical docs. Open only files the assigned task needs. Do not repeat recorded audits. Do not reopen accepted Aligned-4 or Compare V1–V1.2 without a demonstrated defect. Do not reopen **STAR-RESEARCH-WORKSPACE-V1-SLICE-A** or **STAR-RESEARCH-WORKSPACE-V1-SLICE-B** except a real regression. Do not resume parked overlay work unless asked. The next Strategy Lab chapter is a **plan-first** task: wait for the operator to name it.
 
 Verified against git in this checkout (update SHAs when HEAD or freeze tip moves).
 
@@ -15,6 +15,8 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | Freeze baseline | `STAR-RESEARCH-WORKSPACE-V1-SLICE-A` = `35320f8`. `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B` = `68bb0ae`. `WORKSPACE-NAV-LIFECYCLE-1` = `f03e414`. `EXTRA-RIGHT-APPEND-V1` = `8caf2d6`. `EXTRA-RIGHT-PAGING-V1` = `5894552`. `STAR-SYNC-SLOT-LOCAL-UI-1` = `d506ccd`. `STAR-SYNC-EXTRA-HISTORY-1` = `53b072b`. `WOZDUH-RSX-DEFAULT-SETTINGS-V1` = `7d7e5a9`. `EXCHANGE-CONNECTION-RECOVERY-1` = `4c9ca96`. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` = `b5a6c10`. `WORKSPACE-ROSTER-P1` = `4c5574e`. `MTF-LEGEND-COLLAPSE-D` = `d7b9af7`. `MTF-NAV-MA-SLOT-SETTINGS-C1` = `6bf7b61`. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
+
+**STAR-RESEARCH-WORKSPACE-V1-SLICE-B** (operator accepted / frozen): Timeframe-first families in Lens and Microscope: Wozduh, RSX, RSI, Relations, `15m to 1h` / `1h to 4h` / `4h to 1D`. Visible Daily → 1D. No generic OTHER for known fields. Catalog is not a nested 280px frame. Microscope RSX family uses father label **Value** (no double RSX). Go `Band` is presentation-only. Overlay lifecycle and Slices C–E are not this freeze.
 
 **STAR-RESEARCH-WORKSPACE-V1-SLICE-A** (operator accepted / frozen): One `#star-inspection` chrome. Two dock destinations: Star Lens (`data-tool="lens"`) and Star Microscope (`data-tool="inspect"`), exclusive, boot closed. `#star-lens` is a sibling of the microscope bar/scroll, not inside `[data-star-scroll]`. Independent overflow. Shared `StarLens` / `StarResearch` / `StarInspection` state. Dest switch does not evaluate or remount. Lucide `microscope` icon. Compare stays in Lens. Overlay lifecycle and Slices B–E are not this freeze.
 
@@ -122,7 +124,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-**STRATEGY LAB — next chapter (plan first).** Slice A is frozen. Compare V1–V1.2 remains accepted and uncommitted (Go + remaining). Do not start Slice B (family grouping) unless the operator names it. Do not redesign Compare UI or reopen Compare audits. Not authorized unless assigned: Simulate, 30m / Aligned-5, event history, histogram-overlay comparison, old-population migration, overlay lifecycle resume.
+**STRATEGY LAB — next chapter (plan first).** Slice A and Slice B are frozen. Compare V1–V1.2 remains accepted and uncommitted (Go + remaining). Do not start Slice C (population names) unless the operator names it. Do not redesign Compare UI or reopen Compare audits. Not authorized unless assigned: Simulate, 30m / Aligned-5, event history, histogram-overlay comparison, old-population migration, overlay lifecycle resume.
 
 ## Parked (classified, not abandoned)
 

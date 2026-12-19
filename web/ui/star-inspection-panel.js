@@ -95,6 +95,15 @@ const StarInspection = (() => {
       escapeText(Grammar.arrowGlyph(kind, reading.value, !!reading.ok)) + '</span>';
   }
 
+  function fatherLabel(cluster) {
+    const level = cluster && cluster.level;
+    if (!level) return '';
+    const id = String(level.id || cluster.key || '');
+    const lab = String(level.label || '');
+    if (lab === 'RSX' && /\.rsx$/i.test(id)) return 'Value';
+    return lab;
+  }
+
   function metricClusterHtml(cluster) {
     const level = cluster.level;
     if (!level) return '';
@@ -109,7 +118,7 @@ const StarInspection = (() => {
       escapeText(cluster.key) + '" data-open="' + (open ? '1' : '0') + '">';
     html += '<div class="star-metric-row star-metric-row--father">' +
       cellSwatch(level) + tri +
-      '<span class="star-metric-name">' + escapeText(level.label) + '</span>' +
+      '<span class="star-metric-name">' + escapeText(fatherLabel(cluster)) + '</span>' +
       accelCol + slopeCol + cellDot(level) + cellValue(level) +
       '</div>';
     if (open && cluster.accel) {
@@ -145,21 +154,20 @@ const StarInspection = (() => {
 
   function groups(readings) {
     const clusters = Metric.bundleReadings(readings);
-    const order = [];
-    const buckets = {};
-    clusters.forEach((cluster) => {
-      const name = cluster.group || 'State';
-      if (!buckets[name]) {
-        buckets[name] = [];
-        order.push(name);
-      }
-      buckets[name].push(cluster);
-    });
-    return order.map((name) => {
-      const open = foldOpen(name, name === '15m' || name === '15m relations' || name === '15m to 1h');
-      const rows = buckets[name].map(metricClusterHtml).join('');
-      return '<details class="star-group" data-fold="' + escapeText(name) + '"' + (open ? ' open' : '') + '>' +
-        '<summary>' + escapeText(name) + '</summary>' + rows + '</details>';
+    const tree = Metric.groupReadingsByBand(clusters);
+    return tree.map((sec) => {
+      const tfOpen = foldOpen(sec.title, sec.title === '15m');
+      let inner = '';
+      (sec.bands || []).forEach((b) => {
+        const bandKey = 'band:' + sec.title + ':' + b.band;
+        const native = b.band === 'wozduh' || b.band === 'rsx' || b.band === 'rsi_close' || b.band === 'tv' || b.band === 'relations';
+        const bandOpen = foldOpen(bandKey, sec.title === '15m' && native);
+        const rows = (b.groups || []).map(metricClusterHtml).join('');
+        inner += '<details class="star-band" data-fold="' + escapeText(bandKey) + '"' + (bandOpen ? ' open' : '') + '>' +
+          '<summary>' + escapeText(b.label) + '</summary>' + rows + '</details>';
+      });
+      return '<details class="star-group" data-fold="' + escapeText(sec.title) + '"' + (tfOpen ? ' open' : '') + '>' +
+        '<summary>' + escapeText(sec.displayTitle || sec.title) + '</summary>' + inner + '</details>';
     });
   }
 
@@ -213,7 +221,6 @@ const StarInspection = (() => {
     }
     lastBody = body;
     workspace.selectedIndex = body.index;
-    const parts = splitGroups(body.readings);
     const favorable = Grammar.formatPath(body.favorable, body.favorable != null);
     const adverse = Grammar.formatPath(body.adverse, body.adverse != null);
     const side = body.side === 'down' ? 'down' : (body.side === 'up' ? 'up' : '');
@@ -232,8 +239,7 @@ const StarInspection = (() => {
     card.innerHTML =
       fold('star', starSummary, starBody, true) +
       fold('path', 'Path', pathBody, true) +
-      '<section><h3>State</h3>' + groups(parts.state).join('') + '</section>' +
-      '<section><h3>Relations</h3>' + groups(parts.rel).join('') + '</section>';
+      '<section><h3>State</h3>' + groups(body.readings).join('') + '</section>';
     fitValueColumns(card);
   }
 

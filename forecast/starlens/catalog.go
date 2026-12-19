@@ -16,6 +16,7 @@ type CatalogEntry struct {
 	Timeframe string `json:"timeframe"`
 	Family    string `json:"family"`
 	Unit      string `json:"unit"`
+	Band      string `json:"band"`
 }
 
 // ResearchCatalog lists the 191 Schema 3 and Matrix Field IDs.
@@ -70,6 +71,7 @@ func schema3Catalog(id string) CatalogEntry {
 		e.Timeframe, e.Section = "15m", "RSX"
 		e.Family, e.Unit, e.Label = rootRSXMeta(id)
 	}
+	e.Band = BandForCatalogID(id)
 	return e
 }
 
@@ -90,6 +92,7 @@ func matrixCatalog(id string) CatalogEntry {
 		e.Section = "Same-TF"
 		e.Timeframe, e.Label = sameBarLabel(id)
 	}
+	e.Band = BandForMatrixSection(e.Section)
 	return e
 }
 

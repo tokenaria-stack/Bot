@@ -25,3 +25,4 @@ Specifications: [`docs/strategy-lab/PRODUCT.md`](docs/strategy-lab/PRODUCT.md), 
 
 Accepted status (Aligned-4, Compare V1–V1.2): [`docs/NOW.md`](docs/NOW.md). Not a freeze. Not committed (Go + remaining).
 Slice A dock freeze: [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-SLICE-A`.
+Slice B family freeze: [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-SLICE-B`.

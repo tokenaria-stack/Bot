@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"trading_bot/forecast/starlens"
 	"trading_bot/market"
 )
 
@@ -76,8 +77,19 @@ func TestInspectionRelationIsStored(t *testing.T) {
 		if reading.ID == "rel.m15h1.vwema" {
 			found = reading
 		}
-		if reading.ID == "m15.vwema" && !reading.OK {
-			t.Fatal("real zero VWEMA was treated as missing")
+		if reading.ID == "m15.vwema" {
+			if !reading.OK {
+				t.Fatal("real zero VWEMA was treated as missing")
+			}
+			if reading.Band != starlens.BandWozduh || reading.Family != inspectionFamilyLevel {
+				t.Fatalf("vwema band/family %+v", reading)
+			}
+		}
+		if reading.ID == "m15.ema7" && reading.Band != starlens.BandRSIClose {
+			t.Fatalf("ema7 band %+v", reading)
+		}
+		if reading.ID == "rel.m15h1.vwema" && reading.Band != "" {
+			t.Fatalf("relation band %+v", reading)
 		}
 	}
 	if !found.OK || found.Value != 3.41 {

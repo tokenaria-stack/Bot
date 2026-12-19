@@ -55,7 +55,7 @@ Pointer: `docs/NOW.md` (status) and `docs/strategy-lab/` (product/data/event spe
 
 ## Frozen tip
 
-Research chrome: `STAR-RESEARCH-WORKSPACE-V1-SLICE-A` — two dock destinations, one `#star-inspection`. Navigator: `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B` — Extra microscope HISTORY on native 1m/3m/5m uses series-covered islands only. Status and limits: `docs/NOW.md` and `docs/OPEN_DEBTS.md`. Do not start Follow Star or Slice B unless the operator asks.
+Research chrome: `STAR-RESEARCH-WORKSPACE-V1-SLICE-B` — timeframe families in Lens/Microscope. Slice A dock split remains frozen. Navigator: `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`. Status: `docs/NOW.md`. Do not start Follow Star or Slice C unless the operator asks.
 
 ## Working state
 

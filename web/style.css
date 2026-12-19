@@ -2170,6 +2170,27 @@ body.star-inspection-docked #tab-live,
   color: #d1d4dc;
   font-weight: 600;
 }
+.star-lens-tf {
+  margin: 4px 0 8px;
+}
+.star-lens-tf > summary {
+  font-size: 12px;
+}
+.star-lens-band {
+  margin: 2px 0 4px 4px;
+}
+.star-lens-band > summary,
+.star-band > summary {
+  cursor: pointer;
+  color: #868993;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.star-band {
+  margin: 2px 0 6px;
+}
 .star-lens-counts {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
@@ -2287,16 +2308,18 @@ body.star-inspection-docked #tab-live,
 .star-lens-cat-wrap {
   margin-top: 4px;
 }
+.star-lens-catalog [data-coord-search] {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #131722;
+}
 .star-lens-cat-list {
-  height: 280px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border: 1px solid #2a2e39;
+  overflow: visible;
+  border: none;
 }
 .star-lens-cat-resize {
-  height: 6px;
-  cursor: ns-resize;
-  background: transparent;
+  display: none;
 }
 .star-lens-cat-group {
   padding: 4px 6px;

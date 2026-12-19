@@ -449,9 +449,17 @@ const StarLens = (() => {
   function catalogGroup(key) {
     let found = null;
     Metric.bundleCatalog(state.catalog).forEach((sec) => {
+      (sec.bands || []).forEach((b) => {
+        (b.groups || []).forEach((g) => { if (g.key === key) found = g; });
+      });
       (sec.groups || []).forEach((g) => { if (g.key === key) found = g; });
     });
     return found;
+  }
+
+  function catalogFoldOpen(key, fallback) {
+    if (!Object.prototype.hasOwnProperty.call(state.catalogOpen, key)) return fallback;
+    return !!state.catalogOpen[key];
   }
 
   function groupHit(g, q) {
@@ -507,7 +515,7 @@ const StarLens = (() => {
   function applyCatHeight(root) {
     const box = root && root.querySelector('[data-coord-list]');
     if (!box) return;
-    box.style.height = state.catHeight + 'px';
+    box.style.height = '';
   }
 
   function catalogRow(g, role, entry, expanded) {
@@ -541,21 +549,39 @@ const StarLens = (() => {
     const box = root && root.querySelector('[data-coord-list]');
     if (!box) return;
     const q = String((root.querySelector('[data-coord-search]') || {}).value || '').trim().toLowerCase();
+    const searching = !!q;
     const sections = Metric.bundleCatalog(entries);
     let html = '';
     sections.forEach((sec) => {
-      const groups = (sec.groups || []).filter((g) => groupHit(g, q));
-      if (!groups.length) return;
-      html += '<div class="star-lens-cat-group">' + escapeText(sec.title) + '</div>';
-      groups.forEach((g) => {
-        const expanded = !!state.catalogOpen[g.key];
-        html += '<div class="star-metric star-metric--catalog' + (expanded ? ' is-open' : '') +
-          '" data-catalog-key="' + escapeText(g.key) + '">';
-        html += catalogRow(g, 'father', g.level, expanded);
-        if (expanded && g.accel) html += catalogRow(g, 'accel', g.accel, true);
-        if (expanded && g.slope) html += catalogRow(g, 'slope', g.slope, true);
-        html += '</div>';
+      const bands = [];
+      (sec.bands || []).forEach((b) => {
+        const groups = (b.groups || []).filter((g) => groupHit(g, q));
+        if (!groups.length) return;
+        bands.push({ band: b.band, label: b.label, groups: groups });
       });
+      if (!bands.length) return;
+      const tfKey = 'tf:' + sec.title;
+      const tfOpen = searching || catalogFoldOpen(tfKey, sec.title === '15m');
+      html += '<details class="star-lens-tf" data-fold="' + escapeText(tfKey) + '"' + (tfOpen ? ' open' : '') + '>' +
+        '<summary>' + escapeText(sec.displayTitle || sec.title) + '</summary>';
+      bands.forEach((b) => {
+        const bandKey = 'band:' + sec.title + ':' + b.band;
+        const bandOpen = searching || catalogFoldOpen(bandKey, false);
+        html += '<details class="star-lens-band" data-fold="' + escapeText(bandKey) + '"' +
+          (bandOpen ? ' open' : '') + '>' +
+          '<summary>' + escapeText(b.label) + '</summary>';
+        b.groups.forEach((g) => {
+          const expanded = !!state.catalogOpen[g.key];
+          html += '<div class="star-metric star-metric--catalog' + (expanded ? ' is-open' : '') +
+            '" data-catalog-key="' + escapeText(g.key) + '">';
+          html += catalogRow(g, 'father', g.level, expanded);
+          if (expanded && g.accel) html += catalogRow(g, 'accel', g.accel, true);
+          if (expanded && g.slope) html += catalogRow(g, 'slope', g.slope, true);
+          html += '</div>';
+        });
+        html += '</details>';
+      });
+      html += '</details>';
     });
     box.innerHTML = html || '<div class="star-lens-empty">no matches</div>';
     applyCatHeight(root);
@@ -1143,6 +1169,16 @@ const StarLens = (() => {
       state.catalog = (doc && doc.coordinates) || [];
       renderCatalog(root, state.catalog);
     });
+    const coordList = root.querySelector('[data-coord-list]');
+    if (coordList) {
+      coordList.addEventListener('toggle', (ev) => {
+        const el = ev.target;
+        if (!el || !el.getAttribute) return;
+        const key = el.getAttribute('data-fold');
+        if (!key) return;
+        state.catalogOpen[key] = !!el.open;
+      }, true);
+    }
     root.addEventListener('click', (ev) => {
       const bar = ev.target && ev.target.closest ? ev.target.closest('[data-hist-bar]') : null;
       if (bar) {

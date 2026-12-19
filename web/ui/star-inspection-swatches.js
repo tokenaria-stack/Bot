@@ -57,6 +57,27 @@ const StarInspectionSwatches = (() => {
     RSXMinusSignal: 'rsx',
   };
 
+  function catalogMatrixPair(id) {
+    if (/RsxMinusSignal/.test(id) || /RsxMinus/.test(id)) return ['rsx', 'signal'];
+    if (/Ema7MinusMacd/.test(id)) return ['ema7', 'macd'];
+    if (/Ema7MinusCloseMid/.test(id) || /Ema7MinusClose/.test(id)) return ['ema7', 'closeMid'];
+    if (/RsiCloseMinusCloseMid/.test(id) || /RsiCloseMinus/.test(id)) return ['rsi', 'closeMid'];
+    if (/VwemaSlopeMinusMidSlope/.test(id)) return ['vwema', 'orange'];
+    if (/OrangeMid/.test(id)) return ['orange', 'orange'];
+    if (/CloseWidth/.test(id)) return ['closeWidth', 'closeWidth'];
+    if (/Width/.test(id)) return ['width', 'width'];
+    if (/RsiClose/.test(id) || /Rsi/.test(id)) return ['rsi', 'rsi'];
+    if (/Ema12/.test(id)) return ['ema12', 'ema12'];
+    if (/Ema5/.test(id)) return ['ema5', 'ema5'];
+    if (/Ema7/.test(id)) return ['ema7', 'ema7'];
+    if (/Macd/.test(id)) return ['macd', 'macd'];
+    if (/Vwema/.test(id) || /Rsx/.test(id) && /H1H4|M15H1|H4D1/.test(id)) {
+      if (/Rsx/.test(id)) return ['rsx', 'rsx'];
+      return ['vwema', 'vwema'];
+    }
+    return null;
+  }
+
   function specs(readingId) {
     const id = String(readingId || '');
     if (id.indexOf('rel.') === 0) {
@@ -64,6 +85,10 @@ const StarInspectionSwatches = (() => {
       const pair = RELATION[leaf];
       if (!pair) return [];
       return pair.map((key) => LINE[key]).filter(Boolean);
+    }
+    if (!/\./.test(id) || /M15H1|H1H4|H4D1/.test(id) || /Minus/.test(id)) {
+      const pair = catalogMatrixPair(id);
+      if (pair) return pair.map((key) => LINE[key]).filter(Boolean);
     }
     const leaf = id.slice(id.lastIndexOf('.') + 1);
     const rsx = /RSX/.test(id) || leaf === 'rsx' || leaf === 'rsxMinus';

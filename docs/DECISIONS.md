@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STAR-RESEARCH-WORKSPACE-V1-SLICE-B — timeframe families, no OTHER (Dec 2026)
+
+**Context:** First Slice B pass labeled missing `band` as OTHER, left Matrix in a global dump, and nested a 280px catalog scroller. Operator rejected that UI.
+
+**Decision:** Group by Field/inspection ID into Wozduh, RSX, RSI (includes MACD), Relations, and neighbor labels `15m to 1h` / `1h to 4h` / `4h to 1D` inside the source timeframe. Display Daily as 1D. Microscope RSX line under the RSX family is **Value**. Relation rows keep both series colors. Catalog height is the Lens destination, not an inner frame.
+
+**Rejected:** Generic OTHER for known lines — **Reason:** hid Wozduh. `Relations to 1h` copy — **Reason:** operator kept `15m to 1h`. Inventing RSI AD / HL2 — **Reason:** not Schema 3 fields.
+
+**Consequences:** Operator accepted Lens menu and Microscope after the RSX label fix. Slice C naming is not this freeze.
+
+---
+
 ## STAR-RESEARCH-WORKSPACE-V1-SLICE-A — two destinations, one chrome (Dec 2026)
 
 **Context:** Lens was injected into the microscope scroller. One dock button opened a single long rail.
