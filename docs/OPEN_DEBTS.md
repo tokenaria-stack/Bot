@@ -231,7 +231,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **STRATEGY-LAB-ALIGNED-4 + COMPARE V1–V1.2** operator accepted 2026-12-18, **not freeze tags.** Implementation in the Slice C freeze commit. Specs `docs/strategy-lab/`. Status `docs/NOW.md`. Historical pre-Matrix saved children remain ineligible (do not migrate). Overlay lifecycle remains parked. `go test ./server/` compile break is overlay, not this chapter. Next Strategy Lab chapter is plan-first after the operator names it.
 
-**STAR-RESEARCH-WORKSPACE-V1-SLICE-C ✅ frozen.** Persistent display names on saved lens children. Name is not identity. SHA in `docs/NOW.md` / `docs/HISTORY.md` after the freeze commit. Slices D–E are not this freeze.
+**STAR-RESEARCH-WORKSPACE-V1-SLICE-C ✅ frozen `7d058c9`.** Persistent display names on saved lens children. Name is not identity. Slices D–E are not this freeze.
 
 **RESPONSIVE-HISTOGRAM-V2 ✅ frozen `1399186`.** Report `research/cleanup/RESPONSIVE-HISTOGRAM-V2.txt`. Histogram click sets the same single bound as the slider. Do not restore interval-bin populations.
 
