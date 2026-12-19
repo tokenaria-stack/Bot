@@ -231,7 +231,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **STRATEGY-LAB-ALIGNED-4 + COMPARE V1–V1.2** operator accepted 2026-12-18, **not freeze tags.** Implementation in the Slice C freeze commit. Specs `docs/strategy-lab/`. Status `docs/NOW.md`. Historical pre-Matrix saved children remain ineligible (do not migrate). Overlay lifecycle remains parked. `go test ./server/` compile break is overlay, not this chapter. Next Strategy Lab chapter is plan-first after the operator names it.
 
-**STAR-RESEARCH-WORKSPACE-V1-D1 ✅ frozen.** Catalog checkboxes + `draftClauses`; workspace persist; New; All conditions `i` tip. D2/E not this freeze. SHA on freeze push.
+**STAR-RESEARCH-WORKSPACE-V1-D1 ✅ frozen `c7c47b2`.** Catalog checkboxes + `draftClauses`; workspace persist; New; All conditions `i` tip. D2/E not this freeze.
 
 **STAR-RESEARCH-WORKSPACE-V1-SLICE-C-UI ✅ frozen `5882ad6`.** Compact Name + Save/Rename row. Slice C identity remains `7d058c9`.
 

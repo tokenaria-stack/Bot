@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## STAR-RESEARCH-WORKSPACE-V1-D1
 
-- Operator accepted freeze: catalog checkboxes drive `draftClauses`; Evaluate/Save use that array; Aligned-4 four `same_direction`; workspace persist `star-lens-workspace-v1`; New vs Build/Compare; All conditions fold + fixed `i` tip; Diagram settings for MFE/MAE. Tests: `node web/star_lens_panel_test.js`. D2/E and overlay lifecycle are not this freeze. Checkpoint set on freeze push.
+- Operator accepted freeze: catalog checkboxes drive `draftClauses`; Evaluate/Save use that array; Aligned-4 four `same_direction`; workspace persist `star-lens-workspace-v1`; New vs Build/Compare; All conditions fold + fixed `i` tip; Diagram settings for MFE/MAE. Tests: `node web/star_lens_panel_test.js`. D2/E and overlay lifecycle are not this freeze. Checkpoint `c7c47b2`.
 
 ## STAR-RESEARCH-WORKSPACE-V1-SLICE-C-UI
 
