@@ -2,7 +2,7 @@
 
 **SSOT for current project status.** Named debts: `docs/OPEN_DEBTS.md`. Laws: always-on `.cursor/rules`. Do not copy this file into other docs.
 
-**New chat:** `docs/AGENT_HANDOFF.md`, then this file. Stop. Do not read `MEMORY.md` at startup. Do not reread the repository or historical docs. Open only files the assigned task needs. Do not repeat recorded audits. Do not reopen accepted Aligned-4 or Compare V1–V1.2 without a demonstrated defect. Do not reopen **STAR-RESEARCH-WORKSPACE-V1-SLICE-A**, **STAR-RESEARCH-WORKSPACE-V1-SLICE-B**, or **STAR-RESEARCH-WORKSPACE-V1-SLICE-C** except a real regression. Do not resume parked overlay work unless asked. The next Strategy Lab chapter is a **plan-first** task: wait for the operator to name it.
+**New chat:** `docs/AGENT_HANDOFF.md`, then this file. Stop. Do not read `MEMORY.md` at startup. Do not reread the repository or historical docs. Open only files the assigned task needs. Do not repeat recorded audits. Do not reopen accepted Aligned-4 or Compare V1–V1.2 without a demonstrated defect. Do not reopen **STAR-RESEARCH-WORKSPACE-V1-SLICE-A**, **STAR-RESEARCH-WORKSPACE-V1-SLICE-B**, **STAR-RESEARCH-WORKSPACE-V1-SLICE-C**, or **STAR-RESEARCH-WORKSPACE-V1-SLICE-C-UI** except a real regression. Do not resume parked overlay work unless asked. The next Strategy Lab chapter is a **plan-first** task: wait for the operator to name it.
 
 Verified against git in this checkout (update SHAs when HEAD or freeze tip moves).
 
@@ -15,6 +15,8 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | Freeze baseline | `STAR-RESEARCH-WORKSPACE-V1-SLICE-C` = `7d058c9`. `STAR-RESEARCH-WORKSPACE-V1-SLICE-B` = `e602cb8`. `STAR-RESEARCH-WORKSPACE-V1-SLICE-A` = `35320f8`. `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B` = `68bb0ae`. `WORKSPACE-NAV-LIFECYCLE-1` = `f03e414`. `EXTRA-RIGHT-APPEND-V1` = `8caf2d6`. `EXTRA-RIGHT-PAGING-V1` = `5894552`. `STAR-SYNC-SLOT-LOCAL-UI-1` = `d506ccd`. `STAR-SYNC-EXTRA-HISTORY-1` = `53b072b`. `WOZDUH-RSX-DEFAULT-SETTINGS-V1` = `7d7e5a9`. `EXCHANGE-CONNECTION-RECOVERY-1` = `4c9ca96`. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` = `b5a6c10`. `WORKSPACE-ROSTER-P1` = `4c5574e`. `MTF-LEGEND-COLLAPSE-D` = `d7b9af7`. `MTF-NAV-MA-SLOT-SETTINGS-C1` = `6bf7b61`. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
+
+**STAR-RESEARCH-WORKSPACE-V1-SLICE-C-UI** (operator accepted / frozen): One Name field; Save and Rename adjacent; one help line. Rename hidden for Universe and RAM sources. Slice C identity freeze is unchanged.
 
 **STAR-RESEARCH-WORKSPACE-V1-SLICE-C** (operator accepted / frozen): User-controlled persistent names on saved lens children. `Name` is metadata; identity hash unchanged. Save supplies a name; rename does not mint a new ID. Collision: existing file + `alreadySaved`. Overlay lifecycle and Slices D–E are not this freeze.
 

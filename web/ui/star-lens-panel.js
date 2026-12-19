@@ -394,12 +394,6 @@ const StarLens = (() => {
     if (con) con.checked = false;
   }
 
-  function syncSaveName(root) {
-    const el = root && root.querySelector('[data-save-name]');
-    if (!el) return;
-    if (!state.nameTouched) el.value = suggestedSaveName();
-  }
-
   function selectedSavedChild() {
     const rows = state.sourcesList || [];
     for (let i = 0; i < rows.length; i++) {
@@ -408,15 +402,15 @@ const StarLens = (() => {
     return null;
   }
 
-  function syncRenameRow(root) {
-    const row = root && root.querySelector('[data-rename-row]');
-    const input = root && root.querySelector('[data-rename-name]');
-    if (!row) return;
+  function syncNameField(root) {
+    const el = root && root.querySelector('[data-save-name]');
+    const btn = root && root.querySelector('[data-rename]');
     const child = selectedSavedChild();
-    row.hidden = !child;
-    if (child && input && document.activeElement !== input) {
-      input.value = String(child.name || savedDisplayName(child));
-    }
+    if (btn) btn.hidden = !child;
+    if (!el) return;
+    if (state.nameTouched || document.activeElement === el) return;
+    if (child) el.value = String(child.name || savedDisplayName(child));
+    else el.value = suggestedSaveName();
   }
 
   function fillSources(root, doc, pick) {
@@ -431,8 +425,7 @@ const StarLens = (() => {
     if (pick) sel.value = pick;
     state.source = sel.value || 'all';
     fillCompareSources(root, doc);
-    syncSaveName(root);
-    syncRenameRow(root);
+    syncNameField(root);
   }
 
   function fillCompareSources(root, doc) {
@@ -789,7 +782,7 @@ const StarLens = (() => {
     const view = root.querySelector('[data-count-view]');
     const mix = root.querySelector('[data-count-mix]');
     const show = root.querySelector('[data-show]');
-    syncSaveName(root);
+    syncNameField(root);
     if (pop) pop.textContent = String(last.population);
     if (lens) lens.textContent = String(last.lensPass);
     if (view) view.textContent = state.showStars ? String(last.chartView) : 'hidden';
@@ -1214,12 +1207,11 @@ const StarLens = (() => {
       '<option value="STOP_FIRST">STOP_FIRST</option>' +
       '<option value="UNORDERED_BAR">UNORDERED_BAR</option>' +
       '<option value="INCOMPLETE_WINDOW">INCOMPLETE_WINDOW</option></select></label>' +
-      '<label class="star-lens-row">Name <input data-save-name type="text" maxlength="80"></label>' +
+      '<label class="star-lens-row star-lens-name-field">Name <input data-save-name type="text" maxlength="80"></label>' +
+      '<div class="star-lens-row star-lens-row--controls star-lens-name-actions">' +
       '<button type="button" data-save>Save population</button>' +
+      '<button type="button" data-rename hidden>Rename</button></div>' +
       '<p class="star-lens-help" data-save-note>Save does not paint. It stores this lens as a child you can open later.</p>' +
-      '<div data-rename-row hidden>' +
-      '<label class="star-lens-row">Rename <input data-rename-name type="text" maxlength="80"></label>' +
-      '<button type="button" data-rename>Rename</button></div>' +
       '</div>' +
       '<div data-compare hidden>' +
       '<p class="star-lens-help">Compare two saved Star populations. This does not change BUILD filters or the chart.</p>' +
@@ -1351,7 +1343,7 @@ const StarLens = (() => {
         state.source = sel.value;
         state.templateClauses = [];
         paintTemplate(root);
-        syncRenameRow(root);
+        syncNameField(root);
       } else if (sel) {
         state.source = sel.value;
       }
@@ -1373,7 +1365,6 @@ const StarLens = (() => {
         state.nameTouched = true;
         return;
       }
-      if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-rename-name') != null) return;
       if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-coord-search') != null) return;
       const slide = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-slide');
       if (!slide) return;
@@ -1439,7 +1430,7 @@ const StarLens = (() => {
     if (rename) {
       rename.addEventListener('click', async () => {
         const child = selectedSavedChild();
-        const nameEl = root.querySelector('[data-rename-name]');
+        const nameEl = root.querySelector('[data-save-name]');
         const note = root.querySelector('[data-save-note]');
         if (!child) return;
         const keepSource = state.source;

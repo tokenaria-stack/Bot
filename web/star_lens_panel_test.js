@@ -663,6 +663,8 @@ async function main() {
     assert.ok(src.includes('alreadySaved'));
     assert.ok(src.includes('data-save-name'));
     assert.ok(src.includes('data-rename'));
+    assert.ok(!src.includes('data-rename-name'));
+    assert.ok(src.includes('star-lens-name-actions'));
     StarLens._resetForTests();
     const cmpA = { value: '', innerHTML: '' };
     const cmpB = { value: '', innerHTML: '' };

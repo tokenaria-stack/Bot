@@ -27,3 +27,4 @@ Accepted status (Aligned-4, Compare V1–V1.2): [`docs/NOW.md`](docs/NOW.md). No
 Slice A dock freeze: [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-SLICE-A`.
 Slice B family freeze: [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-SLICE-B`.
 Slice C name freeze: [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-SLICE-C`.
+Slice C save/rename chrome: [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-SLICE-C-UI`.

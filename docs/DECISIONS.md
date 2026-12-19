@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STAR-RESEARCH-WORKSPACE-V1-SLICE-C-UI — compact save/rename chrome (Dec 2026)
+
+**Context:** Slice C used two name fields stacked with Save and Rename. Operator found that layout messy.
+
+**Decision:** One `Name` text field. One row with `[ Save population ] [ Rename ]`. One help line. Rename stays hidden for Universe and built-in sources. Dark panel chrome on the text input. Identity and APIs unchanged.
+
+**Rejected:** Separate rename field — **Reason:** duplicated the same string. Stretching the buttons — **Reason:** operator asked for compact adjacent controls.
+
+**Consequences:** Operator accepted and froze this chrome. Slice C identity freeze remains `7d058c9`.
+
+---
+
 ## STAR-RESEARCH-WORKSPACE-V1-SLICE-C — persistent population names (Dec 2026)
 
 **Context:** Saved Star Lens children were labeled from clauses or a short SHA. The operator needed user-owned display names without changing research identity.

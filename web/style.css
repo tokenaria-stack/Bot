@@ -2200,7 +2200,8 @@ body.star-inspection-docked #tab-live,
 }
 .star-lens-counts b { color: #d1d4dc; }
 #star-lens select,
-#star-lens input[type="number"] {
+#star-lens input[type="number"],
+#star-lens input[type="text"] {
   background: #1e222d;
   color: #d1d4dc;
   border: 1px solid #2a2e39;
@@ -2211,6 +2212,21 @@ body.star-inspection-docked #tab-live,
   gap: 6px;
   align-items: center;
   margin: 6px 0 2px;
+}
+.star-lens-name-field input {
+  flex: 1;
+  min-width: 0;
+}
+.star-lens-name-actions {
+  margin: 2px 0 0;
+  gap: 6px;
+}
+.star-lens-name-actions button {
+  flex: 0 0 auto;
+  height: 24px;
+}
+.star-lens-help[data-save-note] {
+  margin: 4px 0 6px;
 }
 .star-lens-hist { display: block; margin-top: 2px; }
 .star-lens-hist-bar { cursor: pointer; }
