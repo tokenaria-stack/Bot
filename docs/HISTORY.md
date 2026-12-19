@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## STAR-RESEARCH-WORKSPACE-V1-SLICE-A
 
-- Operator accepted freeze: Star Lens and Star Microscope are two exclusive dock destinations in one `#star-inspection` chrome. Lens un-nested from the microscope scroller. Lucide microscope icon. Tests: `web/tool_dock_shell_test.js`, `web/star_lens_panel_test.js`. Slices B–E and overlay lifecycle are not this freeze.
+- Operator accepted freeze: Star Lens and Star Microscope are two exclusive dock destinations in one `#star-inspection` chrome. Lens un-nested from the microscope scroller. Lucide microscope icon. Tests: `web/tool_dock_shell_test.js`, `web/star_lens_panel_test.js`. Slices B–E and overlay lifecycle are not this freeze. Checkpoint `35320f8`.
 
 ## STRATEGY-LAB-COMPARE-V1
 
