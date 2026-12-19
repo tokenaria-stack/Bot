@@ -10,8 +10,9 @@ import (
 
 // SaveChild evaluates the lens and writes a new population file.
 // The parent value is not modified. The outcome file is not modified.
-// savedAt is recorded and is not part of the child id.
-func SaveChild(parent Population, table []Row, clauses []Clause, path string, savedAt time.Time) (Population, error) {
+// savedAt and name are recorded and are not part of the child id.
+// An empty name is omitted. A non-empty name is validated.
+func SaveChild(parent Population, table []Row, clauses []Clause, path string, savedAt time.Time, name string) (Population, error) {
 	if parent.ID == "" {
 		return Population{}, fmt.Errorf("starlens: parent has no id")
 	}
@@ -36,10 +37,38 @@ func SaveChild(parent Population, table []Row, clauses []Clause, path string, sa
 		Clauses:    append([]Clause(nil), clauses...),
 		Members:    result.Pass,
 	}
+	if name != "" {
+		cleaned, err := NormalizeName(name)
+		if err != nil {
+			return Population{}, err
+		}
+		child.Name = cleaned
+	}
 	if err := writePopulation(path, child); err != nil {
 		return Population{}, err
 	}
 	return child, nil
+}
+
+// RenamePopulation changes only the display name on an existing file.
+// It does not evaluate, recertify, or change the population id.
+func RenamePopulation(path, name string) (Population, error) {
+	cleaned, err := NormalizeName(name)
+	if err != nil {
+		return Population{}, err
+	}
+	pop, err := LoadPopulation(path)
+	if err != nil {
+		return Population{}, err
+	}
+	if pop.Operation != "lens" {
+		return Population{}, fmt.Errorf("starlens: rename operation %q", pop.Operation)
+	}
+	pop.Name = cleaned
+	if err := writePopulation(path, pop); err != nil {
+		return Population{}, err
+	}
+	return pop, nil
 }
 
 func writePopulation(path string, pop Population) error {

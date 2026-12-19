@@ -46,7 +46,7 @@ func init() {
 
 func clausesUseCoordinates(clauses []Clause) bool {
 	for _, c := range clauses {
-		if c.Kind != KindContinuous {
+		if c.Kind != KindContinuous && c.Kind != KindSameDirection {
 			continue
 		}
 		if _, ok := schema3IDs[c.Field]; ok {
@@ -86,7 +86,7 @@ func requireMatrixProvenance(prov Provenance, clauses []Clause) error {
 
 func clausesUseMatrix(clauses []Clause) bool {
 	for _, c := range clauses {
-		if c.Kind == KindContinuous {
+		if c.Kind == KindContinuous || c.Kind == KindSameDirection {
 			if _, ok := matrixIDs[c.Field]; ok {
 				return true
 			}

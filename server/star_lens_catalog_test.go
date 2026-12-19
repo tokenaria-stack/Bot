@@ -163,7 +163,7 @@ func TestStarLensCatalogAndSelectedField(t *testing.T) {
 	dir := t.TempDir()
 	child, err := starlens.SaveChild(uni, store.rows, []starlens.Clause{
 		starlens.Continuous("M15.Vwema", starlens.CmpGTE, cut),
-	}, filepath.Join(dir, "s3.json"), time.Unix(4, 0).UTC())
+	}, filepath.Join(dir, "s3.json"), time.Unix(4, 0).UTC(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +173,7 @@ func TestStarLensCatalogAndSelectedField(t *testing.T) {
 	mx, err := starlens.SaveChild(uni, store.rows, []starlens.Clause{
 		starlens.REvent(1, "reached"),
 		starlens.Continuous("M15H1Vwema", starlens.CmpGTE, picRel.Min),
-	}, filepath.Join(dir, "mx.json"), time.Unix(4, 0).UTC())
+	}, filepath.Join(dir, "mx.json"), time.Unix(4, 0).UTC(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func TestStarLensCatalogAndSelectedField(t *testing.T) {
 	bare.Provenance.MatrixCommit = ""
 	if _, err := starlens.SaveChild(bare, store.rows, []starlens.Clause{
 		starlens.Continuous("M15H1Vwema", starlens.CmpGTE, 0),
-	}, filepath.Join(dir, "bad.json"), time.Unix(4, 0).UTC()); err == nil {
+	}, filepath.Join(dir, "bad.json"), time.Unix(4, 0).UTC(), ""); err == nil {
 		t.Fatal("matrix provenance optional")
 	}
 

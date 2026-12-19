@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STAR-RESEARCH-WORKSPACE-V1-SLICE-C — persistent population names (Dec 2026)
+
+**Context:** Saved Star Lens children were labeled from clauses or a short SHA. The operator needed user-owned display names without changing research identity.
+
+**Decision:** `Population.Name` is optional JSON metadata (`omitempty`). `populationID` stays parent + operation + provenance + clauses. Save asks for a name and stores it on the existing `{id}.json`. Rename updates only `Name` on that file (`RenamePopulation`). Identity collision returns the existing child with `alreadySaved: true` (HTTP 200). One UI resolver: stored name, then Universe / Aligned-4 / empty / unfiltered / clauses / short SHA. Duplicate selector labels append a short ID. HTTP save requires a validated name; engine `SaveChild` may omit name.
+
+**Rejected:** Name in the identity hash — **Reason:** rename would mint a new population. A second naming database or folders/tags — **Reason:** no consumer. Overwriting on SaveChild collision — **Reason:** would silently replace membership metadata. Migrating historical files to inject names — **Reason:** legacy load already works. Microscope population header — **Reason:** no current surface.
+
+**Consequences:** Operator accepted and froze Slice C. Aligned-4 / Compare code in the same Star Lens packages ships in this freeze commit so HEAD compiles; they are not their own freeze tags. Overlay lifecycle stays parked. `go test ./server/` still fails to compile on `buildNavigatorOnlyState`.
+
+---
+
 ## STAR-RESEARCH-WORKSPACE-V1-SLICE-B — timeframe families, no OTHER (Dec 2026)
 
 **Context:** First Slice B pass labeled missing `band` as OTHER, left Matrix in a global dump, and nested a 280px catalog scroller. Operator rejected that UI.
@@ -41,7 +53,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Migrating old children onto current provenance — **Reason:** would falsely certify a different data contract. A second population engine or new outcome metrics — **Reason:** pictures already exist. Ranking colors — **Reason:** Compare is descriptive.
 
-**Consequences:** Operator accepted Compare V1–V1.2 (not frozen, not committed). NEXT is an operator-named plan, not Simulate/30m by default.
+**Consequences:** Operator accepted Compare V1–V1.2 (not a Compare freeze tag). The implementation sits in the Slice C freeze commit because Slice C was built on that Star Lens tree. NEXT is an operator-named plan, not Simulate/30m by default.
 
 ---
 

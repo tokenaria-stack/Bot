@@ -211,6 +211,8 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **NAVIGATOR-SAME-TF-FALLBACK** (parked inside overlay lifecycle). Extra same-TF still may paint primary pack when extra result is missing.
 
+**NAVIGATOR-SAME-TF-SLOT-ISLAND-1** (parked; do not start). Operator accepted Navigator load/paint for distinct TFs (tests green). Two slots on the **same TF** still share one `symbol|interval|Price` island: a later slot tends to reuse the previous slot’s window instead of loading its own. Paint fallback is `NAVIGATOR-SAME-TF-FALLBACK`. Operator does not use duplicate TFs yet; reopen only when that product need exists. Not overlay lifecycle; not `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`.
+
 **NAVIGATOR-SETTINGS-MENU-INTERACT-1 ✅ frozen `201c61a`.** Operator accepted. Default cursor on `.nav-info`; tip show/hide/switch; outside chart click confirms like OK; empty menu click never opens a tip. Not Chapter 1 freeze. Not Chapter 2.
 
 **CHROME-ZOOM-STACK-OWNER-1 ✅ frozen `be441bb`.** Operator verified: Chrome full-screen / reduced-view no longer leaves an empty board under the price chart. Size owner is `#charts-stack` client box → `chart.resize`. Single-chart `window.resize` only `resizeSlot`s. Single/max `gridAutoRows` is `auto`, not a second `1fr`. Do not observe `#workspace-grid` for chart size. Do not treat that hole as an extra LWC pane.
@@ -227,13 +229,19 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **POPULATION-LENS-DISPLAY-V2 ✅ frozen.** Report `research/cleanup/POPULATION-LENS-DISPLAY-V2.txt`. Population Stars sit on the 15m candle, green up / red down. The rail scrolls. Show is not Save.
 
+**STRATEGY-LAB-ALIGNED-4 + COMPARE V1–V1.2** operator accepted 2026-12-18, **not freeze tags.** Implementation in the Slice C freeze commit. Specs `docs/strategy-lab/`. Status `docs/NOW.md`. Historical pre-Matrix saved children remain ineligible (do not migrate). Overlay lifecycle remains parked. `go test ./server/` compile break is overlay, not this chapter. Next Strategy Lab chapter is plan-first after the operator names it.
+
+**STAR-RESEARCH-WORKSPACE-V1-SLICE-C ✅ frozen.** Persistent display names on saved lens children. Name is not identity. SHA in `docs/NOW.md` / `docs/HISTORY.md` after the freeze commit. Slices D–E are not this freeze.
+
 **RESPONSIVE-HISTOGRAM-V2 ✅ frozen `1399186`.** Report `research/cleanup/RESPONSIVE-HISTOGRAM-V2.txt`. Histogram click sets the same single bound as the slider. Do not restore interval-bin populations.
 
 **POPULATION-OVERLAY-PERFORMANCE-V1 ✅ frozen `18609b1`.** Report `research/cleanup/POPULATION-OVERLAY-PERFORMANCE-V1.txt`. Paint the visible pass slice only. Do not add LOD, workers, or a second population. Do not rank. TP-STOP-FACT-GAP-1 stays on the Brain-3 ledger.
 
 **TOP-TOOLBAR-CLEANUP-V1 ✅ frozen `c3d8493`.** Report `research/cleanup/TOP-TOOLBAR-CLEANUP-V1.txt`. One chrome row. Do not restore L/S, Matrix, Risk, or Regime.
 
-**TOOL-DOCK-SHELL-V1 ✅ frozen `a69b54a`.** Report `research/cleanup/TOOL-DOCK-SHELL-V1.txt`. Right dock controls research visibility only. Closed at boot `0d62b83` / `1993dc6` is accepted, not a second freeze. Do not unmount the pane. Do not put Ind on the dock.
+**STAR-RESEARCH-WORKSPACE-V1-SLICE-A ✅ frozen.** Two exclusive dock destinations in one `#star-inspection`. SHA in `docs/NOW.md` / `docs/HISTORY.md` after the freeze commit. Do not remount on dest switch. Do not add a second aside. Slices B–E are not this freeze.
+
+**TOOL-DOCK-SHELL-V1 ✅ frozen `a69b54a`.** Report `research/cleanup/TOOL-DOCK-SHELL-V1.txt`. Right dock controls research visibility only. Closed at boot `0d62b83` / `1993dc6` is accepted, not a second freeze. Do not unmount the pane. Do not put Ind on the dock. Slice A extends dest buttons without replacing this freeze.
 
 **Cleanup (scale + timeline forest):** deleted `web/scale_blank_price_diag_test.js` (diag duplicate of paint/ownership tests). Keep `scale_paint_ownership_test.js`, `scale_controller_test.js` observation tests, timeline state/recovery tests, `[FEGap]`/`[FEGapRecovered]`, `[HealProbe]`, opt-in TipSSOT/ProjCont. Keep Brain3/opportunity canvases. Deleted volume-ingest canvas (SSOT is `research/volume/`).
 

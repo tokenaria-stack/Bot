@@ -1,14 +1,18 @@
 package starlens
 
-import "fmt"
+import (
+	"fmt"
+	"math"
+)
 
 // Clause kinds. They are not one equality test.
 const (
 	KindContinuous = "continuous"
 	KindR          = "r"
 	KindStatus     = "status"
-	KindSide       = "side"
-	KindStop       = "stop"
+	KindSide          = "side"
+	KindStop          = "stop"
+	KindSameDirection = "same_direction"
 )
 
 // Comparisons for a continuous threshold.
@@ -55,6 +59,13 @@ func Side(side string) Clause {
 	return Clause{Kind: KindSide, Side: side}
 }
 
+// SameDirection passes when the Star side and one continuous field have the same sign.
+// Up is +1. Down is -1. The test is sideSign * value > 0.
+// Missing, zero, non-finite, and an unknown side fail. They are not errors.
+func SameDirection(field string) Clause {
+	return Clause{Kind: KindSameDirection, Field: field}
+}
+
 // StopEvent is "touched" or "not_touched" for the 0.15 stop.
 // NoStop satisfies neither.
 func StopEvent(state string) Clause {
@@ -90,6 +101,10 @@ func (c Clause) validate() error {
 	case KindStop:
 		if c.State != "touched" && c.State != "not_touched" {
 			return fmt.Errorf("starlens: stop state %q", c.State)
+		}
+	case KindSameDirection:
+		if _, ok := knownField(c.Field); !ok {
+			return fmt.Errorf("starlens: same_direction field %q", c.Field)
 		}
 	default:
 		return fmt.Errorf("starlens: clause kind %q", c.Kind)
@@ -136,9 +151,31 @@ func (c Clause) key() string {
 		return "side"
 	case KindStop:
 		return "stop"
+	case KindSameDirection:
+		return "d:" + c.Field
 	default:
 		return "unknown"
 	}
+}
+
+func holdSameDirection(row Row, field string) (bool, error) {
+	n, ok := row.Number(field)
+	if !ok {
+		return false, fmt.Errorf("starlens: same_direction field %q", field)
+	}
+	if !n.OK || math.IsNaN(n.Value) || math.IsInf(n.Value, 0) {
+		return false, nil
+	}
+	var sign float64
+	switch row.Side {
+	case "up":
+		sign = 1
+	case "down":
+		sign = -1
+	default:
+		return false, nil
+	}
+	return sign*n.Value > 0, nil
 }
 
 func statusMatches(want, stored string) (bool, error) {
@@ -198,6 +235,8 @@ func (c Clause) holds(row Row) (bool, error) {
 		default:
 			return false, fmt.Errorf("starlens: stop state %q", c.State)
 		}
+	case KindSameDirection:
+		return holdSameDirection(row, c.Field)
 	default:
 		return false, fmt.Errorf("starlens: clause kind %q", c.Kind)
 	}

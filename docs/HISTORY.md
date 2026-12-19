@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## STAR-RESEARCH-WORKSPACE-V1-SLICE-C
+
+- Operator accepted freeze: persistent display names on saved Star Lens children. Name is not in `populationID`. Save-with-name; rename same `{id}.json`; collision returns existing + `alreadySaved`. Tests: `go test ./forecast/starlens/`, `node web/star_lens_panel_test.js`. Overlay lifecycle and Slices D–E are not this freeze. Checkpoint recorded after the freeze commit.
+
 ## STAR-RESEARCH-WORKSPACE-V1-SLICE-B
 
 - Operator accepted freeze: timeframe-first Wozduh / RSX / RSI / Relations / neighbor pairs in Lens and Microscope. Visible 1D. No OTHER for known fields. Lens catalog uses the destination scroller. Microscope RSX father is Value. Tests: `forecast/starlens` Catalog, `web/star_metric_group_test.js`, `web/star_inspection_swatch_test.js`, `web/star_lens_panel_test.js`. Slices C–E and overlay lifecycle are not this freeze. Checkpoint `e602cb8`.

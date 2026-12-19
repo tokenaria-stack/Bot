@@ -55,7 +55,7 @@ Pointer: `docs/NOW.md` (status) and `docs/strategy-lab/` (product/data/event spe
 
 ## Frozen tip
 
-Research chrome: `STAR-RESEARCH-WORKSPACE-V1-SLICE-B` — timeframe families in Lens/Microscope. Slice A dock split remains frozen. Navigator: `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`. Status: `docs/NOW.md`. Do not start Follow Star or Slice C unless the operator asks.
+Research chrome: `STAR-RESEARCH-WORKSPACE-V1-SLICE-C` — persistent population names. Slices A–B remain frozen. Navigator: `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`. Status: `docs/NOW.md`. Do not start Follow Star or Slice D unless the operator asks.
 
 ## Working state
 

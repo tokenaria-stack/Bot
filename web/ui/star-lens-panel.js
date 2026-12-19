@@ -46,6 +46,8 @@ const StarLens = (() => {
     compareIneligible: [],
     compareReqKey: '',
     sourcesMeta: null,
+    sourcesList: [],
+    nameTouched: false,
   };
 
   const CAT_HEIGHT_KEY = 'star-lens-cat-height';
@@ -53,6 +55,7 @@ const StarLens = (() => {
   let fetchSources = defaultSources;
   let fetchEval = defaultEval;
   let fetchSave = defaultSave;
+  let fetchRename = defaultRename;
   let fetchCompare = defaultCompare;
   let fetchCatalog = defaultCatalog;
   let visibleRangeMs = defaultVisibleRangeMs;
@@ -92,6 +95,17 @@ const StarLens = (() => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }).then((res) => (res.ok ? res.json() : null)).catch(() => null);
+  }
+  function defaultRename(body) {
+    return fetch('/api/research/star-lens/rename', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).then(async (res) => {
+      if (res.ok) return res.json();
+      const text = await res.text();
+      return { error: text || 'Rename failed.' };
+    }).catch(() => ({ error: 'Rename failed.' }));
   }
   function defaultCatalog() {
     return fetch('/api/research/star-lens/catalog').then((res) => (res.ok ? res.json() : null)).catch(() => null);
@@ -177,11 +191,22 @@ const StarLens = (() => {
     return !!(p && p.clauses && p.clauses.length);
   }
 
-  function compareLabel(p) {
+  function isBuiltinSource(p) {
+    return !!(p && (p.operation === 'source' || String(p.id || '').indexOf('source:') === 0));
+  }
+
+  function isSavedChild(p) {
+    return !!(p && p.operation === 'lens' && !isUniversePop(p) && !isBuiltinSource(p));
+  }
+
+  function savedDisplayName(p) {
     if (!p) return '';
+    if (isBuiltinSource(p)) return p.name || String(p.id || '');
     if (isUniversePop(p)) return 'Universe';
+    const stored = String(p.name || '').trim();
+    if (stored && stored !== p.id && stored !== shortId(p.id)) return stored;
     if (isAligned4Pop(p)) return 'Aligned-4';
-    if (!p.count) return 'Empty · 0 Stars';
+    if (p.count === 0) return 'Empty · 0 Stars';
     if (!hasClauses(p)) return 'Unfiltered child';
     const parts = [];
     for (let i = 0; i < p.clauses.length; i++) {
@@ -191,6 +216,41 @@ const StarLens = (() => {
     }
     if (parts.length > 3) return parts.slice(0, 3).join(' · ') + ' …';
     return parts.join(' · ');
+  }
+
+  function compareLabel(p) {
+    return savedDisplayName(p);
+  }
+
+  function duplicateDisplayNames(rows) {
+    const counts = {};
+    (rows || []).forEach((p) => {
+      if (!isSavedChild(p)) return;
+      const lab = savedDisplayName(p);
+      counts[lab] = (counts[lab] || 0) + 1;
+    });
+    const dups = {};
+    Object.keys(counts).forEach((k) => {
+      if (counts[k] > 1) dups[k] = true;
+    });
+    return dups;
+  }
+
+  function selectorLabel(p, dups) {
+    if (!p) return '';
+    if (p.id === 'all' || isBuiltinSource(p)) return p.name || savedDisplayName(p);
+    let lab = savedDisplayName(p);
+    if (isSavedChild(p) && dups && dups[lab]) lab = lab + ' · ' + shortId(p.id);
+    return lab;
+  }
+
+  function suggestedSaveName() {
+    return savedDisplayName({
+      operation: 'lens',
+      clauses: state.clauses,
+      count: state.last ? state.last.lensPass : undefined,
+      id: 'xxxxxxxx',
+    });
   }
 
   function formatCount(n) {
@@ -334,15 +394,45 @@ const StarLens = (() => {
     if (con) con.checked = false;
   }
 
+  function syncSaveName(root) {
+    const el = root && root.querySelector('[data-save-name]');
+    if (!el) return;
+    if (!state.nameTouched) el.value = suggestedSaveName();
+  }
+
+  function selectedSavedChild() {
+    const rows = state.sourcesList || [];
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i].id === state.source && isSavedChild(rows[i])) return rows[i];
+    }
+    return null;
+  }
+
+  function syncRenameRow(root) {
+    const row = root && root.querySelector('[data-rename-row]');
+    const input = root && root.querySelector('[data-rename-name]');
+    if (!row) return;
+    const child = selectedSavedChild();
+    row.hidden = !child;
+    if (child && input && document.activeElement !== input) {
+      input.value = String(child.name || savedDisplayName(child));
+    }
+  }
+
   function fillSources(root, doc, pick) {
     const sel = root && root.querySelector('[data-source]');
     if (!sel || !doc || !doc.populations) return;
+    state.sourcesList = doc.populations;
     state.sourcesMeta = { outcomeDigest: doc.outcomeDigest, holdoutAt: doc.holdoutAt };
+    const dups = duplicateDisplayNames(doc.populations);
     sel.innerHTML = doc.populations.map((p) =>
-      '<option value="' + p.id + '">' + p.name + ' (' + p.count + ')</option>').join('');
+      '<option value="' + p.id + '">' + escapeText(selectorLabel(p, dups)) +
+      ' (' + formatCount(p.count) + ')</option>').join('');
     if (pick) sel.value = pick;
     state.source = sel.value || 'all';
     fillCompareSources(root, doc);
+    syncSaveName(root);
+    syncRenameRow(root);
   }
 
   function fillCompareSources(root, doc) {
@@ -351,8 +441,10 @@ const StarLens = (() => {
     const hidden = ((doc && doc.populations) || []).filter((p) => p && p.operation === 'lens' && !isCompareEligible(p));
     state.compareChoicesCache = rows;
     state.compareIneligible = hidden;
+    const dups = duplicateDisplayNames(rows);
     const html = rows.map((p) =>
-      '<option value="' + p.id + '">' + escapeText(compareLabel(p)) + ' (' + formatCount(p.count) + ')</option>').join('');
+      '<option value="' + p.id + '">' + escapeText(selectorLabel(p, dups)) +
+      ' (' + formatCount(p.count) + ')</option>').join('');
     const aOk = rows.some((p) => p.id === state.compareA);
     const bOk = rows.some((p) => p.id === state.compareB);
     if (state.compareUserPicked && pairIsValid(state.compareA, state.compareB, rows)) {
@@ -697,6 +789,7 @@ const StarLens = (() => {
     const view = root.querySelector('[data-count-view]');
     const mix = root.querySelector('[data-count-mix]');
     const show = root.querySelector('[data-show]');
+    syncSaveName(root);
     if (pop) pop.textContent = String(last.population);
     if (lens) lens.textContent = String(last.lensPass);
     if (view) view.textContent = state.showStars ? String(last.chartView) : 'hidden';
@@ -760,11 +853,8 @@ const StarLens = (() => {
   function popName(side) {
     if (!side) return '';
     const fromList = state.compareChoicesCache.find((p) => p.id === side.id);
-    if (fromList) return compareLabel(fromList);
-    if (side.operation === 'universe' || side.id === 'all') return 'Universe';
-    if (side.name === 'Aligned-4') return 'Aligned-4';
-    if (!side.count) return 'Empty · 0 Stars';
-    return 'Saved · ' + shortId(side.id);
+    if (fromList) return savedDisplayName(fromList);
+    return savedDisplayName(side);
   }
 
   function numberPic(side, field) {
@@ -1124,8 +1214,12 @@ const StarLens = (() => {
       '<option value="STOP_FIRST">STOP_FIRST</option>' +
       '<option value="UNORDERED_BAR">UNORDERED_BAR</option>' +
       '<option value="INCOMPLETE_WINDOW">INCOMPLETE_WINDOW</option></select></label>' +
+      '<label class="star-lens-row">Name <input data-save-name type="text" maxlength="80"></label>' +
       '<button type="button" data-save>Save population</button>' +
-      '<p class="star-lens-help">Save does not paint. It stores this lens as a child you can open later.</p>' +
+      '<p class="star-lens-help" data-save-note>Save does not paint. It stores this lens as a child you can open later.</p>' +
+      '<div data-rename-row hidden>' +
+      '<label class="star-lens-row">Rename <input data-rename-name type="text" maxlength="80"></label>' +
+      '<button type="button" data-rename>Rename</button></div>' +
       '</div>' +
       '<div data-compare hidden>' +
       '<p class="star-lens-help">Compare two saved Star populations. This does not change BUILD filters or the chart.</p>' +
@@ -1257,6 +1351,7 @@ const StarLens = (() => {
         state.source = sel.value;
         state.templateClauses = [];
         paintTemplate(root);
+        syncRenameRow(root);
       } else if (sel) {
         state.source = sel.value;
       }
@@ -1274,6 +1369,11 @@ const StarLens = (() => {
       evaluate();
     });
     root.addEventListener('input', (ev) => {
+      if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-save-name') != null) {
+        state.nameTouched = true;
+        return;
+      }
+      if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-rename-name') != null) return;
       if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-coord-search') != null) return;
       const slide = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-slide');
       if (!slide) return;
@@ -1312,15 +1412,54 @@ const StarLens = (() => {
     const save = root.querySelector('[data-save]');
     if (save) {
       save.addEventListener('click', async () => {
-        const saved = await fetchSave({ source: state.source, clauses: state.clauses });
+        const nameEl = root.querySelector('[data-save-name]');
+        const note = root.querySelector('[data-save-note]');
+        const name = nameEl ? nameEl.value : '';
+        const saved = await fetchSave({ source: state.source, clauses: state.clauses, name: name });
         const doc = await fetchSources();
         const pick = saved && saved.id ? saved.id : '';
         if (pick) {
           state.templateClauses = [];
           paintTemplate(root);
         }
+        if (note) {
+          if (saved && saved.alreadySaved) {
+            note.textContent = 'This population is already saved. Rename the existing child to change its display name.';
+          } else if (saved && saved.id) {
+            note.textContent = 'Saved. This child can be opened later.';
+          } else {
+            note.textContent = 'Save failed. Check the name and try again.';
+          }
+        }
         fillSources(root, doc, pick);
         evaluate();
+      });
+    }
+    const rename = root.querySelector('[data-rename]');
+    if (rename) {
+      rename.addEventListener('click', async () => {
+        const child = selectedSavedChild();
+        const nameEl = root.querySelector('[data-rename-name]');
+        const note = root.querySelector('[data-save-note]');
+        if (!child) return;
+        const keepSource = state.source;
+        const keepA = state.compareA;
+        const keepB = state.compareB;
+        const body = await fetchRename({ id: child.id, name: nameEl ? nameEl.value : '' });
+        if (body && body.error) {
+          if (note) note.textContent = String(body.error);
+          return;
+        }
+        if (body && body.name) {
+          child.name = body.name;
+        }
+        const doc = await fetchSources();
+        state.source = keepSource;
+        state.compareA = keepA;
+        state.compareB = keepB;
+        state.compareUserPicked = true;
+        fillSources(root, doc, keepSource);
+        if (state.mode === 'compare') runCompare();
       });
     }
   }
@@ -1329,6 +1468,7 @@ const StarLens = (() => {
     if (opts && typeof opts.fetchSources === 'function') fetchSources = opts.fetchSources;
     if (opts && typeof opts.fetchEval === 'function') fetchEval = opts.fetchEval;
     if (opts && typeof opts.fetchSave === 'function') fetchSave = opts.fetchSave;
+    if (opts && typeof opts.fetchRename === 'function') fetchRename = opts.fetchRename;
     if (opts && typeof opts.fetchCompare === 'function') fetchCompare = opts.fetchCompare;
     if (opts && typeof opts.fetchCatalog === 'function') fetchCatalog = opts.fetchCatalog;
     if (opts && typeof opts.visibleRangeMs === 'function') visibleRangeMs = opts.visibleRangeMs;
@@ -1358,6 +1498,8 @@ const StarLens = (() => {
     state.compareIneligible = [];
     state.compareReqKey = '';
     state.sourcesMeta = null;
+    state.sourcesList = [];
+    state.nameTouched = false;
   }
 
   function _setLastForTests(body) {
@@ -1380,6 +1522,10 @@ const StarLens = (() => {
     compareChoices,
     fillCompareSources,
     compareLabel,
+    savedDisplayName,
+    selectorLabel,
+    duplicateDisplayNames,
+    suggestedSaveName,
     defaultCompareIds,
     identicalMembership,
     mapCompareError,

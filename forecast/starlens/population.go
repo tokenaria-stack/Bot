@@ -5,7 +5,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Digests named by POPULATION-FILTER-LENS-CONTRACT-AUDIT-V1.
@@ -40,14 +42,36 @@ type Provenance struct {
 }
 
 // Population is an immutable set of Star identities.
+// Name is display metadata. It is not part of the population id.
 type Population struct {
 	ID         string     `json:"id"`
+	Name       string     `json:"name,omitempty"`
 	ParentID   string     `json:"parentId,omitempty"`
 	Operation  string     `json:"operation"`
 	SavedAt    string     `json:"savedAt,omitempty"`
 	Provenance Provenance `json:"provenance"`
 	Clauses    []Clause   `json:"clauses,omitempty"`
 	Members    []StarRef  `json:"members"`
+}
+
+const maxPopulationNameRunes = 80
+
+// NormalizeName trims Unicode space and checks display-name rules.
+// An empty name after trim is rejected. Name uniqueness is not required.
+func NormalizeName(name string) (string, error) {
+	trimmed := strings.TrimSpace(name)
+	if trimmed == "" {
+		return "", fmt.Errorf("starlens: name is empty")
+	}
+	if utf8.RuneCountInString(trimmed) > maxPopulationNameRunes {
+		return "", fmt.Errorf("starlens: name is longer than %d characters", maxPopulationNameRunes)
+	}
+	for _, r := range trimmed {
+		if r < 32 || r == 127 {
+			return "", fmt.Errorf("starlens: name has a control character")
+		}
+	}
+	return trimmed, nil
 }
 
 type idBody struct {

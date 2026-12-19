@@ -23,6 +23,7 @@ Context vs disk: [`docs/AI_CONTEXT_AUDIT.md`](docs/AI_CONTEXT_AUDIT.md).
 
 Specifications: [`docs/strategy-lab/PRODUCT.md`](docs/strategy-lab/PRODUCT.md), [`docs/strategy-lab/EVENT_DICTIONARY.md`](docs/strategy-lab/EVENT_DICTIONARY.md), [`docs/strategy-lab/DATA.md`](docs/strategy-lab/DATA.md), [`docs/strategy-lab/LENS-DIRECTIONAL-COMPARISON-V1.md`](docs/strategy-lab/LENS-DIRECTIONAL-COMPARISON-V1.md).
 
-Accepted status (Aligned-4, Compare V1–V1.2): [`docs/NOW.md`](docs/NOW.md). Not a freeze. Not committed (Go + remaining).
+Accepted status (Aligned-4, Compare V1–V1.2): [`docs/NOW.md`](docs/NOW.md). Not their own freeze tags.
 Slice A dock freeze: [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-SLICE-A`.
 Slice B family freeze: [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-SLICE-B`.
+Slice C name freeze: [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-SLICE-C`.

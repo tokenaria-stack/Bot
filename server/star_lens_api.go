@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -133,6 +134,16 @@ func (s *lensStore) loadSaved() error {
 	return nil
 }
 
+func lensSavedName(pop starlens.Population) string {
+	if n := strings.TrimSpace(pop.Name); n != "" {
+		return n
+	}
+	if starlens.IsAligned4(pop.Clauses) {
+		return "Aligned-4"
+	}
+	return pop.ID
+}
+
 func (s *lensStore) parent(id string) (starlens.Population, error) {
 	if pop, ok := s.sources[id]; ok {
 		return pop, nil
@@ -146,25 +157,21 @@ func (s *lensStore) parent(id string) (starlens.Population, error) {
 }
 
 func periodCounts(members []starlens.StarRef) (discovery, holdout int) {
-	for _, member := range members {
-		if member.DecisionAt < market.DiscoveryHoldoutAt {
-			discovery++
-		} else {
-			holdout++
-		}
-	}
-	return discovery, holdout
+	return starlens.PeriodCounts(members, market.DiscoveryHoldoutAt)
 }
 
 type lensSourceInfo struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Count     int    `json:"count"`
-	Discovery int    `json:"discovery"`
-	Holdout   int    `json:"holdout"`
-	ParentID  string `json:"parentId,omitempty"`
-	Operation string `json:"operation"`
-	SavedAt   string `json:"savedAt,omitempty"`
+	ID                        string            `json:"id"`
+	Name                      string            `json:"name"`
+	Count                     int               `json:"count"`
+	Discovery                 int               `json:"discovery"`
+	Holdout                   int               `json:"holdout"`
+	ParentID                  string            `json:"parentId,omitempty"`
+	Operation                 string            `json:"operation"`
+	SavedAt                   string            `json:"savedAt,omitempty"`
+	Clauses                   []starlens.Clause `json:"clauses,omitempty"`
+	CompareEligible           bool              `json:"compareEligible"`
+	CompareUnavailableReason  string            `json:"compareUnavailableReason,omitempty"`
 }
 
 func lensSourceName(id string) string {
@@ -209,9 +216,14 @@ func (d *DashboardServer) handleStarLensSources(w http.ResponseWriter, r *http.R
 	for _, id := range order {
 		pop := store.sources[id]
 		disc, hold := periodCounts(pop.Members)
+		ok, reason := false, "unsupported population type"
+		if id == lensSourceAll {
+			ok, reason = true, ""
+		}
 		out = append(out, lensSourceInfo{
 			ID: id, Name: lensSourceName(id), Count: len(pop.Members),
 			Discovery: disc, Holdout: hold, ParentID: pop.ParentID, Operation: pop.Operation,
+			CompareEligible: ok, CompareUnavailableReason: reason,
 		})
 	}
 	lensSaved.Lock()
@@ -219,15 +231,18 @@ func (d *DashboardServer) handleStarLensSources(w http.ResponseWriter, r *http.R
 	lensSaved.Unlock()
 	for _, pop := range saved {
 		disc, hold := periodCounts(pop.Members)
-		name := pop.ID
-		if len(name) > 8 {
+		name := lensSavedName(pop)
+		if name == pop.ID && len(name) > 8 {
 			name = name[:8]
 		}
-		out = append(out, lensSourceInfo{
+		ok, reason := store.compareEligibility(pop)
+		info := lensSourceInfo{
 			ID: pop.ID, Name: name, Count: len(pop.Members),
 			Discovery: disc, Holdout: hold, ParentID: pop.ParentID,
 			Operation: pop.Operation, SavedAt: pop.SavedAt,
-		})
+			Clauses: pop.Clauses, CompareEligible: ok, CompareUnavailableReason: reason,
+		}
+		out = append(out, info)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
@@ -444,6 +459,221 @@ func (d *DashboardServer) handleStarLensEvaluate(w http.ResponseWriter, r *http.
 type lensSaveRequest struct {
 	Source  string            `json:"source"`
 	Clauses []starlens.Clause `json:"clauses"`
+	Name    string            `json:"name"`
+}
+
+type lensSaveResult struct {
+	starlens.Population
+	AlreadySaved bool `json:"alreadySaved,omitempty"`
+}
+
+type lensRenameRequest struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+type lensCompareRequest struct {
+	A string `json:"a"`
+	B string `json:"b"`
+}
+
+type lensCompareSideWire struct {
+	ID          string            `json:"id"`
+	Name        string            `json:"name"`
+	ParentID    string            `json:"parentId,omitempty"`
+	Operation   string            `json:"operation"`
+	Count       int               `json:"count"`
+	Discovery   int               `json:"discovery"`
+	Holdout     int               `json:"holdout"`
+	Retention   float64           `json:"retention,omitempty"`
+	RetentionOK bool              `json:"retentionOk"`
+	Numbers     []lensNumberWire  `json:"numbers"`
+	Events      []lensEventWire   `json:"events"`
+	Status      map[string]int    `json:"status"`
+}
+
+func (s *lensStore) compareEligibility(pop starlens.Population) (bool, string) {
+	uni := s.sources[lensSourceAll]
+	if pop.Operation == "universe" || pop.ID == uni.ID {
+		return true, ""
+	}
+	if pop.Operation != "lens" {
+		return false, "unsupported population type"
+	}
+	if pop.Provenance != uni.Provenance {
+		return false, "incompatible provenance"
+	}
+	parent, err := s.compareParentOf(pop)
+	if err != nil || (pop.ParentID != "" && parent == nil) {
+		return false, "missing parent"
+	}
+	return true, ""
+}
+
+func (s *lensStore) resolveCompare(id string) (starlens.Population, error) {
+	if id == "" {
+		return starlens.Population{}, fmt.Errorf("star lens: unknown population")
+	}
+	uni := s.sources[lensSourceAll]
+	if id == lensSourceAll || id == uni.ID {
+		return uni, nil
+	}
+	switch id {
+	case lensSourceUp, lensSourceDown, lensSourceSurvived, lensSourceStopFirst,
+		lensSourceUnordered, lensSourceDiscovery, lensSourceHoldout:
+		return starlens.Population{}, fmt.Errorf("star lens: unsupported source %s", id)
+	}
+	if len(id) > 7 && id[:7] == "source:" {
+		return starlens.Population{}, fmt.Errorf("star lens: unsupported source %s", id)
+	}
+	lensSaved.Lock()
+	defer lensSaved.Unlock()
+	for _, pop := range s.saved {
+		if pop.ID == id {
+			if pop.Operation != "lens" {
+				return starlens.Population{}, fmt.Errorf("star lens: unsupported source %s", id)
+			}
+			return pop, nil
+		}
+	}
+	return starlens.Population{}, fmt.Errorf("star lens: unknown population %s", id)
+}
+
+func compareSideName(reqID string, pop starlens.Population) string {
+	if reqID == lensSourceAll || pop.Operation == "universe" {
+		return lensSourceName(lensSourceAll)
+	}
+	name := lensSavedName(pop)
+	if name == pop.ID && len(name) > 8 {
+		return name[:8]
+	}
+	return name
+}
+
+func (s *lensStore) compareParentOf(child starlens.Population) (*starlens.Population, error) {
+	if child.ParentID == "" {
+		return nil, nil
+	}
+	uni := s.sources[lensSourceAll]
+	if child.ParentID == uni.ID {
+		p := uni
+		return &p, nil
+	}
+	lensSaved.Lock()
+	defer lensSaved.Unlock()
+	for _, pop := range s.saved {
+		if pop.ID == child.ParentID {
+			p := pop
+			return &p, nil
+		}
+	}
+	return nil, fmt.Errorf("star lens: missing parent %s", child.ParentID)
+}
+
+func wireCompareSide(view starlens.SideView) (lensCompareSideWire, error) {
+	out := lensCompareSideWire{
+		ID: view.ID, ParentID: view.ParentID, Operation: view.Operation,
+		Count: view.Count, Discovery: view.Discovery, Holdout: view.Holdout,
+		RetentionOK: view.RetentionOK,
+	}
+	if view.RetentionOK {
+		out.Retention = view.Retention
+	}
+	fields := []struct {
+		id  string
+		pic starlens.NumberPicture
+	}{
+		{starlens.FieldMFEATR, view.MFEATR},
+		{starlens.FieldMAEATR, view.MAEATR},
+		{starlens.FieldMFEPercent, view.MFEPercent},
+		{starlens.FieldMAEPercent, view.MAEPercent},
+	}
+	out.Numbers = make([]lensNumberWire, 0, len(fields))
+	for _, field := range fields {
+		wire, err := wireNumber(field.id, field.pic)
+		if err != nil {
+			return lensCompareSideWire{}, err
+		}
+		out.Numbers = append(out.Numbers, wire)
+	}
+	out.Events = []lensEventWire{
+		wireEvent("1R / 0.15", view.R1),
+		wireEvent("2R / 0.15", view.R2),
+		wireEvent("3R / 0.15", view.R3),
+		wireEvent("stop / 0.15", view.Stop),
+	}
+	out.Status = view.Status.Counts
+	return out, nil
+}
+
+func (d *DashboardServer) handleStarLensCompare(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	store, err := loadLens()
+	if err != nil {
+		http.Error(w, "star lens artifact missing", http.StatusNotFound)
+		return
+	}
+	var req lensCompareRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	if req.A == req.B {
+		http.Error(w, "star lens: duplicate population", http.StatusBadRequest)
+		return
+	}
+	left, err := store.resolveCompare(req.A)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	right, err := store.resolveCompare(req.B)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if left.ID == right.ID {
+		http.Error(w, "star lens: duplicate population", http.StatusBadRequest)
+		return
+	}
+	parentA, err := store.compareParentOf(left)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	parentB, err := store.compareParentOf(right)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	got, err := starlens.Compare(left, right, parentA, parentB, store.rows, market.DiscoveryHoldoutAt)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	sideA, err := wireCompareSide(got.A)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	sideB, err := wireCompareSide(got.B)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	sideA.Name = compareSideName(req.A, left)
+	sideB.Name = compareSideName(req.B, right)
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"a":             sideA,
+		"b":             sideB,
+		"intersection":  got.Intersection,
+		"aOnly":         got.AOnly,
+		"bOnly":         got.BOnly,
+	})
 }
 
 func (d *DashboardServer) handleStarLensSave(w http.ResponseWriter, r *http.Request) {
@@ -461,6 +691,11 @@ func (d *DashboardServer) handleStarLensSave(w http.ResponseWriter, r *http.Requ
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
+	name, err := starlens.NormalizeName(req.Name)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 	parent, err := store.parent(req.Source)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -473,7 +708,7 @@ func (d *DashboardServer) handleStarLensSave(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	_ = tmp.Close()
-	child, err := starlens.SaveChild(parent, store.rows, req.Clauses, tmp.Name(), time.Now().UTC())
+	child, err := starlens.SaveChild(parent, store.rows, req.Clauses, tmp.Name(), time.Now().UTC(), name)
 	if err != nil {
 		_ = os.Remove(tmp.Name())
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -488,20 +723,125 @@ func (d *DashboardServer) handleStarLensSave(w http.ResponseWriter, r *http.Requ
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	dest := filepath.Join(dir, child.ID+".json")
+	dest, err := savedPopulationFile(dir, child.ID)
+	if err != nil {
+		_ = os.Remove(tmp.Name())
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 	body, err := os.ReadFile(tmp.Name())
 	_ = os.Remove(tmp.Name())
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	if _, err := os.Stat(dest); err == nil {
+		existing, loadErr := starlens.LoadPopulation(dest)
+		if loadErr != nil {
+			http.Error(w, loadErr.Error(), http.StatusInternalServerError)
+			return
+		}
+		rememberSaved(store, existing)
+		writeSaveResult(w, existing, true)
+		return
+	}
 	if err := os.WriteFile(dest, body, 0o644); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	lensSaved.Lock()
-	store.saved = append(store.saved, child)
-	lensSaved.Unlock()
+	rememberSaved(store, child)
+	writeSaveResult(w, child, false)
+}
+
+func writeSaveResult(w http.ResponseWriter, pop starlens.Population, already bool) {
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(child)
+	_ = json.NewEncoder(w).Encode(lensSaveResult{Population: pop, AlreadySaved: already})
+}
+
+func savedPopulationDir() string {
+	return filepath.Join(filepath.Dir(inspectionArtifact("star_sl_outcome.json")), "populations")
+}
+
+func savedPopulationFile(dir, id string) (string, error) {
+	if id == "" || id == "." || id == ".." || strings.ContainsAny(id, `/\`) || filepath.Base(id) != id {
+		return "", fmt.Errorf("star lens: invalid population id")
+	}
+	return filepath.Join(dir, id+".json"), nil
+}
+
+func (d *DashboardServer) handleStarLensRename(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	store, err := loadLens()
+	if err != nil {
+		http.Error(w, "star lens artifact missing", http.StatusNotFound)
+		return
+	}
+	var req lensRenameRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	uni := store.sources[lensSourceAll]
+	if req.ID == "" || req.ID == lensSourceAll || req.ID == uni.ID {
+		http.Error(w, "star lens: universe cannot be renamed", http.StatusBadRequest)
+		return
+	}
+	if _, ok := store.sources[req.ID]; ok {
+		http.Error(w, "star lens: built-in source cannot be renamed", http.StatusBadRequest)
+		return
+	}
+	if strings.HasPrefix(req.ID, "source:") {
+		http.Error(w, "star lens: built-in source cannot be renamed", http.StatusBadRequest)
+		return
+	}
+	dest, err := savedPopulationFile(savedPopulationDir(), req.ID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	found := false
+	lensSaved.Lock()
+	for _, pop := range store.saved {
+		if pop.ID == req.ID {
+			found = true
+			if pop.Operation != "lens" {
+				lensSaved.Unlock()
+				http.Error(w, "star lens: only saved children can be renamed", http.StatusBadRequest)
+				return
+			}
+			break
+		}
+	}
+	lensSaved.Unlock()
+	if !found {
+		http.Error(w, "star lens: unknown population", http.StatusBadRequest)
+		return
+	}
+	child, err := starlens.RenamePopulation(dest, req.Name)
+	if err != nil {
+		if os.IsNotExist(err) {
+			http.Error(w, "star lens: unknown population", http.StatusBadRequest)
+			return
+		}
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	rememberSaved(store, child)
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]string{"id": child.ID, "name": child.Name})
+}
+
+func rememberSaved(store *lensStore, child starlens.Population) {
+	lensSaved.Lock()
+	defer lensSaved.Unlock()
+	for i, pop := range store.saved {
+		if pop.ID == child.ID {
+			store.saved[i] = child
+			return
+		}
+	}
+	store.saved = append(store.saved, child)
 }

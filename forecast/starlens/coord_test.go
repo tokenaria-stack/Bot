@@ -326,16 +326,16 @@ func TestMatrixProvenanceSave(t *testing.T) {
 	}
 	dir := t.TempDir()
 	outcomeOnly := []Clause{Continuous(FieldMFEATR, CmpGTE, 4)}
-	if _, err := SaveChild(parent, table, outcomeOnly, filepath.Join(dir, "out.json"), time.Unix(1, 0).UTC()); err != nil {
+	if _, err := SaveChild(parent, table, outcomeOnly, filepath.Join(dir, "out.json"), time.Unix(1, 0).UTC(), ""); err != nil {
 		t.Fatal(err)
 	}
 	matrixClause := []Clause{Continuous("M15H1Vwema", CmpGTE, 0)}
-	if _, err := SaveChild(parent, table, matrixClause, filepath.Join(dir, "bad.json"), time.Unix(1, 0).UTC()); err == nil {
+	if _, err := SaveChild(parent, table, matrixClause, filepath.Join(dir, "bad.json"), time.Unix(1, 0).UTC(), ""); err == nil {
 		t.Fatal("missing matrix provenance accepted")
 	}
 	parent.Provenance.MatrixDigest = MatrixDigest
 	parent.Provenance.MatrixCommit = MatrixCommit
-	child, err := SaveChild(parent, table, matrixClause, filepath.Join(dir, "ok.json"), time.Unix(1, 0).UTC())
+	child, err := SaveChild(parent, table, matrixClause, filepath.Join(dir, "ok.json"), time.Unix(1, 0).UTC(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

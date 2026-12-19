@@ -258,7 +258,7 @@ func TestSaveReplaysAndLeavesParent(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "child.json")
 	clauses := []Clause{Status("survived"), REvent(1, "reached")}
-	child, err := SaveChild(parent, table, clauses, path, time.Unix(10, 0).UTC())
+	child, err := SaveChild(parent, table, clauses, path, time.Unix(10, 0).UTC(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

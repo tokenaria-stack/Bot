@@ -624,6 +624,74 @@ async function main() {
     }
   });
 
+  await test('stored names override derived labels; duplicates get short IDs', () => {
+    const a4 = StarLens.aligned4Clauses();
+    assert.strictEqual(StarLens.savedDisplayName({
+      id: 'aligned-id', operation: 'lens', count: 1751, clauses: a4, name: 'Strong Daily Alignment',
+    }), 'Strong Daily Alignment');
+    assert.strictEqual(StarLens.compareLabel({
+      id: 'be321c6cxxxx', operation: 'lens', count: 10,
+      clauses: [{ kind: 'r', level: 1, state: 'reached' }],
+      name: 'RSI Close Above Channel',
+    }), 'RSI Close Above Channel');
+    assert.strictEqual(StarLens.compareLabel({ id: 'all', operation: 'universe', count: 8783 }), 'Universe');
+    assert.strictEqual(StarLens.compareLabel({ id: 'abc', operation: 'lens', count: 1751, clauses: a4 }), 'Aligned-4');
+    assert.strictEqual(StarLens.compareLabel({ id: '957a52bfdeadbeef', operation: 'lens', count: 10, clauses: [] }), 'Unfiltered child');
+    assert.strictEqual(StarLens.compareLabel({ id: '9f882057xxxx', operation: 'lens', count: 0, clauses: [] }), 'Empty · 0 Stars');
+    const dups = StarLens.duplicateDisplayNames([
+      { id: 'aaaaaaaa', operation: 'lens', name: 'Research Hypothesis', count: 1, clauses: [{ kind: 'side', side: 'up' }] },
+      { id: 'bbbbbbbbcccc', operation: 'lens', name: 'Research Hypothesis', count: 2, clauses: [{ kind: 'side', side: 'down' }] },
+      { id: 'uniqueidxx', operation: 'lens', name: 'Other', count: 3, clauses: [{ kind: 'side', side: 'up' }] },
+    ]);
+    assert.ok(dups['Research Hypothesis']);
+    assert.ok(!dups.Other);
+    assert.strictEqual(StarLens.selectorLabel({
+      id: 'bbbbbbbbcccc', operation: 'lens', name: 'Research Hypothesis', count: 2,
+      clauses: [{ kind: 'side', side: 'down' }],
+    }, dups), 'Research Hypothesis · bbbbbbbb');
+    assert.strictEqual(StarLens.selectorLabel({
+      id: 'uniqueidxx', operation: 'lens', name: 'Other', count: 3,
+      clauses: [{ kind: 'side', side: 'up' }],
+    }, dups), 'Other');
+    assert.strictEqual(StarLens.selectorLabel({ id: 'all', operation: 'universe', name: 'All Stars', count: 8783 }), 'All Stars');
+  });
+
+  await test('save payload includes name; rename keeps BUILD and COMPARE ids', () => {
+    const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
+    assert.ok(src.includes('clauses: state.clauses, name: name'));
+    assert.ok(src.includes("fetch('/api/research/star-lens/rename'"));
+    assert.ok(src.includes('alreadySaved'));
+    assert.ok(src.includes('data-save-name'));
+    assert.ok(src.includes('data-rename'));
+    StarLens._resetForTests();
+    const cmpA = { value: '', innerHTML: '' };
+    const cmpB = { value: '', innerHTML: '' };
+    const root = {
+      querySelector(sel) {
+        if (sel === '[data-compare-a]') return cmpA;
+        if (sel === '[data-compare-b]') return cmpB;
+        if (sel === '[data-compare-note]') return { textContent: '' };
+        return { checked: false, value: '', textContent: '', innerHTML: '', hidden: false };
+      },
+    };
+    const pops = [
+      { id: 'all', operation: 'universe', name: 'All Stars', count: 8783, compareEligible: true },
+      {
+        id: 'child-a', operation: 'lens', name: 'Old Name', count: 10, compareEligible: true,
+        clauses: [{ kind: 'side', side: 'up' }],
+      },
+    ];
+    StarLens.fillCompareSources(root, { populations: pops });
+    assert.strictEqual(cmpA.value, 'all');
+    assert.strictEqual(cmpB.value, 'child-a');
+    pops[1].name = 'Renamed Child';
+    StarLens.fillCompareSources(root, { populations: pops });
+    assert.strictEqual(cmpA.value, 'all');
+    assert.strictEqual(cmpB.value, 'child-a');
+    assert.ok(String(cmpB.innerHTML).indexOf('Renamed Child') >= 0);
+    assert.strictEqual(StarLens.savedDisplayName(pops[1]), 'Renamed Child');
+  });
+
   console.log('ALL PASS');
 }
 

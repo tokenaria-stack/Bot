@@ -105,7 +105,7 @@ func TestOutcomeArchiveCounts(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	child, err := SaveChild(parent, rows, []Clause{REvent(1, "reached")}, filepath.Join(dir, "r1.json"), time.Unix(20, 0).UTC())
+	child, err := SaveChild(parent, rows, []Clause{REvent(1, "reached")}, filepath.Join(dir, "r1.json"), time.Unix(20, 0).UTC(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
