@@ -35,7 +35,8 @@ const StarLens = (() => {
     catalog: [],
     catalogOpen: {},
     catHeight: 280,
-    templateClauses: [],
+    draftClauses: [],
+    clauseHints: {},
     mode: 'build',
     compareA: 'all',
     compareB: '',
@@ -48,9 +49,22 @@ const StarLens = (() => {
     sourcesMeta: null,
     sourcesList: [],
     nameTouched: false,
+    conditionsOpen: true,
+    diagramOpen: false,
+    editorCmp: '>=',
+    editorBound: '',
+    persistMuted: false,
+    skipPersist: false,
+    restoreNotice: '',
+    infoPinned: false,
+    hadWorkspace: false,
   };
 
   const CAT_HEIGHT_KEY = 'star-lens-cat-height';
+  const WORKSPACE_KEY = 'star-lens-workspace-v1';
+  const WORKSPACE_VER = 1;
+  const CONDITIONS_TIP = 'All conditions must pass (AND).';
+  let persistTimer = 0;
 
   let fetchSources = defaultSources;
   let fetchEval = defaultEval;
@@ -247,7 +261,7 @@ const StarLens = (() => {
   function suggestedSaveName() {
     return savedDisplayName({
       operation: 'lens',
-      clauses: state.clauses,
+      clauses: state.draftClauses,
       count: state.last ? state.last.lensPass : undefined,
       id: 'xxxxxxxx',
     });
@@ -328,7 +342,27 @@ const StarLens = (() => {
     return Object.keys(seen).length === ALIGNED4_FIELDS.length;
   }
 
-  function clausesFromForm(root) {
+  function isOutcomeField(id) {
+    return FIELDS.some((item) => item.field === id);
+  }
+
+  function isFormOwnedClause(c) {
+    if (!c || !c.kind) return false;
+    if (c.kind === 'r' || c.kind === 'stop' || c.kind === 'side' || c.kind === 'status') return true;
+    return c.kind === 'continuous' && isOutcomeField(c.field);
+  }
+
+  function fieldDraftCount(id) {
+    const want = String(id || '');
+    if (!want) return 0;
+    let n = 0;
+    for (let i = 0; i < state.draftClauses.length; i++) {
+      if (state.draftClauses[i] && state.draftClauses[i].field === want) n += 1;
+    }
+    return n;
+  }
+
+  function scrapeFormOwned(root) {
     const out = [];
     if (!root) return out;
     FIELDS.forEach((item) => {
@@ -351,29 +385,326 @@ const StarLens = (() => {
     if (side && side.value) out.push({ kind: 'side', side: side.value });
     const status = root.querySelector('[data-status]');
     if (status && status.value) out.push({ kind: 'status', status: status.value });
-    const cid = root.querySelector('[data-coord-id]');
-    const con = root.querySelector('[data-coord-num]');
-    const ccmp = root.querySelector('[data-coord-cmp]');
-    const cval = root.querySelector('[data-coord-bound]');
-    if (cid && cid.value && con && con.checked) {
-      const n = Number(cval && cval.value);
-      if (Number.isFinite(n)) {
-        out.push({ kind: 'continuous', field: cid.value, cmp: ccmp ? ccmp.value : '>=', bound: n });
-      }
-    }
-    return out.concat(state.templateClauses);
+    return out;
   }
 
-  function paintTemplate(root) {
-    if (!root) return;
-    const box = root.querySelector('[data-aligned4-list]');
+  function clausesFromForm(root) {
+    return scrapeFormOwned(root);
+  }
+
+  function replaceFormOwnedInDraft(root) {
+    const keep = state.draftClauses.filter((c) => !isFormOwnedClause(c));
+    state.draftClauses = keep.concat(scrapeFormOwned(root));
+    commitDraftMirror();
+  }
+
+  function commitDraftMirror() {
+    state.clauses = state.draftClauses.slice();
+  }
+
+  function storage() {
+    try {
+      if (typeof localStorage === 'undefined' || !localStorage) return null;
+      localStorage.getItem(WORKSPACE_KEY);
+      return localStorage;
+    } catch {
+      return null;
+    }
+  }
+
+  function validClause(c) {
+    if (!c || !c.kind) return false;
+    if (c.kind === 'continuous') {
+      return !!c.field && ['>', '>=', '<', '<='].indexOf(c.cmp) >= 0 && Number.isFinite(Number(c.bound));
+    }
+    if (c.kind === 'same_direction') return !!c.field;
+    if (c.kind === 'r') {
+      return c.level >= 1 && c.level <= 3 && (c.state === 'reached' || c.state === 'not_reached');
+    }
+    if (c.kind === 'stop') return c.state === 'touched' || c.state === 'not_touched';
+    if (c.kind === 'side') return c.side === 'up' || c.side === 'down';
+    if (c.kind === 'status') return !!c.status;
+    return false;
+  }
+
+  function workspaceSnapshot(root) {
+    const nameEl = root && root.querySelector('[data-save-name]');
+    const cmp = root && root.querySelector('[data-coord-cmp]');
+    const bound = root && root.querySelector('[data-coord-bound]');
+    return {
+      v: WORKSPACE_VER,
+      source: state.source || 'all',
+      draftClauses: state.draftClauses.filter(validClause).map((c) => Object.assign({}, c)),
+      selectedField: state.selectedField || '',
+      editorCmp: (cmp && cmp.value) || state.editorCmp || '>=',
+      editorBound: (bound && bound.value != null) ? String(bound.value) : String(state.editorBound || ''),
+      name: nameEl ? String(nameEl.value || '') : '',
+      nameTouched: !!state.nameTouched,
+      showStars: !!state.showStars,
+      catalogOpen: Object.assign({}, state.catalogOpen),
+      conditionsOpen: state.conditionsOpen !== false,
+      diagramOpen: !!state.diagramOpen,
+      mode: state.mode === 'compare' ? 'compare' : 'build',
+      compareA: state.compareA || '',
+      compareB: state.compareB || '',
+      compareUserPicked: !!state.compareUserPicked,
+      clauseHints: Object.assign({}, state.clauseHints),
+    };
+  }
+
+  function persistWorkspace(root) {
+    if (state.persistMuted || state.skipPersist) return;
+    const box = storage();
     if (!box) return;
-    if (!state.templateClauses.length) {
-      box.textContent = '';
+    try {
+      box.setItem(WORKSPACE_KEY, JSON.stringify(workspaceSnapshot(root ||
+        (typeof document !== 'undefined' ? document.getElementById('star-lens') : null))));
+    } catch { /* preference only */ }
+  }
+
+  function persistSoon(root) {
+    if (state.persistMuted || state.skipPersist) return;
+    if (persistTimer) clearTimeout(persistTimer);
+    persistTimer = setTimeout(() => {
+      persistTimer = 0;
+      persistWorkspace(root);
+    }, 80);
+  }
+
+  function readWorkspace() {
+    const box = storage();
+    if (!box) return null;
+    try {
+      const raw = box.getItem(WORKSPACE_KEY);
+      if (!raw) return null;
+      const doc = JSON.parse(raw);
+      if (!doc || doc.v !== WORKSPACE_VER) return null;
+      const clauses = Array.isArray(doc.draftClauses) ? doc.draftClauses.filter(validClause) : [];
+      const hints = {};
+      if (doc.clauseHints && typeof doc.clauseHints === 'object') {
+        Object.keys(doc.clauseHints).forEach((k) => {
+          if (validClause(doc.clauseHints[k])) hints[k] = Object.assign({}, doc.clauseHints[k]);
+        });
+      }
+      const catalogOpen = {};
+      if (doc.catalogOpen && typeof doc.catalogOpen === 'object') {
+        Object.keys(doc.catalogOpen).forEach((k) => { catalogOpen[k] = !!doc.catalogOpen[k]; });
+      }
+      return {
+        v: WORKSPACE_VER,
+        source: typeof doc.source === 'string' && doc.source ? doc.source : 'all',
+        draftClauses: clauses,
+        selectedField: typeof doc.selectedField === 'string' ? doc.selectedField : '',
+        editorCmp: doc.editorCmp === '>' || doc.editorCmp === '<' || doc.editorCmp === '<=' ? doc.editorCmp : '>=',
+        editorBound: doc.editorBound == null ? '' : String(doc.editorBound),
+        name: typeof doc.name === 'string' ? doc.name : '',
+        nameTouched: !!doc.nameTouched,
+        showStars: !!doc.showStars,
+        catalogOpen: catalogOpen,
+        conditionsOpen: doc.conditionsOpen !== false,
+        diagramOpen: !!doc.diagramOpen,
+        mode: doc.mode === 'compare' ? 'compare' : 'build',
+        compareA: typeof doc.compareA === 'string' ? doc.compareA : '',
+        compareB: typeof doc.compareB === 'string' ? doc.compareB : '',
+        compareUserPicked: !!doc.compareUserPicked,
+        clauseHints: hints,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  function applyWorkspaceState(doc) {
+    if (!doc) return;
+    state.hadWorkspace = true;
+    state.source = doc.source || 'all';
+    state.draftClauses = (doc.draftClauses || []).slice();
+    commitDraftMirror();
+    state.selectedField = doc.selectedField || '';
+    state.editorCmp = doc.editorCmp || '>=';
+    state.editorBound = doc.editorBound || '';
+    state.nameTouched = !!doc.nameTouched;
+    state.showStars = !!doc.showStars;
+    state.catalogOpen = Object.assign({}, doc.catalogOpen || {});
+    state.conditionsOpen = doc.conditionsOpen !== false;
+    state.diagramOpen = !!doc.diagramOpen;
+    state.mode = doc.mode === 'compare' ? 'compare' : 'build';
+    state.compareA = doc.compareA || '';
+    state.compareB = doc.compareB || '';
+    state.compareUserPicked = !!doc.compareUserPicked;
+    state.clauseHints = Object.assign({}, doc.clauseHints || {});
+    state.last = null;
+  }
+
+  function applyWorkspaceChrome(root, doc) {
+    if (!root || !doc) return;
+    const cond = root.querySelector('[data-conditions-fold]');
+    if (cond) cond.open = doc.conditionsOpen !== false;
+    const diagram = root.querySelector('[data-diagram-settings]');
+    if (diagram) diagram.open = !!doc.diagramOpen;
+    const show = root.querySelector('[data-show]');
+    if (show) show.checked = !!doc.showStars;
+    const nameEl = root.querySelector('[data-save-name]');
+    if (nameEl && doc.nameTouched) nameEl.value = doc.name || '';
+    const cmp = root.querySelector('[data-coord-cmp]');
+    const bound = root.querySelector('[data-coord-bound]');
+    if (cmp && doc.editorCmp) cmp.value = doc.editorCmp;
+    if (bound && doc.editorBound !== '') bound.value = doc.editorBound;
+    setMode(doc.mode, root);
+  }
+
+  function askUser(message, ask) {
+    if (typeof ask === 'function') return !!ask(message);
+    if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+      return !!window.confirm(message);
+    }
+    return true;
+  }
+
+  function rememberHint(clause) {
+    if (!clause || !clause.field) return;
+    state.clauseHints[clause.field] = Object.assign({}, clause);
+  }
+
+  function rememberHints(rows) {
+    (rows || []).forEach(rememberHint);
+  }
+
+  function cloneClause(c) {
+    return c ? Object.assign({}, c) : null;
+  }
+
+  function clearCoordinateStaging(root) {
+    state.selectedField = '';
+    if (!root) return;
+    const panel = root.querySelector('[data-coord-panel]');
+    const hid = root.querySelector('[data-coord-id]');
+    if (panel) panel.hidden = true;
+    if (hid) hid.value = '';
+  }
+
+  function syncFormControlsFromDraft(root) {
+    if (!root) return;
+    clearFormFilters(root);
+    state.draftClauses.forEach((c) => {
+      if (!isFormOwnedClause(c)) return;
+      if (c.kind === 'continuous') {
+        const on = root.querySelector('[data-num="' + c.field + '"]');
+        const cmp = root.querySelector('[data-cmp="' + c.field + '"]');
+        const val = root.querySelector('[data-bound="' + c.field + '"]');
+        if (on) on.checked = true;
+        if (cmp && c.cmp) cmp.value = c.cmp;
+        if (val) val.value = String(c.bound);
+      } else if (c.kind === 'r' || c.kind === 'stop') {
+        EVENTS.forEach((item) => {
+          if (c.kind === 'r' && item.kind === 'r' && item.level === c.level) {
+            const sel = root.querySelector('[data-event="' + item.name + '"]');
+            if (sel) sel.value = c.state || '';
+          }
+          if (c.kind === 'stop' && item.kind === 'stop') {
+            const sel = root.querySelector('[data-event="' + item.name + '"]');
+            if (sel) sel.value = c.state || '';
+          }
+        });
+      } else if (c.kind === 'side') {
+        const side = root.querySelector('[data-side]');
+        if (side) side.value = c.side || '';
+      } else if (c.kind === 'status') {
+        const status = root.querySelector('[data-status]');
+        if (status) status.value = c.status || '';
+      }
+    });
+  }
+
+  function stagedCoordClause(root, fieldId) {
+    if (!root) return null;
+    const id = fieldId || (root.querySelector('[data-coord-id]') || {}).value || '';
+    if (!id) return null;
+    const hint = state.clauseHints[id];
+    if (hint && hint.kind === 'same_direction') {
+      return { kind: 'same_direction', field: id };
+    }
+    const editorId = (root.querySelector('[data-coord-id]') || {}).value;
+    if (editorId === id) {
+      const ccmp = root.querySelector('[data-coord-cmp]');
+      const cval = root.querySelector('[data-coord-bound]');
+      const n = Number(cval && cval.value);
+      if (Number.isFinite(n)) {
+        return { kind: 'continuous', field: id, cmp: ccmp ? ccmp.value : '>=', bound: n };
+      }
+    }
+    return null;
+  }
+
+  function defaultCoordClause(root, fieldId) {
+    const staged = stagedCoordClause(root, fieldId);
+    if (staged) return staged;
+    const hint = state.clauseHints[fieldId];
+    if (hint && hint.kind === 'continuous' && Number.isFinite(Number(hint.bound))) {
+      return cloneClause(hint);
+    }
+    let bound = 0;
+    const nums = (state.last && state.last.numbers) || [];
+    const pic = nums.find((n) => n.field === fieldId);
+    if (pic && pic.rangeOk && Number.isFinite(Number(pic.min))) bound = Number(pic.min);
+    return { kind: 'continuous', field: fieldId, cmp: '>=', bound: bound };
+  }
+
+  function fillCoordEditor(root, id, clause) {
+    const entry = (state.catalog || []).find((e) => e.id === id) || {
+      id: id, label: id, group: '', timeframe: '', unit: '',
+    };
+    const panel = root && root.querySelector('[data-coord-panel]');
+    const hid = root && root.querySelector('[data-coord-id]');
+    const lab = root && root.querySelector('[data-coord-label]');
+    const shown = root && root.querySelector('[data-coord-shown]');
+    const meta = root && root.querySelector('[data-coord-meta]');
+    const bound = root && root.querySelector('[data-coord-bound]');
+    const cmp = root && root.querySelector('[data-coord-cmp]');
+    const slide = root && root.querySelector('[data-slide="coord"]');
+    if (panel) panel.hidden = false;
+    if (hid) hid.value = id;
+    if (lab) lab.textContent = entry.label || id;
+    if (shown) shown.textContent = id;
+    if (meta) {
+      meta.textContent = [entry.group, entry.timeframe, entry.unit].filter(Boolean).join(' · ');
+    }
+    if (clause && clause.kind === 'continuous') {
+      if (cmp && clause.cmp) cmp.value = clause.cmp;
+      if (bound) bound.value = String(clause.bound);
+      if (slide) {
+        slide.disabled = false;
+        slide.value = String(clause.bound);
+      }
+    }
+    if (bound) bound.disabled = false;
+    if (slide) slide.disabled = false;
+  }
+
+  function paintDraftList(root) {
+    if (!root) return;
+    const box = root.querySelector('[data-draft-list]');
+    const count = root.querySelector('[data-draft-count]');
+    if (count) count.textContent = String(state.draftClauses.length);
+    if (!box) return;
+    if (!state.draftClauses.length) {
+      box.innerHTML = '<div class="star-lens-empty">No active conditions.</div>';
       return;
     }
-    box.innerHTML = state.templateClauses.map((c) =>
-      '<div><code>' + escapeText(c.kind) + '(' + escapeText(c.field) + ')</code></div>').join('');
+    box.innerHTML = state.draftClauses.map((c, i) => {
+      const lab = clauseLabel(c) || (c && c.kind ? String(c.kind) : 'clause');
+      const id = c && c.field ? c.field : '';
+      return '<button type="button" class="star-lens-draft-item" data-draft-open="' + i + '">' +
+        '<span class="star-lens-draft-lab">' + escapeText(lab) +
+        (id ? ' <code>' + escapeText(id) + '</code>' : '') + '</span></button>';
+    }).join('');
+  }
+
+  function refreshDraftViews(root) {
+    commitDraftMirror();
+    paintDraftList(root);
+    if (root) renderCatalog(root, state.catalog);
+    persistSoon(root);
   }
 
   function clearFormFilters(root) {
@@ -390,8 +721,6 @@ const StarLens = (() => {
     if (side) side.value = '';
     const status = root.querySelector('[data-status]');
     if (status) status.value = '';
-    const con = root.querySelector('[data-coord-num]');
-    if (con) con.checked = false;
   }
 
   function selectedSavedChild() {
@@ -482,18 +811,25 @@ const StarLens = (() => {
     }
   }
 
-  function applyAligned4(root) {
+  function applyAligned4(root, ask) {
     if (!root) root = typeof document !== 'undefined' ? document.getElementById('star-lens') : null;
+    if (state.draftClauses.length && !isAligned4(state.draftClauses) &&
+        !askUser('Replace all active conditions with Aligned-4?', ask)) {
+      return state.last;
+    }
     const sel = root && root.querySelector('[data-source]');
     if (sel) {
       const hasAll = Array.prototype.some.call(sel.options || [], (o) => o.value === 'all');
       if (hasAll) sel.value = 'all';
     }
     state.source = 'all';
+    state.draftClauses = aligned4Clauses();
+    rememberHints(state.draftClauses);
+    commitDraftMirror();
     clearFormFilters(root);
-    state.templateClauses = aligned4Clauses();
-    state.clauses = clausesFromForm(root);
-    paintTemplate(root);
+    clearCoordinateStaging(root);
+    syncFormControlsFromDraft(root);
+    refreshDraftViews(root);
     if (root) return evaluate();
     return null;
   }
@@ -513,22 +849,160 @@ const StarLens = (() => {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   }
 
+  function clauseInDraft(fieldId) {
+    const want = String(fieldId || '');
+    return state.draftClauses.find((c) => c && c.field === want) || null;
+  }
+
   function pickCoordinate(root, id) {
-    const entry = state.catalog.find((e) => e.id === id);
-    if (!entry) return;
+    if (!id) return;
     state.selectedField = id;
-    const panel = root.querySelector('[data-coord-panel]');
-    const hid = root.querySelector('[data-coord-id]');
-    const lab = root.querySelector('[data-coord-label]');
-    const shown = root.querySelector('[data-coord-shown]');
-    const meta = root.querySelector('[data-coord-meta]');
-    if (panel) panel.hidden = false;
-    if (hid) hid.value = id;
-    if (lab) lab.textContent = entry.label;
-    if (shown) shown.textContent = id;
-    if (meta) meta.textContent = entry.group + ' · ' + entry.timeframe + ' · ' + entry.unit;
-    renderCatalog(root, state.catalog);
-    evaluate();
+    const existing = clauseInDraft(id);
+    fillCoordEditor(root, id, existing || state.clauseHints[id] || null);
+    if (root) renderCatalog(root, state.catalog);
+  }
+
+  function checkCoordinate(root, fieldId) {
+    const id = String(fieldId || '');
+    if (!id) return null;
+    if (fieldDraftCount(id) > 0) {
+      pickCoordinate(root, id);
+      return state.last;
+    }
+    const clause = defaultCoordClause(root, id);
+    if (!clause || !clause.kind || !clause.field) return null;
+    state.draftClauses = state.draftClauses.concat([clause]);
+    rememberHint(clause);
+    state.selectedField = id;
+    fillCoordEditor(root, id, clause);
+    refreshDraftViews(root);
+    return evaluate();
+  }
+
+  function uncheckCoordinate(root, fieldId) {
+    const want = String(fieldId || '');
+    if (!want) return null;
+    const removed = state.draftClauses.filter((c) => c && c.field === want);
+    if (!removed.length) return null;
+    rememberHints(removed);
+    state.draftClauses = state.draftClauses.filter((c) => !c || c.field !== want);
+    commitDraftMirror();
+    syncFormControlsFromDraft(root);
+    refreshDraftViews(root);
+    return evaluate();
+  }
+
+  function updateActiveCoordFromEditor(root) {
+    const id = state.selectedField || ((root && root.querySelector('[data-coord-id]')) || {}).value;
+    if (!id || !fieldDraftCount(id)) return null;
+    const idx = state.draftClauses.findIndex((c) => c && c.field === id && c.kind === 'continuous');
+    if (idx < 0) return null;
+    const staged = stagedCoordClause(root, id);
+    if (!staged || staged.kind !== 'continuous') return null;
+    state.draftClauses = state.draftClauses.slice();
+    state.draftClauses[idx] = staged;
+    rememberHint(staged);
+    commitDraftMirror();
+    paintDraftList(root);
+    return true;
+  }
+
+  function openDraftRow(root, index) {
+    const c = state.draftClauses[index];
+    if (!c || !c.field) return;
+    pickCoordinate(root, c.field);
+  }
+
+  function changeSource(root, nextId, ask) {
+    const next = String(nextId || 'all');
+    if (next === state.source) return state.last;
+    if (state.draftClauses.length && !askUser('Change parent and clear active conditions?', ask)) {
+      const sel = root && root.querySelector('[data-source]');
+      if (sel) sel.value = state.source;
+      return state.last;
+    }
+    state.source = next;
+    const sel = root && root.querySelector('[data-source]');
+    if (sel) sel.value = next;
+    if (state.draftClauses.length) {
+      state.draftClauses = [];
+      commitDraftMirror();
+      clearFormFilters(root);
+      clearCoordinateStaging(root);
+      refreshDraftViews(root);
+    }
+    syncNameField(root);
+    persistWorkspace(root);
+    return evaluate();
+  }
+
+  function hasUnsavedWork(root) {
+    if (state.draftClauses.length) return true;
+    if (state.nameTouched) return true;
+    const id = state.selectedField;
+    if (!id || fieldDraftCount(id)) return false;
+    const staged = stagedCoordClause(root, id);
+    return !!(staged && staged.kind === 'continuous');
+  }
+
+  function newBuild(root, ask) {
+    if (!root) root = typeof document !== 'undefined' ? document.getElementById('star-lens') : null;
+    if (hasUnsavedWork(root) && !askUser('Start a new BUILD draft? Unsaved conditions will be cleared.', ask)) {
+      return state.last;
+    }
+    setMode('build', root);
+    state.source = 'all';
+    const sel = root && root.querySelector('[data-source]');
+    if (sel) {
+      const hasAll = Array.prototype.some.call(sel.options || [], (o) => o.value === 'all');
+      if (hasAll) sel.value = 'all';
+      else sel.value = sel.value;
+    }
+    state.draftClauses = [];
+    state.clauseHints = {};
+    commitDraftMirror();
+    state.nameTouched = false;
+    const nameEl = root && root.querySelector('[data-save-name]');
+    if (nameEl) nameEl.value = '';
+    clearFormFilters(root);
+    clearCoordinateStaging(root);
+    syncFormControlsFromDraft(root);
+    refreshDraftViews(root);
+    persistWorkspace(root);
+    return evaluate();
+  }
+
+  async function finishRestore(root, sourcesDoc, catalogDoc) {
+    if (catalogDoc && catalogDoc.coordinates) state.catalog = catalogDoc.coordinates;
+    let notice = '';
+    const want = state.source || 'all';
+    const pops = (sourcesDoc && sourcesDoc.populations) || [];
+    const parentOk = !want || want === 'all' || pops.some((p) => p && p.id === want);
+    if (state.hadWorkspace && !parentOk) {
+      state.source = 'all';
+      notice = 'The saved parent was unavailable. The draft was restored on Universe.';
+      state.restoreNotice = notice;
+    }
+    if (sourcesDoc) fillSources(root, sourcesDoc, state.source);
+    if (root) {
+      const note = root.querySelector('[data-restore-note]');
+      if (note) note.textContent = notice;
+      renderCatalog(root, state.catalog);
+      syncFormControlsFromDraft(root);
+      if (state.selectedField) pickCoordinate(root, state.selectedField);
+      const cmp = root.querySelector('[data-coord-cmp]');
+      const bound = root.querySelector('[data-coord-bound]');
+      if (cmp && state.editorCmp) cmp.value = state.editorCmp;
+      if (bound && state.editorBound !== '') bound.value = state.editorBound;
+      const nameEl = root.querySelector('[data-save-name]');
+      if (nameEl && state.nameTouched) {
+        /* keep restored name; syncNameField skips when nameTouched */
+      }
+    }
+    paintDraftList(root);
+    state.persistMuted = false;
+    if (state.hadWorkspace) return evaluate();
+    return null;
   }
 
   function catalogGroup(key) {
@@ -551,12 +1025,6 @@ const StarLens = (() => {
     if (!q) return true;
     const rows = [g.level, g.slope, g.accel].concat((g.extras || []).map((x) => x.reading || x));
     return rows.some((e) => e && catalogNeedle(e).indexOf(q) >= 0);
-  }
-
-  function catalogChecked(g, id, expanded) {
-    if (!id) return false;
-    if (expanded) return state.selectedField === id;
-    return Metric.memberIds(g).indexOf(state.selectedField) >= 0;
   }
 
   function catalogSwatch(entry) {
@@ -599,7 +1067,7 @@ const StarLens = (() => {
 
   function applyCatHeight(root) {
     const box = root && root.querySelector('[data-coord-list]');
-    if (!box) return;
+    if (!box || !box.style) return;
     box.style.height = '';
   }
 
@@ -608,7 +1076,8 @@ const StarLens = (() => {
     const pick = role === 'father' ? (g.level && g.level.id) : entry.id;
     const kids = Metric.canExpand(g);
     const child = role !== 'father';
-    const on = pick === state.selectedField || (!expanded && !child && catalogChecked(g, g.level && g.level.id, false));
+    const selected = state.selectedField === pick ||
+      (!expanded && !child && Metric.memberIds(g).indexOf(state.selectedField) >= 0);
     const name = child ? Metric.childLabel(role) : (g.label || entry.label);
     const tri = (!child && kids)
       ? '<button type="button" class="star-metric-tri" data-catalog-tri="' + Metric.escapeText(g.key) + '">' +
@@ -616,9 +1085,12 @@ const StarLens = (() => {
       : '<span></span>';
     const swatch = catalogSwatch(entry);
     const checkId = child ? entry.id : (g.level && g.level.id);
-    const checked = catalogChecked(g, checkId, child || expanded);
+    const n = fieldDraftCount(checkId);
+    const checked = n > 0;
+    const badge = n > 1 ? '<span class="star-metric-n">' + n + '</span>' : '';
+    const descendant = !child && Metric.memberIds(g).some((mid) => mid && mid !== checkId && fieldDraftCount(mid) > 0);
     const cls = 'star-metric-row' + (child ? ' star-metric-row--child' : ' star-metric-row--father') +
-      (on ? ' star-metric-row--on' : '');
+      (selected ? ' star-metric-row--on' : '') + (descendant ? ' star-metric-row--desc' : '');
     return '<div class="' + cls + '">' +
       (child ? '<span></span>' : swatch) +
       (child ? swatch : tri) +
@@ -627,6 +1099,7 @@ const StarLens = (() => {
         (checked ? ' checked' : '') + '>' +
       '<button type="button" class="star-metric-name" data-coord-pick="' + Metric.escapeText(pick) + '">' +
         Metric.escapeText(name) + '</button>' +
+      badge +
       '</div>';
   }
 
@@ -780,15 +1253,19 @@ const StarLens = (() => {
     const pop = root.querySelector('[data-count-pop]');
     const lens = root.querySelector('[data-count-lens]');
     const view = root.querySelector('[data-count-view]');
-    const mix = root.querySelector('[data-count-mix]');
+    const keepEl = root.querySelector('[data-count-keep]');
+    const disc = root.querySelector('[data-count-disc]');
+    const hold = root.querySelector('[data-count-hold]');
     const show = root.querySelector('[data-show]');
     syncNameField(root);
     if (pop) pop.textContent = String(last.population);
     if (lens) lens.textContent = String(last.lensPass);
     if (view) view.textContent = state.showStars ? String(last.chartView) : 'hidden';
     const keep = last.population > 0 ? ((100 * last.lensPass) / last.population).toFixed(1) + '%' : '—';
-    if (mix) mix.textContent = 'kept ' + keep + ' · discovery ' + last.discovery + ' · holdout ' + last.holdout;
-    paintTemplate(root);
+    if (keepEl) keepEl.textContent = keep;
+    if (disc) disc.textContent = String(last.discovery);
+    if (hold) hold.textContent = String(last.holdout);
+    paintDraftList(root);
     if (show) show.checked = state.showStars;
     const nums = last.numbers || [];
     FIELDS.forEach((item) => {
@@ -817,25 +1294,24 @@ const StarLens = (() => {
     const field = cid ? cid.value : '';
     if (field) {
       const box = root.querySelector('[data-hist="coord"]');
-      const on = root.querySelector('[data-coord-num]');
       const boundEl = root.querySelector('[data-coord-bound]');
       const slide = root.querySelector('[data-slide="coord"]');
       const miss = root.querySelector('[data-miss="coord"]');
       const pic = nums.find((n) => n.field === field);
-      const active = !!(on && on.checked);
-      if (box) box.innerHTML = histogramSvg(pic, field, boundEl ? boundEl.value : null, active);
-      if (miss && pic) miss.textContent = 'missing ' + pic.missing + (active ? '' : ' · off');
+      const inDraft = fieldDraftCount(field) > 0;
+      if (box) box.innerHTML = histogramSvg(pic, field, boundEl ? boundEl.value : null, inDraft);
+      if (miss && pic) miss.textContent = 'missing ' + pic.missing + (inDraft ? '' : ' · staging');
       if (pic && pic.rangeOk && slide && boundEl && document.activeElement !== slide && document.activeElement !== boundEl) {
         slide.min = String(pic.min);
         slide.max = String(pic.max);
         slide.step = String((pic.max - pic.min) / 200 || 0.01);
-        if (!active) {
+        if (boundEl.value === '' || boundEl.value == null) {
           slide.value = String(pic.min);
           boundEl.value = formatBound(pic.min);
         }
       }
-      if (slide) slide.disabled = !active;
-      if (boundEl) boundEl.disabled = !active;
+      if (slide) slide.disabled = false;
+      if (boundEl) boundEl.disabled = false;
     }
     (last.events || []).forEach((ev) => {
       const box = root.querySelector('[data-rate="' + ev.name + '"]');
@@ -1070,25 +1546,103 @@ const StarLens = (() => {
     } else {
       paintCompare(root);
     }
+    persistSoon(root);
     return state.mode;
+  }
+
+  function lensInfoTip(root) {
+    if (root) {
+      const local = root.querySelector('[data-lens-tip]');
+      if (local) return local;
+    }
+    if (typeof document !== 'undefined') return document.querySelector('[data-lens-tip]');
+    return null;
+  }
+
+  function hideLensInfo(root) {
+    const tip = lensInfoTip(root);
+    if (tip) tip.hidden = true;
+    state.infoPinned = false;
+  }
+
+  function showLensInfo(root, pin) {
+    if (!root) return;
+    const tip = lensInfoTip(root);
+    const btn = root.querySelector('[data-lens-info]');
+    if (!tip || !btn) return;
+    tip.textContent = CONDITIONS_TIP;
+    tip.hidden = false;
+    if (pin) state.infoPinned = true;
+    const r = btn.getBoundingClientRect ? btn.getBoundingClientRect() : { left: 8, bottom: 0 };
+    if (tip.style) {
+      tip.style.position = 'fixed';
+      tip.style.left = Math.max(8, r.left) + 'px';
+      tip.style.top = (r.bottom + 4) + 'px';
+      tip.style.zIndex = '80';
+    }
+  }
+
+  function bindLensInfo(root) {
+    if (!root) return;
+    const btn = root.querySelector('[data-lens-info]');
+    const tip = lensInfoTip(root);
+    if (!btn || !tip) return;
+    btn.removeAttribute('title');
+    btn.setAttribute('aria-label', CONDITIONS_TIP);
+    btn.addEventListener('mouseenter', () => { showLensInfo(root, false); });
+    btn.addEventListener('mouseleave', () => {
+      if (!state.infoPinned) hideLensInfo(root);
+    });
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (state.infoPinned) hideLensInfo(root);
+      else showLensInfo(root, true);
+    });
+    if (typeof document !== 'undefined') {
+      document.addEventListener('click', (e) => {
+        if (!state.infoPinned) return;
+        const t = e.target;
+        if (btn.contains && (btn.contains(t) || (tip.contains && tip.contains(t)))) return;
+        if (t === btn || t === tip) return;
+        hideLensInfo(root);
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') hideLensInfo(root);
+      });
+    }
+  }
+
+  function paintEvalPending(root) {
+    if (!root) return;
+    ['pop', 'lens', 'keep', 'disc', 'hold'].forEach((key) => {
+      const el = root.querySelector('[data-count-' + key + ']');
+      if (el) el.textContent = '…';
+    });
   }
 
   async function evaluate() {
     if (state.mode !== 'build') return state.last;
-    const root = document.getElementById('star-lens');
-    state.clauses = clausesFromForm(root);
+    const root = typeof document !== 'undefined' && document.getElementById
+      ? document.getElementById('star-lens') : null;
+    commitDraftMirror();
     const range = chartRange();
     state.viewFrom = range.from;
     state.viewTo = range.to;
     const seq = ++state.seq;
+    paintEvalPending(root);
     const body = await fetchEval({
       source: state.source,
-      clauses: state.clauses,
+      clauses: state.draftClauses,
       selectedField: state.selectedField,
       viewFrom: state.viewFrom,
       viewTo: state.viewTo,
     });
-    if (seq !== state.seq || !body) return null;
+    if (seq !== state.seq) return null;
+    if (!body) {
+      if (root && state.last) paint(root);
+      return null;
+    }
     body.chartView = viewCount(body.pass, state.viewFrom, state.viewTo);
     state.last = body;
     if (typeof StarResearch !== 'undefined' && typeof StarResearch.setWalk === 'function') {
@@ -1163,20 +1717,27 @@ const StarLens = (() => {
       '<div class="star-lens-row star-lens-row--controls">' +
       '<button type="button" data-mode="build" class="is-on">Build</button>' +
       '<button type="button" data-mode="compare">Compare</button>' +
+      '<button type="button" data-new-build>New</button>' +
       '</div>' +
       '<div data-build>' +
       '<div class="star-lens-counts">' +
       '<div>Population <b data-count-pop>—</b></div>' +
       '<div>Lens <b data-count-lens>—</b></div>' +
       '<div>Chart view <b data-count-view>—</b></div>' +
-      '<div data-count-mix></div></div>' +
+      '<div>Kept <b data-count-keep>—</b></div>' +
+      '<div>Discovery <b data-count-disc>—</b></div>' +
+      '<div>Holdout <b data-count-hold>—</b></div></div>' +
       '<label class="star-lens-row"><input type="checkbox" data-show> Show stars on chart</label>' +
       '<select data-source></select>' +
       '<div class="star-lens-row star-lens-row--controls">' +
       '<button type="button" data-aligned4>Aligned-4</button>' +
       '</div>' +
-      '<p class="star-lens-help">Aligned-4: VWEMA slope has the Star\'s sign on 15m, 1h, 4h, and 1d. Save stores one child.</p>' +
-      '<div class="star-lens-meta" data-aligned4-list></div>' +
+      '<p class="star-lens-help">Aligned-4: VWEMA slope has the Star\'s sign on 15m, 1h, 4h, and 1d. Save stores one child. It replaces the whole draft.</p>' +
+      '<details class="star-lens-draft" data-conditions-fold open>' +
+      '<summary class="star-lens-draft-sum"><span>All conditions · <span data-draft-count>0</span></span>' +
+      '<button type="button" class="nav-info" data-lens-info aria-label="All conditions must pass (AND).">i</button></summary>' +
+      '<div data-draft-list></div></details>' +
+      '<div class="nav-tip-bubble star-lens-info-tip" data-lens-tip hidden></div>' +
       '<div class="star-lens-catalog">' +
       '<p class="star-lens-help">Research coordinates. Labels are not saved. The Field ID is.</p>' +
       '<input data-coord-search type="search" placeholder="Search coordinates">' +
@@ -1187,7 +1748,6 @@ const StarLens = (() => {
       '<div class="star-lens-field" data-coord-panel hidden>' +
       '<div class="star-lens-row"><b data-coord-label></b> <code data-coord-shown></code></div>' +
       '<div class="star-lens-meta" data-coord-meta></div>' +
-      '<label class="star-lens-row"><input type="checkbox" data-coord-num> in lens</label>' +
       '<input type="hidden" data-coord-id value="">' +
       '<div class="star-lens-row star-lens-row--controls">' +
       '<select data-coord-cmp><option value=">=">&ge;</option><option value=">">&gt;</option>' +
@@ -1197,7 +1757,11 @@ const StarLens = (() => {
       '<input data-slide="coord" type="range" disabled>' +
       '<div data-hist="coord"></div>' +
       '<div class="star-lens-meta" data-miss="coord"></div></div></div>' +
-      fieldHtml + eventHtml +
+      '<details class="star-lens-diagram" data-diagram-settings>' +
+      '<summary>Diagram settings</summary>' +
+      fieldHtml +
+      '</details>' +
+      eventHtml +
       '<label class="star-lens-row">Side <select data-side><option value="">off</option>' +
       '<option value="up">up</option><option value="down">down</option></select></label>' +
       '<label class="star-lens-row">Status <select data-status><option value="">off</option>' +
@@ -1211,6 +1775,7 @@ const StarLens = (() => {
       '<div class="star-lens-row star-lens-row--controls star-lens-name-actions">' +
       '<button type="button" data-save>Save population</button>' +
       '<button type="button" data-rename hidden>Rename</button></div>' +
+      '<p class="star-lens-help" data-restore-note></p>' +
       '<p class="star-lens-help" data-save-note>Save does not paint. It stores this lens as a child you can open later.</p>' +
       '</div>' +
       '<div data-compare hidden>' +
@@ -1228,8 +1793,16 @@ const StarLens = (() => {
     } else {
       document.body.appendChild(root);
     }
+    state.persistMuted = true;
+    const saved = readWorkspace();
+    if (saved) {
+      applyWorkspaceState(saved);
+      applyWorkspaceChrome(root, saved);
+    }
     state.catHeight = readCatHeight();
     applyCatHeight(root);
+    paintDraftList(root);
+    bindLensInfo(root);
     const resize = root.querySelector('[data-coord-resize]');
     if (resize) {
       resize.addEventListener('pointerdown', (ev) => {
@@ -1248,12 +1821,8 @@ const StarLens = (() => {
         window.addEventListener('pointerup', up);
       });
     }
-    fetchSources().then((doc) => {
-      fillSources(root, doc);
-    });
-    fetchCatalog().then((doc) => {
-      state.catalog = (doc && doc.coordinates) || [];
-      renderCatalog(root, state.catalog);
+    Promise.all([fetchSources(), fetchCatalog()]).then(([sourcesDoc, catalogDoc]) => {
+      finishRestore(root, sourcesDoc, catalogDoc);
     });
     const coordList = root.querySelector('[data-coord-list]');
     if (coordList) {
@@ -1263,8 +1832,25 @@ const StarLens = (() => {
         const key = el.getAttribute('data-fold');
         if (!key) return;
         state.catalogOpen[key] = !!el.open;
+        persistSoon(root);
       }, true);
     }
+    const condFold = root.querySelector('[data-conditions-fold]');
+    if (condFold) {
+      condFold.addEventListener('toggle', () => {
+        state.conditionsOpen = !!condFold.open;
+        persistSoon(root);
+      });
+    }
+    const diagramFold = root.querySelector('[data-diagram-settings]');
+    if (diagramFold) {
+      diagramFold.addEventListener('toggle', () => {
+        state.diagramOpen = !!diagramFold.open;
+        persistSoon(root);
+      });
+    }
+    const neu = root.querySelector('[data-new-build]');
+    if (neu) neu.addEventListener('click', () => { newBuild(root); });
     root.addEventListener('click', (ev) => {
       const bar = ev.target && ev.target.closest ? ev.target.closest('[data-hist-bar]') : null;
       if (bar) {
@@ -1274,26 +1860,39 @@ const StarLens = (() => {
         const outcome = root.querySelector('[data-num="' + field + '"]');
         const outcomeBound = root.querySelector('[data-bound="' + field + '"]');
         const outcomeSlide = root.querySelector('[data-slide="' + field + '"]');
-        if (outcome) outcome.checked = true;
-        if (outcomeBound) outcomeBound.value = String(n);
-        if (outcomeSlide) {
-          outcomeSlide.disabled = false;
-          outcomeSlide.value = String(n);
+        if (outcome) {
+          outcome.checked = true;
+          if (outcomeBound) outcomeBound.value = String(n);
+          if (outcomeSlide) {
+            outcomeSlide.disabled = false;
+            outcomeSlide.value = String(n);
+          }
+          replaceFormOwnedInDraft(root);
+          paint(root);
+          evaluate();
+          return;
         }
         const cid = root.querySelector('[data-coord-id]');
         if (cid && cid.value === field) {
-          const coordOn = root.querySelector('[data-coord-num]');
           const coordBound = root.querySelector('[data-coord-bound]');
           const coordSlide = root.querySelector('[data-slide="coord"]');
-          if (coordOn) coordOn.checked = true;
           if (coordBound) coordBound.value = String(n);
           if (coordSlide) {
             coordSlide.disabled = false;
             coordSlide.value = String(n);
           }
+          if (updateActiveCoordFromEditor(root)) {
+            evaluate();
+            return;
+          }
+          paint(root);
         }
-        paint(root);
-        evaluate();
+        return;
+      }
+      const openBtn = ev.target && ev.target.closest ? ev.target.closest('[data-draft-open]') : null;
+      if (openBtn) {
+        ev.preventDefault();
+        openDraftRow(root, Number(openBtn.getAttribute('data-draft-open')));
         return;
       }
       const tri = ev.target && ev.target.closest ? ev.target.closest('[data-catalog-tri]') : null;
@@ -1302,11 +1901,13 @@ const StarLens = (() => {
         const key = tri.getAttribute('data-catalog-tri');
         state.catalogOpen[key] = !state.catalogOpen[key];
         renderCatalog(root, state.catalog);
+        persistSoon(root);
         return;
       }
       const btn = ev.target && ev.target.closest ? ev.target.closest('[data-coord-pick]') : null;
       if (!btn) return;
       pickCoordinate(root, btn.getAttribute('data-coord-pick'));
+      persistSoon(root);
     });
     const search = root.querySelector('[data-coord-search]');
     if (search) {
@@ -1318,38 +1919,22 @@ const StarLens = (() => {
       if (state.mode !== 'build') return;
       const chk = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-coord-check');
       if (chk) {
-        const wrap = ev.target.closest('[data-catalog-key]');
-        const g = wrap ? catalogGroup(wrap.getAttribute('data-catalog-key')) : null;
-        const expanded = !!(wrap && wrap.classList.contains('is-open'));
-        if (g && ev.target.getAttribute('data-role') === 'father' && !expanded) {
-          const ids = Metric.memberIds(g);
-          if (ev.target.checked) {
-            if (ids.indexOf(state.selectedField) < 0) pickCoordinate(root, chk);
-            else renderCatalog(root, state.catalog);
-          } else if (ids.indexOf(state.selectedField) >= 0) {
-            state.selectedField = '';
-            const hid = root.querySelector('[data-coord-id]');
-            if (hid) hid.value = '';
-            renderCatalog(root, state.catalog);
-            evaluate();
-          }
-          return;
+        if (ev.target.checked) {
+          checkCoordinate(root, chk);
+        } else {
+          uncheckCoordinate(root, chk);
         }
-        pickCoordinate(root, chk);
         return;
       }
       const sel = root.querySelector('[data-source]');
       if (sel && ev.target === sel) {
-        state.source = sel.value;
-        state.templateClauses = [];
-        paintTemplate(root);
-        syncNameField(root);
-      } else if (sel) {
-        state.source = sel.value;
+        changeSource(root, sel.value);
+        return;
       }
       const show = root.querySelector('[data-show]');
       if (show) state.showStars = !!show.checked;
       if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-show') != null) {
+        persistSoon(root);
         paint(root);
         if (state.showStars && !state.last) {
           evaluate();
@@ -1358,11 +1943,19 @@ const StarLens = (() => {
         if (typeof StarResearchOverlay !== 'undefined') StarResearchOverlay.refresh();
         return;
       }
+      const coordOnly = ev.target && ev.target.getAttribute &&
+        (ev.target.getAttribute('data-coord-cmp') != null || ev.target.getAttribute('data-coord-bound') != null);
+      if (coordOnly) {
+        if (updateActiveCoordFromEditor(root)) evaluate();
+        return;
+      }
+      replaceFormOwnedInDraft(root);
       evaluate();
     });
     root.addEventListener('input', (ev) => {
       if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-save-name') != null) {
         state.nameTouched = true;
+        persistSoon(root);
         return;
       }
       if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-coord-search') != null) return;
@@ -1371,12 +1964,17 @@ const StarLens = (() => {
       if (slide === 'coord') {
         const bound = root.querySelector('[data-coord-bound]');
         if (bound) bound.value = ev.target.value;
+        if (updateActiveCoordFromEditor(root)) {
+          paint(root);
+          scheduleEvaluate();
+          return;
+        }
         paint(root);
-        scheduleEvaluate();
         return;
       }
       const bound = root.querySelector('[data-bound="' + slide + '"]');
       if (bound) bound.value = ev.target.value;
+      replaceFormOwnedInDraft(root);
       paint(root);
       scheduleEvaluate();
     });
@@ -1397,6 +1995,7 @@ const StarLens = (() => {
       if (cb) state.compareB = cb.value;
       state.compareUserPicked = true;
       if (state.mode === 'compare') runCompare();
+      persistSoon(root);
     }
     if (ca) ca.addEventListener('change', onCompareChange);
     if (cb) cb.addEventListener('change', onCompareChange);
@@ -1406,13 +2005,9 @@ const StarLens = (() => {
         const nameEl = root.querySelector('[data-save-name]');
         const note = root.querySelector('[data-save-note]');
         const name = nameEl ? nameEl.value : '';
-        const saved = await fetchSave({ source: state.source, clauses: state.clauses, name: name });
+        const saved = await fetchSave({ source: state.source, clauses: state.draftClauses, name: name });
         const doc = await fetchSources();
         const pick = saved && saved.id ? saved.id : '';
-        if (pick) {
-          state.templateClauses = [];
-          paintTemplate(root);
-        }
         if (note) {
           if (saved && saved.alreadySaved) {
             note.textContent = 'This population is already saved. Rename the existing child to change its display name.';
@@ -1478,7 +2073,8 @@ const StarLens = (() => {
     state.catalog = [];
     state.catalogOpen = {};
     state.catHeight = 280;
-    state.templateClauses = [];
+    state.draftClauses = [];
+    state.clauseHints = {};
     state.mode = 'build';
     state.compareA = 'all';
     state.compareB = '';
@@ -1491,6 +2087,15 @@ const StarLens = (() => {
     state.sourcesMeta = null;
     state.sourcesList = [];
     state.nameTouched = false;
+    state.conditionsOpen = true;
+    state.diagramOpen = false;
+    state.editorCmp = '>=';
+    state.editorBound = '';
+    state.persistMuted = true;
+    state.skipPersist = true;
+    state.restoreNotice = '';
+    state.infoPinned = false;
+    state.hadWorkspace = false;
   }
 
   function _setLastForTests(body) {
@@ -1508,7 +2113,38 @@ const StarLens = (() => {
     aligned4Clauses,
     isAligned4,
     applyAligned4,
+    pickCoordinate,
+    checkCoordinate,
+    uncheckCoordinate,
+    openDraftRow,
+    commitCoordEditor(root) {
+      if (!updateActiveCoordFromEditor(root)) return null;
+      return evaluate();
+    },
+    changeSource,
+    fieldDraftCount,
+    applyFormControlsToDraft: replaceFormOwnedInDraft,
+    getSelectedField() { return state.selectedField; },
+    getDraftClauses() { return state.draftClauses.slice(); },
+    setDraftClauses(rows) {
+      state.draftClauses = Array.isArray(rows) ? rows.slice() : [];
+      commitDraftMirror();
+    },
+    setCatalogForTests(rows) { state.catalog = rows || []; },
     setMode,
+    newBuild,
+    hasUnsavedWork,
+    persistWorkspace,
+    readWorkspace,
+    applyWorkspaceState,
+    applyWorkspaceChrome,
+    finishRestore,
+    showLensInfo,
+    hideLensInfo,
+    CONDITIONS_TIP,
+    WORKSPACE_KEY,
+    getRestoreNotice() { return state.restoreNotice; },
+    getInfoPinned() { return !!state.infoPinned; },
     runCompare,
     compareChoices,
     fillCompareSources,
@@ -1531,6 +2167,10 @@ const StarLens = (() => {
     getShowStars() { return !!state.showStars; },
     _resetForTests,
     _setLastForTests,
+    setPersistEnabled(on) {
+      state.skipPersist = !on;
+      state.persistMuted = !on;
+    },
   };
 })();
 

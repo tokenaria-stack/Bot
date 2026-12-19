@@ -2,7 +2,7 @@
 
 **SSOT for current project status.** Named debts: `docs/OPEN_DEBTS.md`. Laws: always-on `.cursor/rules`. Do not copy this file into other docs.
 
-**New chat:** `docs/AGENT_HANDOFF.md`, then this file. Stop. Do not read `MEMORY.md` at startup. Do not reread the repository or historical docs. Open only files the assigned task needs. Do not repeat recorded audits. Do not reopen accepted Aligned-4 or Compare V1–V1.2 without a demonstrated defect. Do not reopen **STAR-RESEARCH-WORKSPACE-V1-SLICE-A**, **STAR-RESEARCH-WORKSPACE-V1-SLICE-B**, **STAR-RESEARCH-WORKSPACE-V1-SLICE-C**, or **STAR-RESEARCH-WORKSPACE-V1-SLICE-C-UI** except a real regression. Do not resume parked overlay work unless asked. The next Strategy Lab chapter is a **plan-first** task: wait for the operator to name it.
+**New chat:** `docs/AGENT_HANDOFF.md`, then this file. Stop. Do not read `MEMORY.md` at startup. Do not reread the repository or historical docs. Open only files the assigned task needs. Do not repeat recorded audits. Do not reopen accepted Aligned-4 or Compare V1–V1.2 without a demonstrated defect. Do not reopen **STAR-RESEARCH-WORKSPACE-V1-D1**, **STAR-RESEARCH-WORKSPACE-V1-SLICE-A**, **STAR-RESEARCH-WORKSPACE-V1-SLICE-B**, **STAR-RESEARCH-WORKSPACE-V1-SLICE-C**, or **STAR-RESEARCH-WORKSPACE-V1-SLICE-C-UI** except a real regression. Do not resume parked overlay work unless asked. The next Strategy Lab chapter is a **plan-first** task: wait for the operator to name it.
 
 Verified against git in this checkout (update SHAs when HEAD or freeze tip moves).
 
@@ -11,10 +11,12 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `STAR-RESEARCH-WORKSPACE-V1-SLICE-C-UI` — `5882ad6` |
-| Freeze baseline | `STAR-RESEARCH-WORKSPACE-V1-SLICE-C-UI` = `5882ad6`. `STAR-RESEARCH-WORKSPACE-V1-SLICE-C` = `7d058c9`. `STAR-RESEARCH-WORKSPACE-V1-SLICE-B` = `e602cb8`. `STAR-RESEARCH-WORKSPACE-V1-SLICE-A` = `35320f8`. `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B` = `68bb0ae`. `WORKSPACE-NAV-LIFECYCLE-1` = `f03e414`. `EXTRA-RIGHT-APPEND-V1` = `8caf2d6`. `EXTRA-RIGHT-PAGING-V1` = `5894552`. `STAR-SYNC-SLOT-LOCAL-UI-1` = `d506ccd`. `STAR-SYNC-EXTRA-HISTORY-1` = `53b072b`. `WOZDUH-RSX-DEFAULT-SETTINGS-V1` = `7d7e5a9`. `EXCHANGE-CONNECTION-RECOVERY-1` = `4c9ca96`. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` = `b5a6c10`. `WORKSPACE-ROSTER-P1` = `4c5574e`. `MTF-LEGEND-COLLAPSE-D` = `d7b9af7`. `MTF-NAV-MA-SLOT-SETTINGS-C1` = `6bf7b61`. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
+| **HEAD** | `STAR-RESEARCH-WORKSPACE-V1-D1` — (set SHA after freeze push) |
+| Freeze baseline | `STAR-RESEARCH-WORKSPACE-V1-D1` = (set SHA after freeze push). `STAR-RESEARCH-WORKSPACE-V1-SLICE-C-UI` = `5882ad6`. `STAR-RESEARCH-WORKSPACE-V1-SLICE-C` = `7d058c9`. `STAR-RESEARCH-WORKSPACE-V1-SLICE-B` = `e602cb8`. `STAR-RESEARCH-WORKSPACE-V1-SLICE-A` = `35320f8`. `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B` = `68bb0ae`. `WORKSPACE-NAV-LIFECYCLE-1` = `f03e414`. `EXTRA-RIGHT-APPEND-V1` = `8caf2d6`. `EXTRA-RIGHT-PAGING-V1` = `5894552`. `STAR-SYNC-SLOT-LOCAL-UI-1` = `d506ccd`. `STAR-SYNC-EXTRA-HISTORY-1` = `53b072b`. `WOZDUH-RSX-DEFAULT-SETTINGS-V1` = `7d7e5a9`. `EXCHANGE-CONNECTION-RECOVERY-1` = `4c9ca96`. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` = `b5a6c10`. `WORKSPACE-ROSTER-P1` = `4c5574e`. `MTF-LEGEND-COLLAPSE-D` = `d7b9af7`. `MTF-NAV-MA-SLOT-SETTINGS-C1` = `6bf7b61`. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
+
+**STAR-RESEARCH-WORKSPACE-V1-D1** (operator accepted / frozen): Multi-condition BUILD. Catalog checkboxes add/remove clauses into `draftClauses`. Evaluate/Save send that array. Aligned-4 four `same_direction` slopes; uncheck/recheck keeps kind. All conditions collapsible with `i` tooltip (`position:fixed`, outside the fold). Diagram settings collapsed by default (MFE/MAE only; 1R–Stop stay out). New is a separate clean-Universe draft (confirm if unsaved). Build↔Compare does not clear the draft. Local `star-lens-workspace-v1` restores draft and chrome; counts re-Evaluate. D2 (load saved definition) and E (Microscope per-Star) are not this freeze.
 
 **STAR-RESEARCH-WORKSPACE-V1-SLICE-C-UI** (operator accepted / frozen): One Name field; Save and Rename adjacent; one help line. Rename hidden for Universe and RAM sources. Slice C identity freeze is unchanged.
 
@@ -128,7 +130,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-**STRATEGY LAB — next chapter (plan first).** Slices A–C are frozen. Compare V1–V1.2 remains accepted (not its own freeze tag). Do not start Slice D unless the operator names it. Do not redesign Compare UI or reopen Compare audits. Not authorized unless assigned: Simulate, 30m / Aligned-5, event history, histogram-overlay comparison, old-population migration, overlay lifecycle resume.
+**STRATEGY LAB — next chapter (plan first).** Slices A–C and D1 are frozen. Compare V1–V1.2 remains accepted (not its own freeze tag). Do not start D2 (saved-child definition load) or E unless the operator names it. Do not redesign Compare UI or reopen Compare audits. Not authorized unless assigned: Simulate, 30m / Aligned-5, event history, histogram-overlay comparison, old-population migration, overlay lifecycle resume.
 
 ## Parked (classified, not abandoned)
 

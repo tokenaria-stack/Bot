@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STAR-RESEARCH-WORKSPACE-V1-D1 — multi-condition BUILD workspace (Dec 2026)
+
+**Context:** The Lens evaluator already AND-combined typed clauses (Aligned-4). The catalog checkbox was a single-slot editor selection, so picking another coordinate replaced the previous clause. Add/Update/Remove then felt unlike the rest of the rail.
+
+**Decision:** One `draftClauses` array. Catalog checkbox adds/removes membership for that Field ID. Name click opens the editor. Checked continuous edits update in place and Evaluate. Unchecked edits stage only. Aligned-4 still replaces with four `same_direction` clauses; session/workspace hints restore that kind on recheck. All conditions is a collapsible summary with a Navigator-style `i` tip, `position:fixed` outside the fold. Diagram settings wrap MFE/MAE only. **New** clears the unsaved draft to Universe (confirm if unsaved). Build/Compare only switch mode. `star-lens-workspace-v1` persists draft and chrome, not Evaluate counts.
+
+**Rejected:** Add/Update/Remove as the only membership path — **Reason:** checkboxes looked like toggles but did not add. Merging Aligned-4 into an existing draft — **Reason:** would lose the four-clause identity. Checkbox confirm on every toggle — **Reason:** too slow. Merging D2 (load saved child definition) — **Reason:** parent still means filter further. Persisting `last.pass` / counts — **Reason:** they are not facts after reload.
+
+**Consequences:** Operator accepted and froze D1. D2 and Microscope E remain later. Overlay lifecycle stays parked.
+
+---
+
 ## STAR-RESEARCH-WORKSPACE-V1-SLICE-C-UI — compact save/rename chrome (Dec 2026)
 
 **Context:** Slice C used two name fields stacked with Save and Rename. Operator found that layout messy.

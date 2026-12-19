@@ -28,3 +28,4 @@ Slice A dock freeze: [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-SL
 Slice B family freeze: [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-SLICE-B`.
 Slice C name freeze: [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-SLICE-C`.
 Slice C save/rename chrome: [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-SLICE-C-UI`.
+Slice D1 multi-condition BUILD: [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-D1`.

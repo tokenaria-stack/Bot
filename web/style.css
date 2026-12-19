@@ -783,6 +783,11 @@
   line-height: 1.35;
   box-shadow: 0 4px 12px rgba(0,0,0,0.4);
 }
+
+.nav-tip-bubble.star-lens-info-tip {
+  position: fixed;
+  z-index: 80;
+}
 .nav-marker-style {
   display: grid;
   grid-template-columns: 1fr auto auto auto;
@@ -2082,6 +2087,67 @@ body.star-inspection-docked #tab-live,
   background: rgba(240, 180, 41, 0.12);
 }
 
+.star-metric-row--desc .star-metric-name {
+  box-shadow: inset 2px 0 0 #f0b429;
+}
+
+.star-metric-n {
+  font-size: 9px;
+  color: #d1d4dc;
+  font-variant-numeric: tabular-nums;
+}
+
+.star-lens-draft {
+  position: relative;
+  margin: 6px 0 8px;
+}
+
+.star-lens-draft-sum {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+}
+
+.star-lens-draft-sum::before {
+  content: '▸';
+  font-size: 10px;
+  color: #787b86;
+}
+
+.star-lens-draft[open] > .star-lens-draft-sum::before {
+  content: '▾';
+}
+
+.star-lens-draft-sum::-webkit-details-marker {
+  display: none;
+}
+
+.star-lens-draft-item {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  font-size: 11px;
+  line-height: 1.3;
+  margin: 2px 0;
+  padding: 2px 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.star-lens-draft-lab {
+  flex: 1;
+  min-width: 0;
+}
+
+.star-lens-draft-item button {
+  flex: 0 0 auto;
+}
+
 .star-metric-g {
   justify-self: center;
   text-align: center;
@@ -2176,6 +2242,13 @@ body.star-inspection-docked #tab-live,
 .star-lens-tf > summary {
   font-size: 12px;
 }
+.star-lens-diagram {
+  margin: 8px 0;
+}
+.star-lens-diagram > summary {
+  font-size: 11px;
+  margin-bottom: 4px;
+}
 .star-lens-band {
   margin: 2px 0 4px 4px;
 }
@@ -2198,7 +2271,15 @@ body.star-inspection-docked #tab-live,
   margin: 8px 0;
   color: #787b86;
 }
-.star-lens-counts b { color: #d1d4dc; }
+.star-lens-counts > div {
+  min-height: 1.35em;
+}
+.star-lens-counts b {
+  color: #d1d4dc;
+  font-variant-numeric: tabular-nums;
+  display: inline-block;
+  min-width: 4.5ch;
+}
 #star-lens select,
 #star-lens input[type="number"],
 #star-lens input[type="text"] {

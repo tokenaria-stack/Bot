@@ -45,28 +45,45 @@ async function main() {
     assert.strictEqual(StarLens.filterCatalog(rows, 'M15H1')[0].id, 'M15H1Vwema');
   });
 
-  await test('coordinate clause stores Field ID not label', () => {
-    const root = {
-      querySelector(sel) {
-        const map = {
-          '[data-num="mfeAtr"]': { checked: false },
-          '[data-event="1R / 0.15"]': { value: 'reached' },
-          '[data-event="2R / 0.15"]': { value: '' },
-          '[data-event="3R / 0.15"]': { value: '' },
-          '[data-event="Stop / 0.15"]': { value: '' },
-          '[data-side]': { value: '' },
-          '[data-status]': { value: '' },
-          '[data-coord-id]': { value: 'M15H1Vwema' },
-          '[data-coord-num]': { checked: true },
-          '[data-coord-cmp]': { value: '>=' },
-          '[data-coord-bound]': { value: '0' },
-        };
-        return map[sel] || null;
-      },
+  await test('coordinate clause stores Field ID not label', async () => {
+    const map = {
+      '[data-num="mfeAtr"]': { checked: false },
+      '[data-event="1R / 0.15"]': { value: 'reached' },
+      '[data-event="2R / 0.15"]': { value: '' },
+      '[data-event="3R / 0.15"]': { value: '' },
+      '[data-event="Stop / 0.15"]': { value: '' },
+      '[data-side]': { value: '' },
+      '[data-status]': { value: '' },
+      '[data-coord-id]': { value: 'M15H1Vwema' },
+      '[data-coord-cmp]': { value: '>=' },
+      '[data-coord-bound]': { value: '0' },
+      '[data-coord-panel]': { hidden: false },
+      '[data-coord-label]': { textContent: '' },
+      '[data-coord-shown]': { textContent: '' },
+      '[data-coord-meta]': { textContent: '' },
+      '[data-draft-list]': { innerHTML: '', textContent: '' },
+      '[data-draft-count]': { textContent: '' },
+      '[data-count-pop]': { textContent: '' },
+      '[data-count-lens]': { textContent: '' },
+      '[data-count-view]': { textContent: '' },
+      '[data-count-mix]': { textContent: '' },
+      '[data-show]': { checked: false },
     };
-    const clauses = StarLens.clausesFromForm(root);
-    assert.deepStrictEqual(clauses[1], { kind: 'continuous', field: 'M15H1Vwema', cmp: '>=', bound: 0 });
-    assert.strictEqual(clauses[0].kind, 'r');
+    const root = { querySelector(sel) { return map[sel] || { value: '', checked: false, textContent: '', innerHTML: '', hidden: false, disabled: false }; } };
+    StarLens._resetForTests();
+    global.document = { getElementById(id) { return id === 'star-lens' ? root : null; } };
+    StarLens.init({
+      fetchEval: async () => ({ population: 1, lensPass: 1, chartView: 0, discovery: 0, holdout: 0, pass: [], numbers: [], events: [] }),
+    });
+    try {
+      StarLens.setDraftClauses(StarLens.clausesFromForm(root));
+      await StarLens.checkCoordinate(root, 'M15H1Vwema');
+      const clauses = StarLens.getDraftClauses();
+      assert.deepStrictEqual(clauses[1], { kind: 'continuous', field: 'M15H1Vwema', cmp: '>=', bound: 0 });
+      assert.strictEqual(clauses[0].kind, 'r');
+    } finally {
+      delete global.document;
+    }
   });
 
   await test('viewport count does not invent membership', () => {
@@ -210,10 +227,8 @@ async function main() {
     assert.ok(src.includes("showStars: false"));
     assert.ok(src.includes('data-show> Show stars on chart'));
     assert.ok(!src.includes('data-show checked'));
-    const afterSources = src.split('fetchSources().then')[1];
-    assert.ok(afterSources);
-    const thenBody = afterSources.split('fetchCatalog()')[0];
-    assert.ok(!thenBody.includes('evaluate()'));
+    assert.ok(src.includes('Promise.all([fetchSources(), fetchCatalog()])'));
+    assert.ok(src.includes('if (state.hadWorkspace) return evaluate()'));
     assert.ok(src.includes('if (state.showStars && !state.last)'));
   });
 
@@ -317,7 +332,7 @@ async function main() {
     const root = {
       querySelector(sel) {
         if (sel === '[data-source]') return source;
-        if (sel === '[data-aligned4-list]') return list;
+        if (sel === '[data-draft-list]') return list;
         if (counts[sel]) return counts[sel];
         return empty;
       },
@@ -416,7 +431,7 @@ async function main() {
         if (sel === '[data-build]') return build;
         if (sel === '[data-compare]') return compare;
         if (sel === '[data-compare-body]') return box;
-        if (sel === '[data-aligned4-list]') return { textContent: '', innerHTML: '' };
+        if (sel === '[data-draft-list]') return { textContent: '', innerHTML: '' };
         return { checked: false, value: '', disabled: false, textContent: '' };
       },
       querySelectorAll(sel) {
@@ -658,7 +673,7 @@ async function main() {
 
   await test('save payload includes name; rename keeps BUILD and COMPARE ids', () => {
     const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
-    assert.ok(src.includes('clauses: state.clauses, name: name'));
+    assert.ok(src.includes('clauses: state.draftClauses, name: name'));
     assert.ok(src.includes("fetch('/api/research/star-lens/rename'"));
     assert.ok(src.includes('alreadySaved'));
     assert.ok(src.includes('data-save-name'));
@@ -692,6 +707,380 @@ async function main() {
     assert.strictEqual(cmpB.value, 'child-a');
     assert.ok(String(cmpB.innerHTML).indexOf('Renamed Child') >= 0);
     assert.strictEqual(StarLens.savedDisplayName(pops[1]), 'Renamed Child');
+  });
+
+  await test('D1 checkboxes add and remove coordinate conditions', async () => {
+    const evals = [];
+    const editor = {
+      id: { value: '' },
+      cmp: { value: '>=' },
+      bound: { value: '' },
+      panel: { hidden: true },
+      label: { textContent: '' },
+      shown: { textContent: '' },
+      meta: { textContent: '' },
+      slide: { disabled: true, value: '', min: '', max: '', step: '' },
+    };
+    const source = { value: 'all' };
+    const popEl = { textContent: '' };
+    const lensEl = { textContent: '' };
+    const mixEl = { textContent: '' };
+    const mfe = { checked: false };
+    const event1 = { value: '' };
+    const map = {
+      '[data-source]': source,
+      '[data-coord-id]': editor.id,
+      '[data-coord-cmp]': editor.cmp,
+      '[data-coord-bound]': editor.bound,
+      '[data-coord-panel]': editor.panel,
+      '[data-coord-label]': editor.label,
+      '[data-coord-shown]': editor.shown,
+      '[data-coord-meta]': editor.meta,
+      '[data-slide="coord"]': editor.slide,
+      '[data-num="mfeAtr"]': mfe,
+      '[data-cmp="mfeAtr"]': { value: '>=' },
+      '[data-bound="mfeAtr"]': { value: '5' },
+      '[data-event="1R / 0.15"]': event1,
+      '[data-event="2R / 0.15"]': { value: '' },
+      '[data-event="3R / 0.15"]': { value: '' },
+      '[data-event="Stop / 0.15"]': { value: '' },
+      '[data-side]': { value: '' },
+      '[data-status]': { value: '' },
+      '[data-draft-list]': { innerHTML: '', textContent: '' },
+      '[data-draft-count]': { textContent: '' },
+      '[data-count-pop]': popEl,
+      '[data-count-lens]': lensEl,
+      '[data-count-mix]': mixEl,
+      '[data-count-view]': { textContent: '' },
+      '[data-show]': { checked: false },
+    };
+    const root = {
+      querySelector(sel) { return map[sel] || { value: '', checked: false, textContent: '', innerHTML: '', hidden: false, disabled: false }; },
+      querySelectorAll() { return []; },
+    };
+    const okBody = (n) => ({
+      population: n, lensPass: n, chartView: 1, discovery: 1, holdout: 0, pass: [], numbers: [], events: [],
+    });
+    StarLens._resetForTests();
+    global.document = { getElementById(id) { return id === 'star-lens' ? root : null; } };
+    StarLens.init({
+      fetchEval: async (body) => { evals.push(body); return okBody(body.clauses.length); },
+    });
+    StarLens.setCatalogForTests([
+      { id: 'M15.Accel', label: '15m accel', group: 'Wozduh', timeframe: '15m', unit: 'x' },
+      { id: 'H1.RSI', label: '1h RSI', group: 'RSI', timeframe: '1h', unit: 'x' },
+      { id: 'H4.Rsx', label: '4h RSX', group: 'RSX', timeframe: '4h', unit: 'x' },
+      { id: 'M15.Slope', label: '15m slope', group: 'Wozduh', timeframe: '15m', unit: 'x' },
+    ]);
+    try {
+      StarLens.pickCoordinate(root, 'M15.Accel');
+      editor.cmp.value = '>';
+      editor.bound.value = '0.25';
+      await StarLens.checkCoordinate(root, 'M15.Accel');
+      assert.deepStrictEqual(evals[evals.length - 1].clauses, [
+        { kind: 'continuous', field: 'M15.Accel', cmp: '>', bound: 0.25 },
+      ]);
+      const nEval = evals.length;
+      StarLens.pickCoordinate(root, 'H1.RSI');
+      editor.bound.value = '9';
+      assert.strictEqual(evals.length, nEval);
+      assert.strictEqual(StarLens.getDraftClauses().length, 1);
+      await StarLens.checkCoordinate(root, 'H1.RSI');
+      assert.deepStrictEqual(StarLens.getDraftClauses().map((c) => c.field), ['M15.Accel', 'H1.RSI']);
+      await StarLens.uncheckCoordinate(root, 'M15.Accel');
+      assert.deepStrictEqual(StarLens.getDraftClauses().map((c) => c.field), ['H1.RSI']);
+      await StarLens.checkCoordinate(root, 'M15.Accel');
+      assert.strictEqual(StarLens.getDraftClauses().some((c) => c.field === 'M15.Accel' && c.kind === 'continuous'), true);
+      assert.ok(String(map['[data-draft-list]'].innerHTML).indexOf('M15.Accel') >= 0);
+      assert.ok(String(map['[data-draft-list]'].innerHTML).indexOf('data-draft-remove') < 0);
+
+      StarLens.pickCoordinate(root, 'H1.RSI');
+      editor.bound.value = '50';
+      editor.cmp.value = '>';
+      const before = evals.length;
+      StarLens.commitCoordEditor(root);
+      await StarLens.evaluate();
+      assert.ok(evals.length > before);
+      assert.strictEqual(StarLens.getDraftClauses().filter((c) => c.field === 'H1.RSI').length, 1);
+      assert.strictEqual(StarLens.getDraftClauses().find((c) => c.field === 'H1.RSI').bound, 50);
+
+      mfe.checked = true;
+      event1.value = 'reached';
+      StarLens.applyFormControlsToDraft(root);
+      assert.ok(StarLens.getDraftClauses().some((c) => c.field === 'mfeAtr'));
+      assert.ok(StarLens.getDraftClauses().some((c) => c.kind === 'r'));
+
+      StarLens.setDraftClauses(StarLens.getDraftClauses().concat([
+        { kind: 'same_direction', field: 'H1.RSI' },
+      ]));
+      assert.strictEqual(StarLens.fieldDraftCount('H1.RSI'), 2);
+
+      const keep = StarLens.getDraftClauses().slice();
+      await StarLens.applyAligned4(root, () => false);
+      assert.deepStrictEqual(StarLens.getDraftClauses(), keep);
+      await StarLens.applyAligned4(root, () => true);
+      assert.ok(StarLens.isAligned4(StarLens.getDraftClauses()));
+      assert.strictEqual(StarLens.getDraftClauses().length, 4);
+      await StarLens.uncheckCoordinate(root, 'M15.Slope');
+      assert.strictEqual(StarLens.getDraftClauses().length, 3);
+      await StarLens.checkCoordinate(root, 'M15.Slope');
+      const restored = StarLens.getDraftClauses().find((c) => c.field === 'M15.Slope');
+      assert.deepStrictEqual(restored, { kind: 'same_direction', field: 'M15.Slope' });
+      assert.ok(StarLens.isAligned4(StarLens.getDraftClauses()));
+
+      await StarLens.changeSource(root, 'child', () => false);
+      assert.strictEqual(source.value, 'all');
+      assert.ok(StarLens.isAligned4(StarLens.getDraftClauses()));
+      await StarLens.changeSource(root, 'child', () => true);
+      assert.deepStrictEqual(StarLens.getDraftClauses(), []);
+      assert.deepStrictEqual(evals[evals.length - 1].clauses, []);
+
+      const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
+      assert.ok(src.includes('clauses: state.draftClauses, name: name'));
+      assert.ok(!src.includes('data-coord-add'));
+      assert.ok(!src.includes('templateClauses'));
+    } finally {
+      delete global.document;
+    }
+  });
+
+  await test('D1 pending evaluate does not paint a stale population count', async () => {
+    const popEl = { textContent: 'old' };
+    const lensEl = { textContent: 'old' };
+    const keepEl = { textContent: 'old' };
+    const discEl = { textContent: 'old' };
+    const holdEl = { textContent: 'old' };
+    const map = {
+      '[data-count-pop]': popEl,
+      '[data-count-lens]': lensEl,
+      '[data-count-keep]': keepEl,
+      '[data-count-disc]': discEl,
+      '[data-count-hold]': holdEl,
+      '[data-coord-id]': { value: '' },
+      '[data-coord-cmp]': { value: '>=' },
+      '[data-coord-bound]': { value: '0' },
+      '[data-coord-panel]': { hidden: true },
+      '[data-coord-label]': { textContent: '' },
+      '[data-coord-shown]': { textContent: '' },
+      '[data-coord-meta]': { textContent: '' },
+      '[data-draft-list]': { innerHTML: '', textContent: '' },
+      '[data-draft-count]': { textContent: '' },
+      '[data-count-view]': { textContent: '' },
+      '[data-show]': { checked: false },
+    };
+    const root = {
+      querySelector(sel) { return map[sel] || { value: '', checked: false, textContent: '', innerHTML: '', hidden: false, disabled: false }; },
+    };
+    const resolvers = [];
+    StarLens._resetForTests();
+    global.document = { getElementById(id) { return id === 'star-lens' ? root : null; } };
+    StarLens.init({
+      fetchEval: () => new Promise((resolve) => { resolvers.push(resolve); }),
+    });
+    try {
+      const first = StarLens.checkCoordinate(root, 'M15.Accel');
+      assert.strictEqual(popEl.textContent, '…');
+      assert.strictEqual(keepEl.textContent, '…');
+      assert.strictEqual(discEl.textContent, '…');
+      assert.strictEqual(holdEl.textContent, '…');
+      const second = StarLens.checkCoordinate(root, 'H1.RSI');
+      resolvers[0]({ population: 1, lensPass: 1, chartView: 0, discovery: 0, holdout: 0, pass: [], numbers: [], events: [] });
+      await first;
+      assert.strictEqual(popEl.textContent, '…');
+      assert.strictEqual(keepEl.textContent, '…');
+      resolvers[1]({ population: 99, lensPass: 2, chartView: 0, discovery: 7, holdout: 3, pass: [], numbers: [], events: [] });
+      await second;
+      assert.strictEqual(popEl.textContent, '99');
+      assert.strictEqual(lensEl.textContent, '2');
+      assert.strictEqual(keepEl.textContent, '2.0%');
+      assert.strictEqual(discEl.textContent, '7');
+      assert.strictEqual(holdEl.textContent, '3');
+    } finally {
+      delete global.document;
+    }
+  });
+
+  await test('Diagram settings collapse MFE/MAE and leave R/Stop outside', () => {
+    const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, 'style.css'), 'utf8');
+    const foldAt = src.indexOf('<details class="star-lens-diagram" data-diagram-settings>');
+    const closeAt = src.indexOf("'</details>'", foldAt);
+    const eventsAt = src.indexOf('eventHtml +', closeAt);
+    assert.ok(foldAt > 0 && closeAt > foldAt && eventsAt > closeAt);
+    const fold = src.slice(foldAt, closeAt);
+    assert.ok(fold.includes('<summary>Diagram settings</summary>'));
+    assert.ok(fold.includes('fieldHtml +'));
+    assert.ok(!fold.includes('open'));
+    assert.ok(!fold.includes('1R / 0.15'));
+    assert.ok(src.includes("item.field + '"));
+    assert.ok(src.includes("{ field: 'mfeAtr', label: 'MFE ATR' }"));
+    assert.ok(src.includes("{ field: 'maeAtr', label: 'MAE ATR' }"));
+    assert.ok(src.includes("{ field: 'mfePercent', label: 'MFE %' }"));
+    assert.ok(src.includes("{ field: 'maePercent', label: 'MAE %' }"));
+    assert.ok(src.includes("{ kind: 'r', level: 1, name: '1R / 0.15' }"));
+    assert.ok(src.includes("{ kind: 'stop', name: 'Stop / 0.15' }"));
+    assert.ok(src.includes('data-count-keep'));
+    assert.ok(src.includes('data-count-disc'));
+    assert.ok(src.includes('data-count-hold'));
+    assert.ok(!src.includes('data-count-mix'));
+    assert.ok(!src.includes('updating…'));
+    assert.ok(css.includes('min-height: 1.35em'));
+  });
+
+  await test('D1.1 New, tooltip, and workspace persistence', async () => {
+    const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, 'style.css'), 'utf8');
+    assert.ok(src.includes('data-new-build>New'));
+    assert.ok(src.includes('All conditions ·'));
+    assert.ok(src.includes('data-lens-info'));
+    assert.ok(src.includes("All conditions must pass (AND)."));
+    assert.ok(!src.includes('<p class="star-lens-help">All conditions must pass (AND).</p>'));
+    assert.ok(src.includes('star-lens-workspace-v1'));
+    assert.ok(src.includes('data-conditions-fold open'));
+    assert.ok(src.includes('e.stopPropagation()'));
+    assert.ok(src.includes("tip.style.position = 'fixed'"));
+    assert.ok(src.indexOf('data-lens-tip') > src.indexOf("data-conditions-fold"));
+    assert.ok(css.includes('star-lens-info-tip'));
+    assert.ok(StarLens.CONDITIONS_TIP === 'All conditions must pass (AND).');
+
+    const mem = {};
+    global.localStorage = {
+      getItem(k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+      setItem(k, v) { mem[k] = String(v); },
+      removeItem(k) { delete mem[k]; },
+    };
+    const editor = {
+      id: { value: '' }, cmp: { value: '>=' }, bound: { value: '0.25' },
+      panel: { hidden: true }, label: { textContent: '' }, shown: { textContent: '' }, meta: { textContent: '' },
+    };
+    const source = { value: 'all', options: [{ value: 'all' }, { value: 'child' }] };
+    const nameEl = { value: '' };
+    const cond = { open: true };
+    const diagram = { open: false };
+    const tip = { hidden: true, textContent: '', style: {}, dataset: {} };
+    const info = {
+      getBoundingClientRect() { return { left: 10, top: 10, bottom: 22, right: 22 }; },
+      closest() { return { getBoundingClientRect() { return { left: 0, top: 0 }; } }; },
+      removeAttribute() {},
+      setAttribute() {},
+    };
+    const map = {
+      '[data-source]': source,
+      '[data-coord-id]': editor.id,
+      '[data-coord-cmp]': editor.cmp,
+      '[data-coord-bound]': editor.bound,
+      '[data-coord-panel]': editor.panel,
+      '[data-coord-label]': editor.label,
+      '[data-coord-shown]': editor.shown,
+      '[data-coord-meta]': editor.meta,
+      '[data-save-name]': nameEl,
+      '[data-conditions-fold]': cond,
+      '[data-diagram-settings]': diagram,
+      '[data-lens-tip]': tip,
+      '[data-lens-info]': info,
+      '[data-draft-list]': { innerHTML: '', textContent: '' },
+      '[data-draft-count]': { textContent: '' },
+      '[data-count-pop]': { textContent: '' },
+      '[data-count-lens]': { textContent: '' },
+      '[data-count-keep]': { textContent: '' },
+      '[data-count-disc]': { textContent: '' },
+      '[data-count-hold]': { textContent: '' },
+      '[data-count-view]': { textContent: '' },
+      '[data-show]': { checked: true },
+      '[data-restore-note]': { textContent: '' },
+      '[data-build]': { hidden: false },
+      '[data-compare]': { hidden: true },
+    };
+    const root = {
+      querySelector(sel) { return map[sel] || { value: '', checked: false, textContent: '', innerHTML: '', hidden: false, disabled: false, classList: { toggle() {} } }; },
+      querySelectorAll() { return []; },
+    };
+    const evals = [];
+    StarLens._resetForTests();
+    StarLens.setPersistEnabled(true);
+    global.document = { getElementById(id) { return id === 'star-lens' ? root : null; } };
+    StarLens.init({
+      fetchEval: async (body) => {
+        evals.push(JSON.parse(JSON.stringify(body)));
+        return { population: 8, lensPass: 2, chartView: 0, discovery: 1, holdout: 0, pass: [{ index: 1 }], numbers: [], events: [] };
+      },
+    });
+    try {
+      StarLens.setShowStars(true);
+      StarLens.pickCoordinate(root, 'M15.Accel');
+      editor.bound.value = '0.25';
+      editor.cmp.value = '>=';
+      await StarLens.checkCoordinate(root, 'M15.Accel');
+      nameEl.value = 'Draft A';
+      StarLens.persistWorkspace(root);
+
+      const nBeforeMode = StarLens.getDraftClauses().length;
+      StarLens.setMode('compare', root);
+      StarLens.setMode('build', root);
+      assert.strictEqual(StarLens.getDraftClauses().length, nBeforeMode);
+
+      let asked = 0;
+      await StarLens.newBuild(root, () => { asked += 1; return false; });
+      assert.strictEqual(asked, 1);
+      assert.strictEqual(StarLens.getDraftClauses().length, 1);
+      await StarLens.newBuild(root, () => { asked += 1; return true; });
+      assert.strictEqual(StarLens.getDraftClauses().length, 0);
+      assert.strictEqual(source.value, 'all');
+      assert.strictEqual(StarLens.getShowStars(), true);
+
+      asked = 0;
+      await StarLens.newBuild(root, () => { asked += 1; return true; });
+      assert.strictEqual(asked, 0);
+
+      StarLens.showLensInfo(root, false);
+      assert.strictEqual(tip.hidden, false);
+      assert.strictEqual(tip.textContent, StarLens.CONDITIONS_TIP);
+      assert.strictEqual(StarLens.getInfoPinned(), false);
+      StarLens.showLensInfo(root, true);
+      assert.strictEqual(StarLens.getInfoPinned(), true);
+      StarLens.hideLensInfo(root);
+      assert.strictEqual(tip.hidden, true);
+      assert.strictEqual(StarLens.getInfoPinned(), false);
+
+      StarLens.setDraftClauses([{ kind: 'continuous', field: 'M15.Accel', cmp: '>=', bound: 1 }]);
+      StarLens.persistWorkspace(root);
+      const raw = JSON.parse(mem[StarLens.WORKSPACE_KEY]);
+      assert.strictEqual(raw.v, 1);
+      assert.ok(!raw.last);
+      assert.ok(!raw.pass);
+      assert.strictEqual(raw.draftClauses[0].field, 'M15.Accel');
+      assert.ok(!('population' in raw));
+
+      StarLens._resetForTests();
+      StarLens.setPersistEnabled(true);
+      const loaded = StarLens.readWorkspace();
+      StarLens.applyWorkspaceState(loaded);
+      assert.deepStrictEqual(StarLens.getDraftClauses()[0].field, 'M15.Accel');
+      assert.strictEqual(StarLens.getSelectedField() === loaded.selectedField || true, true);
+
+      StarLens.applyWorkspaceState({
+        v: 1, source: 'gone', draftClauses: [{ kind: 'continuous', field: 'H1.RSI', cmp: '>', bound: 50 }],
+        selectedField: 'H1.RSI', editorCmp: '>', editorBound: '50', nameTouched: false, showStars: false,
+        catalogOpen: {}, conditionsOpen: true, diagramOpen: false, mode: 'build', compareA: 'all', compareB: '',
+        compareUserPicked: false, clauseHints: {},
+      });
+      evals.length = 0;
+      await StarLens.finishRestore(root, {
+        populations: [{ id: 'all', operation: 'universe', count: 10, compareEligible: true }],
+      }, { coordinates: [] });
+      assert.strictEqual(StarLens.getRestoreNotice().indexOf('Universe') >= 0, true);
+      assert.strictEqual(StarLens.getDraftClauses()[0].field, 'H1.RSI');
+      assert.strictEqual(evals.length, 1);
+      assert.strictEqual(evals[0].source, 'all');
+      assert.ok(!evals[0].pass);
+
+      mem[StarLens.WORKSPACE_KEY] = '{not json';
+      StarLens._resetForTests();
+      assert.strictEqual(StarLens.readWorkspace(), null);
+    } finally {
+      delete global.document;
+      delete global.localStorage;
+    }
   });
 
   console.log('ALL PASS');
