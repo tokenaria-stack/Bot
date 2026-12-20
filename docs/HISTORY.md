@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3
+
+- Operator accepted freeze: lineage-only population picker; folders/Copy/Delete; BASED/SAVED groups; retire hides deleted snaps without rewriting ParentID; catalog checkmarks on load. Tests: `node web/star_lens_panel_test.js`. `go test ./server/` still fails on parked overlay. Slice E is not this freeze. Checkpoint SHA in the record commit.
+
 ## STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-2
 
 - Operator accepted freeze: BUILD picker name search; RAM-only query; Built-in/Saved groups; trigger catalog counts unchanged. Tests: `node web/star_lens_panel_test.js`. Stage 1 contracts kept. Stage 3 and E are not this freeze. Checkpoint `9577f05`.

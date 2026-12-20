@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -238,6 +239,9 @@ func TestStarLensSourcesCompareEligibility(t *testing.T) {
 	if src.Populations[0].ID != lensSourceAll || !src.Populations[0].CompareEligible {
 		t.Fatalf("universe %+v", src.Populations[0])
 	}
+	if src.Populations[0].PopulationID != uni.ID {
+		t.Fatalf("builtin populationId %+v want %s", src.Populations[0], uni.ID)
+	}
 	if src.Populations[1].CompareEligible || src.Populations[1].CompareUnavailableReason != "unsupported population type" {
 		t.Fatalf("ram %+v", src.Populations[1])
 	}
@@ -253,6 +257,9 @@ func TestStarLensSourcesCompareEligibility(t *testing.T) {
 	}
 	if current == nil || !current.CompareEligible || current.ParentID != uni.ID {
 		t.Fatalf("current child %+v", current)
+	}
+	if current.ParentID != src.Populations[0].PopulationID {
+		t.Fatalf("parent join %q vs builtin %q", current.ParentID, src.Populations[0].PopulationID)
 	}
 	if foreign == nil || foreign.CompareEligible || len(foreign.Clauses) == 0 {
 		t.Fatalf("foreign child %+v", foreign)
@@ -620,6 +627,148 @@ func TestStarLensEntriesSourcesAndDuplicates(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(savedPopulationDir(), oldSnap+".json")); err != nil {
 		t.Fatalf("old snapshot removed: %v", err)
 	}
+}
+
+func TestStarLensOrganizeFolders(t *testing.T) {
+	store, err := loadLens()
+	if err != nil {
+		t.Skip(err)
+	}
+	d := &DashboardServer{}
+	name := "Stage3A-" + time.Now().UTC().Format("150405.000")
+	clauses := []starlens.Clause{starlens.Side("up")}
+	body, _ := json.Marshal(lensEntryWriteRequest{Source: "all", Clauses: clauses, Name: name})
+	req := httptest.NewRequest(http.MethodPost, "/api/research/star-lens/entries", bytes.NewReader(body))
+	rec := httptest.NewRecorder()
+	d.handleStarLensEntries(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("create %d %s", rec.Code, rec.Body.String())
+	}
+	var created lensEntryWriteResult
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { removeTestEntry(store, created.EntryID) })
+	snap := created.SnapshotID
+
+	fid := "f" + strings.Repeat("a", 8)
+	org := lensOrganizeRequest{
+		Folders: []starlens.Folder{{ID: fid, Name: "Alpha", Order: 0}},
+		Entries: organizeAll(store, created.EntryID, fid, 0),
+	}
+	body, _ = json.Marshal(org)
+	req = httptest.NewRequest(http.MethodPost, "/api/research/star-lens/entries/organize", bytes.NewReader(body))
+	rec = httptest.NewRecorder()
+	d.handleStarLensEntriesOrganize(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("organize %d %s", rec.Code, rec.Body.String())
+	}
+
+	src := httptest.NewRecorder()
+	d.handleStarLensSources(src, httptest.NewRequest(http.MethodGet, "/api/research/star-lens/sources", nil))
+	var got struct {
+		Folders []starlens.Folder    `json:"folders"`
+		Entries []lensEntryInfo      `json:"entries"`
+	}
+	if err := json.Unmarshal(src.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, e := range got.Entries {
+		if e.ID == created.EntryID {
+			found = true
+			if e.FolderID != fid || e.SnapshotID != snap {
+				t.Fatalf("moved %+v", e)
+			}
+		}
+	}
+	if !found || len(got.Folders) == 0 {
+		t.Fatalf("sources folders %+v entries %d", got.Folders, len(got.Entries))
+	}
+
+	bad := lensOrganizeRequest{
+		Folders: []starlens.Folder{{ID: fid, Name: "Alpha", Order: 0}},
+		Entries: []starlens.OrganizeEntry{{ID: "missing", FolderID: fid, Order: 0}},
+	}
+	body, _ = json.Marshal(bad)
+	req = httptest.NewRequest(http.MethodPost, "/api/research/star-lens/entries/organize", bytes.NewReader(body))
+	rec = httptest.NewRecorder()
+	d.handleStarLensEntriesOrganize(rec, req)
+	if rec.Code != 400 {
+		t.Fatalf("bad want 400 got %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestStarLensCopyDeleteEntries(t *testing.T) {
+	store, err := loadLens()
+	if err != nil {
+		t.Skip(err)
+	}
+	d := &DashboardServer{}
+	name := "Stage3B-" + time.Now().UTC().Format("150405.000")
+	clauses := []starlens.Clause{starlens.Side("up")}
+	body, _ := json.Marshal(lensEntryWriteRequest{Source: "all", Clauses: clauses, Name: name})
+	req := httptest.NewRequest(http.MethodPost, "/api/research/star-lens/entries", bytes.NewReader(body))
+	rec := httptest.NewRecorder()
+	d.handleStarLensEntries(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("create %d %s", rec.Code, rec.Body.String())
+	}
+	var created lensEntryWriteResult
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { removeTestEntry(store, created.EntryID) })
+
+	body, _ = json.Marshal(lensEntryIDRequest{EntryID: created.EntryID})
+	req = httptest.NewRequest(http.MethodPost, "/api/research/star-lens/entries/copy", bytes.NewReader(body))
+	rec = httptest.NewRecorder()
+	d.handleStarLensEntriesCopy(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("copy %d %s", rec.Code, rec.Body.String())
+	}
+	var copied lensEntryWriteResult
+	if err := json.Unmarshal(rec.Body.Bytes(), &copied); err != nil {
+		t.Fatal(err)
+	}
+	if copied.EntryID == created.EntryID || copied.SnapshotID != created.SnapshotID || copied.Name != name+" (1)" {
+		t.Fatalf("copy %+v vs %+v", copied, created)
+	}
+	t.Cleanup(func() { removeTestEntry(store, copied.EntryID) })
+
+	body, _ = json.Marshal(lensEntryIDRequest{EntryID: "missing"})
+	req = httptest.NewRequest(http.MethodPost, "/api/research/star-lens/entries/copy", bytes.NewReader(body))
+	rec = httptest.NewRecorder()
+	d.handleStarLensEntriesCopy(rec, req)
+	if rec.Code != 400 {
+		t.Fatalf("copy missing %d", rec.Code)
+	}
+
+	body, _ = json.Marshal(lensEntryIDRequest{EntryID: copied.EntryID})
+	req = httptest.NewRequest(http.MethodPost, "/api/research/star-lens/entries/delete", bytes.NewReader(body))
+	rec = httptest.NewRecorder()
+	d.handleStarLensEntriesDelete(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("delete alias %d %s", rec.Code, rec.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(savedPopulationDir(), created.SnapshotID+".json")); err != nil {
+		t.Fatalf("snapshot gone %v", err)
+	}
+}
+
+func organizeAll(store *lensStore, moveID, folderID string, order int) []starlens.OrganizeEntry {
+	lensSaved.Lock()
+	defer lensSaved.Unlock()
+	out := make([]starlens.OrganizeEntry, 0, len(store.entries.Entries))
+	for _, e := range store.entries.Entries {
+		row := starlens.OrganizeEntry{ID: e.ID, FolderID: e.FolderID, Order: e.Order}
+		if e.ID == moveID {
+			row.FolderID = folderID
+			row.Order = order
+		}
+		out = append(out, row)
+	}
+	return out
 }
 
 func removeTestEntry(store *lensStore, id string) {

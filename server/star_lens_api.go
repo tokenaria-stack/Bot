@@ -137,6 +137,16 @@ func (s *lensStore) loadSaved() error {
 
 func (s *lensStore) ensureEntries() error {
 	path := starlens.EntryIndexPath(savedPopulationDir())
+	rawV := 0
+	if body, err := os.ReadFile(path); err == nil {
+		var probe struct {
+			V int `json:"v"`
+		}
+		_ = json.Unmarshal(body, &probe)
+		rawV = probe.V
+	} else if !os.IsNotExist(err) {
+		return err
+	}
 	idx, err := starlens.LoadEntryIndex(path)
 	if err != nil {
 		return err
@@ -145,7 +155,7 @@ func (s *lensStore) ensureEntries() error {
 	if err != nil {
 		return err
 	}
-	if changed {
+	if changed || rawV != starlens.EntryIndexVersion {
 		if err := starlens.WriteEntryIndex(path, idx); err != nil {
 			return err
 		}
@@ -228,6 +238,7 @@ func periodCounts(members []starlens.StarRef) (discovery, holdout int) {
 
 type lensSourceInfo struct {
 	ID                       string            `json:"id"`
+	PopulationID             string            `json:"populationId,omitempty"`
 	Name                     string            `json:"name"`
 	Count                    int               `json:"count"`
 	Discovery                int               `json:"discovery"`
@@ -244,6 +255,8 @@ type lensEntryInfo struct {
 	ID                string            `json:"id"`
 	Name              string            `json:"name"`
 	SnapshotID        string            `json:"snapshotId"`
+	FolderID          string            `json:"folderId,omitempty"`
+	Order             int               `json:"order"`
 	ParentID          string            `json:"parentId,omitempty"`
 	EvalParentSource  string            `json:"evalParentSource,omitempty"`
 	Clauses           []starlens.Clause `json:"clauses,omitempty"`
@@ -251,6 +264,7 @@ type lensEntryInfo struct {
 	Operation         string            `json:"operation,omitempty"`
 	Available         bool              `json:"available"`
 	UnavailableReason string            `json:"unavailableReason,omitempty"`
+	DescendantCount   int               `json:"descendantCount,omitempty"`
 }
 
 func lensSourceName(id string) string {
@@ -300,7 +314,7 @@ func (d *DashboardServer) handleStarLensSources(w http.ResponseWriter, r *http.R
 			ok, reason = true, ""
 		}
 		out = append(out, lensSourceInfo{
-			ID: id, Name: lensSourceName(id), Count: len(pop.Members),
+			ID: id, PopulationID: pop.ID, Name: lensSourceName(id), Count: len(pop.Members),
 			Discovery: disc, Holdout: hold, ParentID: pop.ParentID, Operation: pop.Operation,
 			CompareEligible: ok, CompareUnavailableReason: reason,
 		})
@@ -332,8 +346,8 @@ func (d *DashboardServer) handleStarLensSources(w http.ResponseWriter, r *http.R
 	entryOut := make([]lensEntryInfo, 0, len(entryIdx.Entries))
 	for _, e := range entryIdx.Entries {
 		info := lensEntryInfo{
-			ID: e.ID, Name: e.Name, SnapshotID: e.SnapshotID, Available: false,
-			UnavailableReason: "missing snapshot",
+			ID: e.ID, Name: e.Name, SnapshotID: e.SnapshotID, FolderID: e.FolderID, Order: e.Order,
+			Available: false, UnavailableReason: "missing snapshot",
 		}
 		var pop starlens.Population
 		ok := false
@@ -358,14 +372,17 @@ func (d *DashboardServer) handleStarLensSources(w http.ResponseWriter, r *http.R
 				info.EvalParentSource = src
 			}
 		}
+		info.DescendantCount = starlens.CountDescendantSnapshots(saved, e.SnapshotID)
 		entryOut = append(entryOut, info)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"outcomeDigest": store.digest,
 		"holdoutAt":     market.DiscoveryHoldoutAt,
-		"populations":   out,
-		"entries":       entryOut,
+		"folders":             entryIdx.Folders,
+		"populations":         out,
+		"entries":             entryOut,
+		"retiredSnapshotIDs":  entryIdx.RetiredSnapshotIDs,
 	})
 }
 
@@ -972,6 +989,161 @@ type lensEntryWriteResult struct {
 	AlreadySnapshot bool   `json:"alreadySnapshot,omitempty"`
 }
 
+type lensOrganizeRequest struct {
+	Folders []starlens.Folder        `json:"folders"`
+	Entries []starlens.OrganizeEntry `json:"entries"`
+}
+
+func (d *DashboardServer) handleStarLensEntriesOrganize(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	store, err := loadLens()
+	if err != nil {
+		http.Error(w, "star lens artifact missing", http.StatusNotFound)
+		return
+	}
+	var req lensOrganizeRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	if req.Folders == nil {
+		req.Folders = []starlens.Folder{}
+	}
+	if req.Entries == nil {
+		req.Entries = []starlens.OrganizeEntry{}
+	}
+	lensSaved.Lock()
+	defer lensSaved.Unlock()
+	if err := store.ensureEntries(); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	before := append([]starlens.Entry(nil), store.entries.Entries...)
+	next, err := starlens.ApplyOrganize(store.entries, req.Folders, req.Entries)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	for i := range before {
+		found := false
+		for _, e := range next.Entries {
+			if e.ID != before[i].ID {
+				continue
+			}
+			found = true
+			if e.SnapshotID != before[i].SnapshotID || e.Name != before[i].Name {
+				http.Error(w, "star lens: organize cannot change identity", http.StatusBadRequest)
+				return
+			}
+			break
+		}
+		if !found {
+			http.Error(w, "star lens: organize dropped an entry", http.StatusBadRequest)
+			return
+		}
+	}
+	dir := savedPopulationDir()
+	if err := starlens.WriteEntryIndex(starlens.EntryIndexPath(dir), next); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	store.entries = next
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"folders": next.Folders,
+		"entries": next.Entries,
+	})
+}
+
+type lensEntryIDRequest struct {
+	EntryID string `json:"entryId"`
+}
+
+func (d *DashboardServer) handleStarLensEntriesCopy(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	store, err := loadLens()
+	if err != nil {
+		http.Error(w, "star lens artifact missing", http.StatusNotFound)
+		return
+	}
+	var req lensEntryIDRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.EntryID == "" {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	lensSaved.Lock()
+	defer lensSaved.Unlock()
+	if err := store.ensureEntries(); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	next, ent, err := starlens.CopyEntry(store.entries, req.EntryID, nil)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if err := starlens.WriteEntryIndex(starlens.EntryIndexPath(savedPopulationDir()), next); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	store.entries = next
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(lensEntryWriteResult{
+		EntryID: ent.ID, Name: ent.Name, SnapshotID: ent.SnapshotID, AlreadySnapshot: true,
+	})
+}
+
+func (d *DashboardServer) handleStarLensEntriesDelete(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	store, err := loadLens()
+	if err != nil {
+		http.Error(w, "star lens artifact missing", http.StatusNotFound)
+		return
+	}
+	var req lensEntryIDRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.EntryID == "" {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	lensSaved.Lock()
+	defer lensSaved.Unlock()
+	if err := store.ensureEntries(); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	ent, _, ok := store.entryByID(req.EntryID)
+	if !ok {
+		http.Error(w, "star lens: unknown entry", http.StatusBadRequest)
+		return
+	}
+	desc := starlens.CountDescendantSnapshots(store.saved, ent.SnapshotID)
+	next, err := starlens.DeleteEntry(store.entries, req.EntryID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if err := starlens.WriteEntryIndex(starlens.EntryIndexPath(savedPopulationDir()), next); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	store.entries = next
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"entryId":          ent.ID,
+		"retired":          starlens.IsRetired(next, ent.SnapshotID),
+		"descendantCount":  desc,
+	})
+}
+
 func writeEntryConflict(w http.ResponseWriter, code, existing, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusConflict)
@@ -1051,14 +1223,10 @@ func (d *DashboardServer) handleStarLensEntries(w http.ResponseWriter, r *http.R
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	order := 0
-	for _, e := range store.entries.Entries {
-		if e.Order >= order {
-			order = e.Order + 1
-		}
-	}
-	ent := starlens.Entry{ID: id, Name: plan.AssignedName, SnapshotID: child.ID, Order: order}
+	order := starlens.NextOrderInFolder(store.entries.Entries, "")
+	ent := starlens.Entry{ID: id, Name: plan.AssignedName, SnapshotID: child.ID, FolderID: "", Order: order}
 	store.entries.Entries = append(store.entries.Entries, ent)
+	store.entries = starlens.UnretireSnapshot(store.entries, child.ID)
 	if err := starlens.WriteEntryIndex(starlens.EntryIndexPath(dir), store.entries); err != nil {
 		store.entries.Entries = store.entries.Entries[:len(store.entries.Entries)-1]
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -1173,8 +1341,11 @@ func (d *DashboardServer) handleStarLensEntryUpdate(w http.ResponseWriter, r *ht
 			return
 		}
 	}
+	oldSnap := ent.SnapshotID
 	store.entries.Entries[idx].Name = cleaned
 	store.entries.Entries[idx].SnapshotID = child.ID
+	store.entries = starlens.RetireIfUnreferenced(store.entries, oldSnap)
+	store.entries = starlens.UnretireSnapshot(store.entries, child.ID)
 	if err := starlens.WriteEntryIndex(starlens.EntryIndexPath(dir), store.entries); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

@@ -1230,16 +1230,16 @@ async function main() {
     }
   });
 
-  await test('Stage 2 picker search is RAM-only name filter', async () => {
+  await test('Stage 2 picker trigger is RAM-only and does not persist search', async () => {
     const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
-    assert.ok(src.includes('data-pop-search'));
-    assert.ok(src.includes('data-pop-list'));
-    assert.ok(src.includes('type="search"'));
+    assert.ok(src.includes('data-pop-lineage'));
+    assert.ok(!src.includes('star-lens-pop-search'));
+    assert.ok(!src.includes('<div data-pop-list>'));
+    assert.ok(!src.includes('>Built-in</div>'));
 
     const trigger = { textContent: '' };
-    const searchEl = { value: 'keep-me', focus() {} };
-    const list = { innerHTML: '' };
     const menu = { hidden: true, innerHTML: 'KEEP_MENU' };
+    const lineage = { innerHTML: '' };
     const nameEl = { value: '' };
     const upd = { hidden: true };
     const map = {
@@ -1247,8 +1247,7 @@ async function main() {
       '[data-save-note]': { textContent: '' },
       '[data-pop-trigger]': trigger,
       '[data-pop-menu]': menu,
-      '[data-pop-search]': searchEl,
-      '[data-pop-list]': list,
+      '[data-pop-lineage]': lineage,
       '[data-pop-ctx]': { hidden: true, style: {}, setAttribute() {}, getAttribute() { return ''; } },
       '[data-update]': upd,
       '[data-draft-list]': { innerHTML: '', textContent: '' },
@@ -1296,10 +1295,10 @@ async function main() {
     try {
       StarLens.fillSources(root, sourcesDoc);
       assert.strictEqual(menu.innerHTML, 'KEEP_MENU');
-      assert.ok(list.innerHTML.indexOf('Built-in') >= 0);
-      assert.ok(list.innerHTML.indexOf('Saved') >= 0);
-      assert.ok(list.innerHTML.indexOf('All Stars') >= 0);
-      assert.ok(list.innerHTML.indexOf('Aligned-4') >= 0);
+      assert.ok(lineage.innerHTML.indexOf('All Stars') >= 0);
+      assert.ok(lineage.innerHTML.indexOf('Aligned-4') >= 0);
+      assert.ok(lineage.innerHTML.indexOf('Built-in') < 0);
+      assert.ok(lineage.innerHTML.indexOf('data-pop-saved-group') < 0);
       assert.strictEqual(trigger.textContent.indexOf('99') < 0, true);
       assert.ok(trigger.textContent.indexOf('8,783') >= 0);
 
@@ -1312,44 +1311,654 @@ async function main() {
       assert.strictEqual(trigger.textContent, 'Aligned-4 · 1,751');
       const clauses = StarLens.getDraftClauses();
       const dirty = StarLens.isDirty(root);
-
-      StarLens.setPopSearch('aLiGn');
-      StarLens.renderPicker(root);
-      assert.strictEqual(menu.innerHTML, 'KEEP_MENU');
-      assert.strictEqual(searchEl, map['[data-pop-search]']);
-      assert.ok(list.innerHTML.indexOf('Aligned-4') >= 0);
-      assert.ok(list.innerHTML.indexOf('Saved') >= 0);
-      assert.ok(list.innerHTML.indexOf('Built-in') < 0);
-      assert.ok(list.innerHTML.indexOf('All Stars') < 0);
-      assert.strictEqual(StarLens.getEntryId(), 'e1');
-      assert.deepStrictEqual(StarLens.getDraftClauses(), clauses);
-      assert.strictEqual(StarLens.isDirty(root), dirty);
       StarLens.persistWorkspace(root);
       const raw = JSON.parse(global.localStorage.getItem(StarLens.WORKSPACE_KEY));
       assert.ok(!('popSearch' in raw));
       assert.strictEqual(raw.entryId, 'e1');
-
-      StarLens.setPopSearch('up');
-      StarLens.renderPicker(root);
-      assert.ok(list.innerHTML.indexOf('Built-in') >= 0);
-      assert.ok(list.innerHTML.indexOf('data-pop-builtin="up"') >= 0);
-      assert.ok(list.innerHTML.indexOf('All Stars') < 0);
-      assert.ok(list.innerHTML.indexOf('Saved') < 0);
-      assert.ok(list.innerHTML.indexOf('Aligned-4') < 0);
-      assert.strictEqual(StarLens.getEntryId(), 'e1');
-
-      StarLens.setPopSearch('zzz-no-hit');
-      StarLens.renderPicker(root);
-      assert.ok(list.innerHTML.indexOf('No matching populations.') >= 0);
-      assert.ok(list.innerHTML.indexOf('Built-in') < 0);
-      assert.ok(list.innerHTML.indexOf('Saved') < 0);
-
       StarLens.hidePopMenu(root);
-      assert.strictEqual(StarLens.getPopSearch(), '');
-      assert.strictEqual(searchEl.value, '');
-      assert.ok(list.innerHTML.indexOf('Built-in') >= 0);
-      assert.ok(list.innerHTML.indexOf('Saved') >= 0);
+      assert.strictEqual(menu.hidden, true);
       assert.strictEqual(StarLens.getEntryId(), 'e1');
+      assert.deepStrictEqual(StarLens.getDraftClauses(), clauses);
+      assert.strictEqual(StarLens.isDirty(root), dirty);
+    } finally {
+      delete global.document;
+      delete global.localStorage;
+    }
+  });
+
+  await test('Stage 3A folders and organize do not change BUILD state', async () => {
+    const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
+    assert.ok(src.includes('data-new-folder'));
+    assert.ok(src.includes('/api/research/star-lens/entries/organize'));
+
+    const trigger = { textContent: '' };
+    const searchEl = { value: '', focus() {} };
+    const list = { innerHTML: '' };
+    const menu = { hidden: true, innerHTML: 'KEEP_MENU' };
+    const nameEl = { value: '' };
+    const map = {
+      '[data-save-name]': nameEl,
+      '[data-save-note]': { textContent: '' },
+      '[data-pop-trigger]': trigger,
+      '[data-pop-menu]': menu,
+      '[data-pop-lineage]': list,
+      '[data-pop-ctx]': { hidden: true, style: {}, setAttribute() {}, getAttribute() { return ''; }, querySelector() { return { hidden: true, value: '', focus() {} }; } },
+      '[data-update]': { hidden: true },
+      '[data-draft-list]': { innerHTML: '', textContent: '' },
+      '[data-draft-count]': { textContent: '' },
+      '[data-count-pop]': { textContent: '' },
+      '[data-count-lens]': { textContent: '' },
+      '[data-count-view]': { textContent: '' },
+      '[data-count-keep]': { textContent: '' },
+      '[data-count-disc]': { textContent: '' },
+      '[data-count-hold]': { textContent: '' },
+      '[data-show]': { checked: false },
+      '[data-coord-panel]': { hidden: true },
+      '[data-coord-id]': { value: '' },
+      '[data-build]': { hidden: false },
+      '[data-compare]': { hidden: true },
+    };
+    const root = {
+      querySelector(sel) { return map[sel] || { value: '', checked: false, textContent: '', innerHTML: '', hidden: false, disabled: false, classList: { toggle() {} } }; },
+      querySelectorAll() { return []; },
+    };
+    const a4 = StarLens.aligned4Clauses();
+    const sourcesDoc = {
+      populations: [
+        { id: 'all', operation: 'universe', name: 'All Stars', count: 8783, compareEligible: true },
+        { id: 'up', operation: 'source', name: 'Up', count: 4392 },
+      ],
+      folders: [],
+      entries: [
+        { id: 'e1', name: 'Aligned-4', snapshotId: 'snap-a4', parentId: 'uni', evalParentSource: 'all', available: true, count: 1751, clauses: a4, folderId: '', order: 0 },
+        { id: 'e2', name: 'Up cut', snapshotId: 'snap-up', parentId: 'uni', evalParentSource: 'all', available: true, count: 10, clauses: [{ kind: 'side', side: 'up' }], folderId: '', order: 1 },
+      ],
+    };
+    const orgs = [];
+    const mem = {};
+    global.localStorage = {
+      getItem(k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+      setItem(k, v) { mem[k] = String(v); },
+      removeItem(k) { delete mem[k]; },
+    };
+    StarLens._resetForTests();
+    StarLens.setPersistEnabled(true);
+    global.document = { getElementById(id) { return id === 'star-lens' ? root : null; } };
+    StarLens.init({
+      fetchEval: async () => ({ population: 99, lensPass: 2, chartView: 0, discovery: 1, holdout: 0, pass: [], numbers: [], events: [] }),
+      fetchSources: async () => sourcesDoc,
+      fetchOrganize: async (body) => {
+        orgs.push(JSON.parse(JSON.stringify(body)));
+        sourcesDoc.folders = (body.folders || []).map((f) => Object.assign({}, f));
+        (body.entries || []).forEach((row) => {
+          const e = sourcesDoc.entries.find((x) => x.id === row.id);
+          if (e) {
+            e.folderId = row.folderId || '';
+            e.order = row.order;
+          }
+        });
+        return { folders: sourcesDoc.folders, entries: sourcesDoc.entries };
+      },
+    });
+    try {
+      StarLens.fillSources(root, sourcesDoc);
+      await StarLens.loadEntry(root, 'e1');
+      const clauses = StarLens.getDraftClauses();
+      const dirty = StarLens.isDirty(root);
+      assert.ok(list.innerHTML.indexOf('Aligned-4') >= 0);
+      assert.ok(list.innerHTML.indexOf('Up cut') >= 0);
+      assert.ok(list.innerHTML.indexOf('data-pop-saved-group') < 0);
+      assert.ok(list.innerHTML.indexOf('data-pop-folder') < 0);
+
+      await StarLens.createFolder(root, 'Work');
+      assert.strictEqual(sourcesDoc.folders[0].name, 'Work');
+      const fid = sourcesDoc.folders[0].id;
+      await StarLens.moveEntry(root, 'e1', fid);
+      assert.strictEqual(sourcesDoc.entries.find((e) => e.id === 'e1').folderId, fid);
+      assert.strictEqual(sourcesDoc.entries.find((e) => e.id === 'e1').snapshotId, 'snap-a4');
+      await StarLens.moveEntry(root, 'e2', fid, 0);
+      assert.strictEqual(sourcesDoc.entries.find((e) => e.id === 'e2').order, 0);
+      assert.strictEqual(sourcesDoc.entries.find((e) => e.id === 'e1').order, 1);
+      await StarLens.moveEntry(root, 'e2', '');
+      assert.strictEqual(sourcesDoc.entries.find((e) => e.id === 'e2').folderId, '');
+      await StarLens.renameFolder(root, fid, 'Desk');
+      assert.strictEqual(sourcesDoc.folders[0].name, 'Desk');
+      await StarLens.deleteFolder(root, fid);
+      assert.strictEqual(sourcesDoc.folders.length, 0);
+      assert.strictEqual(sourcesDoc.entries.find((e) => e.id === 'e1').folderId, '');
+      assert.strictEqual(StarLens.getEntryId(), 'e1');
+      assert.deepStrictEqual(StarLens.getDraftClauses(), clauses);
+      assert.strictEqual(StarLens.isDirty(root), dirty);
+      StarLens.persistWorkspace(root);
+      const raw = JSON.parse(global.localStorage.getItem(StarLens.WORKSPACE_KEY) || '{}');
+      assert.ok(!('folders' in raw));
+
+      StarLens.renderPicker(root);
+      assert.ok(list.innerHTML.indexOf('Aligned-4') >= 0);
+      assert.ok(list.innerHTML.indexOf('Up cut') >= 0);
+    } finally {
+      delete global.document;
+      delete global.localStorage;
+    }
+  });
+
+  await test('Stage 3B copy and delete entries', async () => {
+    const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
+    assert.ok(src.includes('data-copy-entry'));
+    assert.ok(src.includes('data-delete-entry'));
+    assert.ok(src.includes('data-use-parent'));
+
+    const trigger = { textContent: '' };
+    const searchEl = { value: '', focus() {} };
+    const list = { innerHTML: '' };
+    const nameEl = { value: '' };
+    const upd = { hidden: true };
+    const note = { textContent: '' };
+    const map = {
+      '[data-save-name]': nameEl,
+      '[data-save-note]': note,
+      '[data-pop-trigger]': trigger,
+      '[data-pop-menu]': { hidden: true, innerHTML: '' },
+      '[data-pop-lineage]': list,
+      '[data-pop-ctx]': { hidden: true, style: {}, setAttribute() {}, getAttribute() { return ''; }, querySelector() { return { hidden: true, value: '', focus() {} }; } },
+      '[data-update]': upd,
+      '[data-draft-list]': { innerHTML: '', textContent: '' },
+      '[data-draft-count]': { textContent: '' },
+      '[data-count-pop]': { textContent: '' },
+      '[data-count-lens]': { textContent: '' },
+      '[data-count-view]': { textContent: '' },
+      '[data-count-keep]': { textContent: '' },
+      '[data-count-disc]': { textContent: '' },
+      '[data-count-hold]': { textContent: '' },
+      '[data-show]': { checked: false },
+      '[data-coord-panel]': { hidden: true },
+      '[data-coord-id]': { value: '' },
+      '[data-build]': { hidden: false },
+      '[data-compare]': { hidden: true },
+    };
+    const root = {
+      querySelector(sel) { return map[sel] || { value: '', checked: false, textContent: '', innerHTML: '', hidden: false, disabled: false, classList: { toggle() {} } }; },
+      querySelectorAll() { return []; },
+    };
+    const a4 = StarLens.aligned4Clauses();
+    const sourcesDoc = {
+      populations: [
+        { id: 'all', operation: 'universe', name: 'All Stars', count: 8783, compareEligible: true },
+        { id: 'snap-a4', operation: 'lens', parentId: 'uni', count: 1751, clauses: a4 },
+        { id: 'snap-child', operation: 'lens', parentId: 'snap-a4', count: 10 },
+        { id: 'snap-grand', operation: 'lens', parentId: 'snap-child', count: 2 },
+      ],
+      folders: [{ id: 'f1', name: 'Work', order: 0 }],
+      entries: [
+        { id: 'e1', name: 'Aligned-4', snapshotId: 'snap-a4', parentId: 'uni', evalParentSource: 'all', available: true, count: 1751, clauses: a4, folderId: 'f1', order: 0, descendantCount: 2 },
+        { id: 'e2', name: 'Other', snapshotId: 'snap-other', parentId: 'uni', evalParentSource: 'all', available: true, count: 3, clauses: [{ kind: 'side', side: 'up' }], folderId: '', order: 0 },
+      ],
+    };
+    const copies = [];
+    const deletes = [];
+    const saves = [];
+    const mem = {};
+    global.localStorage = {
+      getItem(k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+      setItem(k, v) { mem[k] = String(v); },
+      removeItem(k) { delete mem[k]; },
+    };
+    StarLens._resetForTests();
+    StarLens.setPersistEnabled(true);
+    global.document = { getElementById(id) { return id === 'star-lens' ? root : null; } };
+    StarLens.init({
+      fetchEval: async (body) => ({ population: 100, lensPass: (body.clauses || []).length ? 50 : 100, chartView: 0, discovery: 1, holdout: 0, pass: [], numbers: [], events: [] }),
+      fetchSources: async () => sourcesDoc,
+      fetchCopy: async (body) => {
+        copies.push(JSON.parse(JSON.stringify(body)));
+        const src = sourcesDoc.entries.find((e) => e.id === body.entryId);
+        const copy = Object.assign({}, src, { id: 'e-copy', name: src.name + ' (1)', order: 1 });
+        sourcesDoc.entries.push(copy);
+        return { entryId: copy.id, name: copy.name, snapshotId: copy.snapshotId };
+      },
+      fetchDelete: async (body) => {
+        deletes.push(JSON.parse(JSON.stringify(body)));
+        sourcesDoc.entries = sourcesDoc.entries.filter((e) => e.id !== body.entryId);
+        return { entryId: body.entryId, retired: true };
+      },
+      fetchEntries: async (body) => {
+        saves.push(JSON.parse(JSON.stringify(body)));
+        const row = { id: 'e-new', name: body.name, snapshotId: 'snap-new', parentId: 'uni', evalParentSource: 'all', available: true, count: 50, clauses: body.clauses, folderId: '', order: 0 };
+        sourcesDoc.entries.push(row);
+        return { entryId: row.id, name: row.name, snapshotId: row.snapshotId };
+      },
+    });
+    try {
+      StarLens.fillSources(root, sourcesDoc);
+      assert.strictEqual(StarLens.descendantCount('snap-a4'), 2);
+      await StarLens.loadEntry(root, 'e1');
+      StarLens.setDraftClauses(StarLens.getDraftClauses().concat([{ kind: 'side', side: 'up' }]));
+      assert.strictEqual(StarLens.isDirty(root), true);
+      const cancelled = await StarLens.copyEntry(root, 'e1', () => false);
+      assert.strictEqual(cancelled, null);
+      assert.strictEqual(copies.length, 0);
+      assert.strictEqual(StarLens.getEntryId(), 'e1');
+      await StarLens.loadEntry(root, 'e1', () => true);
+
+      await StarLens.copyEntry(root, 'e1', () => true);
+      assert.strictEqual(copies.length, 1);
+      assert.strictEqual(StarLens.getEntryId(), 'e-copy');
+      assert.strictEqual(nameEl.value, 'Aligned-4 (1)');
+      assert.strictEqual(upd.hidden, false);
+      const orig = sourcesDoc.entries.find((e) => e.id === 'e1');
+      assert.strictEqual(orig.snapshotId, 'snap-a4');
+      assert.strictEqual(orig.folderId, 'f1');
+      const copied = sourcesDoc.entries.find((e) => e.id === 'e-copy');
+      assert.strictEqual(copied.snapshotId, 'snap-a4');
+      assert.strictEqual(copied.folderId, 'f1');
+
+      const stay = await StarLens.deleteEntry(root, 'e2', () => false);
+      assert.strictEqual(stay, null);
+      assert.strictEqual(deletes.length, 0);
+      assert.ok(sourcesDoc.entries.some((e) => e.id === 'e2'));
+      assert.strictEqual(StarLens.getEntryId(), 'e-copy');
+
+      const keepClauses = StarLens.getDraftClauses();
+      await StarLens.deleteEntry(root, 'e2', () => true);
+      assert.strictEqual(StarLens.getEntryId(), 'e-copy');
+      assert.deepStrictEqual(StarLens.getDraftClauses(), keepClauses);
+
+      nameEl.value = 'Aligned-4 (1)';
+      await StarLens.deleteEntry(root, 'e-copy', () => true);
+      assert.strictEqual(StarLens.getEntryId(), '');
+      assert.strictEqual(upd.hidden, true);
+      assert.deepStrictEqual(StarLens.getDraftClauses(), keepClauses);
+      assert.strictEqual(nameEl.value, 'Aligned-4 (1)');
+      assert.strictEqual(StarLens.isDirty(root), true);
+      const saved = await StarLens.savePopulation(root, false);
+      assert.strictEqual(saved.entryId, 'e-new');
+      assert.strictEqual(StarLens.getEntryId(), 'e-new');
+    } finally {
+      delete global.document;
+      delete global.localStorage;
+    }
+  });
+
+  await test('Stage 3C.1 load restores catalog checkmarks', async () => {
+    const catalog = { innerHTML: '' };
+    const map = {
+      '[data-save-name]': { value: '' },
+      '[data-save-note]': { textContent: '' },
+      '[data-pop-trigger]': { textContent: '' },
+      '[data-pop-menu]': { hidden: true, innerHTML: '' },
+      '[data-pop-search]': { value: '', focus() {} },
+      '[data-pop-list]': { innerHTML: '' },
+      '[data-pop-lineage]': { innerHTML: '' },
+      '[data-pop-ctx]': { hidden: true, style: {}, setAttribute() {}, getAttribute() { return ''; }, querySelector() { return { hidden: true, value: '', focus() {} }; } },
+      '[data-update]': { hidden: true },
+      '[data-draft-list]': { innerHTML: '', textContent: '' },
+      '[data-draft-count]': { textContent: '' },
+      '[data-coord-list]': catalog,
+      '[data-coord-search]': { value: '' },
+      '[data-coord-panel]': { hidden: true },
+      '[data-coord-id]': { value: '' },
+      '[data-coord-cmp]': { value: '>=' },
+      '[data-coord-bound]': { value: '' },
+      '[data-coord-label]': { textContent: '' },
+      '[data-coord-shown]': { textContent: '' },
+      '[data-coord-meta]': { textContent: '' },
+      '[data-slide="coord"]': { disabled: true, value: '', min: '', max: '', step: '' },
+      '[data-show]': { checked: false },
+      '[data-build]': { hidden: false },
+      '[data-compare]': { hidden: true },
+    };
+    const root = {
+      querySelector(sel) { return map[sel] || { value: '', checked: false, textContent: '', innerHTML: '', hidden: false, disabled: false, classList: { toggle() {} } }; },
+      querySelectorAll() { return []; },
+    };
+    const a4 = StarLens.aligned4Clauses();
+    const sourcesDoc = {
+      populations: [{ id: 'all', operation: 'universe', name: 'All Stars', count: 1 }],
+      entries: [{
+        id: 'e1', name: 'Aligned-4', snapshotId: 'snap-a4', parentId: 'uni',
+        evalParentSource: 'all', available: true, count: 10, clauses: a4,
+      }],
+    };
+    StarLens._resetForTests();
+    global.document = { getElementById(id) { return id === 'star-lens' ? root : null; } };
+    StarLens.init({
+      fetchEval: async () => ({ population: 1, lensPass: 1, chartView: 0, discovery: 0, holdout: 0, pass: [], numbers: [], events: [] }),
+      fetchSources: async () => sourcesDoc,
+    });
+    try {
+      StarLens.fillSources(root, sourcesDoc);
+      StarLens.setCatalogForTests([
+        { id: 'M15.Vwema', label: '15m VWEMA', group: 'Wozduh', timeframe: '15m', unit: 'x' },
+        { id: 'M15.Slope', label: '15m slope', group: 'Wozduh', timeframe: '15m', unit: 'x' },
+        { id: 'H1.Vwema', label: '1h VWEMA', group: 'Wozduh', timeframe: '1h', unit: 'x' },
+        { id: 'H1.Slope', label: '1h slope', group: 'Wozduh', timeframe: '1h', unit: 'x' },
+        { id: 'H4.Vwema', label: '4h VWEMA', group: 'Wozduh', timeframe: '4h', unit: 'x' },
+        { id: 'H4.Slope', label: '4h slope', group: 'Wozduh', timeframe: '4h', unit: 'x' },
+        { id: 'D1.Vwema', label: '1d VWEMA', group: 'Wozduh', timeframe: 'Daily', unit: 'x' },
+        { id: 'D1.Slope', label: '1d slope', group: 'Wozduh', timeframe: 'Daily', unit: 'x' },
+      ]);
+      await StarLens.loadEntry(root, 'e1');
+      assert.ok(StarLens.isAligned4(StarLens.getDraftClauses()));
+      a4.forEach((c) => {
+        assert.ok(StarLens.fieldDraftCount(c.field) > 0);
+        const re = new RegExp('data-coord-check="' + c.field.replace('.', '\\.') + '"[^>]*checked');
+        assert.ok(re.test(catalog.innerHTML), 'missing check for ' + c.field);
+      });
+      assert.ok(catalog.innerHTML.indexOf('data-fold="band:15m:wozduh"') >= 0);
+      assert.ok(/data-fold="band:15m:wozduh"[^>]*open/.test(catalog.innerHTML));
+      assert.ok(/data-fold="tf:1h"[^>]*open/.test(catalog.innerHTML));
+    } finally {
+      delete global.document;
+    }
+  });
+
+  await test('Stage 3C.3 lineage-only picker and one node per snapshot', async () => {
+    const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
+    assert.ok(!src.includes('data-show-lineage'));
+    assert.ok(!src.includes('star-lens-pop-search'));
+    assert.ok(!src.includes('<div data-pop-list>'));
+    assert.ok(!src.includes('data-pop-saved-group">Saved'));
+    assert.ok(!src.includes('>Built-in</div>'));
+    assert.ok(src.includes('data-pop-lineage'));
+    assert.ok(src.includes('data-lineage-pick'));
+    assert.ok(src.includes('star-lens-lineage-list'));
+
+    const menu = { hidden: true, innerHTML: '' };
+    const lineage = { innerHTML: '' };
+    const mem = {};
+    const map = {
+      '[data-save-name]': { value: '' },
+      '[data-save-note]': { textContent: '' },
+      '[data-pop-trigger]': { textContent: '' },
+      '[data-pop-menu]': menu,
+      '[data-pop-search]': { value: '', focus() {} },
+      '[data-pop-list]': { innerHTML: '' },
+      '[data-pop-lineage]': lineage,
+      '[data-pop-ctx]': { hidden: true, style: {}, setAttribute() {}, getAttribute() { return ''; }, querySelector() { return { hidden: true, value: '', focus() {} }; } },
+      '[data-update]': { hidden: true },
+      '[data-draft-list]': { innerHTML: '', textContent: '' },
+      '[data-draft-count]': { textContent: '' },
+      '[data-count-pop]': { textContent: '' },
+      '[data-count-lens]': { textContent: '' },
+      '[data-count-view]': { textContent: '' },
+      '[data-count-keep]': { textContent: '' },
+      '[data-count-disc]': { textContent: '' },
+      '[data-count-hold]': { textContent: '' },
+      '[data-show]': { checked: false },
+      '[data-coord-panel]': { hidden: true },
+      '[data-coord-id]': { value: '' },
+      '[data-build]': { hidden: false },
+      '[data-compare]': { hidden: true },
+    };
+    const root = {
+      querySelector(sel) { return map[sel] || { value: '', checked: false, textContent: '', innerHTML: '', hidden: false, disabled: false, classList: { toggle() {} } }; },
+      querySelectorAll() { return []; },
+    };
+    const a4 = StarLens.aligned4Clauses();
+    const sourcesDoc = {
+      populations: [
+        { id: 'all', populationId: 'uni-hash', operation: 'universe', name: 'All Stars', count: 8783 },
+        { id: 'up', populationId: 'source:up', operation: 'source', name: 'Up', count: 4392, parentId: 'uni-hash' },
+        { id: 'snap-a4', operation: 'lens', parentId: 'uni-hash', name: 'Aligned-4', count: 1751, clauses: a4 },
+        { id: 'snap-child', operation: 'lens', parentId: 'snap-a4', name: 'Child cut', count: 10 },
+        { id: 'snap-orphan', operation: 'lens', parentId: 'uni-hash', name: 'snap-orphan', count: 7 },
+        { id: 'snap-miss', operation: 'lens', parentId: 'no-such-parent', name: 'Hanging', count: 1 },
+        { id: 'cyc-a', operation: 'lens', parentId: 'cyc-b', name: 'Loop A', count: 1 },
+        { id: 'cyc-b', operation: 'lens', parentId: 'cyc-a', name: 'Loop B', count: 1 },
+      ],
+      folders: [{ id: 'f1', name: 'Work', order: 0 }],
+      entries: [
+        { id: 'e1', name: 'Aligned-4', snapshotId: 'snap-a4', parentId: 'uni-hash', evalParentSource: 'all', available: true, count: 1751, clauses: a4, folderId: 'f1', order: 0 },
+        { id: 'e1b', name: 'A4 alias', snapshotId: 'snap-a4', parentId: 'uni-hash', evalParentSource: 'all', available: true, count: 1751, clauses: a4, folderId: '', order: 1 },
+        { id: 'e-child', name: 'Child cut', snapshotId: 'snap-child', parentId: 'snap-a4', evalParentSource: 'snap-a4', available: true, count: 10, clauses: a4, folderId: 'f1', order: 1 },
+        { id: 'e-miss', name: 'Hanging', snapshotId: 'snap-miss', parentId: 'no-such-parent', evalParentSource: '', available: true, count: 1, folderId: '', order: 0 },
+        { id: 'e-loop', name: 'Loop A', snapshotId: 'cyc-a', parentId: 'cyc-b', evalParentSource: '', available: true, count: 1, folderId: '', order: 0 },
+      ],
+    };
+    global.localStorage = {
+      getItem(k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+      setItem(k, v) { mem[k] = String(v); },
+      removeItem(k) { delete mem[k]; },
+    };
+    StarLens._resetForTests();
+    global.document = { getElementById(id) { return id === 'star-lens' ? root : null; } };
+    StarLens.init({
+      fetchEval: async () => ({ population: 99, lensPass: 2, chartView: 0, discovery: 0, holdout: 0, pass: [], numbers: [], events: [] }),
+      fetchSources: async () => sourcesDoc,
+    });
+    try {
+      StarLens.fillSources(root, sourcesDoc);
+      assert.strictEqual(menu.hidden, true);
+      assert.ok(lineage.innerHTML.indexOf('All Stars') >= 0);
+      assert.ok(lineage.innerHTML.indexOf('Child cut') >= 0);
+      assert.ok(lineage.innerHTML.indexOf('Unnamed snapshot') >= 0);
+      assert.ok(lineage.innerHTML.indexOf('Hanging') >= 0);
+      assert.ok(lineage.innerHTML.indexOf('Work') < 0);
+      assert.ok(lineage.innerHTML.indexOf('Built-in') < 0);
+      assert.ok(lineage.innerHTML.indexOf('data-pop-entry') < 0);
+      assert.ok(lineage.innerHTML.indexOf('star-lens-lineage-list') >= 0);
+      assert.ok(lineage.innerHTML.indexOf('data-lineage-pick') >= 0);
+
+      const forest = StarLens.buildLineageForest();
+      const labels = [];
+      const ids = [];
+      function walk(n) {
+        if (!n) return;
+        labels.push(n.label);
+        ids.push(n.id);
+        (n.children || []).forEach(walk);
+      }
+      function findNode(nodes, id) {
+        let found = null;
+        function hunt(n) {
+          if (!n || found) return;
+          if (n.id === id) found = n;
+          (n.children || []).forEach(hunt);
+        }
+        (nodes || []).forEach(hunt);
+        return found;
+      }
+      forest.forEach(walk);
+      assert.strictEqual(forest[0].id, 'group:based');
+      assert.strictEqual(forest[1].id, 'group:saved');
+      assert.ok(labels.some((l) => l.indexOf('All Stars') >= 0));
+      assert.strictEqual(ids.filter((id) => id === 'snap-a4').length, 1);
+      const uni = findNode(forest, 'uni-hash');
+      assert.ok(uni);
+      assert.ok(!(uni.children || []).some((c) => c.id === 'snap-a4'));
+      const a4Node = findNode(forest[1].children, 'snap-a4');
+      assert.ok(a4Node);
+      assert.strictEqual((a4Node.aliases || []).length, 2);
+      assert.ok(a4Node.label.indexOf('Aligned-4') >= 0);
+      assert.ok(a4Node.label.indexOf('A4 alias') < 0);
+      const child = (a4Node.children || []).find((c) => c.id === 'snap-child');
+      assert.ok(child);
+      assert.strictEqual(child.parentId, 'snap-a4');
+      assert.ok(child.label.indexOf('Aligned-4') < 0);
+      assert.ok(child.label.indexOf('Child cut') >= 0);
+
+      await StarLens.selectLineageSnapshot(root, 'snap-a4');
+      assert.strictEqual(StarLens.getEntryId(), 'e1');
+      await StarLens.selectLineageSnapshot(root, 'uni-hash');
+      assert.strictEqual(StarLens.getEntryId(), '');
+      await StarLens.selectLineageSnapshot(root, 'snap-a4');
+      assert.strictEqual(StarLens.getEntryId(), 'e1');
+
+      await StarLens.loadEntry(root, 'e1');
+      assert.strictEqual(menu.hidden, true);
+      const clauses = StarLens.getDraftClauses();
+      const dirty = StarLens.isDirty(root);
+      const entryId = StarLens.getEntryId();
+      assert.strictEqual(StarLens.lineageNodeOpen('uni-hash'), true);
+      assert.strictEqual(StarLens.lineageNodeOpen('snap-a4'), true);
+      StarLens.toggleLineageOpen(root, 'snap-a4');
+      assert.strictEqual(StarLens.lineageNodeOpen('snap-a4'), false);
+      assert.strictEqual(StarLens.lineageNodeOpen('uni-hash'), true);
+      assert.ok(lineage.innerHTML.indexOf('Child cut') < 0);
+      assert.ok(lineage.innerHTML.indexOf('All Stars') >= 0);
+      assert.strictEqual(StarLens.getEntryId(), entryId);
+      assert.deepStrictEqual(StarLens.getDraftClauses(), clauses);
+      assert.strictEqual(StarLens.isDirty(root), dirty);
+      StarLens.hidePopMenu(root);
+      assert.strictEqual(menu.hidden, true);
+      assert.strictEqual(StarLens.lineageNodeOpen('snap-a4'), false);
+
+      mem[StarLens.LINEAGE_OPEN_KEY] = JSON.stringify({
+        'snap-a4': false,
+        'deleted-snap': false,
+        'uni-hash': true,
+      });
+      StarLens._resetForTests();
+      StarLens.init({
+        fetchEval: async () => ({ population: 99, lensPass: 2, chartView: 0, discovery: 0, holdout: 0, pass: [], numbers: [], events: [] }),
+        fetchSources: async () => sourcesDoc,
+      });
+      StarLens.fillSources(root, sourcesDoc);
+      assert.strictEqual(menu.hidden, true);
+      assert.strictEqual(StarLens.lineageNodeOpen('snap-a4'), false);
+      assert.strictEqual(StarLens.lineageNodeOpen('uni-hash'), true);
+      assert.strictEqual(StarLens.lineageNodeOpen('snap-child'), true);
+      assert.ok(lineage.innerHTML.indexOf('Child cut') < 0);
+      const stored = JSON.parse(mem[StarLens.LINEAGE_OPEN_KEY]);
+      assert.strictEqual(stored['deleted-snap'], false);
+      assert.strictEqual(stored['snap-a4'], false);
+    } finally {
+      delete global.document;
+      delete global.localStorage;
+    }
+  });
+
+  await test('Stage 3C.4 retire hides deleted snaps; BASED/SAVED groups', async () => {
+    const lineage = { innerHTML: '' };
+    const menu = { hidden: true, innerHTML: '' };
+    const mem = {};
+    const map = {
+      '[data-save-name]': { value: '' },
+      '[data-save-note]': { textContent: '' },
+      '[data-pop-trigger]': { textContent: '' },
+      '[data-pop-menu]': menu,
+      '[data-pop-lineage]': lineage,
+      '[data-pop-ctx]': { hidden: true, style: {}, setAttribute() {}, getAttribute() { return ''; }, querySelector() { return { hidden: true, value: '', focus() {} }; } },
+      '[data-update]': { hidden: true },
+      '[data-draft-list]': { innerHTML: '', textContent: '' },
+      '[data-draft-count]': { textContent: '' },
+      '[data-show]': { checked: false },
+      '[data-coord-panel]': { hidden: true },
+      '[data-coord-id]': { value: '' },
+      '[data-build]': { hidden: false },
+      '[data-compare]': { hidden: true },
+    };
+    const root = {
+      querySelector(sel) { return map[sel] || { value: '', checked: false, textContent: '', innerHTML: '', hidden: false, disabled: false, classList: { toggle() {} } }; },
+      querySelectorAll() { return []; },
+    };
+    function findNode(nodes, id) {
+      let found = null;
+      function hunt(n) {
+        if (!n || found) return;
+        if (n.id === id) found = n;
+        (n.children || []).forEach(hunt);
+      }
+      (nodes || []).forEach(hunt);
+      return found;
+    }
+    const basedPops = [
+      { id: 'all', populationId: 'uni-hash', operation: 'universe', name: 'All Stars', count: 8783 },
+      { id: 'up', populationId: 'source:up', operation: 'source', name: 'Up', count: 1, parentId: 'uni-hash' },
+      { id: 'down', populationId: 'source:down', operation: 'source', name: 'Down', count: 1, parentId: 'uni-hash' },
+      { id: 'survived', populationId: 'source:survived', operation: 'source', name: 'Survived', count: 1, parentId: 'uni-hash' },
+      { id: 'stop_first', populationId: 'source:stop_first', operation: 'source', name: 'Stop First', count: 1, parentId: 'uni-hash' },
+      { id: 'unordered', populationId: 'source:unordered', operation: 'source', name: 'Unordered', count: 1, parentId: 'uni-hash' },
+      { id: 'discovery', populationId: 'source:discovery', operation: 'source', name: 'Discovery', count: 1, parentId: 'uni-hash' },
+      { id: 'holdout', populationId: 'source:holdout', operation: 'source', name: 'Holdout', count: 1, parentId: 'uni-hash' },
+    ];
+    const pops = basedPops.concat([
+      { id: 'snap-parent', operation: 'lens', parentId: 'uni-hash', name: 'Parent cut', count: 50 },
+      { id: 'snap-child', operation: 'lens', parentId: 'snap-parent', name: 'Child cut', count: 10 },
+      { id: 'snap-grand', operation: 'lens', parentId: 'snap-child', name: 'Grand cut', count: 2 },
+      { id: 'snap-leaf', operation: 'lens', parentId: 'uni-hash', name: 'Leaf cut', count: 3 },
+      { id: 'snap-shared', operation: 'lens', parentId: 'uni-hash', name: 'Shared', count: 4 },
+    ]);
+    const entries = [
+      { id: 'e-parent', name: 'Parent cut', snapshotId: 'snap-parent', parentId: 'uni-hash', evalParentSource: 'all', available: true, count: 50 },
+      { id: 'e-child', name: 'Child cut', snapshotId: 'snap-child', parentId: 'snap-parent', evalParentSource: 'snap-parent', available: true, count: 10 },
+      { id: 'e-grand', name: 'Grand cut', snapshotId: 'snap-grand', parentId: 'snap-child', evalParentSource: 'snap-child', available: true, count: 2 },
+      { id: 'e-leaf', name: 'Leaf cut', snapshotId: 'snap-leaf', parentId: 'uni-hash', evalParentSource: 'all', available: true, count: 3 },
+      { id: 'e-shared', name: 'Shared', snapshotId: 'snap-shared', parentId: 'uni-hash', evalParentSource: 'all', available: true, count: 4 },
+      { id: 'e-shared-2', name: 'Shared (1)', snapshotId: 'snap-shared', parentId: 'uni-hash', evalParentSource: 'all', available: true, count: 4 },
+    ];
+    global.localStorage = {
+      getItem(k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+      setItem(k, v) { mem[k] = String(v); },
+      removeItem(k) { delete mem[k]; },
+    };
+    StarLens._resetForTests();
+    global.document = { getElementById(id) { return id === 'star-lens' ? root : null; } };
+    StarLens.init({
+      fetchEval: async () => ({ population: 1, lensPass: 1, chartView: 0, discovery: 0, holdout: 0, pass: [], numbers: [], events: [] }),
+      fetchSources: async () => ({ populations: pops, entries: entries, retiredSnapshotIDs: [] }),
+    });
+    try {
+      StarLens.fillSources(root, { populations: pops, entries: entries, retiredSnapshotIDs: [] });
+      let forest = StarLens.buildLineageForest();
+      assert.strictEqual(forest[0].label, 'BASED');
+      assert.strictEqual(forest[1].label, 'SAVED');
+      const basedNames = [];
+      function collect(n, acc) {
+        if (!n) return;
+        if (!n.group) acc.push(n.name || n.label);
+        (n.children || []).forEach((c) => collect(c, acc));
+      }
+      collect(forest[0], basedNames);
+      assert.deepStrictEqual(basedNames, [
+        'All Stars', 'Up', 'Down', 'Survived', 'Stop First', 'Unordered', 'Discovery', 'Holdout',
+      ]);
+      assert.ok(!findNode(forest[0].children, 'snap-parent'));
+      assert.ok(findNode(forest[1].children, 'snap-parent'));
+      assert.ok(findNode(forest, 'snap-child').parentId === 'snap-parent');
+      assert.ok(findNode(forest, 'snap-grand').parentId === 'snap-child');
+
+      const afterLeaf = entries.filter((e) => e.id !== 'e-leaf');
+      StarLens.fillSources(root, {
+        populations: pops, entries: afterLeaf, retiredSnapshotIDs: ['snap-leaf'],
+      });
+      forest = StarLens.buildLineageForest();
+      assert.strictEqual(findNode(forest, 'snap-leaf'), null);
+      assert.ok(lineage.innerHTML.indexOf('Leaf cut') < 0);
+      assert.ok(lineage.innerHTML.indexOf('Unnamed snapshot') < 0);
+
+      const afterParent = afterLeaf.filter((e) => e.id !== 'e-parent');
+      StarLens.fillSources(root, {
+        populations: pops, entries: afterParent, retiredSnapshotIDs: ['snap-leaf', 'snap-parent'],
+      });
+      forest = StarLens.buildLineageForest();
+      assert.strictEqual(findNode(forest, 'snap-parent'), null);
+      const child = findNode(forest[1].children, 'snap-child');
+      assert.ok(child);
+      assert.ok(child.label.indexOf('Child cut') >= 0);
+      assert.strictEqual(child.displayParentId, '');
+      assert.strictEqual(child.parentId, 'snap-parent');
+      const grand = findNode(child.children, 'snap-grand');
+      assert.ok(grand);
+      assert.strictEqual(grand.parentId, 'snap-child');
+      assert.ok(lineage.innerHTML.indexOf('Unnamed snapshot') < 0);
+      assert.ok(lineage.innerHTML.indexOf('Parent cut') < 0);
+
+      const afterOneAlias = afterParent.filter((e) => e.id !== 'e-shared-2');
+      StarLens.fillSources(root, {
+        populations: pops, entries: afterOneAlias, retiredSnapshotIDs: ['snap-leaf', 'snap-parent'],
+      });
+      forest = StarLens.buildLineageForest();
+      const shared = findNode(forest, 'snap-shared');
+      assert.ok(shared);
+      assert.strictEqual((shared.aliases || []).length, 1);
+
+      StarLens.toggleLineageOpen(root, 'group:based');
+      assert.strictEqual(StarLens.lineageNodeOpen('group:based'), false);
+      assert.strictEqual(StarLens.lineageNodeOpen('group:saved'), true);
+      StarLens.toggleLineageOpen(root, 'group:saved');
+      assert.strictEqual(StarLens.lineageNodeOpen('group:saved'), false);
+      assert.strictEqual(StarLens.lineageNodeOpen('group:based'), false);
     } finally {
       delete global.document;
       delete global.localStorage;

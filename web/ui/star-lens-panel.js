@@ -49,6 +49,8 @@ const StarLens = (() => {
     sourcesMeta: null,
     sourcesList: [],
     entriesList: [],
+    foldersList: [],
+    retiredSnapshotIDs: [],
     entryId: '',
     popSearch: '',
     baseline: '',
@@ -62,9 +64,14 @@ const StarLens = (() => {
     restoreNotice: '',
     infoPinned: false,
     hadWorkspace: false,
+    lineageOpen: null,
   };
 
   const CAT_HEIGHT_KEY = 'star-lens-cat-height';
+  const LINEAGE_OPEN_KEY = 'star-lens-lineage-open-v1';
+  const LINEAGE_BASED = 'group:based';
+  const LINEAGE_SAVED = 'group:saved';
+  const BASED_CATALOG = ['all', 'up', 'down', 'survived', 'stop_first', 'unordered', 'discovery', 'holdout'];
   const WORKSPACE_KEY = 'star-lens-workspace-v1';
   const WORKSPACE_VER = 2;
   const CONDITIONS_TIP = 'All conditions must pass (AND).';
@@ -76,6 +83,9 @@ const StarLens = (() => {
   let fetchRename = defaultRename;
   let fetchEntries = defaultEntries;
   let fetchEntryUpdate = defaultEntryUpdate;
+  let fetchOrganize = defaultOrganize;
+  let fetchCopy = defaultCopy;
+  let fetchDelete = defaultDelete;
   let fetchCompare = defaultCompare;
   let fetchCatalog = defaultCatalog;
   let visibleRangeMs = defaultVisibleRangeMs;
@@ -142,6 +152,45 @@ const StarLens = (() => {
       if (res.ok) return data;
       return { error: text || (data && data.error) || 'Update failed.' };
     }).catch(() => ({ error: 'Update failed.' }));
+  }
+  function defaultOrganize(body) {
+    return fetch('/api/research/star-lens/entries/organize', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).then(async (res) => {
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = { error: text }; }
+      if (res.ok) return data;
+      return { error: (data && (data.message || data.error)) || text || 'Organize failed.' };
+    }).catch(() => ({ error: 'Organize failed.' }));
+  }
+  function defaultCopy(body) {
+    return fetch('/api/research/star-lens/entries/copy', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).then(async (res) => {
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = { error: text }; }
+      if (res.ok) return data;
+      return { error: (data && (data.message || data.error)) || text || 'Copy failed.' };
+    }).catch(() => ({ error: 'Copy failed.' }));
+  }
+  function defaultDelete(body) {
+    return fetch('/api/research/star-lens/entries/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).then(async (res) => {
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = { error: text }; }
+      if (res.ok) return data;
+      return { error: (data && (data.message || data.error)) || text || 'Delete failed.' };
+    }).catch(() => ({ error: 'Delete failed.' }));
   }
   function defaultRename(body) {
     return fetch('/api/research/star-lens/rename', {
@@ -865,51 +914,494 @@ const StarLens = (() => {
   function hidePopCtx(root) {
     const ctx = root && root.querySelector('[data-pop-ctx]');
     if (ctx) ctx.hidden = true;
+    const row = ctx && typeof ctx.querySelector === 'function' ? ctx.querySelector('[data-ctx-name-row]') : null;
+    if (row) row.hidden = true;
+  }
+
+  function paintPopCtx(ctx, kind) {
+    if (!ctx) return;
+    const q = typeof ctx.querySelector === 'function' ? (sel) => ctx.querySelector(sel) : () => null;
+    const use = q('[data-use-parent]');
+    const copy = q('[data-copy-entry]');
+    const kill = q('[data-delete-entry]');
+    const neu = q('[data-new-folder]');
+    const ren = q('[data-rename-folder]');
+    const del = q('[data-delete-folder]');
+    const row = q('[data-ctx-name-row]');
+    if (use) use.hidden = kind !== 'entry';
+    if (copy) copy.hidden = kind !== 'entry';
+    if (kill) kill.hidden = kind !== 'entry';
+    if (neu) neu.hidden = kind !== 'saved';
+    if (ren) ren.hidden = kind !== 'folder';
+    if (del) del.hidden = kind !== 'folder';
+    if (row) row.hidden = true;
+    ctx.setAttribute('data-ctx-kind', kind || '');
+  }
+
+  function placePopCtx(ctx, ev) {
+    ctx.hidden = false;
+    ctx.style.position = 'fixed';
+    ctx.style.left = (ev && ev.clientX || 0) + 'px';
+    ctx.style.top = (ev && ev.clientY || 0) + 'px';
+  }
+
+  function popSnapshotKey(p) {
+    if (!p) return '';
+    if (p.populationId) return String(p.populationId);
+    return String(p.id || '');
+  }
+
+  function lineageLooksLikeId(name, id) {
+    const n = String(name || '');
+    const sid = String(id || '');
+    if (!n) return true;
+    if (n === sid) return true;
+    if (n.length === 8 && sid.indexOf(n) === 0) return true;
+    return false;
+  }
+
+  function lineagePrimaryName(node) {
+    if (!node || node.unresolved) return '';
+    if (node.name && !lineageLooksLikeId(node.name, node.id)) return String(node.name);
+    if (node.builtin) return String(node.name || 'Built-in');
+    const aliases = node.aliases || [];
+    if (aliases.length && aliases[0] && aliases[0].name) return String(aliases[0].name);
+    return '';
+  }
+
+  function lineageNodeLabel(node) {
+    if (!node) return 'Unresolved parent';
+    if (node.group) return node.name || '';
+    if (node.unresolved) return 'Unresolved parent';
+    if (node.cycle) return 'Cycle';
+    const count = formatCount(node.count);
+    const name = lineagePrimaryName(node);
+    if (name) return name + ' · ' + count;
+    return 'Unnamed snapshot · ' + count;
+  }
+
+  function retiredSet() {
+    const out = {};
+    (state.retiredSnapshotIDs || []).forEach((id) => {
+      if (id) out[String(id)] = true;
+    });
+    return out;
+  }
+
+  function isBasedCatalog(id) {
+    return BASED_CATALOG.indexOf(String(id || '')) >= 0;
+  }
+
+  function isBasedNode(n) {
+    return !!(n && n.builtin && isBasedCatalog(n.catalogId));
+  }
+
+  function visibleLineageParent(raw, retired, parentId) {
+    let cur = String(parentId || '');
+    let guard = 0;
+    while (cur && guard < 64) {
+      guard += 1;
+      if (retired[cur]) {
+        const skipped = raw[cur];
+        cur = skipped ? String(skipped.parentId || '') : '';
+        continue;
+      }
+      if (raw[cur]) return cur;
+      return '';
+    }
+    return '';
+  }
+
+  function buildLineageIndex() {
+    const retired = retiredSet();
+    const raw = {};
+    (state.sourcesList || []).forEach((p) => {
+      if (!p) return;
+      const key = popSnapshotKey(p);
+      if (!key) return;
+      const builtin = p.operation === 'universe' || p.operation === 'source' || !!(p.populationId && p.id !== p.populationId);
+      raw[key] = {
+        id: key,
+        catalogId: p.id,
+        name: p.name,
+        count: p.count,
+        parentId: p.parentId || '',
+        builtin: builtin,
+        aliases: [],
+        unresolved: false,
+      };
+    });
+    (state.entriesList || []).forEach((e) => {
+      if (!e || !e.snapshotId) return;
+      const key = String(e.snapshotId);
+      if (retired[key]) return;
+      if (!raw[key]) {
+        raw[key] = {
+          id: key, catalogId: key, name: e.name, count: e.count, parentId: e.parentId || '',
+          builtin: false, aliases: [], unresolved: false, missingFile: true,
+        };
+      }
+      raw[key].aliases.push({ id: e.id, name: e.name || 'Saved' });
+    });
+    const nodes = {};
+    Object.keys(raw).forEach((key) => {
+      if (retired[key]) return;
+      nodes[key] = raw[key];
+    });
+    const children = {};
+    Object.keys(nodes).forEach((key) => {
+      const n = nodes[key];
+      let pid = visibleLineageParent(raw, retired, n.parentId);
+      if (pid && isBasedNode(nodes[pid]) && !isBasedNode(n)) pid = '';
+      n.displayParentId = pid;
+      if (!pid) return;
+      if (!children[pid]) children[pid] = [];
+      if (children[pid].indexOf(key) < 0) children[pid].push(key);
+    });
+    return { nodes: nodes, children: children, raw: raw, retired: retired };
+  }
+
+  function readLineageOpen() {
+    const out = {};
+    try {
+      if (typeof localStorage === 'undefined') return out;
+      const raw = localStorage.getItem(LINEAGE_OPEN_KEY);
+      if (!raw) return out;
+      const doc = JSON.parse(raw);
+      if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return out;
+      Object.keys(doc).forEach((k) => { out[k] = !!doc[k]; });
+    } catch { /* preference only */ }
+    return out;
+  }
+
+  function writeLineageOpen() {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      localStorage.setItem(LINEAGE_OPEN_KEY, JSON.stringify(lineageOpenMap()));
+    } catch { /* preference only */ }
+  }
+
+  function lineageOpenMap() {
+    if (!state.lineageOpen || typeof state.lineageOpen !== 'object') {
+      state.lineageOpen = readLineageOpen();
+    }
+    return state.lineageOpen;
+  }
+
+  function lineageNodeOpen(id) {
+    const key = String(id || '');
+    if (!key) return true;
+    const map = lineageOpenMap();
+    if (!Object.prototype.hasOwnProperty.call(map, key)) return true;
+    return !!map[key];
+  }
+
+  function toggleLineageOpen(root, id) {
+    const key = String(id || '');
+    if (!key) return;
+    const map = lineageOpenMap();
+    map[key] = !lineageNodeOpen(key);
+    writeLineageOpen();
+    renderLineage(root);
+  }
+
+  function wrapLineageNode(n) {
+    const row = Object.assign({ children: [] }, n);
+    row.label = lineageNodeLabel(n);
+    const aliases = n.aliases || [];
+    row.current = !!(state.entryId && aliases.some((a) => a.id === state.entryId)) ||
+      (!state.entryId && n.builtin && (n.catalogId === state.source || n.id === state.source));
+    return row;
+  }
+
+  function selectLineageSnapshot(root, snapId) {
+    const key = String(snapId || '');
+    if (!key) return state.last;
+    const idx = buildLineageIndex();
+    const n = idx.nodes[key];
+    if (!n || n.unresolved) return state.last;
+    if (n.builtin) return pickBuiltin(root, n.catalogId || key);
+    const aliases = n.aliases || [];
+    if (aliases.length) return loadEntry(root, aliases[0].id);
+    if (n.catalogId) return pickBuiltin(root, n.catalogId);
+    return state.last;
+  }
+
+  function primaryAliasId(snapId) {
+    const idx = buildLineageIndex();
+    const n = idx.nodes[String(snapId || '')];
+    if (!n || !(n.aliases || []).length) return '';
+    return n.aliases[0].id;
+  }
+
+  function basedSortKey(n) {
+    const i = BASED_CATALOG.indexOf(n && n.catalogId ? String(n.catalogId) : '');
+    return i < 0 ? 999 : i;
+  }
+
+  function buildLineageForest() {
+    const idx = buildLineageIndex();
+    const visited = {};
+    function descKids(id, trail) {
+      visited[id] = true;
+      const nextTrail = Object.assign({}, trail);
+      if (nextTrail[id]) return [{ id: id, cycle: true, children: [], label: 'Cycle' }];
+      nextTrail[id] = true;
+      const kids = (idx.children[id] || []).slice();
+      kids.sort((a, b) => basedSortKey(idx.nodes[a]) - basedSortKey(idx.nodes[b]) ||
+        String(a).localeCompare(String(b)));
+      return kids.map((cid) => {
+        visited[cid] = true;
+        const n = idx.nodes[cid] || { id: cid, unresolved: true, aliases: [] };
+        const row = wrapLineageNode(n);
+        row.children = descKids(cid, nextTrail);
+        return row;
+      });
+    }
+    function treeFrom(ids) {
+      const rows = [];
+      ids.forEach((id) => {
+        if (!idx.nodes[id] || visited[id]) return;
+        const row = wrapLineageNode(idx.nodes[id]);
+        row.children = descKids(id, {});
+        rows.push(row);
+      });
+      return rows;
+    }
+    const basedIds = Object.keys(idx.nodes).filter((id) => isBasedNode(idx.nodes[id]));
+    basedIds.sort((a, b) => basedSortKey(idx.nodes[a]) - basedSortKey(idx.nodes[b]));
+    const basedRoots = basedIds.filter((id) => {
+      const pid = idx.nodes[id].displayParentId;
+      return !pid || !isBasedNode(idx.nodes[pid]);
+    });
+    const savedRoots = Object.keys(idx.nodes).filter((id) => {
+      const n = idx.nodes[id];
+      if (isBasedNode(n)) return false;
+      return !n.displayParentId;
+    }).sort();
+    const basedTree = treeFrom(basedRoots);
+    const savedTree = treeFrom(savedRoots);
+    Object.keys(idx.nodes).sort().forEach((id) => {
+      if (visited[id] || isBasedNode(idx.nodes[id])) return;
+      savedTree.push.apply(savedTree, treeFrom([id]));
+    });
+    return [
+      { id: LINEAGE_BASED, name: 'BASED', group: true, label: 'BASED', children: basedTree },
+      { id: LINEAGE_SAVED, name: 'SAVED', group: true, label: 'SAVED', children: savedTree },
+    ];
+  }
+
+  function lineageListHtml(nodes) {
+    if (!nodes || !nodes.length) return '';
+    let html = '<ul class="star-lens-lineage-list">';
+    nodes.forEach((node, i) => {
+      html += lineageItemHtml(node, i === nodes.length - 1);
+    });
+    html += '</ul>';
+    return html;
+  }
+
+  function lineageItemHtml(node, last) {
+    if (!node) return '';
+    const kids = node.children || [];
+    const canFold = kids.length > 0 && !node.cycle;
+    const open = !canFold || lineageNodeOpen(node.id);
+    const itemCls = ['star-lens-lineage-item'];
+    if (last) itemCls.push('is-last');
+    const nodeCls = ['star-lens-lineage-node'];
+    if (node.current) nodeCls.push('is-current');
+    if (node.group) nodeCls.push('is-group');
+    if (node.unresolved) nodeCls.push('is-unresolved');
+    if (node.cycle) nodeCls.push('is-cycle');
+    const tri = canFold
+      ? '<button type="button" class="star-lens-lineage-tri" data-lineage-tri="' +
+        escapeText(node.id) + '">' + (open ? '▼' : '▶') + '</button>'
+      : '<span class="star-lens-lineage-tri"></span>';
+    const canPick = !node.unresolved && !node.cycle && !node.group;
+    let html = '<li class="' + itemCls.join(' ') + '" data-lineage-id="' + escapeText(node.id || '') + '">';
+    html += '<div class="' + nodeCls.join(' ') + '">' + tri;
+    if (canPick) {
+      html += '<button type="button" class="star-lens-lineage-pick" data-lineage-pick="' +
+        escapeText(node.id) + '">' + escapeText(node.label || lineageNodeLabel(node)) + '</button>';
+    } else {
+      html += '<span>' + escapeText(node.label || lineageNodeLabel(node)) + '</span>';
+    }
+    html += '</div>';
+    if (open && kids.length) html += lineageListHtml(kids);
+    html += '</li>';
+    return html;
+  }
+
+  function renderLineage(root) {
+    const box = root && root.querySelector('[data-pop-lineage]');
+    if (!box) return null;
+    const forest = buildLineageForest();
+    const body = lineageListHtml(forest);
+    box.innerHTML = body || '<div class="star-lens-empty">No populations.</div>';
+    return forest;
+  }
+
+  function sortByOrder(rows) {
+    return (rows || []).slice().sort((a, b) => {
+      const ao = Number(a && a.order);
+      const bo = Number(b && b.order);
+      const na = Number.isFinite(ao) ? ao : 0;
+      const nb = Number.isFinite(bo) ? bo : 0;
+      if (na !== nb) return na - nb;
+      return String((a && a.id) || '').localeCompare(String((b && b.id) || ''));
+    });
+  }
+
+  function entryFolderId(e) {
+    return e && e.folderId ? String(e.folderId) : '';
+  }
+
+  function dragEnabled() {
+    return !popNameQuery();
+  }
+
+  function entryButtonHtml(e) {
+    const on = e.id === state.entryId ? ' is-on' : '';
+    const drag = dragEnabled() ? ' draggable="true"' : '';
+    return '<button type="button" class="star-lens-pop-item' + on + '" data-pop-entry="' +
+      escapeText(e.id) + '"' + drag + '>' +
+      escapeText((e.name || 'Saved') + ' · ' + formatCount(e.count)) + '</button>';
   }
 
   function renderPicker(root) {
     if (!root) return;
     const trigger = root.querySelector('[data-pop-trigger]');
-    const list = root.querySelector('[data-pop-list]');
     if (trigger) trigger.textContent = pickerLabel();
-    syncPopSearchInput(root);
-    if (!list) return;
-    const q = popNameQuery();
-    const builtins = (state.sourcesList || []).filter((p) => {
-      if (!p || isSavedChild(p)) return false;
-      return popNameMatches(p.name || p.id);
-    });
-    const saved = (state.entriesList || []).filter((e) => {
-      if (!e || e.available === false) return false;
-      return popNameMatches(e.name || 'Saved');
-    });
-    if (q && !builtins.length && !saved.length) {
-      list.innerHTML = '<div class="star-lens-empty">No matching populations.</div>';
-      syncUpdateButton(root);
-      return;
-    }
-    let html = '';
-    if (!q || builtins.length) {
-      html += '<div class="star-lens-pop-group">Built-in</div>';
-      builtins.forEach((p) => {
-        const on = !state.entryId && p.id === state.source ? ' is-on' : '';
-        html += '<button type="button" class="star-lens-pop-item' + on + '" data-pop-builtin="' +
-          escapeText(p.id) + '">' + escapeText((p.name || p.id) + ' · ' + formatCount(p.count)) + '</button>';
-      });
-    }
-    if (!q || saved.length) {
-      html += '<div class="star-lens-pop-group">Saved</div>';
-      if (!saved.length) {
-        html += '<div class="star-lens-empty">No saved populations.</div>';
-      }
-      saved.forEach((e) => {
-        const on = e.id === state.entryId ? ' is-on' : '';
-        html += '<button type="button" class="star-lens-pop-item' + on + '" data-pop-entry="' +
-          escapeText(e.id) + '">' + escapeText((e.name || 'Saved') + ' · ' + formatCount(e.count)) + '</button>';
-      });
-    }
-    list.innerHTML = html;
     syncUpdateButton(root);
+    renderLineage(root);
+  }
+
+  function newLocalId(prefix) {
+    return prefix + Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2);
+  }
+
+  function organizePayload() {
+    return {
+      folders: (state.foldersList || []).map((f) => ({
+        id: f.id, name: f.name, order: Number(f.order) || 0,
+      })),
+      entries: (state.entriesList || []).map((e) => ({
+        id: e.id, folderId: entryFolderId(e), order: Number(e.order) || 0,
+      })),
+    };
+  }
+
+  function renumberLocal(folderId) {
+    const rows = sortByOrder((state.entriesList || []).filter((e) => entryFolderId(e) === folderId));
+    rows.forEach((e, i) => { e.order = i; });
+  }
+
+  async function persistOrganize(root) {
+    const note = root && root.querySelector('[data-save-note]');
+    const res = await fetchOrganize(organizePayload());
+    if (res && res.error) {
+      if (note) note.textContent = res.error;
+      return res;
+    }
+    const doc = await fetchSources();
+    if (doc) fillSources(root, doc);
+    return res;
+  }
+
+  async function createFolder(root, name) {
+    const folders = (state.foldersList || []).slice();
+    const taken = {};
+    folders.forEach((f) => { taken[String(f.name || '')] = true; });
+    const cleaned = String(name || '').trim();
+    if (!cleaned) {
+      const note = root && root.querySelector('[data-save-note]');
+      if (note) note.textContent = 'Folder name is empty.';
+      return null;
+    }
+    if (taken[cleaned]) {
+      const note = root && root.querySelector('[data-save-note]');
+      if (note) note.textContent = 'That folder name is already used.';
+      return null;
+    }
+    folders.push({ id: newLocalId('f'), name: cleaned, order: folders.length });
+    state.foldersList = folders;
+    renderPicker(root);
+    return persistOrganize(root);
+  }
+
+  async function renameFolder(root, folderId, name) {
+    const cleaned = String(name || '').trim();
+    const folders = (state.foldersList || []).map((f) => Object.assign({}, f));
+    const row = folders.find((f) => f.id === folderId);
+    if (!row) return null;
+    if (!cleaned) return null;
+    if (folders.some((f) => f.id !== folderId && f.name === cleaned)) {
+      const note = root && root.querySelector('[data-save-note]');
+      if (note) note.textContent = 'That folder name is already used.';
+      return null;
+    }
+    row.name = cleaned;
+    state.foldersList = folders;
+    renderPicker(root);
+    return persistOrganize(root);
+  }
+
+  async function deleteFolder(root, folderId) {
+    const keep = (state.foldersList || []).filter((f) => f.id !== folderId);
+    keep.forEach((f, i) => { f.order = i; });
+    const moving = sortByOrder((state.entriesList || []).filter((e) => entryFolderId(e) === folderId));
+    let next = starlensNextRootOrder();
+    moving.forEach((e) => {
+      e.folderId = '';
+      e.order = next;
+      next += 1;
+    });
+    state.foldersList = keep;
+    renderPicker(root);
+    return persistOrganize(root);
+  }
+
+  function starlensNextRootOrder() {
+    const root = (state.entriesList || []).filter((e) => !entryFolderId(e));
+    let max = -1;
+    root.forEach((e) => {
+      const n = Number(e.order);
+      if (Number.isFinite(n) && n > max) max = n;
+    });
+    return max + 1;
+  }
+
+  async function moveEntry(root, entryId, folderId, index) {
+    const dest = folderId || '';
+    const ent = findEntry(entryId);
+    if (!ent) return null;
+    const from = entryFolderId(ent);
+    const destRows = sortByOrder((state.entriesList || []).filter((e) => {
+      return e.id !== entryId && entryFolderId(e) === dest;
+    }));
+    let at = Number(index);
+    if (!Number.isFinite(at) || at < 0 || at > destRows.length) at = destRows.length;
+    destRows.splice(at, 0, ent);
+    ent.folderId = dest;
+    destRows.forEach((e, i) => { e.order = i; });
+    if (from !== dest) renumberLocal(from);
+    renderPicker(root);
+    return persistOrganize(root);
+  }
+
+  function dropTargetFrom(el) {
+    if (!el || !el.closest) return null;
+    const folder = el.closest('[data-pop-folder]');
+    if (folder) return { folderId: folder.getAttribute('data-pop-folder') || '', beforeId: '', el: folder };
+    const saved = el.closest('[data-pop-saved-group]');
+    if (saved) return { folderId: '', beforeId: '', el: saved };
+    const entry = el.closest('[data-pop-entry]');
+    if (entry) {
+      const id = entry.getAttribute('data-pop-entry') || '';
+      const row = findEntry(id);
+      return { folderId: row ? entryFolderId(row) : '', beforeId: id, el: entry };
+    }
+    return null;
   }
 
   function syncNameField(root) {
@@ -927,6 +1419,8 @@ const StarLens = (() => {
     if (!doc || !doc.populations) return;
     state.sourcesList = doc.populations;
     state.entriesList = Array.isArray(doc.entries) ? doc.entries : [];
+    state.foldersList = Array.isArray(doc.folders) ? doc.folders : [];
+    state.retiredSnapshotIDs = Array.isArray(doc.retiredSnapshotIDs) ? doc.retiredSnapshotIDs.map(String) : [];
     state.sourcesMeta = { outcomeDigest: doc.outcomeDigest, holdoutAt: doc.holdoutAt };
     fillCompareSources(root, doc);
     renderPicker(root);
@@ -1124,6 +1618,80 @@ const StarLens = (() => {
     return applyEmptyParent(root, next);
   }
 
+  function descendantCount(snapshotId) {
+    const want = String(snapshotId || '');
+    if (!want) return 0;
+    const kids = {};
+    (state.sourcesList || []).forEach((p) => {
+      if (!p || !p.id || !p.parentId) return;
+      if (!kids[p.parentId]) kids[p.parentId] = [];
+      kids[p.parentId].push(p.id);
+    });
+    const seen = {};
+    function walk(id) {
+      (kids[id] || []).forEach((c) => {
+        if (seen[c]) return;
+        seen[c] = true;
+        walk(c);
+      });
+    }
+    walk(want);
+    return Object.keys(seen).length;
+  }
+
+  function deleteConfirmMessage(ent) {
+    const name = (ent && ent.name) || 'Saved';
+    let msg = "Are you sure you want to delete '" + name + "'?\n\n" +
+      'This removes the saved name. Certified snapshots and any populations derived from them are kept.';
+    const n = ent ? (Number.isFinite(Number(ent.descendantCount)) ? Number(ent.descendantCount) : descendantCount(ent.snapshotId)) : 0;
+    if (n > 0) {
+      msg += '\n\n' + n + ' derived snapshot(s) still depend on this population\'s snapshot. They will stay valid.';
+    }
+    return msg;
+  }
+
+  async function copyEntry(root, entryId, ask) {
+    const ent = findEntry(entryId);
+    if (!ent) return null;
+    if (!confirmDirty(root, 'Load this saved definition? The current BUILD draft will be replaced.', ask)) {
+      return null;
+    }
+    const note = root && root.querySelector('[data-save-note]');
+    const saved = await fetchCopy({ entryId: ent.id });
+    if (!saved || saved.error || !saved.entryId) {
+      if (note) note.textContent = (saved && saved.error) || 'Copy failed.';
+      return saved;
+    }
+    const doc = await fetchSources();
+    if (doc) fillSources(root, doc);
+    return loadEntry(root, saved.entryId, () => true);
+  }
+
+  async function deleteEntry(root, entryId, ask) {
+    const ent = findEntry(entryId);
+    if (!ent) return null;
+    if (!askUser(deleteConfirmMessage(ent), ask)) return null;
+    const note = root && root.querySelector('[data-save-note]');
+    const res = await fetchDelete({ entryId: ent.id });
+    if (!res || res.error) {
+      if (note) note.textContent = (res && res.error) || 'Delete failed.';
+      return res;
+    }
+    const loaded = state.entryId === ent.id;
+    if (loaded) {
+      state.entryId = '';
+      state.nameTouched = true;
+    }
+    const doc = await fetchSources();
+    if (doc) fillSources(root, doc);
+    if (loaded) {
+      persistWorkspace(root);
+      syncUpdateButton(root);
+      renderPicker(root);
+    }
+    return res;
+  }
+
   function loadEntry(root, entryId, ask) {
     const ent = findEntry(entryId);
     if (!ent) {
@@ -1169,6 +1737,7 @@ const StarLens = (() => {
     clearCoordinateStaging(root);
     syncFormControlsFromDraft(root);
     const firstField = clauses.find((c) => c && c.field);
+    revealDraftFolds();
     if (firstField) pickCoordinate(root, firstField.field);
     refreshDraftViews(root);
     renderPicker(root);
@@ -1231,6 +1800,7 @@ const StarLens = (() => {
     if (root) {
       const note = root.querySelector('[data-restore-note]');
       if (note) note.textContent = notice;
+      revealDraftFolds();
       renderCatalog(root, state.catalog);
       syncFormControlsFromDraft(root);
       if (state.selectedField) pickCoordinate(root, state.selectedField);
@@ -1266,6 +1836,29 @@ const StarLens = (() => {
   function catalogFoldOpen(key, fallback) {
     if (!Object.prototype.hasOwnProperty.call(state.catalogOpen, key)) return fallback;
     return !!state.catalogOpen[key];
+  }
+
+  function groupHasDraft(g) {
+    return Metric.memberIds(g).some((id) => fieldDraftCount(id) > 0);
+  }
+
+  function revealDraftFolds() {
+    Metric.bundleCatalog(state.catalog).forEach((sec) => {
+      let tfHit = false;
+      (sec.bands || []).forEach((b) => {
+        let bandHit = false;
+        (b.groups || []).forEach((g) => {
+          if (!groupHasDraft(g)) return;
+          bandHit = true;
+          tfHit = true;
+          const fatherId = g.level && g.level.id;
+          const childHit = Metric.memberIds(g).some((id) => id && id !== fatherId && fieldDraftCount(id) > 0);
+          if (childHit && Metric.canExpand(g)) state.catalogOpen[g.key] = true;
+        });
+        if (bandHit) state.catalogOpen['band:' + sec.title + ':' + b.band] = true;
+      });
+      if (tfHit) state.catalogOpen['tf:' + sec.title] = true;
+    });
   }
 
   function groupHit(g, q) {
@@ -1978,10 +2571,16 @@ const StarLens = (() => {
       '<div class="star-lens-picker" data-pop-picker>' +
       '<button type="button" class="star-lens-pop-trigger" data-pop-trigger>All Stars</button>' +
       '<div class="star-lens-pop-menu" data-pop-menu hidden>' +
-      '<input type="search" class="star-lens-pop-search" data-pop-search placeholder="Search" autocomplete="off">' +
-      '<div data-pop-list></div></div>' +
+      '<div class="star-lens-pop-lineage" data-pop-lineage></div></div>' +
       '<div class="star-lens-pop-ctx" data-pop-ctx hidden>' +
-      '<button type="button" data-use-parent>Use as parent</button></div></div>' +
+      '<button type="button" data-use-parent>Use as parent</button>' +
+      '<button type="button" data-copy-entry>Copy</button>' +
+      '<button type="button" data-delete-entry>Delete</button>' +
+      '<button type="button" data-new-folder>New folder</button>' +
+      '<button type="button" data-rename-folder>Rename folder</button>' +
+      '<button type="button" data-delete-folder>Delete folder</button>' +
+      '<div data-ctx-name-row hidden><input data-ctx-name placeholder="Folder name">' +
+      '<button type="button" data-ctx-name-ok>OK</button></div></div></div>' +
       '<div class="star-lens-row star-lens-row--controls">' +
       '<button type="button" data-aligned4>Aligned-4</button>' +
       '</div>' +
@@ -2157,6 +2756,17 @@ const StarLens = (() => {
         persistSoon(root);
         return;
       }
+      const linTri = ev.target && ev.target.closest ? ev.target.closest('[data-lineage-tri]') : null;
+      if (linTri) {
+        ev.preventDefault();
+        toggleLineageOpen(root, linTri.getAttribute('data-lineage-tri'));
+        return;
+      }
+      const linPick = ev.target && ev.target.closest ? ev.target.closest('[data-lineage-pick]') : null;
+      if (linPick) {
+        selectLineageSnapshot(root, linPick.getAttribute('data-lineage-pick'));
+        return;
+      }
       const builtin = ev.target && ev.target.closest ? ev.target.closest('[data-pop-builtin]') : null;
       if (builtin) {
         pickBuiltin(root, builtin.getAttribute('data-pop-builtin'));
@@ -2175,6 +2785,67 @@ const StarLens = (() => {
         if (id) useAsParent(root, id);
         return;
       }
+      const copyBtn = ev.target && ev.target.closest ? ev.target.closest('[data-copy-entry]') : null;
+      if (copyBtn) {
+        const ctx = root.querySelector('[data-pop-ctx]');
+        const id = ctx && ctx.getAttribute('data-ctx-entry');
+        hidePopCtx(root);
+        if (id) copyEntry(root, id);
+        return;
+      }
+      const deleteEntryBtn = ev.target && ev.target.closest ? ev.target.closest('[data-delete-entry]') : null;
+      if (deleteEntryBtn) {
+        const ctx = root.querySelector('[data-pop-ctx]');
+        const id = ctx && ctx.getAttribute('data-ctx-entry');
+        hidePopCtx(root);
+        if (id) deleteEntry(root, id);
+        return;
+      }
+      const newFolder = ev.target && ev.target.closest ? ev.target.closest('[data-new-folder]') : null;
+      if (newFolder) {
+        const ctx = root.querySelector('[data-pop-ctx]');
+        const row = ctx && ctx.querySelector('[data-ctx-name-row]');
+        const inp = ctx && ctx.querySelector('[data-ctx-name]');
+        if (row) row.hidden = false;
+        if (inp) { inp.value = ''; if (inp.focus) inp.focus(); }
+        if (ctx) ctx.setAttribute('data-ctx-kind', 'new-folder');
+        return;
+      }
+      const renameFolderBtn = ev.target && ev.target.closest ? ev.target.closest('[data-rename-folder]') : null;
+      if (renameFolderBtn) {
+        const ctx = root.querySelector('[data-pop-ctx]');
+        const row = ctx && ctx.querySelector('[data-ctx-name-row]');
+        const inp = ctx && ctx.querySelector('[data-ctx-name]');
+        const id = ctx && ctx.getAttribute('data-ctx-folder');
+        const f = (state.foldersList || []).find((x) => x.id === id);
+        if (row) row.hidden = false;
+        if (inp) { inp.value = f ? String(f.name || '') : ''; if (inp.focus) inp.focus(); }
+        if (ctx) ctx.setAttribute('data-ctx-kind', 'rename-folder');
+        return;
+      }
+      const deleteFolderBtn = ev.target && ev.target.closest ? ev.target.closest('[data-delete-folder]') : null;
+      if (deleteFolderBtn) {
+        const ctx = root.querySelector('[data-pop-ctx]');
+        const id = ctx && ctx.getAttribute('data-ctx-folder');
+        hidePopCtx(root);
+        if (id) deleteFolder(root, id);
+        return;
+      }
+      const nameOk = ev.target && ev.target.closest ? ev.target.closest('[data-ctx-name-ok]') : null;
+      if (nameOk) {
+        const ctx = root.querySelector('[data-pop-ctx]');
+        const inp = ctx && ctx.querySelector('[data-ctx-name]');
+        const kind = ctx && ctx.getAttribute('data-ctx-kind');
+        const name = inp ? inp.value : '';
+        hidePopCtx(root);
+        if (kind === 'new-folder') createFolder(root, name);
+        if (kind === 'rename-folder') {
+          const id = ctx && ctx.getAttribute('data-ctx-folder');
+          if (id) renameFolder(root, id, name);
+        }
+        return;
+      }
+      if (ev.target && ev.target.closest && ev.target.closest('[data-pop-folder]')) return;
       const trigger = ev.target && ev.target.closest ? ev.target.closest('[data-pop-trigger]') : null;
       if (trigger) {
         const menu = root.querySelector('[data-pop-menu]');
@@ -2182,7 +2853,6 @@ const StarLens = (() => {
           if (menu.hidden) {
             menu.hidden = false;
             hidePopCtx(root);
-            focusPopSearch(root);
           } else {
             hidePopMenu(root);
           }
@@ -2242,11 +2912,6 @@ const StarLens = (() => {
         return;
       }
       if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-coord-search') != null) return;
-      if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-pop-search') != null) {
-        state.popSearch = ev.target.value;
-        renderPicker(root);
-        return;
-      }
       const slide = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-slide');
       if (!slide) return;
       if (slide === 'coord') {
@@ -2296,29 +2961,104 @@ const StarLens = (() => {
       upd.addEventListener('click', () => { updateEntry(root); });
     }
     root.addEventListener('contextmenu', (ev) => {
-      const row = ev.target && ev.target.closest ? ev.target.closest('[data-pop-entry]') : null;
-      if (!row) return;
-      ev.preventDefault();
       const ctx = root.querySelector('[data-pop-ctx]');
-      if (!ctx) return;
-      ctx.hidden = false;
-      ctx.setAttribute('data-ctx-entry', row.getAttribute('data-pop-entry') || '');
-      ctx.style.position = 'fixed';
-      ctx.style.left = ev.clientX + 'px';
-      ctx.style.top = ev.clientY + 'px';
+      if (!ctx || !ev.target || !ev.target.closest) return;
+      const row = ev.target.closest('[data-pop-entry]');
+      if (row) {
+        ev.preventDefault();
+        paintPopCtx(ctx, 'entry');
+        ctx.setAttribute('data-ctx-entry', row.getAttribute('data-pop-entry') || '');
+        placePopCtx(ctx, ev);
+        return;
+      }
+      const lin = ev.target.closest('[data-lineage-id]');
+      if (lin) {
+        ev.preventDefault();
+        const entryId = primaryAliasId(lin.getAttribute('data-lineage-id'));
+        if (entryId) {
+          paintPopCtx(ctx, 'entry');
+          ctx.setAttribute('data-ctx-entry', entryId);
+        } else {
+          paintPopCtx(ctx, 'saved');
+        }
+        placePopCtx(ctx, ev);
+        return;
+      }
+      const folder = ev.target.closest('[data-pop-folder]');
+      if (folder) {
+        ev.preventDefault();
+        paintPopCtx(ctx, 'folder');
+        ctx.setAttribute('data-ctx-folder', folder.getAttribute('data-pop-folder') || '');
+        placePopCtx(ctx, ev);
+        return;
+      }
+      const linBox = ev.target.closest('[data-pop-lineage]');
+      if (linBox) {
+        ev.preventDefault();
+        paintPopCtx(ctx, 'saved');
+        placePopCtx(ctx, ev);
+      }
+    });
+    root.addEventListener('dragstart', (ev) => {
+      const el = ev.target && ev.target.closest ? ev.target.closest('[data-pop-entry]') : null;
+      if (!el) return;
+      if (!dragEnabled()) {
+        ev.preventDefault();
+        return;
+      }
+      const id = el.getAttribute('data-pop-entry') || '';
+      if (ev.dataTransfer) {
+        ev.dataTransfer.effectAllowed = 'move';
+        ev.dataTransfer.setData('text/plain', id);
+      }
+      state.dragEntryId = id;
+    });
+    root.addEventListener('dragover', (ev) => {
+      if (!dragEnabled()) return;
+      const t = dropTargetFrom(ev.target);
+      if (!t) return;
+      ev.preventDefault();
+      const list = root.querySelector('[data-pop-list]');
+      if (list && list.querySelectorAll) {
+        list.querySelectorAll('.is-drop').forEach((n) => n.classList.remove('is-drop'));
+      }
+      if (t.el && t.el.classList) t.el.classList.add('is-drop');
+    });
+    root.addEventListener('drop', (ev) => {
+      if (!dragEnabled()) return;
+      const t = dropTargetFrom(ev.target);
+      if (!t) return;
+      ev.preventDefault();
+      const list = root.querySelector('[data-pop-list]');
+      if (list && list.querySelectorAll) {
+        list.querySelectorAll('.is-drop').forEach((n) => n.classList.remove('is-drop'));
+      }
+      const id = (ev.dataTransfer && ev.dataTransfer.getData('text/plain')) || state.dragEntryId || '';
+      state.dragEntryId = '';
+      if (!id || t.beforeId === id) return;
+      if (t.beforeId) {
+        const row = findEntry(t.beforeId);
+        const dest = row ? entryFolderId(row) : t.folderId;
+        const destRows = sortByOrder((state.entriesList || []).filter((e) => {
+          return e.id !== id && entryFolderId(e) === dest;
+        }));
+        let idx = destRows.findIndex((e) => e.id === t.beforeId);
+        if (idx < 0) idx = destRows.length;
+        if (t.el && t.el.getBoundingClientRect) {
+          const rect = t.el.getBoundingClientRect();
+          if (ev.clientY > rect.top + rect.height / 2) idx += 1;
+        }
+        moveEntry(root, id, dest, idx);
+        return;
+      }
+      moveEntry(root, id, t.folderId);
     });
     if (typeof document !== 'undefined') {
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
         const menu = root.querySelector('[data-pop-menu]');
         if (menu && !menu.hidden) {
-          if (popNameQuery()) {
-            clearPopSearch(root);
-            renderPicker(root);
-            focusPopSearch(root);
-          } else {
-            hidePopMenu(root);
-          }
+          hidePopMenu(root);
           return;
         }
       });
@@ -2416,6 +3156,9 @@ const StarLens = (() => {
     if (opts && typeof opts.fetchSave === 'function') fetchSave = opts.fetchSave;
     if (opts && typeof opts.fetchEntries === 'function') fetchEntries = opts.fetchEntries;
     if (opts && typeof opts.fetchEntryUpdate === 'function') fetchEntryUpdate = opts.fetchEntryUpdate;
+    if (opts && typeof opts.fetchOrganize === 'function') fetchOrganize = opts.fetchOrganize;
+    if (opts && typeof opts.fetchCopy === 'function') fetchCopy = opts.fetchCopy;
+    if (opts && typeof opts.fetchDelete === 'function') fetchDelete = opts.fetchDelete;
     if (opts && typeof opts.fetchRename === 'function') fetchRename = opts.fetchRename;
     if (opts && typeof opts.fetchCompare === 'function') fetchCompare = opts.fetchCompare;
     if (opts && typeof opts.fetchCatalog === 'function') fetchCatalog = opts.fetchCatalog;
@@ -2449,7 +3192,10 @@ const StarLens = (() => {
     state.sourcesMeta = null;
     state.sourcesList = [];
     state.entriesList = [];
+    state.foldersList = [];
+    state.retiredSnapshotIDs = [];
     state.entryId = '';
+    state.lineageOpen = null;
     state.popSearch = '';
     state.baseline = '';
     state.nameTouched = false;
@@ -2491,6 +3237,18 @@ const StarLens = (() => {
     pickBuiltin,
     loadEntry,
     useAsParent,
+    createFolder,
+    renameFolder,
+    deleteFolder,
+    moveEntry,
+    copyEntry,
+    deleteEntry,
+    descendantCount,
+    buildLineageForest,
+    renderLineage,
+    lineageNodeOpen,
+    toggleLineageOpen,
+    selectLineageSnapshot,
     savePopulation,
     updateEntry,
     isDirty,
@@ -2516,6 +3274,7 @@ const StarLens = (() => {
     hideLensInfo,
     CONDITIONS_TIP,
     WORKSPACE_KEY,
+    LINEAGE_OPEN_KEY,
     getRestoreNotice() { return state.restoreNotice; },
     getInfoPinned() { return !!state.infoPinned; },
     runCompare,

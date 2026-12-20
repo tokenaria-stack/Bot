@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3 — lineage picker, delete retire, BASED/SAVED (Dec 2026)
+
+**Context:** Stages 1–2 left a Built-in/Saved list plus inspect-only lineage. Delete removed the Entry but sources still listed the snapshot file, so the tree showed Unnamed snapshot and descendants looked like files under a ghost parent.
+
+**Decision:** One dropdown is the ancestry tree. BASED holds the eight built-ins; SAVED holds user snapshots with real ParentID among themselves (not nested under BASED). One node per snapshot ID; aliases are metadata. Load/pick on node click. Delete still never removes snapshot files; last Entry retires the ID. The picker skips retired IDs and attaches surviving children to the next visible ancestor without rewriting ParentID (eval parent stays the retired file). Catalog load opens folds so saved conditions show checkmarks. Expansion keyed by snapshot/group ID in localStorage.
+
+**Rejected:** Always-visible second lineage panel — **Reason:** two pickers. Built-in/Saved list plus lineage in one menu — **Reason:** duplicate names. Mutating child ParentID on delete — **Reason:** would change Evaluate membership. Deleting snapshot files that descendants still reference — **Reason:** immutability and eval. Joining all alias names into the node label — **Reason:** looks like parent→child copies. Search list in this freeze — **Reason:** lineage-only menu.
+
+**Consequences:** Operator accepted and froze Stage 3. Microscope E remains later. Overlay lifecycle stays parked.
+
+---
+
 ## STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-2 — picker name search (Dec 2026)
 
 **Context:** Stage 1 picker listed Built-in and Saved in full. As saved Entries grow, finding a name needed a filter without changing research semantics.

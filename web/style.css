@@ -2326,7 +2326,7 @@ body.star-inspection-docked #tab-live,
   z-index: 40;
   left: 0;
   right: 0;
-  max-height: 240px;
+  max-height: 360px;
   overflow: auto;
   background: #1e222d;
   border: 1px solid #2a2e39;
@@ -2365,8 +2365,13 @@ body.star-inspection-docked #tab-live,
   cursor: pointer;
 }
 .star-lens-pop-item.is-on,
-.star-lens-pop-item:hover {
+.star-lens-pop-item:hover,
+.star-lens-pop-item.is-drop,
+.star-lens-pop-group.is-drop {
   background: #2a2e39;
+}
+.star-lens-pop-folder {
+  cursor: context-menu;
 }
 .star-lens-pop-ctx {
   z-index: 50;
@@ -2385,6 +2390,111 @@ body.star-inspection-docked #tab-live,
   font-size: 11px;
   padding: 4px 8px;
   cursor: pointer;
+}
+.star-lens-pop-lineage {
+  position: relative;
+  z-index: 1;
+  margin: 4px 0 0;
+  padding: 4px 0 2px;
+  border: 0;
+  border-top: 1px solid #2a2e39;
+  background: transparent;
+}
+.star-lens-lineage-title {
+  color: #787b86;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 8px 6px;
+}
+.star-lens-lineage-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 12px;
+}
+.star-lens-pop-lineage > .star-lens-lineage-list {
+  padding-left: 8px;
+}
+.star-lens-lineage-item {
+  position: relative;
+}
+.star-lens-lineage-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid #434651;
+}
+.star-lens-lineage-item.is-last::before {
+  bottom: auto;
+  height: 11px;
+}
+.star-lens-lineage-item::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  width: 10px;
+  border-top: 1px solid #434651;
+}
+.star-lens-lineage-node {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #d1d4dc;
+  font-size: 11px;
+  padding: 3px 8px 3px 12px;
+  font-variant-numeric: tabular-nums;
+}
+.star-lens-lineage-tri {
+  flex: 0 0 14px;
+  width: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #787b86;
+  font-size: 9px;
+  line-height: 14px;
+  cursor: pointer;
+}
+.star-lens-lineage-pick {
+  flex: 1 1 auto;
+  text-align: left;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.star-lens-lineage-node.is-current {
+  background: #2a2e39;
+}
+.star-lens-lineage-node.is-group {
+  color: #787b86;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.star-lens-lineage-node.is-unresolved,
+.star-lens-lineage-node.is-cycle {
+  color: #787b86;
+  font-style: italic;
+}
+.star-lens-pop-ctx input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 22px;
+  margin: 4px 0;
+  padding: 0 6px;
+  background: #131722;
+  color: #d1d4dc;
+  border: 1px solid #2a2e39;
+  font-size: 11px;
 }
 .star-lens-help[data-save-note] {
   margin: 4px 0 6px;
