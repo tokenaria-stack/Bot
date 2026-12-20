@@ -50,6 +50,7 @@ const StarLens = (() => {
     sourcesList: [],
     entriesList: [],
     entryId: '',
+    popSearch: '',
     baseline: '',
     nameTouched: false,
     conditionsOpen: true,
@@ -825,10 +826,40 @@ const StarLens = (() => {
     return (b && b.name) || id;
   }
 
+  function popNameQuery() {
+    return String(state.popSearch || '').trim().toLowerCase();
+  }
+
+  function popNameMatches(name) {
+    const q = popNameQuery();
+    if (!q) return true;
+    return String(name || '').toLowerCase().indexOf(q) >= 0;
+  }
+
+  function clearPopSearch(root) {
+    state.popSearch = '';
+    const el = root && root.querySelector('[data-pop-search]');
+    if (el) el.value = '';
+  }
+
+  function syncPopSearchInput(root) {
+    const el = root && root.querySelector('[data-pop-search]');
+    if (el) el.value = state.popSearch || '';
+  }
+
+  function focusPopSearch(root) {
+    syncPopSearchInput(root);
+    const el = root && root.querySelector('[data-pop-search]');
+    if (el && typeof el.focus === 'function') el.focus();
+  }
+
   function hidePopMenu(root) {
     const menu = root && root.querySelector('[data-pop-menu]');
     if (menu) menu.hidden = true;
     hidePopCtx(root);
+    const hadQuery = !!popNameQuery() || !!String(state.popSearch || '');
+    clearPopSearch(root);
+    if (hadQuery && root) renderPicker(root);
   }
 
   function hidePopCtx(root) {
@@ -839,27 +870,45 @@ const StarLens = (() => {
   function renderPicker(root) {
     if (!root) return;
     const trigger = root.querySelector('[data-pop-trigger]');
-    const menu = root.querySelector('[data-pop-menu]');
+    const list = root.querySelector('[data-pop-list]');
     if (trigger) trigger.textContent = pickerLabel();
-    if (!menu) return;
-    const builtins = (state.sourcesList || []).filter((p) => p && !isSavedChild(p));
-    const saved = (state.entriesList || []).filter((e) => e && e.available !== false);
-    let html = '<div class="star-lens-pop-group">Built-in</div>';
-    builtins.forEach((p) => {
-      const on = !state.entryId && p.id === state.source ? ' is-on' : '';
-      html += '<button type="button" class="star-lens-pop-item' + on + '" data-pop-builtin="' +
-        escapeText(p.id) + '">' + escapeText((p.name || p.id) + ' · ' + formatCount(p.count)) + '</button>';
+    syncPopSearchInput(root);
+    if (!list) return;
+    const q = popNameQuery();
+    const builtins = (state.sourcesList || []).filter((p) => {
+      if (!p || isSavedChild(p)) return false;
+      return popNameMatches(p.name || p.id);
     });
-    html += '<div class="star-lens-pop-group">Saved</div>';
-    if (!saved.length) {
-      html += '<div class="star-lens-empty">No saved populations.</div>';
+    const saved = (state.entriesList || []).filter((e) => {
+      if (!e || e.available === false) return false;
+      return popNameMatches(e.name || 'Saved');
+    });
+    if (q && !builtins.length && !saved.length) {
+      list.innerHTML = '<div class="star-lens-empty">No matching populations.</div>';
+      syncUpdateButton(root);
+      return;
     }
-    saved.forEach((e) => {
-      const on = e.id === state.entryId ? ' is-on' : '';
-      html += '<button type="button" class="star-lens-pop-item' + on + '" data-pop-entry="' +
-        escapeText(e.id) + '">' + escapeText((e.name || 'Saved') + ' · ' + formatCount(e.count)) + '</button>';
-    });
-    menu.innerHTML = html;
+    let html = '';
+    if (!q || builtins.length) {
+      html += '<div class="star-lens-pop-group">Built-in</div>';
+      builtins.forEach((p) => {
+        const on = !state.entryId && p.id === state.source ? ' is-on' : '';
+        html += '<button type="button" class="star-lens-pop-item' + on + '" data-pop-builtin="' +
+          escapeText(p.id) + '">' + escapeText((p.name || p.id) + ' · ' + formatCount(p.count)) + '</button>';
+      });
+    }
+    if (!q || saved.length) {
+      html += '<div class="star-lens-pop-group">Saved</div>';
+      if (!saved.length) {
+        html += '<div class="star-lens-empty">No saved populations.</div>';
+      }
+      saved.forEach((e) => {
+        const on = e.id === state.entryId ? ' is-on' : '';
+        html += '<button type="button" class="star-lens-pop-item' + on + '" data-pop-entry="' +
+          escapeText(e.id) + '">' + escapeText((e.name || 'Saved') + ' · ' + formatCount(e.count)) + '</button>';
+      });
+    }
+    list.innerHTML = html;
     syncUpdateButton(root);
   }
 
@@ -1928,7 +1977,9 @@ const StarLens = (() => {
       '<label class="star-lens-row"><input type="checkbox" data-show> Show stars on chart</label>' +
       '<div class="star-lens-picker" data-pop-picker>' +
       '<button type="button" class="star-lens-pop-trigger" data-pop-trigger>All Stars</button>' +
-      '<div class="star-lens-pop-menu" data-pop-menu hidden></div>' +
+      '<div class="star-lens-pop-menu" data-pop-menu hidden>' +
+      '<input type="search" class="star-lens-pop-search" data-pop-search placeholder="Search" autocomplete="off">' +
+      '<div data-pop-list></div></div>' +
       '<div class="star-lens-pop-ctx" data-pop-ctx hidden>' +
       '<button type="button" data-use-parent>Use as parent</button></div></div>' +
       '<div class="star-lens-row star-lens-row--controls">' +
@@ -2127,8 +2178,17 @@ const StarLens = (() => {
       const trigger = ev.target && ev.target.closest ? ev.target.closest('[data-pop-trigger]') : null;
       if (trigger) {
         const menu = root.querySelector('[data-pop-menu]');
-        if (menu) menu.hidden = !menu.hidden;
-        hidePopCtx(root);
+        if (menu) {
+          if (menu.hidden) {
+            menu.hidden = false;
+            hidePopCtx(root);
+            focusPopSearch(root);
+          } else {
+            hidePopMenu(root);
+          }
+        } else {
+          hidePopCtx(root);
+        }
         return;
       }
       if (!ev.target.closest || !ev.target.closest('[data-pop-picker]')) hidePopMenu(root);
@@ -2182,6 +2242,11 @@ const StarLens = (() => {
         return;
       }
       if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-coord-search') != null) return;
+      if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-pop-search') != null) {
+        state.popSearch = ev.target.value;
+        renderPicker(root);
+        return;
+      }
       const slide = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-slide');
       if (!slide) return;
       if (slide === 'coord') {
@@ -2244,7 +2309,18 @@ const StarLens = (() => {
     });
     if (typeof document !== 'undefined') {
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') hidePopMenu(root);
+        if (e.key !== 'Escape') return;
+        const menu = root.querySelector('[data-pop-menu]');
+        if (menu && !menu.hidden) {
+          if (popNameQuery()) {
+            clearPopSearch(root);
+            renderPicker(root);
+            focusPopSearch(root);
+          } else {
+            hidePopMenu(root);
+          }
+          return;
+        }
       });
     }
   }
@@ -2374,6 +2450,7 @@ const StarLens = (() => {
     state.sourcesList = [];
     state.entriesList = [];
     state.entryId = '';
+    state.popSearch = '';
     state.baseline = '';
     state.nameTouched = false;
     state.conditionsOpen = true;
@@ -2444,6 +2521,10 @@ const StarLens = (() => {
     runCompare,
     compareChoices,
     fillSources,
+    renderPicker,
+    hidePopMenu,
+    setPopSearch(q) { state.popSearch = q == null ? '' : String(q); },
+    getPopSearch() { return state.popSearch || ''; },
     fillCompareSources,
     compareLabel,
     savedDisplayName,

@@ -30,3 +30,4 @@ Slice C name freeze: [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-SL
 Slice C save/rename chrome: [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-SLICE-C-UI`.
 Slice D1 multi-condition BUILD: [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-D1`.
 Population Stage 1 (Entry catalog): [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-1`.
+Population Stage 2 (picker search): [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-2`.

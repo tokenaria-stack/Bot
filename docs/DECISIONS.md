@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-2 — picker name search (Dec 2026)
+
+**Context:** Stage 1 picker listed Built-in and Saved in full. As saved Entries grow, finding a name needed a filter without changing research semantics.
+
+**Decision:** Frontend-only search in the existing compact picker. Persistent `type="search"` beside a list container that `renderPicker` rewrites. `state.popSearch` is RAM-only (not workspace v2, not dirty fingerprint). Filter is trimmed case-insensitive substring on display names; group order preserved; empty groups omitted when querying; no matches → `No matching populations.` Open focuses search; close clears query; Escape clears then closes. Trigger counts stay catalog membership, not Lens Evaluate.
+
+**Rejected:** Searching clauses or IDs — **Reason:** Stage 2 is name navigation. API/Go filter — **Reason:** names already on GET sources. Folders, drag, Copy/Delete — **Reason:** Stage 3. Snapshot-parent trigger rewrite — **Reason:** optional; Stage 1 copy kept. Arrow-key selection — **Reason:** extra controls.
+
+**Consequences:** Operator accepted and froze Stage 2. Stage 3 and Microscope E remain later. Overlay lifecycle stays parked.
+
+---
+
 ## STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-1 — entry catalog, load, Save vs Update (Dec 2026)
 
 **Context:** D1 saved immutable snapshots and used the source dropdown as parent. The operator needed to reopen a definition, revise it, save a new named row, and still filter further from a saved set, without hashes in labels or more permanent buttons.

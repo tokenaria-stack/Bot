@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-2
+
+- Operator accepted freeze: BUILD picker name search; RAM-only query; Built-in/Saved groups; trigger catalog counts unchanged. Tests: `node web/star_lens_panel_test.js`. Stage 1 contracts kept. Stage 3 and E are not this freeze. Checkpoint in SHA record.
+
 ## STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-1
 
 - Operator accepted freeze: Entry index over immutable snapshots; custom picker; load / Use as parent / Save / Update; duplicate 409 preflight; workspace v2. Tests: `go test ./forecast/starlens -count=1`, `node web/star_lens_panel_test.js`. `go test ./server/` still fails on parked overlay. Stage 2–3 and E are not this freeze. Checkpoint `b8e7cfe`.

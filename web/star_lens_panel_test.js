@@ -1230,6 +1230,132 @@ async function main() {
     }
   });
 
+  await test('Stage 2 picker search is RAM-only name filter', async () => {
+    const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
+    assert.ok(src.includes('data-pop-search'));
+    assert.ok(src.includes('data-pop-list'));
+    assert.ok(src.includes('type="search"'));
+
+    const trigger = { textContent: '' };
+    const searchEl = { value: 'keep-me', focus() {} };
+    const list = { innerHTML: '' };
+    const menu = { hidden: true, innerHTML: 'KEEP_MENU' };
+    const nameEl = { value: '' };
+    const upd = { hidden: true };
+    const map = {
+      '[data-save-name]': nameEl,
+      '[data-save-note]': { textContent: '' },
+      '[data-pop-trigger]': trigger,
+      '[data-pop-menu]': menu,
+      '[data-pop-search]': searchEl,
+      '[data-pop-list]': list,
+      '[data-pop-ctx]': { hidden: true, style: {}, setAttribute() {}, getAttribute() { return ''; } },
+      '[data-update]': upd,
+      '[data-draft-list]': { innerHTML: '', textContent: '' },
+      '[data-draft-count]': { textContent: '' },
+      '[data-count-pop]': { textContent: '' },
+      '[data-count-lens]': { textContent: '' },
+      '[data-count-view]': { textContent: '' },
+      '[data-count-keep]': { textContent: '' },
+      '[data-count-disc]': { textContent: '' },
+      '[data-count-hold]': { textContent: '' },
+      '[data-show]': { checked: false },
+      '[data-coord-panel]': { hidden: true },
+      '[data-coord-id]': { value: '' },
+      '[data-build]': { hidden: false },
+      '[data-compare]': { hidden: true },
+    };
+    const root = {
+      querySelector(sel) { return map[sel] || { value: '', checked: false, textContent: '', innerHTML: '', hidden: false, disabled: false, classList: { toggle() {} } }; },
+      querySelectorAll() { return []; },
+    };
+    const a4 = StarLens.aligned4Clauses();
+    const sourcesDoc = {
+      populations: [
+        { id: 'all', operation: 'universe', name: 'All Stars', count: 8783, compareEligible: true },
+        { id: 'up', operation: 'source', name: 'Up', count: 4392 },
+      ],
+      entries: [{
+        id: 'e1', name: 'Aligned-4', snapshotId: 'snap-a4', parentId: 'uni',
+        evalParentSource: 'all', available: true, count: 1751, clauses: a4,
+      }],
+    };
+    const mem = {};
+    global.localStorage = {
+      getItem(k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+      setItem(k, v) { mem[k] = String(v); },
+      removeItem(k) { delete mem[k]; },
+    };
+    StarLens._resetForTests();
+    StarLens.setPersistEnabled(true);
+    global.document = { getElementById(id) { return id === 'star-lens' ? root : null; } };
+    StarLens.init({
+      fetchEval: async () => ({ population: 99, lensPass: 2, chartView: 0, discovery: 1, holdout: 0, pass: [], numbers: [], events: [] }),
+      fetchSources: async () => sourcesDoc,
+    });
+    try {
+      StarLens.fillSources(root, sourcesDoc);
+      assert.strictEqual(menu.innerHTML, 'KEEP_MENU');
+      assert.ok(list.innerHTML.indexOf('Built-in') >= 0);
+      assert.ok(list.innerHTML.indexOf('Saved') >= 0);
+      assert.ok(list.innerHTML.indexOf('All Stars') >= 0);
+      assert.ok(list.innerHTML.indexOf('Aligned-4') >= 0);
+      assert.strictEqual(trigger.textContent.indexOf('99') < 0, true);
+      assert.ok(trigger.textContent.indexOf('8,783') >= 0);
+
+      StarLens._setLastForTests({ population: 99, lensPass: 2 });
+      StarLens.renderPicker(root);
+      assert.strictEqual(trigger.textContent, 'All Stars · 8,783');
+
+      await StarLens.loadEntry(root, 'e1');
+      assert.strictEqual(StarLens.getEntryId(), 'e1');
+      assert.strictEqual(trigger.textContent, 'Aligned-4 · 1,751');
+      const clauses = StarLens.getDraftClauses();
+      const dirty = StarLens.isDirty(root);
+
+      StarLens.setPopSearch('aLiGn');
+      StarLens.renderPicker(root);
+      assert.strictEqual(menu.innerHTML, 'KEEP_MENU');
+      assert.strictEqual(searchEl, map['[data-pop-search]']);
+      assert.ok(list.innerHTML.indexOf('Aligned-4') >= 0);
+      assert.ok(list.innerHTML.indexOf('Saved') >= 0);
+      assert.ok(list.innerHTML.indexOf('Built-in') < 0);
+      assert.ok(list.innerHTML.indexOf('All Stars') < 0);
+      assert.strictEqual(StarLens.getEntryId(), 'e1');
+      assert.deepStrictEqual(StarLens.getDraftClauses(), clauses);
+      assert.strictEqual(StarLens.isDirty(root), dirty);
+      StarLens.persistWorkspace(root);
+      const raw = JSON.parse(global.localStorage.getItem(StarLens.WORKSPACE_KEY));
+      assert.ok(!('popSearch' in raw));
+      assert.strictEqual(raw.entryId, 'e1');
+
+      StarLens.setPopSearch('up');
+      StarLens.renderPicker(root);
+      assert.ok(list.innerHTML.indexOf('Built-in') >= 0);
+      assert.ok(list.innerHTML.indexOf('data-pop-builtin="up"') >= 0);
+      assert.ok(list.innerHTML.indexOf('All Stars') < 0);
+      assert.ok(list.innerHTML.indexOf('Saved') < 0);
+      assert.ok(list.innerHTML.indexOf('Aligned-4') < 0);
+      assert.strictEqual(StarLens.getEntryId(), 'e1');
+
+      StarLens.setPopSearch('zzz-no-hit');
+      StarLens.renderPicker(root);
+      assert.ok(list.innerHTML.indexOf('No matching populations.') >= 0);
+      assert.ok(list.innerHTML.indexOf('Built-in') < 0);
+      assert.ok(list.innerHTML.indexOf('Saved') < 0);
+
+      StarLens.hidePopMenu(root);
+      assert.strictEqual(StarLens.getPopSearch(), '');
+      assert.strictEqual(searchEl.value, '');
+      assert.ok(list.innerHTML.indexOf('Built-in') >= 0);
+      assert.ok(list.innerHTML.indexOf('Saved') >= 0);
+      assert.strictEqual(StarLens.getEntryId(), 'e1');
+    } finally {
+      delete global.document;
+      delete global.localStorage;
+    }
+  });
+
   console.log('ALL PASS');
 }
 
