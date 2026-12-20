@@ -65,6 +65,7 @@ const StarLens = (() => {
     infoPinned: false,
     hadWorkspace: false,
     lineageOpen: null,
+    evaluated: null,
   };
 
   const CAT_HEIGHT_KEY = 'star-lens-cat-height';
@@ -2469,11 +2470,13 @@ const StarLens = (() => {
     const range = chartRange();
     state.viewFrom = range.from;
     state.viewTo = range.to;
+    const source = state.source;
+    const clauses = (state.draftClauses || []).map(cloneClause);
     const seq = ++state.seq;
     paintEvalPending(root);
     const body = await fetchEval({
-      source: state.source,
-      clauses: state.draftClauses,
+      source: source,
+      clauses: clauses,
       selectedField: state.selectedField,
       viewFrom: state.viewFrom,
       viewTo: state.viewTo,
@@ -2485,12 +2488,20 @@ const StarLens = (() => {
     }
     body.chartView = viewCount(body.pass, state.viewFrom, state.viewTo);
     state.last = body;
+    state.evaluated = {
+      source: body.source || source,
+      parentId: body.parentId || '',
+      clauses: clauses.map(cloneClause),
+    };
     if (typeof StarResearch !== 'undefined' && typeof StarResearch.setWalk === 'function') {
       StarResearch.setWalk((body.pass || []).map((m) => m.index));
     }
     paint(root);
     if (typeof StarResearchOverlay !== 'undefined' && typeof StarResearchOverlay.refresh === 'function') {
       StarResearchOverlay.refresh();
+    }
+    if (typeof StarInspection !== 'undefined' && typeof StarInspection.refresh === 'function') {
+      StarInspection.refresh();
     }
     return body;
   }
@@ -3208,6 +3219,17 @@ const StarLens = (() => {
     state.restoreNotice = '';
     state.infoPinned = false;
     state.hadWorkspace = false;
+    state.evaluated = null;
+  }
+
+  function getEvaluatedDefinition() {
+    const ev = state.evaluated;
+    if (!ev) return null;
+    return {
+      source: ev.source || '',
+      parentId: ev.parentId || '',
+      clauses: (ev.clauses || []).map(cloneClause),
+    };
   }
 
   function _setLastForTests(body) {
@@ -3304,6 +3326,8 @@ const StarLens = (() => {
     getShowStars() { return !!state.showStars; },
     _resetForTests,
     _setLastForTests,
+    getEvaluatedDefinition,
+    clauseLabel,
     setPersistEnabled(on) {
       state.skipPersist = !on;
       state.persistMuted = !on;

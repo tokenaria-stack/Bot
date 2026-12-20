@@ -18,11 +18,15 @@ const StarInspection = (() => {
     viewport: null,
   };
   const COLOR_KEY = 'star-inspection-dot-colors';
+  const CONDITIONS_TIP = 'Population membership requires parent membership AND all conditions. Green: this Star satisfies the clause. Red: it does not. Gray: missing or unavailable observation. Unavailable is not a failed test. A Star outside the parent can still satisfy every clause.';
   let root = null;
   let width = 380;
   let palette = Grammar.paletteFromHex(null);
   let lastBody = null;
+  let lastExplain = null;
   let foldMemory = null;
+  let loadSeq = 0;
+  let condInfoPinned = false;
 
   function noteCursor(time) {
     workspace.cursorTime = time == null ? null : time;
@@ -206,7 +210,83 @@ const StarInspection = (() => {
       '<summary>' + summary + '</summary>' + body + '</details>';
   }
 
-  function paint(body) {
+  function navIdentity() {
+    if (typeof StarResearch === 'undefined' || typeof StarResearch.getState !== 'function') {
+      return { ordinal: null, walkLength: 0 };
+    }
+    const st = StarResearch.getState();
+    return { ordinal: st.ordinal, walkLength: st.walkLength };
+  }
+
+  function clauseLabel(c) {
+    if (typeof StarLens !== 'undefined' && typeof StarLens.clauseLabel === 'function') {
+      const lab = StarLens.clauseLabel(c);
+      if (lab) return lab;
+    }
+    if (!c) return 'clause';
+    return c.kind || 'clause';
+  }
+
+  function condStateClass(result) {
+    if (result === 'pass') return 'star-cond--pass';
+    if (result === 'fail') return 'star-cond--fail';
+    return 'star-cond--unk';
+  }
+
+  function conditionsHtml(explain) {
+    const open = foldOpen('conditions', true);
+    const n = explain && Array.isArray(explain.clauses) ? explain.clauses.length : 0;
+    const sum = '<span class="star-cond-sum"><span>All conditions · <span data-star-cond-count>' + n +
+      '</span></span><button type="button" class="nav-info" data-star-cond-info aria-label="' +
+      escapeText(CONDITIONS_TIP) + '">i</button></span>';
+    let body = '';
+    if (explain) {
+      body += '<p class="star-cond-parent">' + (explain.inParent
+        ? 'Parent: in'
+        : 'Parent: out') + '</p>';
+    }
+    if (!explain || !n) {
+      body += '<div class="star-empty">No active conditions.</div>';
+    } else {
+      body += explain.clauses.map((item) => {
+        const c = item.clause || item;
+        const lab = clauseLabel(c);
+        const id = c && c.field ? c.field : '';
+        return '<div class="star-cond ' + condStateClass(item.result) + '">' +
+          '<span class="star-cond-lab">' + escapeText(lab) +
+          (id ? ' <code>' + escapeText(id) + '</code>' : '') + '</span></div>';
+      }).join('');
+    }
+    return '<details class="star-lens-draft star-cond-fold" data-fold="conditions"' + (open ? ' open' : '') + '>' +
+      '<summary class="star-lens-draft-sum">' + sum + '</summary>' + body +
+      '</details><div class="nav-tip-bubble star-lens-info-tip" data-star-cond-tip hidden></div>';
+  }
+
+  function hideCondInfo() {
+    if (!root) return;
+    const tip = root.querySelector('[data-star-cond-tip]');
+    if (tip) tip.hidden = true;
+    condInfoPinned = false;
+  }
+
+  function showCondInfo(pin) {
+    if (!root) return;
+    const tip = root.querySelector('[data-star-cond-tip]');
+    const btn = root.querySelector('[data-star-cond-info]');
+    if (!tip || !btn) return;
+    tip.textContent = CONDITIONS_TIP;
+    tip.hidden = false;
+    if (pin) condInfoPinned = true;
+    const r = btn.getBoundingClientRect ? btn.getBoundingClientRect() : { left: 8, bottom: 0 };
+    if (tip.style) {
+      tip.style.position = 'fixed';
+      tip.style.left = Math.max(8, r.left) + 'px';
+      tip.style.top = (r.bottom + 4) + 'px';
+      tip.style.zIndex = '80';
+    }
+  }
+
+  function paint(body, explain) {
     if (!root) return;
     const card = root.querySelector('[data-star-card]');
     if (!card) return;
@@ -215,20 +295,28 @@ const StarInspection = (() => {
     else if (!foldMemory) foldMemory = {};
     if (!body) {
       lastBody = null;
+      lastExplain = null;
       card.innerHTML = '<p class="star-empty">Select a Star.</p>';
       workspace.selectedIndex = null;
       return;
     }
     lastBody = body;
+    lastExplain = explain || null;
     workspace.selectedIndex = body.index;
+    const nav = navIdentity();
+    const primary = (nav.ordinal == null ? '—' : String(nav.ordinal)) + ' / ' +
+      (nav.walkLength > 0 ? String(nav.walkLength) : '—');
+    const catalog = Number(body.index) + 1;
     const favorable = Grammar.formatPath(body.favorable, body.favorable != null);
     const adverse = Grammar.formatPath(body.adverse, body.adverse != null);
     const side = body.side === 'down' ? 'down' : (body.side === 'up' ? 'up' : '');
     const sideMark = side
       ? '<i class="star-side star-side--' + side + '" title="' + side + '"></i>'
       : '';
-    const starSummary = '<span class="star-title"><strong>Star ' + escapeText(body.index + 1) + '</strong>' + sideMark + '</span>';
+    const starSummary = '<span class="star-title"><strong>Star ' + escapeText(primary) + '</strong>' +
+      sideMark + '</span>';
     const starBody =
+      '<p class="star-clock">Catalog ' + escapeText(String(catalog)) + '</p>' +
       (body.holdout ? '<p class="star-id"><span class="star-holdout">Holdout</span></p>' : '') +
       '<p class="star-clock">Decision ' + escapeText(clock(body.decisionAt)) + '</p>' +
       '<p class="star-clock">Inspection ' + escapeText(clock(body.inspectionAt)) + '</p>';
@@ -239,6 +327,7 @@ const StarInspection = (() => {
     card.innerHTML =
       fold('star', starSummary, starBody, true) +
       fold('path', 'Path', pathBody, true) +
+      conditionsHtml(explain) +
       '<section><h3>State</h3>' + groups(body.readings).join('') + '</section>';
     fitValueColumns(card);
   }
@@ -267,17 +356,46 @@ const StarInspection = (() => {
     });
   }
 
+  async function fetchExplain(index) {
+    const def = typeof StarLens !== 'undefined' && typeof StarLens.getEvaluatedDefinition === 'function'
+      ? StarLens.getEvaluatedDefinition()
+      : null;
+    if (!def) return null;
+    const res = await fetch('/api/research/star-lens/explain', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: def.source || 'all', clauses: def.clauses || [], index: index }),
+    });
+    if (!res.ok) return null;
+    return res.json();
+  }
+
   async function load(index) {
+    const seq = ++loadSeq;
     if (!Number.isFinite(index) || index < 0) {
-      paint(null);
+      paint(null, null);
       return;
     }
-    const res = await fetch('/api/research/star-inspection?index=' + encodeURIComponent(index));
-    if (!res.ok) {
-      paint(null);
+    const inspP = fetch('/api/research/star-inspection?index=' + encodeURIComponent(index))
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null);
+    const explP = fetchExplain(index).catch(() => null);
+    const body = await inspP;
+    const explain = await explP;
+    if (seq !== loadSeq) return;
+    if (!body) {
+      paint(null, null);
       return;
     }
-    paint(await res.json());
+    paint(body, explain);
+  }
+
+  function refresh() {
+    const state = typeof StarResearch !== 'undefined' && typeof StarResearch.getState === 'function'
+      ? StarResearch.getState()
+      : null;
+    if (state && state.index != null) load(state.index);
+    else paint(null, null);
   }
 
   function ensureDom() {
@@ -353,8 +471,35 @@ const StarInspection = (() => {
       if (captured) foldMemory = Object.assign({}, captured, foldMemory);
       if (!foldMemory) foldMemory = {};
       foldMemory['metric:' + key] = wrap.getAttribute('data-open') !== '1';
-      paint(lastBody);
+      paint(lastBody, lastExplain);
     });
+    card.addEventListener('click', (ev) => {
+      const info = ev.target && ev.target.closest ? ev.target.closest('[data-star-cond-info]') : null;
+      if (!info) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (condInfoPinned) hideCondInfo();
+      else showCondInfo(true);
+    });
+    card.addEventListener('mouseover', (ev) => {
+      const info = ev.target && ev.target.closest ? ev.target.closest('[data-star-cond-info]') : null;
+      if (info) showCondInfo(false);
+    });
+    card.addEventListener('mouseout', (ev) => {
+      const info = ev.target && ev.target.closest ? ev.target.closest('[data-star-cond-info]') : null;
+      if (!info) return;
+      const next = ev.relatedTarget;
+      if (next && info.contains && info.contains(next)) return;
+      if (!condInfoPinned) hideCondInfo();
+    });
+    if (typeof document !== 'undefined') {
+      document.addEventListener('click', (e) => {
+        if (!condInfoPinned) return;
+        const t = e.target;
+        if (t && t.closest && (t.closest('[data-star-cond-info]') || t.closest('[data-star-cond-tip]'))) return;
+        hideCondInfo();
+      });
+    }
     applyWidth();
     bindColors();
     bindChartStyle();
@@ -426,7 +571,7 @@ const StarInspection = (() => {
     palette = Grammar.paletteFromHex(next);
     if (persist) writeStoredPalette(currentHex());
     syncColorInputs();
-    if (lastBody) paint(lastBody);
+    if (lastBody) paint(lastBody, lastExplain);
   }
 
   function bindColors() {
@@ -542,12 +687,12 @@ const StarInspection = (() => {
       StarResearch.onSelected(() => {
         const state = StarResearch.getState();
         if (state && state.index != null) load(state.index);
-        else paint(null);
+        else paint(null, null);
       });
     }
   }
 
-  return { init, noteCursor, noteViewport, getWorkspace, applyWidth, setDest };
+  return { init, noteCursor, noteViewport, getWorkspace, applyWidth, setDest, refresh, CONDITIONS_TIP };
 })();
 
 if (typeof document !== 'undefined') {

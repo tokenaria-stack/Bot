@@ -1965,6 +1965,33 @@ async function main() {
     }
   });
 
+  await test('evaluated definition ignores unsaved draft edits', async () => {
+    StarLens._resetForTests();
+    StarLens.init({
+      fetchEval: async (req) => ({
+        source: req.source,
+        parentId: 'parent-1',
+        population: 4,
+        lensPass: 2,
+        pass: [{ index: 0, decisionAt: 1, side: 'up' }],
+        numbers: [],
+        events: [],
+      }),
+    });
+    assert.strictEqual(StarLens.getEvaluatedDefinition(), null);
+    StarLens.setDraftClauses([{ kind: 'side', side: 'up' }]);
+    assert.strictEqual(StarLens.getEvaluatedDefinition(), null);
+    await StarLens.evaluate();
+    const ev = StarLens.getEvaluatedDefinition();
+    assert.strictEqual(ev.source, 'all');
+    assert.strictEqual(ev.clauses.length, 1);
+    assert.strictEqual(ev.clauses[0].side, 'up');
+    StarLens.setDraftClauses([{ kind: 'side', side: 'down' }, { kind: 'status', status: 'survived' }]);
+    const after = StarLens.getEvaluatedDefinition();
+    assert.strictEqual(after.clauses.length, 1);
+    assert.strictEqual(after.clauses[0].side, 'up');
+  });
+
   console.log('ALL PASS');
 }
 

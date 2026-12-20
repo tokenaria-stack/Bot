@@ -32,3 +32,4 @@ Slice D1 multi-condition BUILD: [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORK
 Population Stage 1 (Entry catalog): [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-1`.
 Population Stage 2 (picker search): [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-2`.
 Population Stage 3 (lineage picker): [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3`.
+Microscope Chapter 1 (ordinal + All conditions): [`docs/NOW.md`](docs/NOW.md) `STAR-MICROSCOPE-CHAPTER-1`.

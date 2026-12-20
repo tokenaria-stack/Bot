@@ -87,6 +87,18 @@ test('microscope uses the three-row metric grid', () => {
   assert.ok(!src.includes('type="checkbox"'));
 });
 
+test('microscope identity uses StarResearch ordinal, not a second count', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'ui/star-inspection-panel.js'), 'utf8');
+  assert.ok(src.includes('StarResearch.getState()'));
+  assert.ok(src.includes('navIdentity'));
+  assert.ok(src.includes('Catalog '));
+  assert.ok(!src.includes("Star ' + escapeText(body.index + 1)"));
+  assert.ok(src.includes('All conditions ·'));
+  assert.ok(src.includes('/api/research/star-lens/explain'));
+  assert.ok(!src.includes('holdContinuous'));
+  assert.ok(!src.includes('same_direction'));
+});
+
 test('cursor time does not replace the selected Star', () => {
   const Panel = require('./ui/star-inspection-panel.js');
   Panel.noteCursor(10);

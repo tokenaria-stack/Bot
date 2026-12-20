@@ -55,7 +55,7 @@ Pointer: `docs/NOW.md` (status) and `docs/strategy-lab/` (product/data/event spe
 
 ## Frozen tip
 
-Research chrome: `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3` — lineage picker. Stages 1–2 and D1 BUILD remain frozen. Navigator: `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`. Status: `docs/NOW.md`. Do not start E or Follow Star unless the operator asks.
+Research chrome: `STAR-MICROSCOPE-CHAPTER-1` — Microscope ordinal + All conditions. Population picker: `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3`. Stages 1–2 and D1 BUILD remain frozen. Navigator: `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`. Status: `docs/NOW.md`. Do not start D2 or Follow Star unless the operator asks.
 
 ## Working state
 

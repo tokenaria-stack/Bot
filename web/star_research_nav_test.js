@@ -36,6 +36,8 @@ async function main() {
   assert.ok(!html.includes('id="star-research-no"'));
   assert.ok(!html.includes('id="star-research-prev"'));
   assert.ok(shell.includes('id="star-research-no"'));
+  assert.ok(shell.includes('navIdentity'));
+  assert.ok(shell.includes('All conditions ·'));
   const css = fs.readFileSync(path.join(__dirname, 'style.css'), 'utf8');
   assert.ok(css.includes('#star-research-no::-webkit-inner-spin-button'));
   assert.ok(shell.includes('id="star-research-prev"'));

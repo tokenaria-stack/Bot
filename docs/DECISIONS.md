@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STAR-MICROSCOPE-CHAPTER-1 — walk ordinal and per-Star condition explain (Dec 2026)
+
+**Context:** Microscope titled Stars by universe `index+1` while the navigator used Lens walk ordinal `k / N`. Slice E still had no per-Star All conditions. Membership AND in Go already existed; the UI needed pass/fail/unavailable without a second engine.
+
+**Decision:** Card primary number is `StarResearch.getState()` ordinal and walkLength. Catalog index is secondary. Conditions come from the last successful Evaluate snapshot (`source` + `clauses`), not live `draftClauses`. `starlens.Explain` returns pass/fail/unavailable beside unchanged `holds`. `POST /api/research/star-lens/explain` uses the lens table. Parent membership is a separate line (`inParent`); clause colors are not used to fake parent exclusion. Unavailable covers missing observations, NoR, NoStop, unattached coordinates, NaN/Inf, unknown side. Observed zero `same_direction` stays fail.
+
+**Rejected:** Recalculating clauses in JavaScript — **Reason:** second engine. Changing `holds` so missing is not a membership fail — **Reason:** certified counts. Painting all conditions red when the Star is outside the walk — **Reason:** a non-member can still pass some clauses. Using inspection snapshots for Explain — **Reason:** coordinates live on the lens table. Live BUILD draft as the Microscope definition — **Reason:** unsaved edits are not evaluated.
+
+**Consequences:** Operator accepted and froze Chapter 1. D2 load-saved definition remains later. Overlay lifecycle stays parked.
+
+---
+
 ## STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3 — lineage picker, delete retire, BASED/SAVED (Dec 2026)
 
 **Context:** Stages 1–2 left a Built-in/Saved list plus inspect-only lineage. Delete removed the Entry but sources still listed the snapshot file, so the tree showed Unnamed snapshot and descendants looked like files under a ghost parent.

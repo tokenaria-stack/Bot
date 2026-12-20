@@ -590,6 +590,66 @@ func (d *DashboardServer) handleStarLensEvaluate(w http.ResponseWriter, r *http.
 	})
 }
 
+type lensExplainRequest struct {
+	Source  string            `json:"source"`
+	Clauses []starlens.Clause `json:"clauses"`
+	Index   int               `json:"index"`
+}
+
+func (d *DashboardServer) handleStarLensExplain(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	store, err := loadLens()
+	if err != nil {
+		http.Error(w, "star lens artifact missing", http.StatusNotFound)
+		return
+	}
+	var req lensExplainRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	if req.Source == "" {
+		req.Source = lensSourceAll
+	}
+	parent, err := store.parent(req.Source)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if req.Index < 0 || req.Index >= len(store.rows) {
+		http.Error(w, "bad index", http.StatusBadRequest)
+		return
+	}
+	row := store.rows[req.Index]
+	views, err := starlens.Explain(row, req.Clauses)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	allPass := true
+	for _, item := range views {
+		if item.Result != starlens.VerdictPass {
+			allPass = false
+			break
+		}
+	}
+	inParent := starlens.InParent(parent, row)
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"index":      row.Index,
+		"decisionAt": row.DecisionAt,
+		"side":       row.Side,
+		"source":     req.Source,
+		"parentId":   parent.ID,
+		"inParent":   inParent,
+		"inLens":     inParent && allPass,
+		"clauses":    views,
+	})
+}
+
 type lensSaveRequest struct {
 	Source  string            `json:"source"`
 	Clauses []starlens.Clause `json:"clauses"`
