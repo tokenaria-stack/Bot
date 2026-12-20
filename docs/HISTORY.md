@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## STAR-MICROSCOPE-CHAPTER-1
 
-- Operator accepted freeze: Microscope `k / N` is the StarResearch walk; catalog index is secondary. All conditions · N from last Evaluate; Go Explain pass/fail/unavailable; parent in/out separate. Tests: `go test ./forecast/starlens/`, `node web/star_inspection_grammar_test.js`, `node web/star_research_nav_test.js`, `node web/star_lens_panel_test.js`. `holds`/`Evaluate` unchanged. D2 is not this freeze.
+- Operator accepted freeze: Microscope `k / N` is the StarResearch walk; catalog index is secondary. All conditions · N from last Evaluate; Go Explain pass/fail/unavailable; parent in/out separate. Tests: `go test ./forecast/starlens/`, `node web/star_inspection_grammar_test.js`, `node web/star_research_nav_test.js`, `node web/star_lens_panel_test.js`. `holds`/`Evaluate` unchanged. D2 is not this freeze. Checkpoint `2afed4f`.
 
 ## STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3
 
