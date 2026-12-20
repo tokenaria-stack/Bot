@@ -55,7 +55,7 @@ Pointer: `docs/NOW.md` (status) and `docs/strategy-lab/` (product/data/event spe
 
 ## Frozen tip
 
-Research chrome: `STAR-RESEARCH-WORKSPACE-V1-D1` — multi-condition BUILD + workspace persist. Slice C names remain frozen. Navigator: `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`. Status: `docs/NOW.md`. Do not start D2, E, or Follow Star unless the operator asks.
+Research chrome: `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-1` — Entry catalog, load, Save vs Update. D1 BUILD remain frozen. Navigator: `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`. Status: `docs/NOW.md`. Do not start Stage 2/3, E, or Follow Star unless the operator asks.
 
 ## Working state
 

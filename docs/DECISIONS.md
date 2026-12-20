@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-1 — entry catalog, load, Save vs Update (Dec 2026)
+
+**Context:** D1 saved immutable snapshots and used the source dropdown as parent. The operator needed to reopen a definition, revise it, save a new named row, and still filter further from a saved set, without hashes in labels or more permanent buttons.
+
+**Decision:** Three identities: Entry (stable id, unique name, current snapshot), Snapshot (existing `populationID`), Parent snapshot (`ParentID`). Index `populations/entries.json`. Left-click saved = load clauses against original parent. Right-click **Use as parent**. Save always mints an Entry; Update retargets the editing target. Duplicate Save classified before any write (B then C then A). Names unique on Entries with `(n)` suffixes. Compare stays on snapshot `populations`. Workspace v2 stores `entryId`. Dirty = fingerprint vs baseline after load.
+
+**Rejected:** Load button — **Reason:** selection loads. Overwriting a certified snapshot — **Reason:** identity and descendants. Select saved = parent (D1) — **Reason:** conflicts with load. Auto-suffix on Update — **Reason:** hides the intended label. Native `<select>` — **Reason:** no Use as parent menu. Folders/drag in Stage 1 — **Reason:** not needed for the daily loop.
+
+**Consequences:** Operator accepted and froze Stage 1. Stage 2–3 and Microscope E remain later. Overlay lifecycle stays parked.
+
+---
+
 ## STAR-RESEARCH-WORKSPACE-V1-D1 — multi-condition BUILD workspace (Dec 2026)
 
 **Context:** The Lens evaluator already AND-combined typed clauses (Aligned-4). The catalog checkbox was a single-slot editor selection, so picking another coordinate replaced the previous clause. Add/Update/Remove then felt unlike the rest of the rail.

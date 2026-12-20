@@ -418,3 +418,222 @@ func TestStarLensPopulationNames(t *testing.T) {
 		t.Fatalf("sources after %+v", after)
 	}
 }
+
+func TestStarLensEvalSource(t *testing.T) {
+	store, err := loadLens()
+	if err != nil {
+		t.Skip(err)
+	}
+	uni := store.sources[lensSourceAll]
+	got, err := store.evalSource(uni.ID)
+	if err != nil || got != lensSourceAll {
+		t.Fatalf("universe %q %v", got, err)
+	}
+	got, err = store.evalSource("")
+	if err != nil || got != lensSourceAll {
+		t.Fatalf("empty %q %v", got, err)
+	}
+	up := store.sources[lensSourceUp]
+	got, err = store.evalSource(up.ID)
+	if err != nil || got != lensSourceUp {
+		t.Fatalf("up %q %v want %s id %s", got, err, lensSourceUp, up.ID)
+	}
+	var child *starlens.Population
+	for i := range store.saved {
+		if store.saved[i].ParentID == uni.ID && store.saved[i].Operation == "lens" {
+			child = &store.saved[i]
+			break
+		}
+	}
+	if child != nil {
+		got, err = store.evalSource(child.ID)
+		if err != nil || got != child.ID {
+			t.Fatalf("nested parent %q %v", got, err)
+		}
+	}
+	if _, err := store.evalSource("missing-parent-id"); err == nil {
+		t.Fatal("missing")
+	}
+}
+
+func TestStarLensEntriesSourcesAndDuplicates(t *testing.T) {
+	store, err := loadLens()
+	if err != nil {
+		t.Skip(err)
+	}
+	d := &DashboardServer{}
+	req := httptest.NewRequest(http.MethodGet, "/api/research/star-lens/sources", nil)
+	rec := httptest.NewRecorder()
+	d.handleStarLensSources(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("sources %d", rec.Code)
+	}
+	var src struct {
+		Populations []lensSourceInfo `json:"populations"`
+		Entries     []lensEntryInfo  `json:"entries"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &src); err != nil {
+		t.Fatal(err)
+	}
+	if src.Populations[0].ID != lensSourceAll || !src.Populations[0].CompareEligible {
+		t.Fatalf("compare populations %+v", src.Populations[0])
+	}
+	if len(src.Entries) == 0 {
+		t.Fatal("no entries after migrate")
+	}
+	uni := store.sources[lensSourceAll]
+	var aligned *lensEntryInfo
+	for i := range src.Entries {
+		e := &src.Entries[i]
+		if e.Available && starlens.IsAligned4(e.Clauses) {
+			aligned = e
+			break
+		}
+	}
+	if aligned != nil {
+		if aligned.EvalParentSource != lensSourceAll || aligned.ParentID != uni.ID {
+			t.Fatalf("aligned parent %+v", aligned)
+		}
+	}
+
+	name := "Stage1Dup-" + time.Now().UTC().Format("150405.000")
+	clauses := []starlens.Clause{starlens.Side("up")}
+	body, _ := json.Marshal(lensEntryWriteRequest{Source: "all", Clauses: clauses, Name: name})
+	req = httptest.NewRequest(http.MethodPost, "/api/research/star-lens/entries", bytes.NewReader(body))
+	rec = httptest.NewRecorder()
+	d.handleStarLensEntries(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("create %d %s", rec.Code, rec.Body.String())
+	}
+	var created lensEntryWriteResult
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { removeTestEntry(store, created.EntryID) })
+
+	nBefore := len(store.entries.Entries)
+	body, _ = json.Marshal(lensEntryWriteRequest{Source: "all", Clauses: clauses, Name: name})
+	req = httptest.NewRequest(http.MethodPost, "/api/research/star-lens/entries", bytes.NewReader(body))
+	rec = httptest.NewRecorder()
+	d.handleStarLensEntries(rec, req)
+	if rec.Code != 409 {
+		t.Fatalf("B want 409 got %d %s", rec.Code, rec.Body.String())
+	}
+	if len(store.entries.Entries) != nBefore {
+		t.Fatal("B wrote on 409")
+	}
+	body, _ = json.Marshal(lensEntryWriteRequest{Source: "all", Clauses: clauses, Name: name, Anyway: true})
+	req = httptest.NewRequest(http.MethodPost, "/api/research/star-lens/entries", bytes.NewReader(body))
+	rec = httptest.NewRecorder()
+	d.handleStarLensEntries(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("B anyway %d %s", rec.Code, rec.Body.String())
+	}
+	var again lensEntryWriteResult
+	if err := json.Unmarshal(rec.Body.Bytes(), &again); err != nil {
+		t.Fatal(err)
+	}
+	if again.SnapshotID != created.SnapshotID || again.EntryID == created.EntryID || again.Name != name+" (1)" {
+		t.Fatalf("anyway %+v vs %+v", again, created)
+	}
+	t.Cleanup(func() { removeTestEntry(store, again.EntryID) })
+
+	other := name + "-other"
+	body, _ = json.Marshal(lensEntryWriteRequest{Source: "all", Clauses: clauses, Name: other})
+	req = httptest.NewRequest(http.MethodPost, "/api/research/star-lens/entries", bytes.NewReader(body))
+	rec = httptest.NewRecorder()
+	d.handleStarLensEntries(rec, req)
+	if rec.Code != 409 {
+		t.Fatalf("C want 409 got %d %s", rec.Code, rec.Body.String())
+	}
+	body, _ = json.Marshal(lensEntryWriteRequest{Source: "all", Clauses: clauses, Name: other, Anyway: true})
+	req = httptest.NewRequest(http.MethodPost, "/api/research/star-lens/entries", bytes.NewReader(body))
+	rec = httptest.NewRecorder()
+	d.handleStarLensEntries(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("C anyway %d %s", rec.Code, rec.Body.String())
+	}
+	var third lensEntryWriteResult
+	_ = json.Unmarshal(rec.Body.Bytes(), &third)
+	if third.Name != other || third.SnapshotID != created.SnapshotID {
+		t.Fatalf("C %+v", third)
+	}
+	t.Cleanup(func() { removeTestEntry(store, third.EntryID) })
+
+	body, _ = json.Marshal(lensEntryWriteRequest{
+		Source: "all", Clauses: []starlens.Clause{starlens.Side("down")}, Name: name,
+	})
+	req = httptest.NewRequest(http.MethodPost, "/api/research/star-lens/entries", bytes.NewReader(body))
+	rec = httptest.NewRecorder()
+	d.handleStarLensEntries(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("A %d %s", rec.Code, rec.Body.String())
+	}
+	var auto lensEntryWriteResult
+	_ = json.Unmarshal(rec.Body.Bytes(), &auto)
+	if auto.Name != name+" (2)" || auto.SnapshotID == created.SnapshotID {
+		t.Fatalf("A %+v", auto)
+	}
+	t.Cleanup(func() { removeTestEntry(store, auto.EntryID) })
+
+	body, _ = json.Marshal(lensEntryUpdateRequest{
+		EntryID: created.EntryID, Source: "all", Clauses: clauses, Name: name + "-renamed",
+	})
+	req = httptest.NewRequest(http.MethodPost, "/api/research/star-lens/entries/update", bytes.NewReader(body))
+	rec = httptest.NewRecorder()
+	d.handleStarLensEntryUpdate(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("name-only %d %s", rec.Code, rec.Body.String())
+	}
+	var renamed lensEntryWriteResult
+	_ = json.Unmarshal(rec.Body.Bytes(), &renamed)
+	if renamed.SnapshotID != created.SnapshotID || renamed.EntryID != created.EntryID {
+		t.Fatalf("name-only %+v", renamed)
+	}
+
+	body, _ = json.Marshal(lensEntryUpdateRequest{
+		EntryID: created.EntryID, Source: "all", Clauses: clauses, Name: again.Name,
+	})
+	req = httptest.NewRequest(http.MethodPost, "/api/research/star-lens/entries/update", bytes.NewReader(body))
+	rec = httptest.NewRecorder()
+	d.handleStarLensEntryUpdate(rec, req)
+	if rec.Code != 400 {
+		t.Fatalf("name clash %d", rec.Code)
+	}
+
+	oldSnap := created.SnapshotID
+	body, _ = json.Marshal(lensEntryUpdateRequest{
+		EntryID: created.EntryID, Source: "all",
+		Clauses: []starlens.Clause{starlens.Status("survived")}, Name: renamed.Name,
+	})
+	req = httptest.NewRequest(http.MethodPost, "/api/research/star-lens/entries/update", bytes.NewReader(body))
+	rec = httptest.NewRecorder()
+	d.handleStarLensEntryUpdate(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("retarget %d %s", rec.Code, rec.Body.String())
+	}
+	var moved lensEntryWriteResult
+	_ = json.Unmarshal(rec.Body.Bytes(), &moved)
+	if moved.EntryID != created.EntryID || moved.SnapshotID == oldSnap {
+		t.Fatalf("retarget %+v", moved)
+	}
+	if _, err := os.Stat(filepath.Join(savedPopulationDir(), oldSnap+".json")); err != nil {
+		t.Fatalf("old snapshot removed: %v", err)
+	}
+}
+
+func removeTestEntry(store *lensStore, id string) {
+	if store == nil || id == "" {
+		return
+	}
+	lensSaved.Lock()
+	defer lensSaved.Unlock()
+	kept := store.entries.Entries[:0]
+	for _, e := range store.entries.Entries {
+		if e.ID != id {
+			kept = append(kept, e)
+		}
+	}
+	store.entries.Entries = kept
+	_ = starlens.WriteEntryIndex(starlens.EntryIndexPath(savedPopulationDir()), store.entries)
+}

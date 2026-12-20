@@ -674,11 +674,12 @@ async function main() {
   await test('save payload includes name; rename keeps BUILD and COMPARE ids', () => {
     const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
     assert.ok(src.includes('clauses: state.draftClauses, name: name'));
-    assert.ok(src.includes("fetch('/api/research/star-lens/rename'"));
-    assert.ok(src.includes('alreadySaved'));
+    assert.ok(src.includes("fetch('/api/research/star-lens/entries'"));
     assert.ok(src.includes('data-save-name'));
-    assert.ok(src.includes('data-rename'));
+    assert.ok(src.includes('data-update'));
+    assert.ok(!src.includes('data-rename hidden'));
     assert.ok(!src.includes('data-rename-name'));
+    assert.ok(!src.includes('data-load-definition'));
     assert.ok(src.includes('star-lens-name-actions'));
     StarLens._resetForTests();
     const cmpA = { value: '', innerHTML: '' };
@@ -828,12 +829,13 @@ async function main() {
       assert.deepStrictEqual(restored, { kind: 'same_direction', field: 'M15.Slope' });
       assert.ok(StarLens.isAligned4(StarLens.getDraftClauses()));
 
-      await StarLens.changeSource(root, 'child', () => false);
-      assert.strictEqual(source.value, 'all');
+      await StarLens.pickBuiltin(root, 'child', () => false);
       assert.ok(StarLens.isAligned4(StarLens.getDraftClauses()));
-      await StarLens.changeSource(root, 'child', () => true);
+      await StarLens.pickBuiltin(root, 'child', () => true);
       assert.deepStrictEqual(StarLens.getDraftClauses(), []);
       assert.deepStrictEqual(evals[evals.length - 1].clauses, []);
+      assert.strictEqual(evals[evals.length - 1].source, 'child');
+      assert.strictEqual(StarLens.getEntryId(), '');
 
       const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
       assert.ok(src.includes('clauses: state.draftClauses, name: name'));
@@ -1045,7 +1047,8 @@ async function main() {
       StarLens.setDraftClauses([{ kind: 'continuous', field: 'M15.Accel', cmp: '>=', bound: 1 }]);
       StarLens.persistWorkspace(root);
       const raw = JSON.parse(mem[StarLens.WORKSPACE_KEY]);
-      assert.strictEqual(raw.v, 1);
+      assert.strictEqual(raw.v, 2);
+      assert.strictEqual(raw.entryId, '');
       assert.ok(!raw.last);
       assert.ok(!raw.pass);
       assert.strictEqual(raw.draftClauses[0].field, 'M15.Accel');
@@ -1077,6 +1080,150 @@ async function main() {
       mem[StarLens.WORKSPACE_KEY] = '{not json';
       StarLens._resetForTests();
       assert.strictEqual(StarLens.readWorkspace(), null);
+    } finally {
+      delete global.document;
+      delete global.localStorage;
+    }
+  });
+
+  await test('Stage 1 load, parent, dirty, save, update', async () => {
+    const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
+    assert.ok(src.includes('data-pop-trigger'));
+    assert.ok(src.includes('data-use-parent'));
+    assert.ok(src.includes('data-update hidden'));
+    assert.ok(!src.includes('data-new-build>Load'));
+
+    const evals = [];
+    const saves = [];
+    const updates = [];
+    const nameEl = { value: '' };
+    const note = { textContent: '' };
+    const trigger = { textContent: '' };
+    const menu = { hidden: true, innerHTML: '' };
+    const upd = { hidden: true };
+    const map = {
+      '[data-save-name]': nameEl,
+      '[data-save-note]': note,
+      '[data-pop-trigger]': trigger,
+      '[data-pop-menu]': menu,
+      '[data-pop-ctx]': { hidden: true, style: {}, setAttribute() {}, getAttribute() { return ''; } },
+      '[data-update]': upd,
+      '[data-draft-list]': { innerHTML: '', textContent: '' },
+      '[data-draft-count]': { textContent: '' },
+      '[data-count-pop]': { textContent: '' },
+      '[data-count-lens]': { textContent: '' },
+      '[data-count-view]': { textContent: '' },
+      '[data-count-keep]': { textContent: '' },
+      '[data-count-disc]': { textContent: '' },
+      '[data-count-hold]': { textContent: '' },
+      '[data-show]': { checked: false },
+      '[data-coord-panel]': { hidden: true },
+      '[data-coord-id]': { value: '' },
+      '[data-build]': { hidden: false },
+      '[data-compare]': { hidden: true },
+    };
+    const root = {
+      querySelector(sel) { return map[sel] || { value: '', checked: false, textContent: '', innerHTML: '', hidden: false, disabled: false, classList: { toggle() {} } }; },
+      querySelectorAll() { return []; },
+    };
+    const a4 = StarLens.aligned4Clauses();
+    const sourcesDoc = {
+      populations: [
+        { id: 'all', operation: 'universe', name: 'All Stars', count: 8783, compareEligible: true },
+        { id: 'up', operation: 'source', name: 'Up', count: 4392 },
+      ],
+      entries: [{
+        id: 'e1', name: 'Aligned-4', snapshotId: 'snap-a4', parentId: 'uni',
+        evalParentSource: 'all', available: true, count: 1751, clauses: a4,
+      }],
+    };
+    const mem = {};
+    global.localStorage = {
+      getItem(k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+      setItem(k, v) { mem[k] = String(v); },
+      removeItem(k) { delete mem[k]; },
+    };
+    StarLens._resetForTests();
+    StarLens.setPersistEnabled(true);
+    global.document = { getElementById(id) { return id === 'star-lens' ? root : null; } };
+    StarLens.init({
+      fetchEval: async (body) => {
+        evals.push(JSON.parse(JSON.stringify(body)));
+        return { population: 100, lensPass: body.clauses.length ? 50 : 100, chartView: 0, discovery: 1, holdout: 0, pass: [], numbers: [], events: [] };
+      },
+      fetchSources: async () => sourcesDoc,
+      fetchEntries: async (body) => {
+        saves.push(JSON.parse(JSON.stringify(body)));
+        if (!body.anyway && body.name === 'Aligned-4') {
+          return { conflict: true, code: 'same_name_and_definition', existingName: 'Aligned-4' };
+        }
+        return { entryId: 'e2', name: body.anyway ? 'Aligned-4 (1)' : body.name, snapshotId: 'snap-new' };
+      },
+      fetchEntryUpdate: async (body) => {
+        updates.push(JSON.parse(JSON.stringify(body)));
+        return { entryId: body.entryId, name: body.name, snapshotId: 'snap-new' };
+      },
+    });
+    try {
+      StarLens.fillSources(root, sourcesDoc);
+      let asked = 0;
+      await StarLens.loadEntry(root, 'e1', () => { asked += 1; return true; });
+      assert.strictEqual(asked, 0);
+      assert.strictEqual(StarLens.getEntryId(), 'e1');
+      assert.ok(StarLens.isAligned4(StarLens.getDraftClauses()));
+      assert.strictEqual(evals[evals.length - 1].source, 'all');
+      assert.strictEqual(nameEl.value, 'Aligned-4');
+      assert.strictEqual(upd.hidden, false);
+      assert.strictEqual(StarLens.isDirty(root), false);
+
+      asked = 0;
+      await StarLens.pickBuiltin(root, 'up', () => { asked += 1; return true; });
+      assert.strictEqual(asked, 0);
+      await StarLens.loadEntry(root, 'e1');
+      asked = 0;
+      await StarLens.pickBuiltin(root, 'up', () => { asked += 1; return false; });
+      assert.strictEqual(asked, 0);
+      StarLens.setDraftClauses(StarLens.getDraftClauses().concat([{ kind: 'side', side: 'up' }]));
+      assert.strictEqual(StarLens.isDirty(root), true);
+      const keep = StarLens.getDraftClauses().slice();
+      asked = 0;
+      await StarLens.pickBuiltin(root, 'up', () => { asked += 1; return false; });
+      assert.strictEqual(asked, 1);
+      assert.deepStrictEqual(StarLens.getDraftClauses(), keep);
+      await StarLens.pickBuiltin(root, 'up', () => true);
+      assert.deepStrictEqual(StarLens.getDraftClauses(), []);
+      assert.strictEqual(StarLens.getEntryId(), '');
+      assert.strictEqual(evals[evals.length - 1].source, 'up');
+
+      await StarLens.loadEntry(root, 'e1');
+      await StarLens.useAsParent(root, 'e1', () => true);
+      assert.strictEqual(StarLens.getEntryId(), '');
+      assert.deepStrictEqual(StarLens.getDraftClauses(), []);
+      assert.strictEqual(evals[evals.length - 1].source, 'snap-a4');
+
+      await StarLens.loadEntry(root, 'e1');
+      await StarLens.newBuild(root, () => true);
+      assert.strictEqual(StarLens.getEntryId(), '');
+      assert.strictEqual(evals[evals.length - 1].source, 'all');
+
+      StarLens.setDraftClauses(a4.slice());
+      nameEl.value = 'Aligned-4';
+      const conflict = await StarLens.savePopulation(root, false);
+      assert.ok(conflict.conflict);
+      const saved = await StarLens.savePopulation(root, true);
+      assert.strictEqual(saved.entryId, 'e2');
+      assert.strictEqual(StarLens.getEntryId(), 'e2');
+      assert.strictEqual(nameEl.value, 'Aligned-4 (1)');
+
+      const updBody = await StarLens.updateEntry(root);
+      assert.strictEqual(updBody.entryId, 'e2');
+      assert.strictEqual(updates[0].entryId, 'e2');
+      assert.strictEqual(StarLens.getEntryId(), 'e2');
+
+      StarLens.persistWorkspace(root);
+      const raw = JSON.parse(global.localStorage.getItem(StarLens.WORKSPACE_KEY));
+      assert.strictEqual(raw.v, 2);
+      assert.strictEqual(raw.entryId, 'e2');
     } finally {
       delete global.document;
       delete global.localStorage;

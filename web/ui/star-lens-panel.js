@@ -48,6 +48,9 @@ const StarLens = (() => {
     compareReqKey: '',
     sourcesMeta: null,
     sourcesList: [],
+    entriesList: [],
+    entryId: '',
+    baseline: '',
     nameTouched: false,
     conditionsOpen: true,
     diagramOpen: false,
@@ -62,7 +65,7 @@ const StarLens = (() => {
 
   const CAT_HEIGHT_KEY = 'star-lens-cat-height';
   const WORKSPACE_KEY = 'star-lens-workspace-v1';
-  const WORKSPACE_VER = 1;
+  const WORKSPACE_VER = 2;
   const CONDITIONS_TIP = 'All conditions must pass (AND).';
   let persistTimer = 0;
 
@@ -70,6 +73,8 @@ const StarLens = (() => {
   let fetchEval = defaultEval;
   let fetchSave = defaultSave;
   let fetchRename = defaultRename;
+  let fetchEntries = defaultEntries;
+  let fetchEntryUpdate = defaultEntryUpdate;
   let fetchCompare = defaultCompare;
   let fetchCatalog = defaultCatalog;
   let visibleRangeMs = defaultVisibleRangeMs;
@@ -109,6 +114,33 @@ const StarLens = (() => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }).then((res) => (res.ok ? res.json() : null)).catch(() => null);
+  }
+  function defaultEntries(body) {
+    return fetch('/api/research/star-lens/entries', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).then(async (res) => {
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = { error: text }; }
+      if (res.status === 409) return Object.assign({ conflict: true, status: 409 }, data || {});
+      if (res.ok) return data;
+      return { error: (data && (data.message || data.error)) || text || 'Save failed.' };
+    }).catch(() => ({ error: 'Save failed.' }));
+  }
+  function defaultEntryUpdate(body) {
+    return fetch('/api/research/star-lens/entries/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).then(async (res) => {
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = { error: text }; }
+      if (res.ok) return data;
+      return { error: text || (data && data.error) || 'Update failed.' };
+    }).catch(() => ({ error: 'Update failed.' }));
   }
   function defaultRename(body) {
     return fetch('/api/research/star-lens/rename', {
@@ -434,6 +466,7 @@ const StarLens = (() => {
     return {
       v: WORKSPACE_VER,
       source: state.source || 'all',
+      entryId: state.entryId || '',
       draftClauses: state.draftClauses.filter(validClause).map((c) => Object.assign({}, c)),
       selectedField: state.selectedField || '',
       editorCmp: (cmp && cmp.value) || state.editorCmp || '>=',
@@ -478,7 +511,7 @@ const StarLens = (() => {
       const raw = box.getItem(WORKSPACE_KEY);
       if (!raw) return null;
       const doc = JSON.parse(raw);
-      if (!doc || doc.v !== WORKSPACE_VER) return null;
+      if (!doc || (doc.v !== 1 && doc.v !== 2)) return null;
       const clauses = Array.isArray(doc.draftClauses) ? doc.draftClauses.filter(validClause) : [];
       const hints = {};
       if (doc.clauseHints && typeof doc.clauseHints === 'object') {
@@ -493,6 +526,7 @@ const StarLens = (() => {
       return {
         v: WORKSPACE_VER,
         source: typeof doc.source === 'string' && doc.source ? doc.source : 'all',
+        entryId: doc.v === 2 && typeof doc.entryId === 'string' ? doc.entryId : '',
         draftClauses: clauses,
         selectedField: typeof doc.selectedField === 'string' ? doc.selectedField : '',
         editorCmp: doc.editorCmp === '>' || doc.editorCmp === '<' || doc.editorCmp === '<=' ? doc.editorCmp : '>=',
@@ -518,6 +552,7 @@ const StarLens = (() => {
     if (!doc) return;
     state.hadWorkspace = true;
     state.source = doc.source || 'all';
+    state.entryId = doc.entryId || '';
     state.draftClauses = (doc.draftClauses || []).slice();
     commitDraftMirror();
     state.selectedField = doc.selectedField || '';
@@ -723,37 +758,129 @@ const StarLens = (() => {
     if (status) status.value = '';
   }
 
-  function selectedSavedChild() {
-    const rows = state.sourcesList || [];
+  function findEntry(id) {
+    const rows = state.entriesList || [];
     for (let i = 0; i < rows.length; i++) {
-      if (rows[i].id === state.source && isSavedChild(rows[i])) return rows[i];
+      if (rows[i].id === id) return rows[i];
     }
     return null;
   }
 
+  function findBuiltin(id) {
+    const rows = state.sourcesList || [];
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i].id === id && !isSavedChild(rows[i])) return rows[i];
+    }
+    return null;
+  }
+
+  function currentName(root) {
+    const el = root && root.querySelector('[data-save-name]');
+    return el ? String(el.value || '') : '';
+  }
+
+  function workFingerprint(root) {
+    const staged = stagedCoordClause(root, state.selectedField);
+    return JSON.stringify({
+      entryId: state.entryId || '',
+      source: state.source || 'all',
+      name: currentName(root),
+      clauses: state.draftClauses,
+      staged: staged && staged.kind === 'continuous' && !fieldDraftCount(state.selectedField) ? staged : null,
+    });
+  }
+
+  function captureBaseline(root) {
+    state.baseline = workFingerprint(root);
+  }
+
+  function isDirty(root) {
+    if (!state.baseline) {
+      const staged = stagedCoordClause(root, state.selectedField);
+      const extra = staged && staged.kind === 'continuous' && !fieldDraftCount(state.selectedField);
+      return !!(state.draftClauses.length || state.entryId || state.nameTouched || extra);
+    }
+    return workFingerprint(root) !== state.baseline;
+  }
+
+  function syncUpdateButton(root) {
+    const btn = root && root.querySelector('[data-update]');
+    if (btn) btn.hidden = !state.entryId;
+  }
+
+  function pickerLabel() {
+    if (state.entryId) {
+      const e = findEntry(state.entryId);
+      if (e) return (e.name || 'Saved') + ' · ' + formatCount(e.count);
+    }
+    const b = findBuiltin(state.source || 'all');
+    if (b) return (b.name || lensSourceLabel(b.id)) + ' · ' + formatCount(b.count);
+    if (state.source && state.source !== 'all') return 'Parent · ' + shortId(state.source);
+    return 'All Stars';
+  }
+
+  function lensSourceLabel(id) {
+    if (id === 'all') return 'All Stars';
+    const b = findBuiltin(id);
+    return (b && b.name) || id;
+  }
+
+  function hidePopMenu(root) {
+    const menu = root && root.querySelector('[data-pop-menu]');
+    if (menu) menu.hidden = true;
+    hidePopCtx(root);
+  }
+
+  function hidePopCtx(root) {
+    const ctx = root && root.querySelector('[data-pop-ctx]');
+    if (ctx) ctx.hidden = true;
+  }
+
+  function renderPicker(root) {
+    if (!root) return;
+    const trigger = root.querySelector('[data-pop-trigger]');
+    const menu = root.querySelector('[data-pop-menu]');
+    if (trigger) trigger.textContent = pickerLabel();
+    if (!menu) return;
+    const builtins = (state.sourcesList || []).filter((p) => p && !isSavedChild(p));
+    const saved = (state.entriesList || []).filter((e) => e && e.available !== false);
+    let html = '<div class="star-lens-pop-group">Built-in</div>';
+    builtins.forEach((p) => {
+      const on = !state.entryId && p.id === state.source ? ' is-on' : '';
+      html += '<button type="button" class="star-lens-pop-item' + on + '" data-pop-builtin="' +
+        escapeText(p.id) + '">' + escapeText((p.name || p.id) + ' · ' + formatCount(p.count)) + '</button>';
+    });
+    html += '<div class="star-lens-pop-group">Saved</div>';
+    if (!saved.length) {
+      html += '<div class="star-lens-empty">No saved populations.</div>';
+    }
+    saved.forEach((e) => {
+      const on = e.id === state.entryId ? ' is-on' : '';
+      html += '<button type="button" class="star-lens-pop-item' + on + '" data-pop-entry="' +
+        escapeText(e.id) + '">' + escapeText((e.name || 'Saved') + ' · ' + formatCount(e.count)) + '</button>';
+    });
+    menu.innerHTML = html;
+    syncUpdateButton(root);
+  }
+
   function syncNameField(root) {
     const el = root && root.querySelector('[data-save-name]');
-    const btn = root && root.querySelector('[data-rename]');
-    const child = selectedSavedChild();
-    if (btn) btn.hidden = !child;
+    syncUpdateButton(root);
     if (!el) return;
     if (state.nameTouched || document.activeElement === el) return;
-    if (child) el.value = String(child.name || savedDisplayName(child));
+    const ent = state.entryId ? findEntry(state.entryId) : null;
+    if (ent) el.value = String(ent.name || '');
+    else if (state.entryId) return;
     else el.value = suggestedSaveName();
   }
 
-  function fillSources(root, doc, pick) {
-    const sel = root && root.querySelector('[data-source]');
-    if (!sel || !doc || !doc.populations) return;
+  function fillSources(root, doc) {
+    if (!doc || !doc.populations) return;
     state.sourcesList = doc.populations;
+    state.entriesList = Array.isArray(doc.entries) ? doc.entries : [];
     state.sourcesMeta = { outcomeDigest: doc.outcomeDigest, holdoutAt: doc.holdoutAt };
-    const dups = duplicateDisplayNames(doc.populations);
-    sel.innerHTML = doc.populations.map((p) =>
-      '<option value="' + p.id + '">' + escapeText(selectorLabel(p, dups)) +
-      ' (' + formatCount(p.count) + ')</option>').join('');
-    if (pick) sel.value = pick;
-    state.source = sel.value || 'all';
     fillCompareSources(root, doc);
+    renderPicker(root);
     syncNameField(root);
   }
 
@@ -813,16 +940,12 @@ const StarLens = (() => {
 
   function applyAligned4(root, ask) {
     if (!root) root = typeof document !== 'undefined' ? document.getElementById('star-lens') : null;
-    if (state.draftClauses.length && !isAligned4(state.draftClauses) &&
+    if (isDirty(root) && !isAligned4(state.draftClauses) &&
         !askUser('Replace all active conditions with Aligned-4?', ask)) {
       return state.last;
     }
-    const sel = root && root.querySelector('[data-source]');
-    if (sel) {
-      const hasAll = Array.prototype.some.call(sel.options || [], (o) => o.value === 'all');
-      if (hasAll) sel.value = 'all';
-    }
     state.source = 'all';
+    state.entryId = '';
     state.draftClauses = aligned4Clauses();
     rememberHints(state.draftClauses);
     commitDraftMirror();
@@ -830,6 +953,8 @@ const StarLens = (() => {
     clearCoordinateStaging(root);
     syncFormControlsFromDraft(root);
     refreshDraftViews(root);
+    renderPicker(root);
+    captureBaseline(root);
     if (root) return evaluate();
     return null;
   }
@@ -913,53 +1038,15 @@ const StarLens = (() => {
     pickCoordinate(root, c.field);
   }
 
-  function changeSource(root, nextId, ask) {
-    const next = String(nextId || 'all');
-    if (next === state.source) return state.last;
-    if (state.draftClauses.length && !askUser('Change parent and clear active conditions?', ask)) {
-      const sel = root && root.querySelector('[data-source]');
-      if (sel) sel.value = state.source;
-      return state.last;
-    }
-    state.source = next;
-    const sel = root && root.querySelector('[data-source]');
-    if (sel) sel.value = next;
-    if (state.draftClauses.length) {
-      state.draftClauses = [];
-      commitDraftMirror();
-      clearFormFilters(root);
-      clearCoordinateStaging(root);
-      refreshDraftViews(root);
-    }
-    syncNameField(root);
-    persistWorkspace(root);
-    return evaluate();
+  function confirmDirty(root, message, ask) {
+    if (!isDirty(root)) return true;
+    return askUser(message, ask);
   }
 
-  function hasUnsavedWork(root) {
-    if (state.draftClauses.length) return true;
-    if (state.nameTouched) return true;
-    const id = state.selectedField;
-    if (!id || fieldDraftCount(id)) return false;
-    const staged = stagedCoordClause(root, id);
-    return !!(staged && staged.kind === 'continuous');
-  }
-
-  function newBuild(root, ask) {
-    if (!root) root = typeof document !== 'undefined' ? document.getElementById('star-lens') : null;
-    if (hasUnsavedWork(root) && !askUser('Start a new BUILD draft? Unsaved conditions will be cleared.', ask)) {
-      return state.last;
-    }
-    setMode('build', root);
-    state.source = 'all';
-    const sel = root && root.querySelector('[data-source]');
-    if (sel) {
-      const hasAll = Array.prototype.some.call(sel.options || [], (o) => o.value === 'all');
-      if (hasAll) sel.value = 'all';
-      else sel.value = sel.value;
-    }
+  function applyEmptyParent(root, source) {
+    state.source = source || 'all';
+    state.entryId = '';
     state.draftClauses = [];
-    state.clauseHints = {};
     commitDraftMirror();
     state.nameTouched = false;
     const nameEl = root && root.querySelector('[data-save-name]');
@@ -968,8 +1055,105 @@ const StarLens = (() => {
     clearCoordinateStaging(root);
     syncFormControlsFromDraft(root);
     refreshDraftViews(root);
+    renderPicker(root);
+    syncNameField(root);
     persistWorkspace(root);
+    captureBaseline(root);
     return evaluate();
+  }
+
+  function pickBuiltin(root, nextId, ask) {
+    const next = String(nextId || 'all');
+    if (!state.entryId && next === state.source && !state.draftClauses.length) {
+      hidePopMenu(root);
+      return state.last;
+    }
+    if (!confirmDirty(root, 'Change parent and clear active conditions?', ask)) {
+      return state.last;
+    }
+    hidePopMenu(root);
+    return applyEmptyParent(root, next);
+  }
+
+  function loadEntry(root, entryId, ask) {
+    const ent = findEntry(entryId);
+    if (!ent) {
+      const note = root && root.querySelector('[data-save-note]');
+      if (note) note.textContent = 'That saved population is not available.';
+      return state.last;
+    }
+    if (ent.available === false) {
+      const note = root && root.querySelector('[data-save-note]');
+      if (note) note.textContent = ent.unavailableReason === 'missing parent'
+        ? 'This saved population has a missing parent and cannot be loaded.'
+        : 'This saved population is missing its snapshot and cannot be loaded.';
+      return state.last;
+    }
+    if (!ent.evalParentSource) {
+      const note = root && root.querySelector('[data-save-note]');
+      if (note) note.textContent = 'This saved population has a missing parent and cannot be loaded.';
+      return state.last;
+    }
+    const clauses = (ent.clauses || []).filter(validClause);
+    if ((ent.clauses || []).length && clauses.length !== ent.clauses.length) {
+      const note = root && root.querySelector('[data-save-note]');
+      if (note) note.textContent = 'This saved definition has a clause that cannot be loaded.';
+      return state.last;
+    }
+    if (state.entryId === ent.id && !isDirty(root)) {
+      hidePopMenu(root);
+      return state.last;
+    }
+    if (!confirmDirty(root, 'Load this saved definition? The current BUILD draft will be replaced.', ask)) {
+      return state.last;
+    }
+    hidePopMenu(root);
+    state.source = ent.evalParentSource;
+    state.entryId = ent.id;
+    state.draftClauses = clauses.map((c) => Object.assign({}, c));
+    rememberHints(state.draftClauses);
+    commitDraftMirror();
+    state.nameTouched = false;
+    const nameEl = root && root.querySelector('[data-save-name]');
+    if (nameEl) nameEl.value = String(ent.name || '');
+    clearFormFilters(root);
+    clearCoordinateStaging(root);
+    syncFormControlsFromDraft(root);
+    const firstField = clauses.find((c) => c && c.field);
+    if (firstField) pickCoordinate(root, firstField.field);
+    refreshDraftViews(root);
+    renderPicker(root);
+    persistWorkspace(root);
+    captureBaseline(root);
+    return evaluate();
+  }
+
+  function useAsParent(root, entryId, ask) {
+    const ent = findEntry(entryId);
+    if (!ent || !ent.snapshotId || ent.available === false) {
+      const note = root && root.querySelector('[data-save-note]');
+      if (note) note.textContent = 'That saved population cannot be used as a parent.';
+      return state.last;
+    }
+    if (!confirmDirty(root, 'Change parent and clear active conditions?', ask)) {
+      return state.last;
+    }
+    hidePopMenu(root);
+    return applyEmptyParent(root, ent.snapshotId);
+  }
+
+  function hasUnsavedWork(root) {
+    return isDirty(root);
+  }
+
+  function newBuild(root, ask) {
+    if (!root) root = typeof document !== 'undefined' ? document.getElementById('star-lens') : null;
+    if (!confirmDirty(root, 'Start a new BUILD draft? Unsaved conditions will be cleared.', ask)) {
+      return state.last;
+    }
+    setMode('build', root);
+    hidePopMenu(root);
+    return applyEmptyParent(root, 'all');
   }
 
   async function finishRestore(root, sourcesDoc, catalogDoc) {
@@ -977,13 +1161,24 @@ const StarLens = (() => {
     let notice = '';
     const want = state.source || 'all';
     const pops = (sourcesDoc && sourcesDoc.populations) || [];
-    const parentOk = !want || want === 'all' || pops.some((p) => p && p.id === want);
-    if (state.hadWorkspace && !parentOk) {
+    const entries = (sourcesDoc && sourcesDoc.entries) || [];
+    const parentOk = !want || want === 'all' || pops.some((p) => p && p.id === want) ||
+      entries.some((e) => e && e.snapshotId === want);
+    const wantEntry = state.entryId;
+    const entryRow = wantEntry ? entries.find((e) => e && e.id === wantEntry) : null;
+    if (state.hadWorkspace && wantEntry && (!entryRow || entryRow.available === false)) {
+      notice = 'The saved entry is no longer available. The draft was kept as an unsaved working copy.';
+      state.entryId = '';
+      state.restoreNotice = notice;
+    } else if (state.hadWorkspace && !parentOk && wantEntry) {
+      notice = 'The saved parent is no longer available. The draft was kept. Evaluate was not run.';
+      state.restoreNotice = notice;
+    } else if (state.hadWorkspace && !parentOk && !wantEntry) {
       state.source = 'all';
       notice = 'The saved parent was unavailable. The draft was restored on Universe.';
       state.restoreNotice = notice;
     }
-    if (sourcesDoc) fillSources(root, sourcesDoc, state.source);
+    if (sourcesDoc) fillSources(root, sourcesDoc);
     if (root) {
       const note = root.querySelector('[data-restore-note]');
       if (note) note.textContent = notice;
@@ -1000,7 +1195,10 @@ const StarLens = (() => {
       }
     }
     paintDraftList(root);
+    renderPicker(root);
     state.persistMuted = false;
+    captureBaseline(root);
+    if (state.hadWorkspace && notice.indexOf('Evaluate was not run') >= 0) return null;
     if (state.hadWorkspace) return evaluate();
     return null;
   }
@@ -1728,7 +1926,11 @@ const StarLens = (() => {
       '<div>Discovery <b data-count-disc>—</b></div>' +
       '<div>Holdout <b data-count-hold>—</b></div></div>' +
       '<label class="star-lens-row"><input type="checkbox" data-show> Show stars on chart</label>' +
-      '<select data-source></select>' +
+      '<div class="star-lens-picker" data-pop-picker>' +
+      '<button type="button" class="star-lens-pop-trigger" data-pop-trigger>All Stars</button>' +
+      '<div class="star-lens-pop-menu" data-pop-menu hidden></div>' +
+      '<div class="star-lens-pop-ctx" data-pop-ctx hidden>' +
+      '<button type="button" data-use-parent>Use as parent</button></div></div>' +
       '<div class="star-lens-row star-lens-row--controls">' +
       '<button type="button" data-aligned4>Aligned-4</button>' +
       '</div>' +
@@ -1774,7 +1976,7 @@ const StarLens = (() => {
       '<label class="star-lens-row star-lens-name-field">Name <input data-save-name type="text" maxlength="80"></label>' +
       '<div class="star-lens-row star-lens-row--controls star-lens-name-actions">' +
       '<button type="button" data-save>Save population</button>' +
-      '<button type="button" data-rename hidden>Rename</button></div>' +
+      '<button type="button" data-update hidden>Update</button></div>' +
       '<p class="star-lens-help" data-restore-note></p>' +
       '<p class="star-lens-help" data-save-note>Save does not paint. It stores this lens as a child you can open later.</p>' +
       '</div>' +
@@ -1904,6 +2106,32 @@ const StarLens = (() => {
         persistSoon(root);
         return;
       }
+      const builtin = ev.target && ev.target.closest ? ev.target.closest('[data-pop-builtin]') : null;
+      if (builtin) {
+        pickBuiltin(root, builtin.getAttribute('data-pop-builtin'));
+        return;
+      }
+      const entryBtn = ev.target && ev.target.closest ? ev.target.closest('[data-pop-entry]') : null;
+      if (entryBtn) {
+        loadEntry(root, entryBtn.getAttribute('data-pop-entry'));
+        return;
+      }
+      const useParent = ev.target && ev.target.closest ? ev.target.closest('[data-use-parent]') : null;
+      if (useParent) {
+        const ctx = root.querySelector('[data-pop-ctx]');
+        const id = ctx && ctx.getAttribute('data-ctx-entry');
+        hidePopCtx(root);
+        if (id) useAsParent(root, id);
+        return;
+      }
+      const trigger = ev.target && ev.target.closest ? ev.target.closest('[data-pop-trigger]') : null;
+      if (trigger) {
+        const menu = root.querySelector('[data-pop-menu]');
+        if (menu) menu.hidden = !menu.hidden;
+        hidePopCtx(root);
+        return;
+      }
+      if (!ev.target.closest || !ev.target.closest('[data-pop-picker]')) hidePopMenu(root);
       const btn = ev.target && ev.target.closest ? ev.target.closest('[data-coord-pick]') : null;
       if (!btn) return;
       pickCoordinate(root, btn.getAttribute('data-coord-pick'));
@@ -1924,11 +2152,6 @@ const StarLens = (() => {
         } else {
           uncheckCoordinate(root, chk);
         }
-        return;
-      }
-      const sel = root.querySelector('[data-source]');
-      if (sel && ev.target === sel) {
-        changeSource(root, sel.value);
         return;
       }
       const show = root.querySelector('[data-show]');
@@ -2001,59 +2224,122 @@ const StarLens = (() => {
     if (cb) cb.addEventListener('change', onCompareChange);
     const save = root.querySelector('[data-save]');
     if (save) {
-      save.addEventListener('click', async () => {
-        const nameEl = root.querySelector('[data-save-name]');
-        const note = root.querySelector('[data-save-note]');
-        const name = nameEl ? nameEl.value : '';
-        const saved = await fetchSave({ source: state.source, clauses: state.draftClauses, name: name });
-        const doc = await fetchSources();
-        const pick = saved && saved.id ? saved.id : '';
-        if (note) {
-          if (saved && saved.alreadySaved) {
-            note.textContent = 'This population is already saved. Rename the existing child to change its display name.';
-          } else if (saved && saved.id) {
-            note.textContent = 'Saved. This child can be opened later.';
-          } else {
-            note.textContent = 'Save failed. Check the name and try again.';
-          }
-        }
-        fillSources(root, doc, pick);
-        evaluate();
+      save.addEventListener('click', () => { savePopulation(root, false); });
+    }
+    const upd = root.querySelector('[data-update]');
+    if (upd) {
+      upd.addEventListener('click', () => { updateEntry(root); });
+    }
+    root.addEventListener('contextmenu', (ev) => {
+      const row = ev.target && ev.target.closest ? ev.target.closest('[data-pop-entry]') : null;
+      if (!row) return;
+      ev.preventDefault();
+      const ctx = root.querySelector('[data-pop-ctx]');
+      if (!ctx) return;
+      ctx.hidden = false;
+      ctx.setAttribute('data-ctx-entry', row.getAttribute('data-pop-entry') || '');
+      ctx.style.position = 'fixed';
+      ctx.style.left = ev.clientX + 'px';
+      ctx.style.top = ev.clientY + 'px';
+    });
+    if (typeof document !== 'undefined') {
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') hidePopMenu(root);
       });
     }
-    const rename = root.querySelector('[data-rename]');
-    if (rename) {
-      rename.addEventListener('click', async () => {
-        const child = selectedSavedChild();
-        const nameEl = root.querySelector('[data-save-name]');
-        const note = root.querySelector('[data-save-note]');
-        if (!child) return;
-        const keepSource = state.source;
-        const keepA = state.compareA;
-        const keepB = state.compareB;
-        const body = await fetchRename({ id: child.id, name: nameEl ? nameEl.value : '' });
-        if (body && body.error) {
-          if (note) note.textContent = String(body.error);
-          return;
-        }
-        if (body && body.name) {
-          child.name = body.name;
-        }
-        const doc = await fetchSources();
-        state.source = keepSource;
-        state.compareA = keepA;
-        state.compareB = keepB;
-        state.compareUserPicked = true;
-        fillSources(root, doc, keepSource);
-        if (state.mode === 'compare') runCompare();
-      });
+  }
+
+  function paintSaveConflict(root, saved) {
+    const note = root && root.querySelector('[data-save-note]');
+    if (!note) return;
+    const msg = saved.code === 'same_definition'
+      ? ("The same Conditions in Population '" + (saved.existingName || '') + "' already exist.")
+      : 'The same Name and Conditions already exist.';
+    note.textContent = msg;
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return;
+    note.textContent = '';
+    note.appendChild(document.createTextNode(msg + ' '));
+    const go = document.createElement('button');
+    go.type = 'button';
+    go.textContent = 'Save anyway';
+    go.addEventListener('click', () => { savePopulation(root, true); });
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.textContent = 'Cancel';
+    cancel.addEventListener('click', () => {
+      note.textContent = 'Save cancelled.';
+    });
+    note.appendChild(go);
+    note.appendChild(document.createTextNode(' '));
+    note.appendChild(cancel);
+  }
+
+  async function savePopulation(root, anyway) {
+    const nameEl = root && root.querySelector('[data-save-name]');
+    const note = root && root.querySelector('[data-save-note]');
+    const name = nameEl ? nameEl.value : '';
+    const saved = await fetchEntries({
+      source: state.source, clauses: state.draftClauses, name: name, anyway: !!anyway,
+    });
+    if (saved && saved.conflict) {
+      paintSaveConflict(root, saved);
+      return saved;
     }
+    if (!saved || saved.error || !saved.entryId) {
+      if (note) note.textContent = (saved && saved.error) || 'Save failed. Check the name and try again.';
+      return saved;
+    }
+    if (note) note.textContent = 'Saved. This child can be opened later.';
+    if (nameEl) nameEl.value = saved.name || name;
+    state.entryId = saved.entryId;
+    state.nameTouched = false;
+    const keepA = state.compareA;
+    const keepB = state.compareB;
+    const doc = await fetchSources();
+    state.compareA = keepA;
+    state.compareB = keepB;
+    fillSources(root, doc);
+    persistWorkspace(root);
+    captureBaseline(root);
+    evaluate();
+    return saved;
+  }
+
+  async function updateEntry(root) {
+    const note = root && root.querySelector('[data-save-note]');
+    if (!state.entryId) {
+      if (note) note.textContent = 'Load a saved population before Update.';
+      return null;
+    }
+    const nameEl = root && root.querySelector('[data-save-name]');
+    const body = await fetchEntryUpdate({
+      entryId: state.entryId,
+      source: state.source,
+      clauses: state.draftClauses,
+      name: nameEl ? nameEl.value : '',
+    });
+    if (!body || body.error || !body.entryId) {
+      if (note) note.textContent = (body && body.error) || 'Update failed.';
+      return body;
+    }
+    if (note) note.textContent = 'Updated.';
+    if (nameEl && body.name) nameEl.value = body.name;
+    state.entryId = body.entryId;
+    state.nameTouched = false;
+    const doc = await fetchSources();
+    fillSources(root, doc);
+    persistWorkspace(root);
+    captureBaseline(root);
+    evaluate();
+    return body;
   }
 
   function init(opts) {
     if (opts && typeof opts.fetchSources === 'function') fetchSources = opts.fetchSources;
     if (opts && typeof opts.fetchEval === 'function') fetchEval = opts.fetchEval;
     if (opts && typeof opts.fetchSave === 'function') fetchSave = opts.fetchSave;
+    if (opts && typeof opts.fetchEntries === 'function') fetchEntries = opts.fetchEntries;
+    if (opts && typeof opts.fetchEntryUpdate === 'function') fetchEntryUpdate = opts.fetchEntryUpdate;
     if (opts && typeof opts.fetchRename === 'function') fetchRename = opts.fetchRename;
     if (opts && typeof opts.fetchCompare === 'function') fetchCompare = opts.fetchCompare;
     if (opts && typeof opts.fetchCatalog === 'function') fetchCatalog = opts.fetchCatalog;
@@ -2086,6 +2372,9 @@ const StarLens = (() => {
     state.compareReqKey = '';
     state.sourcesMeta = null;
     state.sourcesList = [];
+    state.entriesList = [];
+    state.entryId = '';
+    state.baseline = '';
     state.nameTouched = false;
     state.conditionsOpen = true;
     state.diagramOpen = false;
@@ -2121,7 +2410,14 @@ const StarLens = (() => {
       if (!updateActiveCoordFromEditor(root)) return null;
       return evaluate();
     },
-    changeSource,
+    changeSource: pickBuiltin,
+    pickBuiltin,
+    loadEntry,
+    useAsParent,
+    savePopulation,
+    updateEntry,
+    isDirty,
+    getEntryId() { return state.entryId; },
     fieldDraftCount,
     applyFormControlsToDraft: replaceFormOwnedInDraft,
     getSelectedField() { return state.selectedField; },
@@ -2147,6 +2443,7 @@ const StarLens = (() => {
     getInfoPinned() { return !!state.infoPinned; },
     runCompare,
     compareChoices,
+    fillSources,
     fillCompareSources,
     compareLabel,
     savedDisplayName,
