@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-2
 
-- Operator accepted freeze: BUILD picker name search; RAM-only query; Built-in/Saved groups; trigger catalog counts unchanged. Tests: `node web/star_lens_panel_test.js`. Stage 1 contracts kept. Stage 3 and E are not this freeze. Checkpoint in SHA record.
+- Operator accepted freeze: BUILD picker name search; RAM-only query; Built-in/Saved groups; trigger catalog counts unchanged. Tests: `node web/star_lens_panel_test.js`. Stage 1 contracts kept. Stage 3 and E are not this freeze. Checkpoint `9577f05`.
 
 ## STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-1
 

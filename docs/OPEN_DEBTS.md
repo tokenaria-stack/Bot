@@ -231,7 +231,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **STRATEGY-LAB-ALIGNED-4 + COMPARE V1–V1.2** operator accepted 2026-12-18, **not freeze tags.** Implementation in the Slice C freeze commit. Specs `docs/strategy-lab/`. Status `docs/NOW.md`. Historical pre-Matrix saved children remain ineligible (do not migrate). Overlay lifecycle remains parked. `go test ./server/` compile break is overlay, not this chapter. Next Strategy Lab chapter is plan-first after the operator names it.
 
-**STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-2 ✅ frozen.** Picker name search (RAM-only). Stage 1 load/Save/Update unchanged. Stage 3 and E are not this freeze.
+**STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-2 ✅ frozen `9577f05`.** Picker name search (RAM-only). Stage 1 load/Save/Update unchanged. Stage 3 and E are not this freeze.
 
 **STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-1 ✅ frozen `b8e7cfe`.** Entry vs snapshot; load/Save/Update; Use as parent. Stage 2 is `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-2`. Stage 3 and E are not this freeze.
 
