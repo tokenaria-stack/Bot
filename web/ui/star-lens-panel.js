@@ -57,6 +57,8 @@ const StarLens = (() => {
     nameTouched: false,
     conditionsOpen: true,
     diagramOpen: false,
+    advancedOpen: false,
+    lastVsOutcome: '',
     editorCmp: '>=',
     editorBound: '',
     persistMuted: false,
@@ -477,6 +479,161 @@ const StarLens = (() => {
     return c.kind === 'continuous' && isOutcomeField(c.field);
   }
 
+  function vsStopStatusCanon(status) {
+    if (status === 'survived' || status === 'SURVIVED_WINDOW') return 'survived';
+    if (status === 'stop first' || status === 'STOP_FIRST') return 'stop_first';
+    if (status === 'unordered' || status === 'UNORDERED_BAR') return 'unordered';
+    return String(status || '');
+  }
+
+  function vsStopRecipe(level, outcome) {
+    const n = Number(level);
+    if (n !== 1 && n !== 2 && n !== 3) return null;
+    const want = String(outcome || '');
+    if (want === 'target_first') return [{ kind: 'r', level: n, state: 'reached' }];
+    if (want === 'stop_before') {
+      return [
+        { kind: 'status', status: 'stop first' },
+        { kind: 'r', level: n, state: 'not_reached' },
+      ];
+    }
+    if (want === 'unordered') {
+      if (n === 1) {
+        return [
+          { kind: 'status', status: 'unordered' },
+          { kind: 'r', level: 1, state: 'not_reached' },
+        ];
+      }
+      if (n === 2) {
+        return [
+          { kind: 'status', status: 'unordered' },
+          { kind: 'r', level: 1, state: 'reached' },
+          { kind: 'r', level: 2, state: 'not_reached' },
+        ];
+      }
+      return [
+        { kind: 'status', status: 'unordered' },
+        { kind: 'r', level: 2, state: 'reached' },
+        { kind: 'r', level: 3, state: 'not_reached' },
+      ];
+    }
+    if (want === 'neither') {
+      return [
+        { kind: 'status', status: 'survived' },
+        { kind: 'r', level: n, state: 'not_reached' },
+      ];
+    }
+    if (want === 'ambiguous') {
+      if (n === 1) return null;
+      if (n === 2) {
+        return [
+          { kind: 'status', status: 'unordered' },
+          { kind: 'r', level: 1, state: 'not_reached' },
+          { kind: 'r', level: 2, state: 'not_reached' },
+        ];
+      }
+      return [
+        { kind: 'status', status: 'unordered' },
+        { kind: 'r', level: 2, state: 'not_reached' },
+        { kind: 'r', level: 3, state: 'not_reached' },
+      ];
+    }
+    return null;
+  }
+
+  function vsStopRecipeKey(c) {
+    if (!c) return '';
+    if (c.kind === 'r') return 'r:' + c.level + ':' + c.state;
+    if (c.kind === 'status') return 'status:' + vsStopStatusCanon(c.status);
+    if (c.kind === 'stop') return 'stop:' + c.state;
+    return '';
+  }
+
+  function vsStopRecipesEqual(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    const left = a.map(vsStopRecipeKey).sort().join('|');
+    const right = b.map(vsStopRecipeKey).sort().join('|');
+    return left === right;
+  }
+
+  function matchVsStop(clauses) {
+    const owned = (clauses || []).filter((c) => c && (c.kind === 'r' || c.kind === 'stop' || c.kind === 'status'));
+    if (!owned.length) return { target: 0, outcome: '' };
+    const outcomes = ['target_first', 'stop_before', 'unordered', 'neither', 'ambiguous'];
+    for (let n = 1; n <= 3; n++) {
+      for (let i = 0; i < outcomes.length; i++) {
+        const rec = vsStopRecipe(n, outcomes[i]);
+        if (rec && vsStopRecipesEqual(owned, rec)) return { target: n, outcome: outcomes[i] };
+      }
+    }
+    return { target: 0, outcome: 'custom' };
+  }
+
+  function writeVsStopRecipeToForm(root, level, outcome) {
+    if (!root) return;
+    EVENTS.forEach((item) => {
+      const sel = root.querySelector('[data-event="' + item.name + '"]');
+      if (sel) sel.value = '';
+    });
+    const status = root.querySelector('[data-status]');
+    if (status) status.value = '';
+    const rec = vsStopRecipe(level, outcome);
+    if (!rec) return;
+    rec.forEach((c) => {
+      if (c.kind === 'r' || c.kind === 'stop') {
+        EVENTS.forEach((item) => {
+          if (c.kind === 'r' && item.kind === 'r' && item.level === c.level) {
+            const sel = root.querySelector('[data-event="' + item.name + '"]');
+            if (sel) sel.value = c.state;
+          }
+        });
+      } else if (c.kind === 'status') {
+        if (status) status.value = c.status;
+      }
+    });
+  }
+
+  function updateVsStopAmbiguousEnabled(root) {
+    const target = root && root.querySelector('[data-vs-target]');
+    const stop = root && root.querySelector('[data-vs-stop]');
+    if (!stop) return;
+    const n = Number(target && target.value) || 1;
+    const opts = stop.options || [];
+    for (let i = 0; i < opts.length; i++) {
+      if (opts[i] && opts[i].value === 'ambiguous') opts[i].disabled = n === 1;
+    }
+  }
+
+  function syncVsStopRowFromDraft(root) {
+    if (!root) return;
+    const target = root.querySelector('[data-vs-target]');
+    const stop = root.querySelector('[data-vs-stop]');
+    if (!target || !stop) return;
+    const hit = matchVsStop(state.draftClauses);
+    if (hit.outcome && hit.outcome !== 'custom' && hit.target) target.value = String(hit.target);
+    stop.value = hit.outcome || '';
+    if (stop.value !== hit.outcome && hit.outcome === 'custom') stop.value = 'custom';
+    updateVsStopAmbiguousEnabled(root);
+  }
+
+  function applyVsStopChange(root, which) {
+    const target = root && root.querySelector('[data-vs-target]');
+    const stop = root && root.querySelector('[data-vs-stop]');
+    const n = Number(target && target.value) || 1;
+    let outcome = stop ? String(stop.value || '') : '';
+    updateVsStopAmbiguousEnabled(root);
+    if (n === 1 && outcome === 'ambiguous') {
+      if (stop) stop.value = '';
+      writeVsStopRecipeToForm(root, 1, '');
+      setAdvancedOpen(root, false);
+      return;
+    }
+    if (outcome === 'custom') return;
+    if (which === 'target' && !outcome) return;
+    writeVsStopRecipeToForm(root, n, outcome);
+    setAdvancedOpen(root, false);
+  }
+
   function fieldDraftCount(id) {
     const want = String(id || '');
     if (!want) return 0;
@@ -522,10 +679,28 @@ const StarLens = (() => {
     return scrapeFormOwned(root);
   }
 
+  function setAdvancedOpen(root, open) {
+    state.advancedOpen = !!open;
+    const el = root && root.querySelector('[data-advanced-outcome]');
+    if (el) el.open = state.advancedOpen;
+    persistSoon(root);
+  }
+
+  function applyAdvancedForLoadedDraft(root) {
+    const hit = matchVsStop(state.draftClauses);
+    state.lastVsOutcome = hit.outcome || '';
+    setAdvancedOpen(root, hit.outcome === 'custom');
+  }
+
   function replaceFormOwnedInDraft(root) {
     const keep = state.draftClauses.filter((c) => !isFormOwnedClause(c));
     state.draftClauses = keep.concat(scrapeFormOwned(root));
     commitDraftMirror();
+    const prev = state.lastVsOutcome;
+    syncVsStopRowFromDraft(root);
+    const next = matchVsStop(state.draftClauses).outcome || '';
+    if (next === 'custom' && prev !== 'custom') setAdvancedOpen(root, true);
+    state.lastVsOutcome = next;
   }
 
   function commitDraftMirror() {
@@ -575,6 +750,7 @@ const StarLens = (() => {
       catalogOpen: Object.assign({}, state.catalogOpen),
       conditionsOpen: state.conditionsOpen !== false,
       diagramOpen: !!state.diagramOpen,
+      advancedOpen: !!state.advancedOpen,
       mode: state.mode === 'compare' ? 'compare' : 'build',
       compareA: state.compareA || '',
       compareB: state.compareB || '',
@@ -635,6 +811,7 @@ const StarLens = (() => {
         catalogOpen: catalogOpen,
         conditionsOpen: doc.conditionsOpen !== false,
         diagramOpen: !!doc.diagramOpen,
+        advancedOpen: !!doc.advancedOpen,
         mode: doc.mode === 'compare' ? 'compare' : 'build',
         compareA: typeof doc.compareA === 'string' ? doc.compareA : '',
         compareB: typeof doc.compareB === 'string' ? doc.compareB : '',
@@ -661,6 +838,8 @@ const StarLens = (() => {
     state.catalogOpen = Object.assign({}, doc.catalogOpen || {});
     state.conditionsOpen = doc.conditionsOpen !== false;
     state.diagramOpen = !!doc.diagramOpen;
+    state.advancedOpen = !!doc.advancedOpen;
+    state.lastVsOutcome = matchVsStop(state.draftClauses).outcome || '';
     state.mode = doc.mode === 'compare' ? 'compare' : 'build';
     state.compareA = doc.compareA || '';
     state.compareB = doc.compareB || '';
@@ -675,6 +854,8 @@ const StarLens = (() => {
     if (cond) cond.open = doc.conditionsOpen !== false;
     const diagram = root.querySelector('[data-diagram-settings]');
     if (diagram) diagram.open = !!doc.diagramOpen;
+    const advanced = root.querySelector('[data-advanced-outcome]');
+    if (advanced) advanced.open = !!doc.advancedOpen;
     const show = root.querySelector('[data-show]');
     if (show) show.checked = !!doc.showStars;
     const nameEl = root.querySelector('[data-save-name]');
@@ -747,6 +928,8 @@ const StarLens = (() => {
         if (status) status.value = c.status || '';
       }
     });
+    syncVsStopRowFromDraft(root);
+    state.lastVsOutcome = matchVsStop(state.draftClauses).outcome || '';
   }
 
   function stagedCoordClause(root, fieldId) {
@@ -1575,6 +1758,7 @@ const StarLens = (() => {
     clearFormFilters(root);
     clearCoordinateStaging(root);
     syncFormControlsFromDraft(root);
+    applyAdvancedForLoadedDraft(root);
     refreshDraftViews(root);
     renderPicker(root);
     captureBaseline(root);
@@ -1677,6 +1861,7 @@ const StarLens = (() => {
     clearFormFilters(root);
     clearCoordinateStaging(root);
     syncFormControlsFromDraft(root);
+    applyAdvancedForLoadedDraft(root);
     refreshDraftViews(root);
     renderPicker(root);
     syncNameField(root);
@@ -1816,6 +2001,7 @@ const StarLens = (() => {
     clearFormFilters(root);
     clearCoordinateStaging(root);
     syncFormControlsFromDraft(root);
+    applyAdvancedForLoadedDraft(root);
     const firstField = clauses.find((c) => c && c.field && !isFormOwnedClause(c));
     revealDraftFolds();
     if (firstField) pickCoordinate(root, firstField.field);
@@ -2755,9 +2941,22 @@ const StarLens = (() => {
       fieldHtml +
       '</details>' +
       '<p class="star-lens-help" data-parent-source>Parent: All Stars</p>' +
+      '<div class="star-lens-field" data-vs-stop-row>' +
+      '<div class="star-lens-row star-lens-row--controls">' +
+      '<label class="star-lens-row">Target <select data-vs-target>' +
+      '<option value="1">1R</option><option value="2">2R</option><option value="3">3R</option></select></label>' +
+      '<label class="star-lens-row">Outcome <select data-vs-stop>' +
+      '<option value="">off</option>' +
+      '<option value="target_first">Target first</option>' +
+      '<option value="stop_before">Stop before target</option>' +
+      '<option value="unordered">Unordered</option>' +
+      '<option value="neither">Neither</option>' +
+      '<option value="ambiguous">Unordered (ambiguous)</option>' +
+      '<option value="custom">Custom</option></select></label></div>' +
+      '<p class="star-lens-help">Target first = this R was reached before the stop bar, even if SL was hit later.</p></div>' +
+      '<details class="star-lens-diagram" data-advanced-outcome>' +
+      '<summary>Advanced outcome filters</summary>' +
       eventHtml +
-      '<label class="star-lens-row">Side <select data-side><option value="">off</option>' +
-      '<option value="up">up</option><option value="down">down</option></select></label>' +
       '<label class="star-lens-row">Status <select data-status><option value="">off</option>' +
       '<option value="survived">survived</option><option value="stop first">stop first</option>' +
       '<option value="unordered">unordered</option><option value="no reading">no reading</option>' +
@@ -2765,6 +2964,9 @@ const StarLens = (() => {
       '<option value="STOP_FIRST">STOP_FIRST</option>' +
       '<option value="UNORDERED_BAR">UNORDERED_BAR</option>' +
       '<option value="INCOMPLETE_WINDOW">INCOMPLETE_WINDOW</option></select></label>' +
+      '</details>' +
+      '<label class="star-lens-row">Side <select data-side><option value="">off</option>' +
+      '<option value="up">up</option><option value="down">down</option></select></label>' +
       '<label class="star-lens-row star-lens-name-field">Name <input data-save-name type="text" maxlength="80"></label>' +
       '<div class="star-lens-row star-lens-row--controls star-lens-name-actions">' +
       '<button type="button" data-save>Save population</button>' +
@@ -2796,6 +2998,7 @@ const StarLens = (() => {
     state.catHeight = readCatHeight();
     applyCatHeight(root);
     paintDraftList(root);
+    updateVsStopAmbiguousEnabled(root);
     bindLensInfo(root);
     bindIntroInfo(root);
     const resize = root.querySelector('[data-coord-resize]');
@@ -2841,6 +3044,13 @@ const StarLens = (() => {
     if (diagramFold) {
       diagramFold.addEventListener('toggle', () => {
         state.diagramOpen = !!diagramFold.open;
+        persistSoon(root);
+      });
+    }
+    const advancedFold = root.querySelector('[data-advanced-outcome]');
+    if (advancedFold) {
+      advancedFold.addEventListener('toggle', () => {
+        state.advancedOpen = !!advancedFold.open;
         persistSoon(root);
       });
     }
@@ -3045,6 +3255,11 @@ const StarLens = (() => {
         if (updateActiveCoordFromEditor(root)) evaluate();
         return;
       }
+      const vsWhich = ev.target && ev.target.getAttribute && (
+        ev.target.getAttribute('data-vs-target') != null ? 'target'
+          : ev.target.getAttribute('data-vs-stop') != null ? 'stop' : ''
+      );
+      if (vsWhich) applyVsStopChange(root, vsWhich);
       replaceFormOwnedInDraft(root);
       evaluate();
     });
@@ -3344,6 +3559,8 @@ const StarLens = (() => {
     state.nameTouched = false;
     state.conditionsOpen = true;
     state.diagramOpen = false;
+    state.advancedOpen = false;
+    state.lastVsOutcome = '';
     state.editorCmp = '>=';
     state.editorBound = '';
     state.persistMuted = true;
@@ -3457,7 +3674,12 @@ const StarLens = (() => {
     histogramSvg,
     toDisplayBound,
     toStoredBound,
+    vsStopRecipe,
+    matchVsStop,
+    applyVsStopChange,
     syncFormControlsFromDraft,
+    setAdvancedOpen,
+    getAdvancedOpen() { return !!state.advancedOpen; },
     parentSourceLabel,
     filterCatalog,
     setShowStars(on) { state.showStars = !!on; },

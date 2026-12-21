@@ -9,6 +9,30 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STRATEGY-LAB-CHAPTER-B1.1 — Outcome simple view and Advanced fold (Dec 2026)
+
+**Context:** B1 Target/Outcome presets sat beside the raw 1R/2R/3R/Stop/Status row, so the form showed two TP/SL stories. Fold state was lost on reload if it lived only in RAM.
+
+**Decision:** Simple view is Parent, Target, Outcome (label was Vs stop), help sentence, then Advanced, then Side/Name/Save. Raw event controls stay in `Advanced outcome filters` on the same scrape path. Workspace v2 chrome `advancedOpen` restores after reload. Auto-open Advanced only on a transition into Custom or unmatched load; recognized presets collapse; user toggle is not overridden by later scrapes. `lastVsOutcome` is restored with the workspace so a closed Custom draft does not re-open on the next edit.
+
+**Rejected:** Deleting raw controls — **Reason:** they remain the clause writers. A second Stop selector — **Reason:** Outcome already encodes stop-before. Putting `advancedOpen` on Entry/snapshot hash — **Reason:** presentation only. Re-opening Advanced on every Custom scrape — **Reason:** would fight a manual collapse.
+
+**Consequences:** Operator accepted and froze locally with B1 (no push). Recipes, Evaluate, identity, Chapter A percent conversion unchanged.
+
+---
+
+## STRATEGY-LAB-CHAPTER-B1 — Target vs Outcome presets (Dec 2026)
+
+**Context:** Operators needed “this R before stop” without a new Go outcome kind. Existing clauses already encode 1R–3R reached/not_reached and Status (survived / stop first / unordered).
+
+**Decision:** UI presets compose existing `r` and `status` only. Target first is `r` reached at that level (no stop clause). Stop before target is Status stop first plus that R not_reached. Unordered / Neither / Unordered (ambiguous) follow the approved B1 recipes. 1R has no Ambiguous. Unmatched form-owned clauses show Custom. Matching is exact; Status wire aliases (`STOP_FIRST`, …) still match.
+
+**Rejected:** New Go `kind` or archive fields — **Reason:** frozen WalkStarOutcome. Adding `stop` touched to Target first — **Reason:** later SL after TP is allowed. Using “all UNORDERED” for 2R/3R C — **Reason:** higher R reached plus lower R not_reached is the intended cut.
+
+**Consequences:** Operator accepted and froze locally with B1.1 (no push). No Evaluate/`holds` change.
+
+---
+
 ## STRATEGY-LAB-COMPARE-BASED-PARENT-1 — Compare children of BASED sources (Dec 2026)
 
 **Context:** Save writes a lens child whose `parentId` is the BASED snapshot (`source:survived`, `source:stop_first`, …). The BUILD picker lists the Entry. Compare A/B only lists `compareEligible` snapshots. `compareParentOf` resolved Universe and saved lens files, not RAM BASED sources, so those children were marked `missing parent` and hidden. The Compare note called that a different dataset.

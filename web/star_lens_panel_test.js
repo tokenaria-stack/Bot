@@ -2196,6 +2196,292 @@ async function main() {
     }
   });
 
+  await test('B1 vs-stop recipes are exact and 1R has no Ambiguous', () => {
+    assert.deepStrictEqual(StarLens.vsStopRecipe(1, 'target_first'), [{ kind: 'r', level: 1, state: 'reached' }]);
+    assert.deepStrictEqual(StarLens.vsStopRecipe(1, 'stop_before'), [
+      { kind: 'status', status: 'stop first' },
+      { kind: 'r', level: 1, state: 'not_reached' },
+    ]);
+    assert.deepStrictEqual(StarLens.vsStopRecipe(1, 'unordered'), [
+      { kind: 'status', status: 'unordered' },
+      { kind: 'r', level: 1, state: 'not_reached' },
+    ]);
+    assert.deepStrictEqual(StarLens.vsStopRecipe(1, 'neither'), [
+      { kind: 'status', status: 'survived' },
+      { kind: 'r', level: 1, state: 'not_reached' },
+    ]);
+    assert.strictEqual(StarLens.vsStopRecipe(1, 'ambiguous'), null);
+    assert.deepStrictEqual(StarLens.vsStopRecipe(2, 'unordered'), [
+      { kind: 'status', status: 'unordered' },
+      { kind: 'r', level: 1, state: 'reached' },
+      { kind: 'r', level: 2, state: 'not_reached' },
+    ]);
+    assert.deepStrictEqual(StarLens.vsStopRecipe(2, 'ambiguous'), [
+      { kind: 'status', status: 'unordered' },
+      { kind: 'r', level: 1, state: 'not_reached' },
+      { kind: 'r', level: 2, state: 'not_reached' },
+    ]);
+    assert.deepStrictEqual(StarLens.vsStopRecipe(3, 'unordered'), [
+      { kind: 'status', status: 'unordered' },
+      { kind: 'r', level: 2, state: 'reached' },
+      { kind: 'r', level: 3, state: 'not_reached' },
+    ]);
+    assert.deepStrictEqual(StarLens.vsStopRecipe(3, 'ambiguous'), [
+      { kind: 'status', status: 'unordered' },
+      { kind: 'r', level: 2, state: 'not_reached' },
+      { kind: 'r', level: 3, state: 'not_reached' },
+    ]);
+    const recipes = [];
+    ['target_first', 'stop_before', 'unordered', 'neither', 'ambiguous'].forEach((o) => {
+      [1, 2, 3].forEach((n) => {
+        const rec = StarLens.vsStopRecipe(n, o);
+        if (rec) recipes.push(JSON.stringify(StarLens.matchVsStop(rec)));
+      });
+    });
+    assert.strictEqual(new Set(recipes).size, recipes.length);
+    assert.deepStrictEqual(StarLens.matchVsStop(StarLens.vsStopRecipe(2, 'unordered')), { target: 2, outcome: 'unordered' });
+    assert.deepStrictEqual(StarLens.matchVsStop(StarLens.vsStopRecipe(2, 'ambiguous')), { target: 2, outcome: 'ambiguous' });
+    assert.deepStrictEqual(StarLens.matchVsStop([
+      { kind: 'status', status: 'STOP_FIRST' },
+      { kind: 'r', level: 3, state: 'not_reached' },
+    ]), { target: 3, outcome: 'stop_before' });
+    assert.deepStrictEqual(StarLens.matchVsStop([
+      { kind: 'r', level: 1, state: 'reached' },
+      { kind: 'stop', state: 'touched' },
+    ]), { target: 0, outcome: 'custom' });
+    assert.ok(!StarLens.vsStopRecipe(1, 'target_first').some((c) => c.kind === 'stop'));
+    const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
+    assert.ok(src.includes('data-vs-target'));
+    assert.ok(src.includes('data-vs-stop'));
+    assert.ok(src.includes('Target first = this R was reached before the stop bar, even if SL was hit later.'));
+    assert.ok(src.includes('Unordered (ambiguous)'));
+    assert.ok(src.includes('>Outcome <select data-vs-stop>'));
+    assert.ok(!src.includes('>Vs stop <select'));
+    assert.ok(src.includes('data-advanced-outcome'));
+    assert.ok(src.includes('Advanced outcome filters'));
+    const htmlAt = src.indexOf('root.innerHTML');
+    const parentAt = src.indexOf('data-parent-source', htmlAt);
+    const advAt = src.indexOf('data-advanced-outcome', parentAt);
+    const simple = src.slice(parentAt, advAt);
+    const advanced = src.slice(advAt, src.indexOf('data-save-name', advAt));
+    assert.ok(simple.includes('data-vs-target'));
+    assert.ok(!simple.includes('eventHtml'));
+    assert.ok(!simple.includes('data-status'));
+    assert.ok(advanced.includes('eventHtml'));
+    assert.ok(advanced.includes('data-status'));
+    assert.ok(src.includes("data-rate=\"' + item.name"));
+    assert.ok(src.includes("{ kind: 'r', level: 1, name: '1R / 0.15' }"));
+    assert.ok(src.includes("{ kind: 'r', level: 2, name: '2R / 0.15' }"));
+    assert.ok(src.includes("{ kind: 'r', level: 3, name: '3R / 0.15' }"));
+    assert.ok(src.includes("{ kind: 'stop', name: 'Stop / 0.15' }"));
+    assert.ok(src.includes('advancedOpen'));
+  });
+
+  await test('B1 preset writes form-owned R/status only and keeps MFE/Side/indicators', async () => {
+    const event1 = { value: '' };
+    const event2 = { value: '' };
+    const event3 = { value: '' };
+    const eventStop = { value: '' };
+    const status = { value: '' };
+    const side = { value: 'up' };
+    const mfeOn = { checked: true };
+    const mfeCmp = { value: '>=' };
+    const mfeBound = { value: '0.5' };
+    const vsTarget = { value: '1' };
+    const ambOpt = { value: 'ambiguous', disabled: false };
+    const vsStop = { value: 'target_first', options: [ambOpt] };
+    const advanced = { open: true };
+    const map = {
+      '[data-num="mfePercent"]': mfeOn,
+      '[data-cmp="mfePercent"]': mfeCmp,
+      '[data-bound="mfePercent"]': mfeBound,
+      '[data-num="mfeAtr"]': { checked: false },
+      '[data-num="maeAtr"]': { checked: false },
+      '[data-num="maePercent"]': { checked: false },
+      '[data-event="1R / 0.15"]': event1,
+      '[data-event="2R / 0.15"]': event2,
+      '[data-event="3R / 0.15"]': event3,
+      '[data-event="Stop / 0.15"]': eventStop,
+      '[data-side]': side,
+      '[data-status]': status,
+      '[data-vs-target]': vsTarget,
+      '[data-vs-stop]': vsStop,
+      '[data-advanced-outcome]': advanced,
+    };
+    const root = { querySelector(sel) { return map[sel] || null; } };
+    StarLens._resetForTests();
+    StarLens.setDraftClauses([
+      { kind: 'same_direction', field: 'M15.Slope' },
+      { kind: 'side', side: 'up' },
+      { kind: 'continuous', field: 'mfePercent', cmp: '>=', bound: 0.005 },
+    ]);
+    StarLens.applyVsStopChange(root, 'stop');
+    StarLens.applyFormControlsToDraft(root);
+    const draft = StarLens.getDraftClauses();
+    assert.ok(draft.some((c) => c.kind === 'same_direction' && c.field === 'M15.Slope'));
+    assert.ok(draft.some((c) => c.kind === 'side' && c.side === 'up'));
+    assert.ok(draft.some((c) => c.field === 'mfePercent' && c.bound === 0.005));
+    assert.deepStrictEqual(draft.filter((c) => c.kind === 'r'), [{ kind: 'r', level: 1, state: 'reached' }]);
+    assert.ok(!draft.some((c) => c.kind === 'stop'));
+    assert.ok(!draft.some((c) => c.kind === 'status'));
+    assert.strictEqual(eventStop.value, '');
+    assert.strictEqual(event2.value, '');
+    assert.strictEqual(vsStop.value, 'target_first');
+    assert.strictEqual(ambOpt.disabled, true);
+    assert.strictEqual(advanced.open, false);
+    assert.strictEqual(StarLens.getAdvancedOpen(), false);
+
+    vsTarget.value = '2';
+    vsStop.value = 'ambiguous';
+    StarLens.applyVsStopChange(root, 'stop');
+    StarLens.applyFormControlsToDraft(root);
+    assert.deepStrictEqual(StarLens.matchVsStop(StarLens.getDraftClauses()), { target: 2, outcome: 'ambiguous' });
+    assert.strictEqual(event1.value, 'not_reached');
+    assert.strictEqual(event2.value, 'not_reached');
+    assert.strictEqual(status.value, 'unordered');
+    assert.ok(!StarLens.getDraftClauses().some((c) => c.kind === 'stop'));
+    assert.strictEqual(ambOpt.disabled, false);
+
+    vsTarget.value = '1';
+    StarLens.applyVsStopChange(root, 'target');
+    StarLens.applyFormControlsToDraft(root);
+    assert.strictEqual(vsStop.value, '');
+    assert.strictEqual(ambOpt.disabled, true);
+    assert.deepStrictEqual(StarLens.matchVsStop(StarLens.getDraftClauses()), { target: 0, outcome: '' });
+
+    vsTarget.value = '1';
+    vsStop.value = 'neither';
+    StarLens.applyVsStopChange(root, 'stop');
+    StarLens.applyFormControlsToDraft(root);
+    event1.value = 'reached';
+    StarLens.applyFormControlsToDraft(root);
+    assert.deepStrictEqual(StarLens.matchVsStop(StarLens.getDraftClauses()), { target: 0, outcome: 'custom' });
+    assert.strictEqual(vsStop.value, 'custom');
+    assert.strictEqual(advanced.open, true);
+    StarLens.setAdvancedOpen(root, false);
+    assert.strictEqual(advanced.open, false);
+    StarLens.applyFormControlsToDraft(root);
+    assert.strictEqual(advanced.open, false);
+    assert.strictEqual(StarLens.getDraftClauses().find((c) => c.field === 'mfePercent').bound, 0.005);
+  });
+
+  await test('B1 load preserves exact vs-stop clause JSON and restores controls', async () => {
+    const event1 = { value: '' };
+    const event2 = { value: '' };
+    const event3 = { value: '' };
+    const eventStop = { value: '' };
+    const status = { value: '' };
+    const vsTarget = { value: '1' };
+    const vsStop = { value: '', options: [{ value: 'ambiguous', disabled: false }] };
+    const advanced = { open: true };
+    const nameEl = { value: '' };
+    const map = {
+      '[data-num="mfePercent"]': { checked: false },
+      '[data-num="mfeAtr"]': { checked: false },
+      '[data-num="maeAtr"]': { checked: false },
+      '[data-num="maePercent"]': { checked: false },
+      '[data-event="1R / 0.15"]': event1,
+      '[data-event="2R / 0.15"]': event2,
+      '[data-event="3R / 0.15"]': event3,
+      '[data-event="Stop / 0.15"]': eventStop,
+      '[data-side]': { value: '' },
+      '[data-status]': status,
+      '[data-vs-target]': vsTarget,
+      '[data-vs-stop]': vsStop,
+      '[data-advanced-outcome]': advanced,
+      '[data-save-name]': nameEl,
+      '[data-save-note]': { textContent: '' },
+      '[data-draft-count]': { textContent: '' },
+      '[data-draft-list]': { innerHTML: '' },
+      '[data-pop-trigger]': { textContent: '' },
+      '[data-pop-menu]': { hidden: true, innerHTML: '' },
+      '[data-pop-lineage]': { innerHTML: '' },
+      '[data-update]': { hidden: true },
+      '[data-coord-panel]': { hidden: true },
+      '[data-coord-id]': { value: '' },
+      '[data-coord-list]': { innerHTML: '' },
+      '[data-coord-search]': { value: '' },
+    };
+    const root = {
+      querySelector(sel) { return map[sel] || { value: '', checked: false, textContent: '', innerHTML: '', hidden: true }; },
+      querySelectorAll() { return []; },
+    };
+    const stored = [
+      { kind: 'status', status: 'UNORDERED_BAR' },
+      { kind: 'r', level: 2, state: 'reached' },
+      { kind: 'r', level: 3, state: 'not_reached' },
+    ];
+    StarLens._resetForTests();
+    global.document = { getElementById(id) { return id === 'star-lens' ? root : null; } };
+    StarLens.init({
+      fetchEval: async (body) => ({
+        population: 4, lensPass: 2, chartView: 0, discovery: 1, holdout: 0,
+        pass: [], numbers: [], events: [], source: body.source,
+      }),
+    });
+    try {
+      StarLens.fillSources(root, {
+        populations: [{ id: 'all', operation: 'universe', name: 'All Stars', count: 8783 }],
+        entries: [{
+          id: 'e-b1', name: '3R unordered', snapshotId: 'snap-b1', parentId: 'uni',
+          evalParentSource: 'all', available: true, count: 2, clauses: stored,
+        }, {
+          id: 'e-custom', name: 'mixed stop', snapshotId: 'snap-c', parentId: 'uni',
+          evalParentSource: 'all', available: true, count: 1, clauses: [
+            { kind: 'r', level: 1, state: 'reached' },
+            { kind: 'stop', state: 'touched' },
+          ],
+        }],
+      });
+      await StarLens.loadEntry(root, 'e-b1', () => true);
+      const draft = StarLens.getDraftClauses();
+      assert.strictEqual(draft[0].status, 'UNORDERED_BAR');
+      assert.strictEqual(draft[1].level, 2);
+      assert.strictEqual(draft[2].state, 'not_reached');
+      assert.deepStrictEqual(StarLens.matchVsStop(draft), { target: 3, outcome: 'unordered' });
+      assert.strictEqual(vsTarget.value, '3');
+      assert.strictEqual(vsStop.value, 'unordered');
+      assert.strictEqual(event2.value, 'reached');
+      assert.strictEqual(event3.value, 'not_reached');
+      assert.strictEqual(status.value, 'UNORDERED_BAR');
+      assert.strictEqual(eventStop.value, '');
+      assert.strictEqual(advanced.open, false);
+      StarLens.setPersistEnabled(true);
+      const mem = {};
+      global.localStorage = {
+        getItem(k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+        setItem(k, v) { mem[k] = String(v); },
+        removeItem(k) { delete mem[k]; },
+      };
+      StarLens.persistWorkspace(root);
+      const raw = JSON.parse(mem[StarLens.WORKSPACE_KEY]);
+      assert.strictEqual(raw.advancedOpen, false);
+      assert.strictEqual(raw.draftClauses[0].status, 'UNORDERED_BAR');
+      assert.ok(!('clausesHash' in raw));
+      advanced.open = true;
+      StarLens.applyWorkspaceChrome(root, raw);
+      assert.strictEqual(advanced.open, false);
+
+      await StarLens.loadEntry(root, 'e-custom', () => true);
+      assert.deepStrictEqual(StarLens.matchVsStop(StarLens.getDraftClauses()), { target: 0, outcome: 'custom' });
+      assert.strictEqual(vsStop.value, 'custom');
+      assert.strictEqual(advanced.open, true);
+      StarLens.setAdvancedOpen(root, false);
+      StarLens.persistWorkspace(root);
+      StarLens.setAdvancedOpen(root, true);
+      const restored = StarLens.readWorkspace();
+      StarLens.applyWorkspaceState(restored);
+      StarLens.applyWorkspaceChrome(root, restored);
+      assert.strictEqual(restored.advancedOpen, false);
+      assert.strictEqual(advanced.open, false);
+      assert.strictEqual(StarLens.getAdvancedOpen(), false);
+      assert.ok(!JSON.stringify(restored.draftClauses).includes('advancedOpen'));
+    } finally {
+      delete global.document;
+      delete global.localStorage;
+    }
+  });
+
   console.log('ALL PASS');
 }
 
