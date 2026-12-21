@@ -753,6 +753,12 @@ func (s *lensStore) compareParentOf(child starlens.Population) (*starlens.Popula
 		p := uni
 		return &p, nil
 	}
+	for _, pop := range s.sources {
+		if pop.ID == child.ParentID {
+			p := pop
+			return &p, nil
+		}
+	}
 	lensSaved.Lock()
 	defer lensSaved.Unlock()
 	for _, pop := range s.saved {

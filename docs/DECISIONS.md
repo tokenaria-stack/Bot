@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STRATEGY-LAB-COMPARE-BASED-PARENT-1 — Compare children of BASED sources (Dec 2026)
+
+**Context:** Save writes a lens child whose `parentId` is the BASED snapshot (`source:survived`, `source:stop_first`, …). The BUILD picker lists the Entry. Compare A/B only lists `compareEligible` snapshots. `compareParentOf` resolved Universe and saved lens files, not RAM BASED sources, so those children were marked `missing parent` and hidden. The Compare note called that a different dataset.
+
+**Decision:** `compareParentOf` resolves `store.sources` the same way `evalSource` does. A certified lens child of a live BASED parent is Compare-eligible when provenance matches the current Universe. BASED rows themselves stay ineligible (`unsupported population type`). Historical foreign-provenance children stay ineligible. Compare algebra, POST `{a,b}`, and identity hashes are unchanged.
+
+**Rejected:** Listing BASED sources in A/B — **Reason:** they are RAM cuts, not saved snapshots. Migrating old Universe ids — **Reason:** Compare V1.2. Treating missing BASED parent as incompatible provenance in the UI copy — **Reason:** that note is for digest mismatch; this freeze only opens the parent join.
+
+**Consequences:** Operator accepted and froze locally (no push unless asked). Overlay lifecycle stays parked. `go test ./server/` still fails to compile on parked overlay.
+
+---
+
 ## STRATEGY-LAB-CHAPTER-A — MFE/MAE percent points and saved-child restore (Dec 2026)
 
 **Context:** Lens MFE % / MAE % sent the number box as the stored fraction, so `0.5` meant 50%. Loading a saved child restored catalog coordinates but not the lower outcome controls. BASED parent membership was invisible beside those controls.

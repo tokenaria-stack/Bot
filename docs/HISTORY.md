@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## STRATEGY-LAB-COMPARE-BASED-PARENT-1
+
+- Operator accepted freeze: Compare eligibility resolves BASED `source:*` parents so Save-from-Survived (and other BASED) children appear in A/B. BASED itself stays out. Provenance gate unchanged. Test added: `TestStarLensCompareEligibilityChildOfBased` (package `server` still does not compile because of parked overlay). Checkpoint after this freeze commit (see `docs/NOW.md`).
+
 ## STRATEGY-LAB-CHAPTER-A
 
 - Operator accepted freeze: MFE % / MAE % UI is percentage points; stored/Evaluate bounds stay fractions. Saved child restores outcome, R, Stop, Side, Status. Read-only Parent line; BASED is the eval source, not a duplicated clause. Tests: `node web/star_lens_panel_test.js`. `holds` / `Evaluate` / outcome archive unchanged. Target-before-stop and tooltips are not this freeze. Checkpoint `569b9dd` (not pushed).

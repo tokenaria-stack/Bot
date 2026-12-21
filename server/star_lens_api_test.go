@@ -463,6 +463,31 @@ func TestStarLensEvalSource(t *testing.T) {
 	}
 }
 
+func TestStarLensCompareEligibilityChildOfBased(t *testing.T) {
+	store, err := loadLens()
+	if err != nil {
+		t.Skip(err)
+	}
+	uni := store.sources[lensSourceAll]
+	survived := store.sources[lensSourceSurvived]
+	if survived.ID == "" {
+		t.Fatal("survived source")
+	}
+	child := starlens.Population{
+		ID: "child-of-survived", ParentID: survived.ID, Operation: "lens",
+		Provenance: uni.Provenance,
+	}
+	ok, reason := store.compareEligibility(child)
+	if !ok || reason != "" {
+		t.Fatalf("BASED child should be comparable, got %v %q", ok, reason)
+	}
+	ram := store.sources[lensSourceSurvived]
+	ok, reason = store.compareEligibility(ram)
+	if ok || reason != "unsupported population type" {
+		t.Fatalf("BASED itself stays out of Compare %+v %q", ok, reason)
+	}
+}
+
 func TestStarLensEntriesSourcesAndDuplicates(t *testing.T) {
 	store, err := loadLens()
 	if err != nil {
