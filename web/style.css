@@ -2630,6 +2630,29 @@ body.star-inspection-docked #tab-live,
   color: #787b86;
 }
 .star-lens-field { margin: 10px 0; }
+.star-lens-r1-dist {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+#star-lens [data-vs-stop-row] select[data-vs-target] {
+  width: 4.2em;
+  flex: 0 0 auto;
+}
+#star-lens [data-vs-stop-row] select[data-vs-stop] {
+  width: 7.5em;
+  flex: 0 0 auto;
+}
+#star-lens .star-lens-r1-dist select[data-cmp="r1DistancePercent"] {
+  width: 3.4em;
+  flex: 0 0 auto;
+}
+#star-lens .star-lens-r1-dist input[data-bound="r1DistancePercent"] {
+  width: 3.2em;
+  flex: 0 0 auto;
+}
 .star-lens-off { color: #787b86; font-weight: 400; }
 #star-lens input[type="range"] { width: 100%; }
 .star-lens-catalog { margin: 10px 0; }

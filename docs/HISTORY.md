@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## STRATEGY-LAB-CHAPTER-B2
+
+- Operator accepted freeze: derived `r1DistancePercent` (planned 1R distance as fraction of entry); compact Target-row `%` control; empty bound = off. Archive/digest/B1/`holds` unchanged. Tests: `go test ./forecast/starlens/ -count=1`, `node web/star_lens_panel_test.js`. SHA in follow-up record commit (not pushed).
+
 ## STRATEGY-LAB-CHAPTER-B1.1
 
 - Operator accepted freeze: Outcome label; simple Target/Outcome; raw R/Stop/Status in Advanced; workspace `advancedOpen` chrome-only. Auto-expand is a Custom transition, not every render. Tests: `node web/star_lens_panel_test.js`. Checkpoint `4ebc92c` (not pushed).

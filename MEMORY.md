@@ -33,6 +33,7 @@ Population Stage 1 (Entry catalog): [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-
 Population Stage 2 (picker search): [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-2`.
 Population Stage 3 (lineage picker): [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3`.
 Microscope Chapter 1 (ordinal + All conditions): [`docs/NOW.md`](docs/NOW.md) `STAR-MICROSCOPE-CHAPTER-1`.
+Strategy Lab B2 (1R distance %): [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-CHAPTER-B2`.
 Strategy Lab B1 / B1.1 (Target/Outcome + Advanced fold): [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-CHAPTER-B1.1`.
 Strategy Lab Chapter A (percent units + restore): [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-CHAPTER-A`.
 Compare BASED-parent eligibility: [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-COMPARE-BASED-PARENT-1`.

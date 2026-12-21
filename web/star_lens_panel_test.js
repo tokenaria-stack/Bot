@@ -2051,6 +2051,68 @@ async function main() {
     assert.ok(!html.includes('data-hist-from="0.005"'));
   });
 
+  await test('1R distance % sits beside Target and stores a fraction', () => {
+    const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
+    const foldAt = src.indexOf('<details class="star-lens-diagram" data-diagram-settings>');
+    const closeAt = src.indexOf("'</details>'", foldAt);
+    const fold = src.slice(foldAt, closeAt);
+    assert.ok(!fold.includes('r1DistancePercent'));
+    const htmlAt = src.indexOf('root.innerHTML');
+    const parentAt = src.indexOf('data-parent-source', htmlAt);
+    const advAt = src.indexOf('data-advanced-outcome', parentAt);
+    const simple = src.slice(parentAt, advAt);
+    assert.ok(simple.includes('data-vs-target'));
+    assert.ok(simple.includes('data-bound="r1DistancePercent"'));
+    assert.ok(simple.includes('<span>%</span>'));
+    assert.ok(!simple.includes('data-num="r1DistancePercent"'));
+    assert.ok(!simple.includes('1R distance %'));
+    assert.strictEqual(StarLens.toStoredBound('r1DistancePercent', 0.5), 0.005);
+    assert.strictEqual(StarLens.toDisplayBound('r1DistancePercent', 0.005), 0.5);
+    assert.strictEqual(StarLens.toStoredBound('mfePercent', 0.5), 0.005);
+    const root = {
+      querySelector(sel) {
+        const map = {
+          '[data-num="mfeAtr"]': { checked: false },
+          '[data-num="maeAtr"]': { checked: false },
+          '[data-num="mfePercent"]': { checked: false },
+          '[data-num="maePercent"]': { checked: false },
+          '[data-cmp="r1DistancePercent"]': { value: '>=' },
+          '[data-bound="r1DistancePercent"]': { value: '0.5' },
+          '[data-event="1R / 0.15"]': { value: 'reached' },
+          '[data-event="2R / 0.15"]': { value: '' },
+          '[data-event="3R / 0.15"]': { value: '' },
+          '[data-event="Stop / 0.15"]': { value: '' },
+          '[data-side]': { value: '' },
+          '[data-status]': { value: '' },
+        };
+        return map[sel] || null;
+      },
+    };
+    const clauses = StarLens.clausesFromForm(root);
+    assert.deepStrictEqual(clauses, [
+      { kind: 'continuous', field: 'r1DistancePercent', cmp: '>=', bound: 0.005 },
+      { kind: 'r', level: 1, state: 'reached' },
+    ]);
+    assert.strictEqual(StarLens.clauseLabel(clauses[0]), '1R distance % >= 0.5');
+    assert.strictEqual(StarLens.clauseLabel(clauses[1]), '1R reached');
+    const empty = {
+      querySelector(sel) {
+        const map = {
+          '[data-bound="r1DistancePercent"]': { value: '' },
+          '[data-cmp="r1DistancePercent"]': { value: '>=' },
+          '[data-event="1R / 0.15"]': { value: '' },
+          '[data-event="2R / 0.15"]': { value: '' },
+          '[data-event="3R / 0.15"]': { value: '' },
+          '[data-event="Stop / 0.15"]': { value: '' },
+          '[data-side]': { value: '' },
+          '[data-status]': { value: '' },
+        };
+        return map[sel] || { checked: false, value: '' };
+      },
+    };
+    assert.strictEqual(StarLens.clausesFromForm(empty).some((c) => c.field === 'r1DistancePercent'), false);
+  });
+
   await test('saved child restores outcome, R, Stop, Side, Status without rewriting fractions', async () => {
     const bound = { value: '' };
     const cmp = { value: '>=' };

@@ -3,6 +3,7 @@ package starlens
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 )
@@ -110,6 +111,12 @@ func convertRow(index int, raw rawRow) (Row, error) {
 	row.StopDistance = observedPositive(raw.StopDistance)
 	row.StopDistanceATR = observedPositive(raw.StopDistanceATR)
 	row.R = observedPositive(raw.R)
+	if row.EntryPrice.OK && row.StopDistance.OK && row.EntryPrice.Value > 0 {
+		frac := row.StopDistance.Value / row.EntryPrice.Value
+		if !math.IsNaN(frac) && !math.IsInf(frac, 0) && frac > 0 {
+			row.R1DistancePercent = Observed{Value: frac, OK: true}
+		}
+	}
 	row.StopAt = observedTime(raw.StopAt)
 	row.At1R = observedTime(raw.At1R)
 	row.At2R = observedTime(raw.At2R)

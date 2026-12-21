@@ -256,6 +256,7 @@ const StarLens = (() => {
   const FIELD_LABELS = {
     mfeAtr: 'MFE ATR', maeAtr: 'MAE ATR', mfePercent: 'MFE %', maePercent: 'MAE %',
     mfePrice: 'MFE price', maePrice: 'MAE price', entryPrice: 'Entry',
+    r1DistancePercent: '1R distance %',
   };
 
   function fieldLabel(id) {
@@ -263,7 +264,7 @@ const StarLens = (() => {
   }
 
   function isPercentField(field) {
-    return field === 'mfePercent' || field === 'maePercent';
+    return field === 'mfePercent' || field === 'maePercent' || field === 'r1DistancePercent';
   }
 
   function percentScale(field) {
@@ -476,7 +477,7 @@ const StarLens = (() => {
   function isFormOwnedClause(c) {
     if (!c || !c.kind) return false;
     if (c.kind === 'r' || c.kind === 'stop' || c.kind === 'side' || c.kind === 'status') return true;
-    return c.kind === 'continuous' && isOutcomeField(c.field);
+    return c.kind === 'continuous' && (isOutcomeField(c.field) || c.field === 'r1DistancePercent');
   }
 
   function vsStopStatusCanon(status) {
@@ -644,23 +645,45 @@ const StarLens = (() => {
     return n;
   }
 
+  function scrapeR1DistanceField(root) {
+    const val = root.querySelector('[data-bound="r1DistancePercent"]');
+    const raw = val && val.value != null ? String(val.value).trim() : '';
+    if (!raw) return null;
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return null;
+    const cmp = root.querySelector('[data-cmp="r1DistancePercent"]');
+    return {
+      kind: 'continuous',
+      field: 'r1DistancePercent',
+      cmp: cmp ? cmp.value : '>=',
+      bound: toStoredBound('r1DistancePercent', n),
+    };
+  }
+
+  function scrapeContinuousField(root, field) {
+    const on = root.querySelector('[data-num="' + field + '"]');
+    const cmp = root.querySelector('[data-cmp="' + field + '"]');
+    const val = root.querySelector('[data-bound="' + field + '"]');
+    if (!on || !on.checked) return null;
+    const n = Number(val && val.value);
+    if (!Number.isFinite(n)) return null;
+    return {
+      kind: 'continuous',
+      field: field,
+      cmp: cmp ? cmp.value : '>=',
+      bound: toStoredBound(field, n),
+    };
+  }
+
   function scrapeFormOwned(root) {
     const out = [];
     if (!root) return out;
     FIELDS.forEach((item) => {
-      const on = root.querySelector('[data-num="' + item.field + '"]');
-      const cmp = root.querySelector('[data-cmp="' + item.field + '"]');
-      const val = root.querySelector('[data-bound="' + item.field + '"]');
-      if (!on || !on.checked) return;
-      const n = Number(val && val.value);
-      if (!Number.isFinite(n)) return;
-      out.push({
-        kind: 'continuous',
-        field: item.field,
-        cmp: cmp ? cmp.value : '>=',
-        bound: toStoredBound(item.field, n),
-      });
+      const c = scrapeContinuousField(root, item.field);
+      if (c) out.push(c);
     });
+    const dist = scrapeR1DistanceField(root);
+    if (dist) out.push(dist);
     EVENTS.forEach((item) => {
       const sel = root.querySelector('[data-event="' + item.name + '"]');
       const v = sel ? sel.value : '';
@@ -1029,6 +1052,8 @@ const StarLens = (() => {
       const on = root.querySelector('[data-num="' + item.field + '"]');
       if (on) on.checked = false;
     });
+    const distBound = root.querySelector('[data-bound="r1DistancePercent"]');
+    if (distBound) distBound.value = '';
     EVENTS.forEach((item) => {
       const sel = root.querySelector('[data-event="' + item.name + '"]');
       if (sel) sel.value = '';
@@ -2945,6 +2970,11 @@ const StarLens = (() => {
       '<div class="star-lens-row star-lens-row--controls">' +
       '<label class="star-lens-row">Target <select data-vs-target>' +
       '<option value="1">1R</option><option value="2">2R</option><option value="3">3R</option></select></label>' +
+      '<span class="star-lens-r1-dist">' +
+      '<select data-cmp="r1DistancePercent"><option value=">=">&ge;</option><option value=">">&gt;</option>' +
+      '<option value="<=">&le;</option><option value="<">&lt;</option></select>' +
+      '<input data-bound="r1DistancePercent" type="number" step="any">' +
+      '<span>%</span></span>' +
       '<label class="star-lens-row">Outcome <select data-vs-stop>' +
       '<option value="">off</option>' +
       '<option value="target_first">Target first</option>' +
@@ -3271,6 +3301,12 @@ const StarLens = (() => {
       }
       if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-coord-search') != null) return;
       const slide = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-slide');
+      if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-bound') === 'r1DistancePercent') {
+        replaceFormOwnedInDraft(root);
+        paint(root);
+        scheduleEvaluate();
+        return;
+      }
       if (!slide) return;
       if (slide === 'coord') {
         const bound = root.querySelector('[data-coord-bound]');

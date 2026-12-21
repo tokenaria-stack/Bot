@@ -5,17 +5,18 @@ import "fmt"
 // Continuous fields stored on the outcome row.
 // ATR and percent are different fields. R is the 0.15 entry-to-stop distance.
 const (
-	FieldEntryPrice      = "entryPrice"
-	FieldMFEPrice        = "mfePrice"
-	FieldMAEPrice        = "maePrice"
-	FieldMFEATR          = "mfeAtr"
-	FieldMAEATR          = "maeAtr"
-	FieldMFEPercent      = "mfePercent"
-	FieldMAEPercent      = "maePercent"
-	FieldStopPrice       = "stopPrice"
-	FieldStopDistance    = "stopDistance"
-	FieldStopDistanceATR = "stopDistanceAtr"
-	FieldR               = "r"
+	FieldEntryPrice        = "entryPrice"
+	FieldMFEPrice          = "mfePrice"
+	FieldMAEPrice          = "maePrice"
+	FieldMFEATR            = "mfeAtr"
+	FieldMAEATR            = "maeAtr"
+	FieldMFEPercent        = "mfePercent"
+	FieldMAEPercent        = "maePercent"
+	FieldStopPrice         = "stopPrice"
+	FieldStopDistance      = "stopDistance"
+	FieldStopDistanceATR   = "stopDistanceAtr"
+	FieldR                 = "r"
+	FieldR1DistancePercent = "r1DistancePercent"
 )
 
 // Row is one Star after the outcome reader has applied each field's own rule.
@@ -27,17 +28,18 @@ type Row struct {
 	Side       string
 	Status     string
 
-	EntryPrice      Observed
-	MFEPrice        Observed
-	MAEPrice        Observed
-	MFEATR          Observed
-	MAEATR          Observed
-	MFEPercent      Observed
-	MAEPercent      Observed
-	StopPrice       Observed
-	StopDistance    Observed
-	StopDistanceATR Observed
-	R               Observed
+	EntryPrice        Observed
+	MFEPrice          Observed
+	MAEPrice          Observed
+	MFEATR            Observed
+	MAEATR            Observed
+	MFEPercent        Observed
+	MAEPercent        Observed
+	StopPrice         Observed
+	StopDistance      Observed
+	StopDistanceATR   Observed
+	R                 Observed
+	R1DistancePercent Observed
 
 	R1 RState
 	R2 RState
@@ -94,6 +96,8 @@ func (r Row) Number(field string) (Observed, bool) {
 		return r.StopDistanceATR, true
 	case FieldR:
 		return r.R, true
+	case FieldR1DistancePercent:
+		return r.R1DistancePercent, true
 	default:
 		if _, ok := continuousIDs[field]; !ok {
 			return Observed{}, false

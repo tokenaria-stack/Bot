@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	OutcomeFieldCount = 11
+	OutcomeFieldCount = 12
 	Schema3CoordCount = 142
 	MatrixCoordCount  = 49
 	ContinuousIDCount = OutcomeFieldCount + Schema3CoordCount + MatrixCoordCount
@@ -23,7 +23,7 @@ var (
 	outcomeIDs    = []string{
 		FieldEntryPrice, FieldMFEPrice, FieldMAEPrice, FieldMFEATR, FieldMAEATR,
 		FieldMFEPercent, FieldMAEPercent, FieldStopPrice, FieldStopDistance,
-		FieldStopDistanceATR, FieldR,
+		FieldStopDistanceATR, FieldR, FieldR1DistancePercent,
 	}
 )
 

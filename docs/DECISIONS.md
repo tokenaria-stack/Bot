@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STRATEGY-LAB-CHAPTER-B2 — 1R distance % (Dec 2026)
+
+**Context:** Operators needed to drop Stars whose planned 1R target is too small for commissions/spread. MFE % is path excursion, not planned geometry. A 0.5%-before-stop capture question is a different unauthorized chapter.
+
+**Decision:** Derive `r1DistancePercent = StopDistance / EntryPrice` at Lens `convertRow` from the frozen 0.15 outcome file. Store a fraction (`0.5` display → `0.005`). Existing continuous clauses. Compact control beside Target: comparator, number, `%`. A finite number enables the clause; empty disables it. Population is AND with `R1 reached`.
+
+**Rejected:** Using MFE % ≥ 0.5 — **Reason:** wrong measurement. Filtering raw `stopDistance` in dollars — **Reason:** not a percent of entry. New Diagram `FIELDS` row / checkbox — **Reason:** operator wanted a small Target-row control. Rewriting `star_sl_outcome.json` — **Reason:** operands already persist. Pre-stop capture / new clause kind — **Reason:** out of scope.
+
+**Consequences:** Operator accepted and froze locally (no push). Outcome digest, B1 recipes, R classification, Compare identity, and MFE/MAE units unchanged. New saves that include the clause get a new hash.
+
+---
+
 ## STRATEGY-LAB-CHAPTER-B1.1 — Outcome simple view and Advanced fold (Dec 2026)
 
 **Context:** B1 Target/Outcome presets sat beside the raw 1R/2R/3R/Stop/Status row, so the form showed two TP/SL stories. Fold state was lost on reload if it lived only in RAM.
