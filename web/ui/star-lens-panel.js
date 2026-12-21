@@ -63,6 +63,7 @@ const StarLens = (() => {
     skipPersist: false,
     restoreNotice: '',
     infoPinned: false,
+    introPinned: false,
     hadWorkspace: false,
     lineageOpen: null,
     evaluated: null,
@@ -76,6 +77,7 @@ const StarLens = (() => {
   const WORKSPACE_KEY = 'star-lens-workspace-v1';
   const WORKSPACE_VER = 2;
   const CONDITIONS_TIP = 'All conditions must pass (AND).';
+  const INTRO_TIP = 'Lens is a temporary cut. Save keeps a named set. Show paints the current lens on the 15m chart. The chart stays empty until you turn Show on.';
   let persistTimer = 0;
 
   let fetchSources = defaultSources;
@@ -258,6 +260,46 @@ const StarLens = (() => {
     return FIELD_LABELS[id] || String(id || '');
   }
 
+  function isPercentField(field) {
+    return field === 'mfePercent' || field === 'maePercent';
+  }
+
+  function percentScale(field) {
+    return isPercentField(field) ? 100 : 1;
+  }
+
+  function toDisplayBound(field, stored) {
+    const n = Number(stored);
+    if (!Number.isFinite(n)) return n;
+    return n * percentScale(field);
+  }
+
+  function toStoredBound(field, display) {
+    const n = Number(display);
+    if (!Number.isFinite(n)) return n;
+    return n / percentScale(field);
+  }
+
+  function compactBound(n) {
+    const v = Number(n);
+    if (!Number.isFinite(v)) return '';
+    return String(Math.round(v * 1e10) / 1e10);
+  }
+
+  function scaledNumberPicture(pic, field) {
+    if (!pic || !isPercentField(field)) return pic;
+    const scale = percentScale(field);
+    const hist = Array.isArray(pic.hist) ? pic.hist.map((bin) => Object.assign({}, bin, {
+      from: Number(bin.from) * scale,
+      to: Number(bin.to) * scale,
+    })) : pic.hist;
+    return Object.assign({}, pic, {
+      min: Number(pic.min) * scale,
+      max: Number(pic.max) * scale,
+      hist: hist,
+    });
+  }
+
   function formatBoundLabel(n) {
     const v = Number(n);
     if (!Number.isFinite(v)) return '';
@@ -268,7 +310,7 @@ const StarLens = (() => {
   function clauseLabel(c) {
     if (!c || !c.kind) return null;
     if (c.kind === 'continuous' && c.field && c.cmp) {
-      return fieldLabel(c.field) + ' ' + c.cmp + ' ' + formatBoundLabel(c.bound);
+      return fieldLabel(c.field) + ' ' + c.cmp + ' ' + formatBoundLabel(toDisplayBound(c.field, c.bound));
     }
     if (c.kind === 'r' && c.level >= 1 && c.level <= 3) {
       return c.level + 'R ' + String(c.state || '').replace(/_/g, ' ');
@@ -455,7 +497,12 @@ const StarLens = (() => {
       if (!on || !on.checked) return;
       const n = Number(val && val.value);
       if (!Number.isFinite(n)) return;
-      out.push({ kind: 'continuous', field: item.field, cmp: cmp ? cmp.value : '>=', bound: n });
+      out.push({
+        kind: 'continuous',
+        field: item.field,
+        cmp: cmp ? cmp.value : '>=',
+        bound: toStoredBound(item.field, n),
+      });
     });
     EVENTS.forEach((item) => {
       const sel = root.querySelector('[data-event="' + item.name + '"]');
@@ -680,7 +727,7 @@ const StarLens = (() => {
         const val = root.querySelector('[data-bound="' + c.field + '"]');
         if (on) on.checked = true;
         if (cmp && c.cmp) cmp.value = c.cmp;
-        if (val) val.value = String(c.bound);
+        if (val) val.value = compactBound(toDisplayBound(c.field, c.bound));
       } else if (c.kind === 'r' || c.kind === 'stop') {
         EVENTS.forEach((item) => {
           if (c.kind === 'r' && item.kind === 'r' && item.level === c.level) {
@@ -870,10 +917,41 @@ const StarLens = (() => {
     return 'All Stars';
   }
 
+  const PARENT_SOURCE_NAMES = {
+    all: 'All Stars',
+    up: 'Up',
+    down: 'Down',
+    survived: 'Survived',
+    stop_first: 'Stop First',
+    unordered: 'Unordered',
+    discovery: 'Discovery',
+    holdout: 'Holdout',
+  };
+
+  function parentSourceLabel() {
+    const id = state.source || 'all';
+    const b = findBuiltin(id);
+    if (b) return b.name || PARENT_SOURCE_NAMES[id] || id;
+    const pops = state.sourcesList || [];
+    const pop = pops.find((p) => p && (p.id === id || p.snapshotId === id));
+    if (pop) return selectorLabel(pop) || pop.name || PARENT_SOURCE_NAMES[id] || shortId(id);
+    const entries = state.entriesList || [];
+    const ent = entries.find((e) => e && e.snapshotId === id);
+    if (ent) return ent.name || shortId(id);
+    if (PARENT_SOURCE_NAMES[id]) return PARENT_SOURCE_NAMES[id];
+    if (id && id !== 'all') return shortId(id);
+    return 'All Stars';
+  }
+
+  function paintParentSource(root) {
+    const el = root && root.querySelector('[data-parent-source]');
+    if (el) el.textContent = 'Parent: ' + parentSourceLabel();
+  }
+
   function lensSourceLabel(id) {
     if (id === 'all') return 'All Stars';
     const b = findBuiltin(id);
-    return (b && b.name) || id;
+    return (b && b.name) || PARENT_SOURCE_NAMES[id] || id;
   }
 
   function popNameQuery() {
@@ -1273,6 +1351,7 @@ const StarLens = (() => {
     if (!root) return;
     const trigger = root.querySelector('[data-pop-trigger]');
     if (trigger) trigger.textContent = pickerLabel();
+    paintParentSource(root);
     syncUpdateButton(root);
     renderLineage(root);
   }
@@ -1737,7 +1816,7 @@ const StarLens = (() => {
     clearFormFilters(root);
     clearCoordinateStaging(root);
     syncFormControlsFromDraft(root);
-    const firstField = clauses.find((c) => c && c.field);
+    const firstField = clauses.find((c) => c && c.field && !isFormOwnedClause(c));
     revealDraftFolds();
     if (firstField) pickCoordinate(root, firstField.field);
     refreshDraftViews(root);
@@ -2032,8 +2111,9 @@ const StarLens = (() => {
   }
 
   function histogramSvg(pic, field, bound, active) {
-    const rows = pic && pic.hist && pic.hist.length ? pic.hist : null;
-    if (!pic || !pic.rangeOk || !rows) {
+    const view = scaledNumberPicture(pic, field);
+    const rows = view && view.hist && view.hist.length ? view.hist : null;
+    if (!view || !view.rangeOk || !rows) {
       return '<div class="star-lens-empty">no observations</div>';
     }
     let peak = 1;
@@ -2057,8 +2137,8 @@ const StarLens = (() => {
         '" fill="' + (on ? '#6b7c8e' : '#5d6b7a') + '"></rect>';
     }
     let handle = '';
-    if (active && Number.isFinite(threshold) && pic.max > pic.min) {
-      let x = ((threshold - pic.min) / (pic.max - pic.min)) * w;
+    if (active && Number.isFinite(threshold) && view.max > view.min) {
+      let x = ((threshold - view.min) / (view.max - view.min)) * w;
       if (x < 0) x = 0;
       if (x > w) x = w;
       handle = '<line x1="' + x.toFixed(2) + '" x2="' + x.toFixed(2) + '" y1="0" y2="' + (h - 12) +
@@ -2066,8 +2146,8 @@ const StarLens = (() => {
     }
     return '<svg class="star-lens-hist" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '">' +
       bars + handle +
-      '<text x="0" y="' + h + '" fill="#787b86" font-size="9">' + formatBound(pic.min) + '</text>' +
-      '<text x="' + w + '" y="' + h + '" fill="#787b86" font-size="9" text-anchor="end">' + formatBound(pic.max) + '</text>' +
+      '<text x="0" y="' + h + '" fill="#787b86" font-size="9">' + formatBound(view.min) + '</text>' +
+      '<text x="' + w + '" y="' + h + '" fill="#787b86" font-size="9" text-anchor="end">' + formatBound(view.max) + '</text>' +
       '</svg>';
   }
 
@@ -2099,6 +2179,7 @@ const StarLens = (() => {
     const hold = root.querySelector('[data-count-hold]');
     const show = root.querySelector('[data-show]');
     syncNameField(root);
+    paintParentSource(root);
     if (pop) pop.textContent = String(last.population);
     if (lens) lens.textContent = String(last.lensPass);
     if (view) view.textContent = state.showStars ? String(last.chartView) : 'hidden';
@@ -2120,12 +2201,14 @@ const StarLens = (() => {
       if (box) box.innerHTML = histogramSvg(pic, item.field, boundEl ? boundEl.value : null, active);
       if (miss && pic) miss.textContent = 'missing ' + pic.missing + (active ? '' : ' · off');
       if (pic && pic.rangeOk && slide && boundEl && document.activeElement !== slide && document.activeElement !== boundEl) {
-        slide.min = String(pic.min);
-        slide.max = String(pic.max);
-        slide.step = String((pic.max - pic.min) / 200 || 0.01);
+        const lo = toDisplayBound(item.field, pic.min);
+        const hi = toDisplayBound(item.field, pic.max);
+        slide.min = String(lo);
+        slide.max = String(hi);
+        slide.step = String((hi - lo) / 200 || 0.01);
         if (!active) {
-          slide.value = String(pic.min);
-          boundEl.value = formatBound(pic.min);
+          slide.value = String(lo);
+          boundEl.value = formatBound(lo);
         }
       }
       if (slide) slide.disabled = !active;
@@ -2376,8 +2459,10 @@ const StarLens = (() => {
     if (!root && typeof document !== 'undefined') root = document.getElementById('star-lens');
     if (!root) return state.mode;
     const build = root.querySelector('[data-build]');
+    const buildHead = root.querySelector('[data-build-head]');
     const compare = root.querySelector('[data-compare]');
     if (build) build.hidden = state.mode !== 'build';
+    if (buildHead) buildHead.hidden = state.mode !== 'build';
     if (compare) compare.hidden = state.mode !== 'compare';
     root.querySelectorAll('[data-mode]').forEach((btn) => {
       btn.classList.toggle('is-on', btn.getAttribute('data-mode') === state.mode);
@@ -2411,6 +2496,7 @@ const StarLens = (() => {
     const tip = lensInfoTip(root);
     const btn = root.querySelector('[data-lens-info]');
     if (!tip || !btn) return;
+    hideIntroInfo(root);
     tip.textContent = CONDITIONS_TIP;
     tip.hidden = false;
     if (pin) state.infoPinned = true;
@@ -2423,35 +2509,76 @@ const StarLens = (() => {
     }
   }
 
-  function bindLensInfo(root) {
+  function bindInfoControl(root, btnSel, tipSel, text, pinnedKey, showFn, hideFn) {
     if (!root) return;
-    const btn = root.querySelector('[data-lens-info]');
-    const tip = lensInfoTip(root);
+    const btn = root.querySelector(btnSel);
+    const tip = root.querySelector(tipSel);
     if (!btn || !tip) return;
     btn.removeAttribute('title');
-    btn.setAttribute('aria-label', CONDITIONS_TIP);
-    btn.addEventListener('mouseenter', () => { showLensInfo(root, false); });
+    btn.setAttribute('aria-label', text);
+    btn.addEventListener('mouseenter', () => { showFn(root, false); });
     btn.addEventListener('mouseleave', () => {
-      if (!state.infoPinned) hideLensInfo(root);
+      if (!state[pinnedKey]) hideFn(root);
     });
     btn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      if (state.infoPinned) hideLensInfo(root);
-      else showLensInfo(root, true);
+      if (state[pinnedKey]) hideFn(root);
+      else showFn(root, true);
     });
     if (typeof document !== 'undefined') {
       document.addEventListener('click', (e) => {
-        if (!state.infoPinned) return;
+        if (!state[pinnedKey]) return;
         const t = e.target;
         if (btn.contains && (btn.contains(t) || (tip.contains && tip.contains(t)))) return;
         if (t === btn || t === tip) return;
-        hideLensInfo(root);
+        hideFn(root);
       });
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') hideLensInfo(root);
+        if (e.key === 'Escape') hideFn(root);
       });
     }
+  }
+
+  function bindLensInfo(root) {
+    bindInfoControl(root, '[data-lens-info]', '[data-lens-tip]', CONDITIONS_TIP, 'infoPinned', showLensInfo, hideLensInfo);
+  }
+
+  function introInfoTip(root) {
+    if (root) {
+      const local = root.querySelector('[data-lens-intro-tip]');
+      if (local) return local;
+    }
+    if (typeof document !== 'undefined') return document.querySelector('[data-lens-intro-tip]');
+    return null;
+  }
+
+  function hideIntroInfo(root) {
+    const tip = introInfoTip(root);
+    if (tip) tip.hidden = true;
+    state.introPinned = false;
+  }
+
+  function showIntroInfo(root, pin) {
+    if (!root) return;
+    const tip = introInfoTip(root);
+    const btn = root.querySelector('[data-lens-intro]');
+    if (!tip || !btn) return;
+    hideLensInfo(root);
+    tip.textContent = INTRO_TIP;
+    tip.hidden = false;
+    if (pin) state.introPinned = true;
+    const r = btn.getBoundingClientRect ? btn.getBoundingClientRect() : { left: 8, bottom: 0 };
+    if (tip.style) {
+      tip.style.position = 'fixed';
+      tip.style.left = Math.max(8, r.left) + 'px';
+      tip.style.top = (r.bottom + 4) + 'px';
+      tip.style.zIndex = '80';
+    }
+  }
+
+  function bindIntroInfo(root) {
+    bindInfoControl(root, '[data-lens-intro]', '[data-lens-intro-tip]', INTRO_TIP, 'introPinned', showIntroInfo, hideIntroInfo);
   }
 
   function paintEvalPending(root) {
@@ -2564,20 +2691,23 @@ const StarLens = (() => {
         '<div class="star-lens-rate" data-rate="' + item.name + '"></div></div>';
     });
     root.innerHTML =
-      '<p class="star-lens-help">Lens is a temporary cut. Save keeps a named set. Show paints the current lens on the 15m chart. The chart stays empty until you turn Show on.</p>' +
+      '<div class="star-lens-chrome">' +
       '<div class="star-lens-row star-lens-row--controls">' +
       '<button type="button" data-mode="build" class="is-on">Build</button>' +
       '<button type="button" data-mode="compare">Compare</button>' +
       '<button type="button" data-new-build>New</button>' +
+      '<button type="button" class="nav-info" data-lens-intro aria-label="' + INTRO_TIP.replace(/"/g, '&quot;') + '">i</button>' +
       '</div>' +
-      '<div data-build>' +
+      '<div class="nav-tip-bubble star-lens-info-tip" data-lens-intro-tip hidden></div>' +
+      '<div data-build-head>' +
       '<div class="star-lens-counts">' +
       '<div>Population <b data-count-pop>—</b></div>' +
       '<div>Lens <b data-count-lens>—</b></div>' +
       '<div>Chart view <b data-count-view>—</b></div>' +
       '<div>Kept <b data-count-keep>—</b></div>' +
       '<div>Discovery <b data-count-disc>—</b></div>' +
-      '<div>Holdout <b data-count-hold>—</b></div></div>' +
+      '<div>Holdout <b data-count-hold>—</b></div></div></div></div>' +
+      '<div data-build>' +
       '<label class="star-lens-row"><input type="checkbox" data-show> Show stars on chart</label>' +
       '<div class="star-lens-picker" data-pop-picker>' +
       '<button type="button" class="star-lens-pop-trigger" data-pop-trigger>All Stars</button>' +
@@ -2624,6 +2754,7 @@ const StarLens = (() => {
       '<summary>Diagram settings</summary>' +
       fieldHtml +
       '</details>' +
+      '<p class="star-lens-help" data-parent-source>Parent: All Stars</p>' +
       eventHtml +
       '<label class="star-lens-row">Side <select data-side><option value="">off</option>' +
       '<option value="up">up</option><option value="down">down</option></select></label>' +
@@ -2666,6 +2797,7 @@ const StarLens = (() => {
     applyCatHeight(root);
     paintDraftList(root);
     bindLensInfo(root);
+    bindIntroInfo(root);
     const resize = root.querySelector('[data-coord-resize]');
     if (resize) {
       resize.addEventListener('pointerdown', (ev) => {
@@ -3218,6 +3350,7 @@ const StarLens = (() => {
     state.skipPersist = true;
     state.restoreNotice = '';
     state.infoPinned = false;
+    state.introPinned = false;
     state.hadWorkspace = false;
     state.evaluated = null;
   }
@@ -3295,6 +3428,7 @@ const StarLens = (() => {
     showLensInfo,
     hideLensInfo,
     CONDITIONS_TIP,
+    INTRO_TIP,
     WORKSPACE_KEY,
     LINEAGE_OPEN_KEY,
     getRestoreNotice() { return state.restoreNotice; },
@@ -3321,6 +3455,10 @@ const StarLens = (() => {
     boundInBin,
     viewCount,
     histogramSvg,
+    toDisplayBound,
+    toStoredBound,
+    syncFormControlsFromDraft,
+    parentSourceLabel,
     filterCatalog,
     setShowStars(on) { state.showStars = !!on; },
     getShowStars() { return !!state.showStars; },

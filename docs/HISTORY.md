@@ -10,6 +10,14 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## STRATEGY-LAB-CHAPTER-A
+
+- Operator accepted freeze: MFE % / MAE % UI is percentage points; stored/Evaluate bounds stay fractions. Saved child restores outcome, R, Stop, Side, Status. Read-only Parent line; BASED is the eval source, not a duplicated clause. Tests: `node web/star_lens_panel_test.js`. `holds` / `Evaluate` / outcome archive unchanged. Target-before-stop and tooltips are not this freeze. Checkpoint after this freeze commit (see `docs/NOW.md`).
+
+## STAR-LENS-CHROME-1
+
+- Operator accepted (not a freeze): sticky Lens counts header; intro `i`; catalog group bars with restored `▸`/`▾`. Tests: `node web/star_lens_panel_test.js`. Uncommitted after `STAR-MICROSCOPE-CHAPTER-1`.
+
 ## STAR-MICROSCOPE-CHAPTER-1
 
 - Operator accepted freeze: Microscope `k / N` is the StarResearch walk; catalog index is secondary. All conditions · N from last Evaluate; Go Explain pass/fail/unavailable; parent in/out separate. Tests: `go test ./forecast/starlens/`, `node web/star_inspection_grammar_test.js`, `node web/star_research_nav_test.js`, `node web/star_lens_panel_test.js`. `holds`/`Evaluate` unchanged. D2 is not this freeze. Checkpoint `2afed4f`.

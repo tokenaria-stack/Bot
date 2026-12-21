@@ -9,6 +9,30 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STRATEGY-LAB-CHAPTER-A — MFE/MAE percent points and saved-child restore (Dec 2026)
+
+**Context:** Lens MFE % / MAE % sent the number box as the stored fraction, so `0.5` meant 50%. Loading a saved child restored catalog coordinates but not the lower outcome controls. BASED parent membership was invisible beside those controls.
+
+**Decision:** UI shows percentage points; Evaluate/Save keep fractions (`0.5` → `0.005`). Hist/slider/click use the same display unit. `syncFormControlsFromDraft` restores MFE/MAE, R, Stop, Side, and Status from child clauses. Read-only `Parent:` names `evalParentSource` and is not a clause. BASED pick still clears the child draft. Load opens the catalog editor on the first non-form-owned field.
+
+**Rejected:** Rewriting stored `0.005` clauses to `0.5` — **Reason:** identity and archive stay fractions. Copying BASED filters into `draftClauses` on load — **Reason:** would change the child hash. Relabeling `STOP_FIRST` / `SURVIVED_WINDOW` or adding target-before-stop — **Reason:** frozen outcome recipe; later chapter. Tooltips / Status menu redesign — **Reason:** Chapter A is units, restore, and parent caption only.
+
+**Consequences:** Operator accepted and froze Chapter A locally (no push). Overlay lifecycle stays parked. Target-before-stop and 0.5%-before-stop data are not this freeze.
+
+---
+
+## STAR-LENS-CHROME-1 — sticky counts and catalog group rows (Dec 2026)
+
+**Context:** Population counts scrolled away with the catalog. The Lens intro paragraph occupied header space. Group labels (15m, WOZDUH, RSX) needed a quiet bar without changing picker or Evaluate.
+
+**Decision:** Sticky `.star-lens-chrome` holds Build/Compare/New, intro `i`, and counts. Intro text is `INTRO_TIP` (`position:fixed`), same mechanic as All conditions. Group `<summary>` uses flex + `▸`/`▾`; fills `#252a36` (TF) and `#20242e` (family). Native details marker is hidden on those rows only.
+
+**Rejected:** `display:block` on summary for the fill — **Reason:** Chromium drops the disclosure triangle. Very dark `#1c212c` / `#181c26` — **Reason:** operator could not see the bar. Sticky coordinate search under the chrome — **Reason:** it overlapped the header.
+
+**Consequences:** Operator accepted; not a freeze. Overlay lifecycle stays parked. D1/Stage 3 picker semantics unchanged.
+
+---
+
 ## STAR-MICROSCOPE-CHAPTER-1 — walk ordinal and per-Star condition explain (Dec 2026)
 
 **Context:** Microscope titled Stars by universe `index+1` while the navigator used Lens walk ordinal `k / N`. Slice E still had no per-Star All conditions. Membership AND in Go already existed; the UI needed pass/fail/unavailable without a second engine.

@@ -2,7 +2,7 @@
 
 **SSOT for current project status.** Named debts: `docs/OPEN_DEBTS.md`. Laws: always-on `.cursor/rules`. Do not copy this file into other docs.
 
-**New chat:** `docs/AGENT_HANDOFF.md`, then this file. Stop. Do not read `MEMORY.md` at startup. Do not reread the repository or historical docs. Open only files the assigned task needs. Do not repeat recorded audits. Do not reopen accepted Aligned-4 or Compare V1–V1.2 without a demonstrated defect. Do not reopen **STAR-MICROSCOPE-CHAPTER-1**, **STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3**, **STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-2**, **STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-1**, **STAR-RESEARCH-WORKSPACE-V1-D1**, **STAR-RESEARCH-WORKSPACE-V1-SLICE-A**, **STAR-RESEARCH-WORKSPACE-V1-SLICE-B**, **STAR-RESEARCH-WORKSPACE-V1-SLICE-C**, or **STAR-RESEARCH-WORKSPACE-V1-SLICE-C-UI** except a real regression. Do not resume parked overlay work unless asked. The next Strategy Lab chapter is a **plan-first** task: wait for the operator to name it.
+**New chat:** `docs/AGENT_HANDOFF.md`, then this file. Stop. Do not read `MEMORY.md` at startup. Do not reread the repository or historical docs. Open only files the assigned task needs. Do not repeat recorded audits. Do not reopen accepted Aligned-4 or Compare V1–V1.2 without a demonstrated defect. Do not reopen **STRATEGY-LAB-CHAPTER-A**, **STAR-MICROSCOPE-CHAPTER-1**, **STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3**, **STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-2**, **STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-1**, **STAR-RESEARCH-WORKSPACE-V1-D1**, **STAR-RESEARCH-WORKSPACE-V1-SLICE-A**, **STAR-RESEARCH-WORKSPACE-V1-SLICE-B**, **STAR-RESEARCH-WORKSPACE-V1-SLICE-C**, or **STAR-RESEARCH-WORKSPACE-V1-SLICE-C-UI** except a real regression. Do not resume parked overlay work unless asked. The next Strategy Lab chapter is a **plan-first** task: wait for the operator to name it.
 
 Verified against git in this checkout (update SHAs when HEAD or freeze tip moves).
 
@@ -11,10 +11,12 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `STAR-MICROSCOPE-CHAPTER-1` — `2afed4f` |
-| Freeze baseline | `STAR-MICROSCOPE-CHAPTER-1` = `2afed4f`. `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3` = `8b7608a`. `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-2` = `9577f05`. `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-1` = `b8e7cfe`. `STAR-RESEARCH-WORKSPACE-V1-D1` = `c7c47b2`. `STAR-RESEARCH-WORKSPACE-V1-SLICE-C-UI` = `5882ad6`. `STAR-RESEARCH-WORKSPACE-V1-SLICE-C` = `7d058c9`. `STAR-RESEARCH-WORKSPACE-V1-SLICE-B` = `e602cb8`. `STAR-RESEARCH-WORKSPACE-V1-SLICE-A` = `35320f8`. `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B` = `68bb0ae`. `WORKSPACE-NAV-LIFECYCLE-1` = `f03e414`. `EXTRA-RIGHT-APPEND-V1` = `8caf2d6`. `EXTRA-RIGHT-PAGING-V1` = `5894552`. `STAR-SYNC-SLOT-LOCAL-UI-1` = `d506ccd`. `STAR-SYNC-EXTRA-HISTORY-1` = `53b072b`. `WOZDUH-RSX-DEFAULT-SETTINGS-V1` = `7d7e5a9`. `EXCHANGE-CONNECTION-RECOVERY-1` = `4c9ca96`. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` = `b5a6c10`. `WORKSPACE-ROSTER-P1` = `4c5574e`. `MTF-LEGEND-COLLAPSE-D` = `d7b9af7`. `MTF-NAV-MA-SLOT-SETTINGS-C1` = `6bf7b61`. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
+| **HEAD** | `STRATEGY-LAB-CHAPTER-A` — local freeze commit (SHA in this table after commit; not pushed) |
+| Freeze baseline | `STRATEGY-LAB-CHAPTER-A` = this freeze commit (not on origin until push). `STAR-MICROSCOPE-CHAPTER-1` = `2afed4f`. `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3` = `8b7608a`. `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-2` = `9577f05`. `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-1` = `b8e7cfe`. `STAR-RESEARCH-WORKSPACE-V1-D1` = `c7c47b2`. `STAR-RESEARCH-WORKSPACE-V1-SLICE-C-UI` = `5882ad6`. `STAR-RESEARCH-WORKSPACE-V1-SLICE-C` = `7d058c9`. `STAR-RESEARCH-WORKSPACE-V1-SLICE-B` = `e602cb8`. `STAR-RESEARCH-WORKSPACE-V1-SLICE-A` = `35320f8`. `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B` = `68bb0ae`. `WORKSPACE-NAV-LIFECYCLE-1` = `f03e414`. `EXTRA-RIGHT-APPEND-V1` = `8caf2d6`. `EXTRA-RIGHT-PAGING-V1` = `5894552`. `STAR-SYNC-SLOT-LOCAL-UI-1` = `d506ccd`. `STAR-SYNC-EXTRA-HISTORY-1` = `53b072b`. `WOZDUH-RSX-DEFAULT-SETTINGS-V1` = `7d7e5a9`. `EXCHANGE-CONNECTION-RECOVERY-1` = `4c9ca96`. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` = `b5a6c10`. `WORKSPACE-ROSTER-P1` = `4c5574e`. `MTF-LEGEND-COLLAPSE-D` = `d7b9af7`. `MTF-NAV-MA-SLOT-SETTINGS-C1` = `6bf7b61`. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
+
+**STRATEGY-LAB-CHAPTER-A** (operator accepted / frozen locally, not pushed): MFE % / MAE % display percentage points; Evaluate/Save keep fractions. Saved child restores MFE/MAE, R, Stop, Side, Status. Read-only Parent names the eval source and is not a clause. BASED pick still clears the child draft. `holds` / `Evaluate` / outcome archive / Compare unchanged. Target-before-stop, 0.5%-before-stop data, and Status tooltips are not this freeze.
 
 **STAR-MICROSCOPE-CHAPTER-1** (operator accepted / frozen): Star Microscope walk ordinal `k / N` matches `StarResearch` (catalog index is secondary). All conditions · N from the last Evaluate (not unsaved BUILD). Go `Explain` pass/fail/unavailable; parent membership is a separate line. `holds` / `Evaluate` / Compare / picker unchanged. D2 (load saved definition) is not this freeze.
 
@@ -86,11 +88,13 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 
 Chart camera/hydration family (`CHART_FROZEN` caps 9000 / 5000 / 3000). Navigator historical islands through native 2h–1d (`dac164d`); **10m and 45s excluded**; 1s and 5s–45s islands frozen. N3.1 frozen. STAR observation / price-path / snapshot / lens family frozen as listed in OPEN_DEBTS. Chrome zoom stack owner frozen at `be441bb`.
 
-**Accepted, not a freeze tag:** `WOZDUH-X-AND-CAMERA-LEAK-1` (strategy-testing enough); `WOZDUH-TIME-INDEX-PIN-1` (operator GREEN). Do not retune caps from those chapters.
+**Accepted, not a freeze tag:** `STAR-LENS-CHROME-1` (sticky Build/counts header; intro `i`; catalog group bars `#252a36` / `#20242e` with `▸`/`▾`). `WOZDUH-X-AND-CAMERA-LEAK-1` (strategy-testing enough); `WOZDUH-TIME-INDEX-PIN-1` (operator GREEN). Do not retune caps from those chapters.
 
 Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat start.
 
 ## Implemented, not frozen
+
+**STAR-LENS-CHROME-1** (operator accepted 2026-12-20; **not a freeze tag**). Sticky Build/Compare/New + population counts; Lens intro copy in `i` (`INTRO_TIP`); catalog TF/family summaries use explicit `▸`/`▾` (native marker was lost under `display:block`) and quieter fills `#252a36` / `#20242e`. Evaluate/picker/Compare unchanged. Uncommitted vs `STAR-MICROSCOPE-CHAPTER-1`. Tests: `node web/star_lens_panel_test.js`. Do not restyle Compare or reopen D1 BUILD.
 
 **STRATEGY LAB V1 — ALIGNED-4 + COMPARE V1–V1.2** (operator accepted 2026-12-18; **not freeze tags**). Star Lens Go/UI for these chapters is in the Slice C freeze commit. Specs: `docs/strategy-lab/` (may remain untracked). Dirty tree still includes parked overlay and other uncommitted files — do not stash/reset.
 
@@ -138,7 +142,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-**STRATEGY LAB — next chapter (plan first).** Slices A–C, D1, population Stages 1–3, and Microscope Chapter 1 (`STAR-MICROSCOPE-CHAPTER-1`) are frozen. Compare V1–V1.2 remains accepted (not its own freeze tag). Do not redesign Compare UI or reopen Compare audits. Not authorized unless assigned: D2 load-saved definition, Simulate, 30m / Aligned-5, event history, histogram-overlay comparison, old-population migration, overlay lifecycle resume.
+**STRATEGY LAB — next chapter (plan first).** Chapter A (`STRATEGY-LAB-CHAPTER-A`) is frozen locally (commit, no push). Slices A–C, D1, population Stages 1–3, and Microscope Chapter 1 remain frozen. Compare V1–V1.2 remains accepted (not its own freeze tag). Do not redesign Compare UI or reopen Compare audits. Not authorized unless assigned: target-before-stop, 0.5%-before-stop data, Status/tooltips chapter, D2 load-saved definition, Simulate, 30m / Aligned-5, event history, histogram-overlay comparison, old-population migration, overlay lifecycle resume.
 
 ## Parked (classified, not abandoned)
 

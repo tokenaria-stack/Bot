@@ -229,7 +229,11 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **POPULATION-LENS-DISPLAY-V2 ✅ frozen.** Report `research/cleanup/POPULATION-LENS-DISPLAY-V2.txt`. Population Stars sit on the 15m candle, green up / red down. The rail scrolls. Show is not Save.
 
+**STRATEGY-LAB-CHAPTER-A ✅ frozen locally (not pushed).** MFE/MAE percent-point UI; fractional stored bounds; saved-child outcome restore; Parent caption. SHA in `docs/NOW.md` after the freeze commit. Target-before-stop and tooltips are not this freeze.
+
 **STRATEGY-LAB-ALIGNED-4 + COMPARE V1–V1.2** operator accepted 2026-12-18, **not freeze tags.** Implementation in the Slice C freeze commit. Specs `docs/strategy-lab/`. Status `docs/NOW.md`. Historical pre-Matrix saved children remain ineligible (do not migrate). Overlay lifecycle remains parked. `go test ./server/` compile break is overlay, not this chapter. Next Strategy Lab chapter is plan-first after the operator names it.
+
+**STAR-LENS-CHROME-1** operator accepted 2026-12-20, **not a freeze tag.** Sticky counts; intro `i`; catalog group bars. Status `docs/NOW.md`.
 
 **STAR-MICROSCOPE-CHAPTER-1 ✅ frozen `2afed4f`.** Walk ordinal `k / N`; last-Evaluate All conditions; Go Explain; parent line separate. D2 is not this freeze.
 

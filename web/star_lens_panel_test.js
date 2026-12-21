@@ -935,8 +935,18 @@ async function main() {
     assert.ok(src.includes('data-new-build>New'));
     assert.ok(src.includes('All conditions ·'));
     assert.ok(src.includes('data-lens-info'));
+    assert.ok(src.includes('data-lens-intro'));
     assert.ok(src.includes("All conditions must pass (AND)."));
     assert.ok(!src.includes('<p class="star-lens-help">All conditions must pass (AND).</p>'));
+    assert.ok(!src.includes('<p class="star-lens-help">Lens is a temporary cut.'));
+    assert.ok(src.includes('star-lens-chrome'));
+    assert.ok(StarLens.INTRO_TIP.indexOf('Lens is a temporary cut') === 0);
+    assert.ok(css.includes('position: sticky'));
+    assert.ok(css.includes('.star-lens-tf > summary'));
+    assert.ok(css.includes('.star-lens-band > summary'));
+    assert.ok(css.includes(".star-lens-tf > summary::before"));
+    assert.ok(css.includes(".star-lens-band[open] > summary::before"));
+    assert.ok(!/star-lens-tf > summary \{[^}]*display: block/.test(css));
     assert.ok(src.includes('star-lens-workspace-v1'));
     assert.ok(src.includes('data-conditions-fold open'));
     assert.ok(src.includes('e.stopPropagation()'));
@@ -1990,6 +2000,200 @@ async function main() {
     const after = StarLens.getEvaluatedDefinition();
     assert.strictEqual(after.clauses.length, 1);
     assert.strictEqual(after.clauses[0].side, 'up');
+  });
+
+  await test('MFE % and MAE % UI uses percentage points, stored bound stays a fraction', () => {
+    assert.strictEqual(StarLens.toStoredBound('mfePercent', 0.5), 0.005);
+    assert.strictEqual(StarLens.toStoredBound('maePercent', 0.5), 0.005);
+    assert.strictEqual(StarLens.toDisplayBound('mfePercent', 0.005), 0.5);
+    assert.strictEqual(StarLens.toStoredBound('mfeAtr', 5), 5);
+    const root = {
+      querySelector(sel) {
+        const map = {
+          '[data-num="mfePercent"]': { checked: true },
+          '[data-cmp="mfePercent"]': { value: '>=' },
+          '[data-bound="mfePercent"]': { value: '0.5' },
+          '[data-num="maePercent"]': { checked: true },
+          '[data-cmp="maePercent"]': { value: '<=' },
+          '[data-bound="maePercent"]': { value: '0.3' },
+          '[data-num="mfeAtr"]': { checked: true },
+          '[data-cmp="mfeAtr"]': { value: '>=' },
+          '[data-bound="mfeAtr"]': { value: '1.5' },
+          '[data-event="1R / 0.15"]': { value: '' },
+          '[data-event="2R / 0.15"]': { value: '' },
+          '[data-event="3R / 0.15"]': { value: '' },
+          '[data-event="Stop / 0.15"]': { value: '' },
+          '[data-side]': { value: '' },
+          '[data-status]': { value: '' },
+        };
+        return map[sel] || null;
+      },
+    };
+    const clauses = StarLens.clausesFromForm(root);
+    const byField = (id) => clauses.find((c) => c.field === id);
+    assert.deepStrictEqual(byField('mfePercent'), { kind: 'continuous', field: 'mfePercent', cmp: '>=', bound: 0.005 });
+    assert.deepStrictEqual(byField('maePercent'), { kind: 'continuous', field: 'maePercent', cmp: '<=', bound: 0.003 });
+    assert.deepStrictEqual(byField('mfeAtr'), { kind: 'continuous', field: 'mfeAtr', cmp: '>=', bound: 1.5 });
+    assert.strictEqual(StarLens.clauseLabel(byField('mfePercent')), 'MFE % >= 0.5');
+    const html = StarLens.histogramSvg({
+      rangeOk: true,
+      hist: [
+        { from: 0, to: 0.005, count: 4, openLow: true },
+        { from: 0.005, to: 0.01, count: 1, openHigh: true },
+      ],
+      min: 0,
+      max: 0.01,
+      missing: 0,
+    }, 'mfePercent', 0.5, true);
+    assert.ok(html.includes('1.000'));
+    assert.ok(html.includes('data-hist-from="0.5"'));
+    assert.ok(html.includes('#f0b429'));
+    assert.ok(!html.includes('data-hist-from="0.005"'));
+  });
+
+  await test('saved child restores outcome, R, Stop, Side, Status without rewriting fractions', async () => {
+    const bound = { value: '' };
+    const cmp = { value: '>=' };
+    const on = { checked: false };
+    const event1 = { value: '' };
+    const eventStop = { value: '' };
+    const event2 = { value: '' };
+    const event3 = { value: '' };
+    const side = { value: '' };
+    const status = { value: '' };
+    const parentNote = { textContent: '' };
+    const nameEl = { value: '' };
+    const draftCount = { textContent: '' };
+    const draftList = { innerHTML: '', textContent: '' };
+    const trigger = { textContent: '' };
+    const map = {
+      '[data-num="mfePercent"]': on,
+      '[data-cmp="mfePercent"]': cmp,
+      '[data-bound="mfePercent"]': bound,
+      '[data-num="mfeAtr"]': { checked: false },
+      '[data-num="maeAtr"]': { checked: false },
+      '[data-num="maePercent"]': { checked: false },
+      '[data-event="1R / 0.15"]': event1,
+      '[data-event="2R / 0.15"]': event2,
+      '[data-event="3R / 0.15"]': event3,
+      '[data-event="Stop / 0.15"]': eventStop,
+      '[data-side]': side,
+      '[data-status]': status,
+      '[data-parent-source]': parentNote,
+      '[data-save-name]': nameEl,
+      '[data-save-note]': { textContent: '' },
+      '[data-draft-count]': draftCount,
+      '[data-draft-list]': draftList,
+      '[data-pop-trigger]': trigger,
+      '[data-pop-menu]': { hidden: true, innerHTML: '' },
+      '[data-pop-lineage]': { innerHTML: '' },
+      '[data-update]': { hidden: true },
+      '[data-coord-panel]': { hidden: true },
+      '[data-coord-id]': { value: '' },
+      '[data-coord-list]': { innerHTML: '' },
+      '[data-coord-search]': { value: '' },
+    };
+    const root = { querySelector(sel) { return map[sel] || { value: '', checked: false, textContent: '', innerHTML: '', hidden: true, disabled: true }; } };
+    const mixed = [
+      { kind: 'continuous', field: 'mfePercent', cmp: '>=', bound: 0.005 },
+      { kind: 'r', level: 1, state: 'reached' },
+      { kind: 'stop', state: 'not_touched' },
+      { kind: 'side', side: 'up' },
+      { kind: 'status', status: 'survived' },
+      { kind: 'same_direction', field: 'M15.Slope' },
+    ];
+    StarLens._resetForTests();
+    global.document = { getElementById(id) { return id === 'star-lens' ? root : null; } };
+    StarLens.init({
+      fetchEval: async (body) => ({
+        population: 10, lensPass: 3, chartView: 0, discovery: 1, holdout: 0,
+        pass: [], numbers: [], events: [], source: body.source,
+      }),
+    });
+    try {
+      StarLens.fillSources(root, {
+        populations: [
+          { id: 'all', operation: 'universe', name: 'All Stars', count: 8783 },
+          { id: 'survived', populationId: 'source:survived', operation: 'source', name: 'Survived', count: 2777 },
+        ],
+        entries: [{
+          id: 'e-mix', name: 'Stars mix', snapshotId: 'snap-mix', parentId: 'uni',
+          evalParentSource: 'survived', available: true, count: 3, clauses: mixed,
+        }],
+      });
+      await StarLens.loadEntry(root, 'e-mix', () => true);
+      const draft = StarLens.getDraftClauses();
+      assert.strictEqual(draft[0].bound, 0.005);
+      assert.strictEqual(on.checked, true);
+      assert.strictEqual(cmp.value, '>=');
+      assert.strictEqual(bound.value, '0.5');
+      assert.strictEqual(event1.value, 'reached');
+      assert.strictEqual(eventStop.value, 'not_touched');
+      assert.strictEqual(side.value, 'up');
+      assert.strictEqual(status.value, 'survived');
+      assert.strictEqual(parentNote.textContent, 'Parent: Survived');
+      assert.ok(draft.some((c) => c.kind === 'same_direction' && c.field === 'M15.Slope'));
+      assert.ok(!draft.some((c) => c.kind === 'status' && draft.filter((x) => x.kind === 'status').length !== 1));
+      StarLens.setDraftClauses(mixed.map((c) => Object.assign({}, c)));
+      StarLens.syncFormControlsFromDraft(root);
+      assert.strictEqual(StarLens.getDraftClauses()[0].bound, 0.005);
+      assert.strictEqual(bound.value, '0.5');
+    } finally {
+      delete global.document;
+    }
+  });
+
+  await test('BASED parent label is not copied into child clauses', async () => {
+    const parentNote = { textContent: '' };
+    const side = { value: 'up' };
+    const status = { value: 'survived' };
+    const map = {
+      '[data-parent-source]': parentNote,
+      '[data-side]': side,
+      '[data-status]': status,
+      '[data-num="mfePercent"]': { checked: false },
+      '[data-event="1R / 0.15"]': { value: '' },
+      '[data-event="2R / 0.15"]': { value: '' },
+      '[data-event="3R / 0.15"]': { value: '' },
+      '[data-event="Stop / 0.15"]': { value: '' },
+      '[data-save-name]': { value: '' },
+      '[data-draft-count]': { textContent: '' },
+      '[data-draft-list]': { innerHTML: '' },
+      '[data-pop-trigger]': { textContent: '' },
+      '[data-pop-menu]': { hidden: true, innerHTML: '' },
+      '[data-pop-lineage]': { innerHTML: '' },
+      '[data-update]': { hidden: true },
+      '[data-coord-panel]': { hidden: true },
+      '[data-coord-id]': { value: '' },
+    };
+    const root = { querySelector(sel) { return map[sel] || { value: '', checked: false, textContent: '', innerHTML: '', hidden: true }; } };
+    StarLens._resetForTests();
+    global.document = { getElementById(id) { return id === 'star-lens' ? root : null; } };
+    StarLens.init({
+      fetchEval: async (body) => ({
+        population: 1, lensPass: 1, chartView: 0, discovery: 0, holdout: 0,
+        pass: [], numbers: [], events: [], source: body.source,
+      }),
+    });
+    try {
+      StarLens.fillSources(root, {
+        populations: [
+          { id: 'all', operation: 'universe', name: 'All Stars', count: 8783 },
+          { id: 'survived', populationId: 'source:survived', operation: 'source', name: 'Survived', count: 2777 },
+          { id: 'stop_first', populationId: 'source:stop_first', operation: 'source', name: 'Stop First', count: 5887 },
+        ],
+        entries: [],
+      });
+      assert.strictEqual(parentNote.textContent, 'Parent: All Stars');
+      await StarLens.pickBuiltin(root, 'stop_first', () => true);
+      assert.deepStrictEqual(StarLens.getDraftClauses(), []);
+      assert.strictEqual(StarLens.parentSourceLabel(), 'Stop First');
+      assert.strictEqual(parentNote.textContent, 'Parent: Stop First');
+      assert.strictEqual(status.value, '');
+      assert.strictEqual(side.value, '');
+    } finally {
+      delete global.document;
+    }
   });
 
   console.log('ALL PASS');

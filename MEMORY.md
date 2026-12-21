@@ -33,3 +33,5 @@ Population Stage 1 (Entry catalog): [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-
 Population Stage 2 (picker search): [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-2`.
 Population Stage 3 (lineage picker): [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3`.
 Microscope Chapter 1 (ordinal + All conditions): [`docs/NOW.md`](docs/NOW.md) `STAR-MICROSCOPE-CHAPTER-1`.
+Strategy Lab Chapter A (percent units + restore): [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-CHAPTER-A`.
+Star Lens chrome (sticky header + group bars): [`docs/NOW.md`](docs/NOW.md) `STAR-LENS-CHROME-1` (accepted, not frozen).
