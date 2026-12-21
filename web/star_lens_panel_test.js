@@ -388,6 +388,20 @@ async function main() {
       { id: 'old', operation: 'lens', compareEligible: false, count: 4160, clauses: [{ kind: 'r', level: 1, state: 'reached' }] },
     ];
     assert.deepStrictEqual(StarLens.compareChoices({ populations: pops }).map((p) => p.id), ['all', '957a52bf', 'aligned-id']);
+    assert.deepStrictEqual(StarLens.compareChoices({
+      populations: pops.concat([{
+        id: 'gone-snap', operation: 'lens', compareEligible: true, count: 12,
+        clauses: [{ kind: 'status', value: 'survived' }],
+      }]),
+      retiredSnapshotIDs: ['gone-snap'],
+    }).map((p) => p.id), ['all', '957a52bf', 'aligned-id']);
+    assert.deepStrictEqual(StarLens.compareChoices({
+      populations: pops.concat([{
+        id: 'fresh-snap', operation: 'lens', compareEligible: true, count: 99,
+        clauses: [{ kind: 'status', value: 'survived' }],
+      }]),
+      retiredSnapshotIDs: [],
+    }).map((p) => p.id), ['all', '957a52bf', 'aligned-id', 'fresh-snap']);
     assert.deepStrictEqual(StarLens.defaultCompareIds(pops), { a: 'all', b: 'aligned-id' });
     assert.deepStrictEqual(StarLens.defaultCompareIds(pops.filter((p) => p.id !== 'aligned-id')), { a: 'all', b: '957a52bf' });
     const noA4 = pops.filter((p) => p.id !== 'aligned-id');
@@ -1843,6 +1857,9 @@ async function main() {
   await test('Stage 3C.4 retire hides deleted snaps; BASED/SAVED groups', async () => {
     const lineage = { innerHTML: '' };
     const menu = { hidden: true, innerHTML: '' };
+    const cmpA = { innerHTML: '', value: '' };
+    const cmpB = { innerHTML: '', value: '' };
+    const cmpNote = { textContent: '' };
     const mem = {};
     const map = {
       '[data-save-name]': { value: '' },
@@ -1859,6 +1876,9 @@ async function main() {
       '[data-coord-id]': { value: '' },
       '[data-build]': { hidden: false },
       '[data-compare]': { hidden: true },
+      '[data-compare-a]': cmpA,
+      '[data-compare-b]': cmpB,
+      '[data-compare-note]': cmpNote,
     };
     const root = {
       querySelector(sel) { return map[sel] || { value: '', checked: false, textContent: '', innerHTML: '', hidden: false, disabled: false, classList: { toggle() {} } }; },
@@ -1875,7 +1895,7 @@ async function main() {
       return found;
     }
     const basedPops = [
-      { id: 'all', populationId: 'uni-hash', operation: 'universe', name: 'All Stars', count: 8783 },
+      { id: 'all', populationId: 'uni-hash', operation: 'universe', name: 'All Stars', count: 8783, compareEligible: true },
       { id: 'up', populationId: 'source:up', operation: 'source', name: 'Up', count: 1, parentId: 'uni-hash' },
       { id: 'down', populationId: 'source:down', operation: 'source', name: 'Down', count: 1, parentId: 'uni-hash' },
       { id: 'survived', populationId: 'source:survived', operation: 'source', name: 'Survived', count: 1, parentId: 'uni-hash' },
@@ -1885,11 +1905,11 @@ async function main() {
       { id: 'holdout', populationId: 'source:holdout', operation: 'source', name: 'Holdout', count: 1, parentId: 'uni-hash' },
     ];
     const pops = basedPops.concat([
-      { id: 'snap-parent', operation: 'lens', parentId: 'uni-hash', name: 'Parent cut', count: 50 },
-      { id: 'snap-child', operation: 'lens', parentId: 'snap-parent', name: 'Child cut', count: 10 },
-      { id: 'snap-grand', operation: 'lens', parentId: 'snap-child', name: 'Grand cut', count: 2 },
-      { id: 'snap-leaf', operation: 'lens', parentId: 'uni-hash', name: 'Leaf cut', count: 3 },
-      { id: 'snap-shared', operation: 'lens', parentId: 'uni-hash', name: 'Shared', count: 4 },
+      { id: 'snap-parent', operation: 'lens', parentId: 'uni-hash', name: 'Parent cut', count: 50, compareEligible: true },
+      { id: 'snap-child', operation: 'lens', parentId: 'snap-parent', name: 'Child cut', count: 10, compareEligible: true },
+      { id: 'snap-grand', operation: 'lens', parentId: 'snap-child', name: 'Grand cut', count: 2, compareEligible: true },
+      { id: 'snap-leaf', operation: 'lens', parentId: 'uni-hash', name: 'Leaf cut', count: 3, compareEligible: true },
+      { id: 'snap-shared', operation: 'lens', parentId: 'uni-hash', name: 'Shared', count: 4, compareEligible: true },
     ]);
     const entries = [
       { id: 'e-parent', name: 'Parent cut', snapshotId: 'snap-parent', parentId: 'uni-hash', evalParentSource: 'all', available: true, count: 50 },
@@ -1935,6 +1955,10 @@ async function main() {
         populations: pops, entries: afterLeaf, retiredSnapshotIDs: ['snap-leaf'],
       });
       forest = StarLens.buildLineageForest();
+      assert.ok(cmpA.innerHTML.indexOf('snap-leaf') < 0);
+      assert.ok(cmpA.innerHTML.indexOf('value="snap-child"') >= 0);
+      assert.ok(cmpA.innerHTML.indexOf('value="snap-shared"') >= 0);
+      assert.strictEqual((cmpA.innerHTML.match(/value="snap-shared"/g) || []).length, 1);
       assert.strictEqual(findNode(forest, 'snap-leaf'), null);
       assert.ok(lineage.innerHTML.indexOf('Leaf cut') < 0);
       assert.ok(lineage.innerHTML.indexOf('Unnamed snapshot') < 0);

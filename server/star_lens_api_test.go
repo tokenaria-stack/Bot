@@ -488,6 +488,40 @@ func TestStarLensCompareEligibilityChildOfBased(t *testing.T) {
 	}
 }
 
+func TestStarLensRetiredSnapshotNotCompareEligible(t *testing.T) {
+	store, err := loadLens()
+	if err != nil {
+		t.Skip(err)
+	}
+	uni := store.sources[lensSourceAll]
+	child := starlens.Population{
+		ID: "retired-child-id", ParentID: uni.ID, Operation: "lens",
+		Provenance: uni.Provenance,
+	}
+	ok, reason := store.compareSourceEligibility(child, starlens.EntryIndex{})
+	if !ok || reason != "" {
+		t.Fatalf("live child %+v %q", ok, reason)
+	}
+	ok, reason = store.compareSourceEligibility(child, starlens.EntryIndex{
+		RetiredSnapshotIDs: []string{child.ID},
+	})
+	if ok || reason != "retired snapshot" {
+		t.Fatalf("retired child %+v %q", ok, reason)
+	}
+	ok, reason = store.compareEligibility(child)
+	if !ok {
+		t.Fatalf("POST resolve path still uses provenance eligibility, got %q", reason)
+	}
+	basedChild := starlens.Population{
+		ID: "based-child-live", ParentID: store.sources[lensSourceSurvived].ID,
+		Operation: "lens", Provenance: uni.Provenance,
+	}
+	ok, reason = store.compareSourceEligibility(basedChild, starlens.EntryIndex{})
+	if !ok || reason != "" {
+		t.Fatalf("BASED child live %+v %q", ok, reason)
+	}
+}
+
 func TestStarLensEntriesSourcesAndDuplicates(t *testing.T) {
 	store, err := loadLens()
 	if err != nil {

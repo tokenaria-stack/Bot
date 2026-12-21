@@ -334,7 +334,7 @@ func (d *DashboardServer) handleStarLensSources(w http.ResponseWriter, r *http.R
 		if name == pop.ID && len(name) > 8 {
 			name = name[:8]
 		}
-		ok, reason := store.compareEligibility(pop)
+		ok, reason := store.compareSourceEligibility(pop, entryIdx)
 		info := lensSourceInfo{
 			ID: pop.ID, Name: name, Count: len(pop.Members),
 			Discovery: disc, Holdout: hold, ParentID: pop.ParentID,
@@ -684,6 +684,13 @@ type lensCompareSideWire struct {
 	Numbers     []lensNumberWire `json:"numbers"`
 	Events      []lensEventWire  `json:"events"`
 	Status      map[string]int   `json:"status"`
+}
+
+func (s *lensStore) compareSourceEligibility(pop starlens.Population, idx starlens.EntryIndex) (bool, string) {
+	if starlens.IsRetired(idx, pop.ID) {
+		return false, "retired snapshot"
+	}
+	return s.compareEligibility(pop)
 }
 
 func (s *lensStore) compareEligibility(pop starlens.Population) (bool, string) {

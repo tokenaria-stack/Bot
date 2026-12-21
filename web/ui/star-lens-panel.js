@@ -409,7 +409,11 @@ const StarLens = (() => {
 
   function compareChoices(doc) {
     const rows = (doc && doc.populations) || [];
-    return rows.filter(isCompareEligible);
+    const retired = {};
+    ((doc && doc.retiredSnapshotIDs) || []).forEach((id) => {
+      if (id) retired[String(id)] = true;
+    });
+    return rows.filter((p) => p && !retired[String(p.id)] && isCompareEligible(p));
   }
 
   function shortId(id) {
@@ -1894,7 +1898,15 @@ const StarLens = (() => {
   function fillCompareSources(root, doc) {
     if (!root) return;
     const rows = compareChoices(doc);
-    const hidden = ((doc && doc.populations) || []).filter((p) => p && p.operation === 'lens' && !isCompareEligible(p));
+    const retired = {};
+    ((doc && doc.retiredSnapshotIDs) || []).forEach((id) => {
+      if (id) retired[String(id)] = true;
+    });
+    const hidden = ((doc && doc.populations) || []).filter((p) => {
+      if (!p || p.operation !== 'lens' || retired[String(p.id)]) return false;
+      if (p.compareUnavailableReason === 'retired snapshot') return false;
+      return !isCompareEligible(p);
+    });
     state.compareChoicesCache = rows;
     state.compareIneligible = hidden;
     const dups = duplicateDisplayNames(rows);

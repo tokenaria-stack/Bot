@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STRATEGY-LAB-COMPARE-RETIRED-LIST-1 — Compare excludes retired snapshots (Dec 2026)
+
+**Context:** BUILD is an Entry/lineage tree that skips `retiredSnapshotIDs`. Compare A/B listed every provenance-eligible snapshot still loaded from disk. After Entry delete, Stage 3 retires unreferenced IDs in `entries.json` and keeps files. Those retired snapshots stayed `compareEligible`, so Compare kept old hashed test rows while new saves were hard to see in the native select. Save/delete already refetch `/sources`.
+
+**Decision:** `compareSourceEligibility` returns false with reason `retired snapshot` when the ID is in the Entry index retired list. `compareChoices` / `fillCompareSources` also drop `retiredSnapshotIDs`. Provenance-mismatch note does not count retired rows. POST Compare still uses provenance `compareEligibility` (algebra unchanged). BASED parents stay out; certified BASED children stay eligible when provenance matches.
+
+**Rejected:** Making Compare list BUILD Entries — **Reason:** Compare is snapshot membership, not catalog aliases. Deleting snapshot files on Entry delete — **Reason:** Stage 3 files stay; descendants may still need the parent snapshot. Auto-reviving retired IDs to “sync” menus — **Reason:** retirement is the hide rule. Treating this as a missing `/sources` refresh — **Reason:** both menus already refill from the same GET.
+
+**Consequences:** Operator accepted and froze this chapter. Snapshot files and IDs unchanged. `go test ./server/` still does not compile on parked overlay; JS panel tests pass.
+
+---
+
 ## STRATEGY-LAB-CHAPTER-C1 / C1.1 — Star Lens shared label explainer (Dec 2026)
 
 **Context:** Operators needed short meanings for Lens controls without a second help UI. C1 six BUILD labels did not appear until hover used bubbling `mouseover` (ancestor `mouseenter` never fired). C1.1 asked for the rest of the menu. Native `<select>` options cannot host a custom bubble.
