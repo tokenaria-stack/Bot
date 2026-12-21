@@ -229,7 +229,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **POPULATION-LENS-DISPLAY-V2 ✅ frozen.** Report `research/cleanup/POPULATION-LENS-DISPLAY-V2.txt`. Population Stars sit on the 15m candle, green up / red down. The rail scrolls. Show is not Save.
 
-**STRATEGY-LAB-COMPARE-BASED-PARENT-1 ✅ frozen locally (not pushed).** Compare eligibility joins BASED `source:*` parents. SHA in `docs/NOW.md` after the freeze commit. BASED itself stays out of A/B.
+**STRATEGY-LAB-COMPARE-BASED-PARENT-1 ✅ frozen locally `2202164` (not pushed).** Compare eligibility joins BASED `source:*` parents. BASED itself stays out of A/B.
 
 **STRATEGY-LAB-CHAPTER-A ✅ frozen locally `569b9dd` (not pushed).** MFE/MAE percent-point UI; fractional stored bounds; saved-child outcome restore; Parent caption. Target-before-stop and tooltips are not this freeze.
 

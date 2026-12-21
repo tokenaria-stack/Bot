@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## STRATEGY-LAB-COMPARE-BASED-PARENT-1
 
-- Operator accepted freeze: Compare eligibility resolves BASED `source:*` parents so Save-from-Survived (and other BASED) children appear in A/B. BASED itself stays out. Provenance gate unchanged. Test added: `TestStarLensCompareEligibilityChildOfBased` (package `server` still does not compile because of parked overlay). Checkpoint after this freeze commit (see `docs/NOW.md`).
+- Operator accepted freeze: Compare eligibility resolves BASED `source:*` parents so Save-from-Survived (and other BASED) children appear in A/B. BASED itself stays out. Provenance gate unchanged. Test added: `TestStarLensCompareEligibilityChildOfBased` (package `server` still does not compile because of parked overlay). Checkpoint `2202164` (not pushed).
 
 ## STRATEGY-LAB-CHAPTER-A
 
