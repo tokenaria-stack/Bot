@@ -237,7 +237,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **STRATEGY-LAB-CHAPTER-B1 ✅ frozen locally `4ebc92c` (not pushed).** Target/Outcome presets compose existing `r`+`status`. No new Go kinds.
 
-**STRATEGY-LAB-COMPARE-RETIRED-LIST-1 ✅ frozen.** Compare A/B excludes Stage 3 `retiredSnapshotIDs`. Files stay; POST provenance eligibility unchanged. SHA in `docs/NOW.md`.
+**STRATEGY-LAB-COMPARE-RETIRED-LIST-1 ✅ frozen `3b596eb`.** Compare A/B excludes Stage 3 `retiredSnapshotIDs`. Files stay; POST provenance eligibility unchanged.
 
 **STRATEGY-LAB-COMPARE-BASED-PARENT-1 ✅ frozen locally `2202164` (not pushed).** Compare eligibility joins BASED `source:*` parents. BASED itself stays out of A/B.
 

@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## STRATEGY-LAB-COMPARE-RETIRED-LIST-1
 
-- Operator accepted freeze: Compare A/B drops Stage 3 retired snapshot IDs; BUILD Entries and Compare snapshots stay distinct contracts. Provenance/`POST {a,b}` unchanged. Tests: `node web/star_lens_panel_test.js`. `TestStarLensRetiredSnapshotNotCompareEligible` added (`./server/` still does not compile because of parked overlay). Checkpoint SHA in `docs/NOW.md`.
+- Operator accepted freeze: Compare A/B drops Stage 3 retired snapshot IDs; BUILD Entries and Compare snapshots stay distinct contracts. Provenance/`POST {a,b}` unchanged. Tests: `node web/star_lens_panel_test.js`. `TestStarLensRetiredSnapshotNotCompareEligible` added (`./server/` still does not compile because of parked overlay). Checkpoint `3b596eb`.
 
 ## STRATEGY-LAB-CHAPTER-C1.1
 

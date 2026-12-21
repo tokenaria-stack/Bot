@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Making Compare list BUILD Entries — **Reason:** Compare is snapshot membership, not catalog aliases. Deleting snapshot files on Entry delete — **Reason:** Stage 3 files stay; descendants may still need the parent snapshot. Auto-reviving retired IDs to “sync” menus — **Reason:** retirement is the hide rule. Treating this as a missing `/sources` refresh — **Reason:** both menus already refill from the same GET.
 
-**Consequences:** Operator accepted and froze this chapter. Snapshot files and IDs unchanged. `go test ./server/` still does not compile on parked overlay; JS panel tests pass.
+**Consequences:** Operator accepted and froze `3b596eb`. Snapshot files and IDs unchanged. `go test ./server/` still does not compile on parked overlay; JS panel tests pass.
 
 ---
 
