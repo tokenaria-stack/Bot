@@ -80,7 +80,171 @@ const StarLens = (() => {
   const WORKSPACE_VER = 2;
   const CONDITIONS_TIP = 'All conditions must pass (AND).';
   const INTRO_TIP = 'Lens is a temporary cut. Save keeps a named set. Show paints the current lens on the 15m chart. The chart stays empty until you turn Show on.';
+  const LABEL_EXPLAIN_MS = 200;
+  const LABEL_EXPLAIN = {
+    parent: 'The parent population is the set of Stars these conditions can keep. A Star that is not in the parent cannot pass the lens.',
+    target: '1R, 2R and 3R are multiples of the planned entry-to-stop distance under the 0.15 ATR stop.',
+    outcome: 'How the chosen R relates to the stop in the observation window: target first, stop before, unordered, neither, or a custom mix of those clauses.',
+    r1DistancePercent: 'Minimum planned 1R target distance as a percentage of entry price. Includes the 0.15 ATR stop buffer. This is planned geometry, not MFE or realized profit. Empty value means no distance filter.',
+    mfePercent: 'Largest favorable price movement from entry during the observation window, as a percent of entry. It can occur after the stop is hit. Check the box to add this threshold; leave it off to ignore MFE %.',
+    maePercent: 'Largest adverse price movement from entry during the observation window, as a percent of entry. Check the box to add this threshold; leave it off to ignore MAE %.',
+    mfeAtr: 'Largest favorable price movement from entry during the observation window, in units of ATR. Check the box to add this threshold; leave it off to ignore it.',
+    maeAtr: 'Largest adverse price movement from entry during the observation window, in units of ATR. Check the box to add this threshold; leave it off to ignore it.',
+    side: 'Filters by the Star\'s own direction (up or down). It is not the sign of an indicator slope. Off means both sides.',
+    modeBuild: 'BUILD is where you set conditions, evaluate, and save a population.',
+    modeCompare: 'Compare two saved populations by membership. It does not change BUILD conditions or the chart.',
+    newBuild: 'Starts a clean draft on Universe. Unsaved conditions are discarded after confirm.',
+    popPicker: 'Opens the population tree: BASED built-ins and saved snapshots. Left-click loads a saved definition; built-ins set the parent.',
+    showStars: 'When on, paints the current lens Stars on the 15m chart. Off leaves the chart empty of Stars.',
+    aligned4: 'Replaces the whole draft with four same-direction VWEMA-slope conditions (15m, 1h, 4h, 1d). Save stores one child.',
+    conditionsFold: 'Every listed condition must pass (AND). Click a row to edit it.',
+    catalogHelp: 'Research coordinates. Labels are display only. Save stores the Field ID.',
+    catalogSearch: 'Filters the coordinate list by name or Field ID. It does not change the draft.',
+    diagramSettings: 'MFE/MAE thresholds on the observation window. Checking a box adds that condition.',
+    advancedOutcome: 'Raw 1R/2R/3R, stop-touch, and Status filters. Target/Outcome presets write these; Custom means they do not match a preset.',
+    eventR1: 'Whether price reached +1× the planned stop distance before the stop bar. Undefined when R cannot be defined.',
+    eventR2: 'Whether price reached +2× the planned stop distance before the stop bar.',
+    eventR3: 'Whether price reached +3× the planned stop distance before the stop bar.',
+    eventStop: 'Whether the 0.15 ATR stop was touched in the observation window. Separate from whether 1R was reached.',
+    status: 'Filters by the stored outcome status (survived, stop first, unordered, no reading, or the exact archive code). Off means any status.',
+    name: 'Display name for this saved population. It is not part of identity.',
+    savePop: 'Stores the current lens as a named child of the parent. It does not paint the chart.',
+    updatePop: 'Overwrites the loaded saved entry with the current draft. Identity follows the clauses, not the name.',
+    useParent: 'Uses the right-clicked snapshot as the parent for the current draft. Conditions are cleared.',
+    copyEntry: 'Copies this saved entry. The copy is a new named child; identity follows its clauses.',
+    deleteEntry: 'Removes this entry from the picker. Snapshot files stay on disk; unreferenced IDs are retired from the tree.',
+    newFolder: 'Creates a folder in the saved-population tree. Folders are organization only.',
+    renameFolder: 'Renames the selected folder. Population identity is unchanged.',
+    deleteFolder: 'Deletes the folder from the tree. Entries are not deleted unless you delete them separately.',
+    folderName: 'Name for the new or renamed folder.',
+    countPop: 'Stars in the current parent, before these conditions.',
+    countLens: 'Stars in the parent that pass every active condition.',
+    countView: 'Passing Stars whose decision time is in the visible 15m range. Hidden until Show is on.',
+    countKeep: 'Lens count as a percent of parent count.',
+    countDisc: 'Passing Stars in the discovery period of the certified table.',
+    countHold: 'Passing Stars in the holdout period of the certified table.',
+    compareA: 'First saved population in the membership compare. BASED sources are not listed.',
+    compareB: 'Second saved population in the membership compare.',
+    compareHelp: 'Shared / A-only / B-only counts use stored Star identities. This does not rewrite BUILD.',
+    editorCmp: 'Comparison for this field (>=, >, <=, <). Missing values fail the condition.',
+    editorBound: 'Threshold for this field. Percent fields use percentage points here (0.5 means 0.5%).',
+    editorSlide: 'Drag to set the same threshold as the number box.',
+    editorHist: 'Distribution of this field on the self-excluded base. Click a bar to set the threshold.',
+    editorMiss: 'How many parent Stars have no observation for this field. Missing fails the condition.',
+    editorField: 'Field ID stored on Save. The label is display only.',
+    tf15m: '15-minute research coordinates for this Star.',
+    tf1h: '1-hour research coordinates for this Star.',
+    tf4h: '4-hour research coordinates for this Star.',
+    tfDaily: 'Daily (1D) research coordinates for this Star.',
+    bandWozduh: 'Wozduh / volume-channel family on this timeframe.',
+    bandRsx: 'RSX family on this timeframe.',
+    bandRsi: 'RSI / close-channel family on this timeframe.',
+    bandRel: 'Stored gaps between neighboring timeframes or same-bar pairs.',
+    bandTv: 'TV-age coordinate (bars since a TV event).',
+    'cat.Vwema': 'Volume-weighted EMA of price on this timeframe. Checking it filters Stars by that level.',
+    'cat.Slope': 'VWEMA slope (change per bar). Checking it filters Stars by that rate.',
+    'cat.VwemaAccel': 'How fast VWEMA slope is changing (per bar²).',
+    'cat.ChanMid': 'Orange midline of the volume channel.',
+    'cat.ChanUp': 'Upper line of the volume channel.',
+    'cat.ChanDn': 'Lower line of the volume channel.',
+    'cat.MidSlope': 'Slope of the orange midline (change per bar).',
+    'cat.MidAccel': 'Acceleration of the orange midline (per bar²).',
+    'cat.Width': 'Width of the volume channel, in price.',
+    'cat.WidthChange': 'Change of volume-channel width per bar.',
+    'cat.Distance': 'VWEMA minus orange midline, in price.',
+    'cat.Ema5': 'EMA of length 5 on this timeframe (volume RSI family).',
+    'cat.Ema5Slope': 'Slope of EMA5 (change per bar).',
+    'cat.Ema5Accel': 'Acceleration of EMA5 (per bar²).',
+    'cat.Ema12': 'EMA of length 12 on this timeframe (volume RSI family).',
+    'cat.Ema12Slope': 'Slope of EMA12 (change per bar).',
+    'cat.RsiClose': 'RSI of close on this timeframe.',
+    'cat.RsiCloseSlope': 'Slope of RSI close (change per bar).',
+    'cat.RsiCloseAccel': 'Acceleration of RSI close (per bar²).',
+    'cat.CloseMid': 'Midline of the close channel.',
+    'cat.CloseUp': 'Upper line of the close channel.',
+    'cat.CloseDn': 'Lower line of the close channel.',
+    'cat.CloseWidth': 'Width of the close channel, in price.',
+    'cat.CloseWidthChange': 'Change of close-channel width per bar.',
+    'cat.Ema7': 'EMA of length 7 on this timeframe (RSI family).',
+    'cat.Ema7Slope': 'Slope of EMA7 (change per bar).',
+    'cat.Ema7Accel': 'Acceleration of EMA7 (per bar²).',
+    'cat.Macd': 'MACD of the RSI-close family on this timeframe.',
+    'cat.MacdSlope': 'Slope of that MACD (change per bar).',
+    'cat.MacdAccel': 'Acceleration of that MACD (per bar²).',
+    'cat.rsx.Value': 'RSX value on this timeframe. Checking it filters Stars by that reading.',
+    'cat.rsx.Slope': 'RSX slope (change per bar).',
+    'cat.rsx.Accel': 'RSX acceleration (per bar²).',
+    'cat.rsx.Signal': 'RSX signal line on this timeframe.',
+    'cat.rsx.SignalSlope': 'Slope of the RSX signal line.',
+    'cat.RSX': '15m RSX value.',
+    'cat.RSXSlope': '15m RSX slope (change per bar).',
+    'cat.RSXAccel': '15m RSX acceleration (per bar²).',
+    'cat.Signal': '15m RSX signal line.',
+    'cat.SignalSlope': '15m RSX signal slope.',
+    'cat.RSXMinusSignal': '15m RSX minus its signal line.',
+    'cat.TVAge': 'Age in 15m bars of the TV event used in research. Exact TV event definition is the Schema 3 field, not a live overlay.',
+    'cat._slope': 'How fast the parent line is changing per bar. Checking it filters Stars by that slope.',
+    'cat._accel': 'How fast that slope is changing (per bar²). Checking it filters Stars by that acceleration.',
+    'rel.Vwema': 'Stored gap in VWEMA between two neighboring timeframes.',
+    'rel.OrangeMid': 'Stored gap in orange midline between two neighboring timeframes.',
+    'rel.Width': 'Stored gap in volume-channel width between two neighboring timeframes.',
+    'rel.CloseWidth': 'Stored gap in close-channel width between two neighboring timeframes.',
+    'rel.RsiClose': 'Stored gap in RSI close between two neighboring timeframes.',
+    'rel.Rsx': 'Stored gap in RSX between two neighboring timeframes.',
+    'rel.RsxMinusSignal': 'Stored RSX-minus-signal gap on the higher of the two neighboring timeframes.',
+    'rel.gap': 'Stored gap between neighboring timeframes for this field. Checking it filters Stars by that gap.',
+    'rel.sameBar': 'Stored difference between two readings on the same bar. Checking it filters Stars by that gap.',
+    lineageBased: 'BASED built-in cuts of the certified Universe (side, status, discovery/holdout). They set parent; they are not saved children.',
+    lineageSaved: 'Your saved lens snapshots. Left-click loads the definition. Right-click opens Copy, Delete, and Use as parent.',
+    lineageBasedItem: 'A BASED source. Left-click uses it as parent. It is not a saved child and stays out of Compare A/B.',
+    lineageSavedItem: 'A saved lens child. Left-click loads its clauses. Right-click Copy, Delete, or Use as parent.',
+  };
+
+  function catalogExplainKey(fieldId) {
+    const s = String(fieldId || '');
+    const prefixes = ['H1RSX.', 'H4RSX.', 'D1RSX.', 'M15.', 'H1.', 'H4.', 'D1.'];
+    for (let i = 0; i < prefixes.length; i++) {
+      const p = prefixes[i];
+      if (s.indexOf(p) !== 0) continue;
+      const leaf = s.slice(p.length);
+      if (p.indexOf('RSX') >= 0) {
+        if (LABEL_EXPLAIN['cat.rsx.' + leaf]) return 'cat.rsx.' + leaf;
+      }
+      if (LABEL_EXPLAIN['cat.' + leaf]) return 'cat.' + leaf;
+      if (/Slope$/.test(leaf)) return 'cat._slope';
+      if (/Accel$/.test(leaf)) return 'cat._accel';
+      return '';
+    }
+    if (LABEL_EXPLAIN['cat.' + s]) return 'cat.' + s;
+    if (/^(M15H1|H1H4|H4D1)/.test(s)) {
+      const rest = s.replace(/^(M15H1|H1H4|H4D1)/, '');
+      if (LABEL_EXPLAIN['rel.' + rest]) return 'rel.' + rest;
+      return 'rel.gap';
+    }
+    if (/Ema7MinusMacd|Ema7MinusCloseMid|RsiCloseMinusCloseMid|VwemaSlopeMinusMidSlope/.test(s)) {
+      return 'rel.sameBar';
+    }
+    return '';
+  }
+
+  function resolveExplain(id) {
+    const raw = String(id || '');
+    if (LABEL_EXPLAIN[raw]) return LABEL_EXPLAIN[raw];
+    const mapped = catalogExplainKey(raw);
+    return (mapped && LABEL_EXPLAIN[mapped]) || '';
+  }
+
+  function xh(id, text) {
+    return '<span data-explain="' + id + '">' + text + '</span>';
+  }
   let persistTimer = 0;
+  let labelExplainTimer = 0;
+  let labelExplainSeq = 0;
+  let labelExplainId = '';
+  let labelExplainPendingId = '';
+  let labelExplainSchedule = (fn, ms) => setTimeout(fn, ms);
+  let labelExplainCancel = (id) => clearTimeout(id);
+  let labelExplainEscBound = false;
 
   let fetchSources = defaultSources;
   let fetchEval = defaultEval;
@@ -1153,7 +1317,15 @@ const StarLens = (() => {
 
   function paintParentSource(root) {
     const el = root && root.querySelector('[data-parent-source]');
-    if (el) el.textContent = 'Parent: ' + parentSourceLabel();
+    if (!el) return;
+    const name = parentSourceLabel();
+    const host = el.querySelector && el.querySelector('[data-explain="parent"]');
+    if (host && typeof document !== 'undefined' && document.createTextNode) {
+      while (host.nextSibling) el.removeChild(host.nextSibling);
+      el.appendChild(document.createTextNode(': ' + name));
+      return;
+    }
+    el.textContent = 'Parent: ' + name;
   }
 
   function lensSourceLabel(id) {
@@ -1508,10 +1680,14 @@ const StarLens = (() => {
     let html = '<li class="' + itemCls.join(' ') + '" data-lineage-id="' + escapeText(node.id || '') + '">';
     html += '<div class="' + nodeCls.join(' ') + '">' + tri;
     if (canPick) {
+      const pickEx = node.group ? '' : (node.builtin || isBasedCatalog(node.catalogId) ? 'lineageBasedItem' : 'lineageSavedItem');
       html += '<button type="button" class="star-lens-lineage-pick" data-lineage-pick="' +
-        escapeText(node.id) + '">' + escapeText(node.label || lineageNodeLabel(node)) + '</button>';
+        escapeText(node.id) + '"' + (pickEx ? ' data-explain="' + pickEx + '"' : '') + '>' +
+        escapeText(node.label || lineageNodeLabel(node)) + '</button>';
     } else {
-      html += '<span>' + escapeText(node.label || lineageNodeLabel(node)) + '</span>';
+      const groupEx = node.id === LINEAGE_BASED ? 'lineageBased' : (node.id === LINEAGE_SAVED ? 'lineageSaved' : '');
+      html += '<span' + (groupEx ? ' data-explain="' + groupEx + '"' : '') + '>' +
+        escapeText(node.label || lineageNodeLabel(node)) + '</span>';
     }
     html += '</div>';
     if (open && kids.length) html += lineageListHtml(kids);
@@ -2226,9 +2402,11 @@ const StarLens = (() => {
       (child ? '<span></span>' : swatch) +
       (child ? swatch : tri) +
       '<input type="checkbox" class="star-metric-check" data-coord-check="' + Metric.escapeText(checkId) + '"' +
+        ' data-explain="' + Metric.escapeText(checkId) + '"' +
         (child ? '' : ' data-role="father"') +
         (checked ? ' checked' : '') + '>' +
-      '<button type="button" class="star-metric-name" data-coord-pick="' + Metric.escapeText(pick) + '">' +
+      '<button type="button" class="star-metric-name" data-coord-pick="' + Metric.escapeText(pick) + '"' +
+        ' data-explain="' + Metric.escapeText(pick) + '">' +
         Metric.escapeText(name) + '</button>' +
       badge +
       '</div>';
@@ -2251,14 +2429,16 @@ const StarLens = (() => {
       if (!bands.length) return;
       const tfKey = 'tf:' + sec.title;
       const tfOpen = searching || catalogFoldOpen(tfKey, sec.title === '15m');
+      const tfExplain = sec.title === 'Daily' ? 'tfDaily' : (sec.title === '15m' ? 'tf15m' : sec.title === '1h' ? 'tf1h' : sec.title === '4h' ? 'tf4h' : '');
       html += '<details class="star-lens-tf" data-fold="' + escapeText(tfKey) + '"' + (tfOpen ? ' open' : '') + '>' +
-        '<summary>' + escapeText(sec.displayTitle || sec.title) + '</summary>';
+        '<summary>' + (tfExplain ? xh(tfExplain, escapeText(sec.displayTitle || sec.title)) : escapeText(sec.displayTitle || sec.title)) + '</summary>';
       bands.forEach((b) => {
         const bandKey = 'band:' + sec.title + ':' + b.band;
         const bandOpen = searching || catalogFoldOpen(bandKey, false);
+        const bandExplain = b.band === 'wozduh' ? 'bandWozduh' : b.band === 'rsx' ? 'bandRsx' : b.band === 'rsi_close' ? 'bandRsi' : b.band === 'relations' ? 'bandRel' : b.band === 'tv' ? 'bandTv' : '';
         html += '<details class="star-lens-band" data-fold="' + escapeText(bandKey) + '"' +
           (bandOpen ? ' open' : '') + '>' +
-          '<summary>' + escapeText(b.label) + '</summary>';
+          '<summary>' + (bandExplain ? xh(bandExplain, escapeText(b.label)) : escapeText(b.label)) + '</summary>';
         b.groups.forEach((g) => {
           const expanded = !!state.catalogOpen[g.key];
           html += '<div class="star-metric star-metric--catalog' + (expanded ? ' is-open' : '') +
@@ -2792,6 +2972,115 @@ const StarLens = (() => {
     bindInfoControl(root, '[data-lens-intro]', '[data-lens-intro-tip]', INTRO_TIP, 'introPinned', showIntroInfo, hideIntroInfo);
   }
 
+  function labelExplainTip(root) {
+    if (root) {
+      const local = root.querySelector('[data-label-tip]');
+      if (local) return local;
+    }
+    if (typeof document !== 'undefined') return document.querySelector('[data-label-tip]');
+    return null;
+  }
+
+  function cancelLabelExplainTimer() {
+    labelExplainSeq += 1;
+    labelExplainPendingId = '';
+    if (labelExplainTimer) {
+      labelExplainCancel(labelExplainTimer);
+      labelExplainTimer = 0;
+    }
+  }
+
+  function hideLabelExplain(root) {
+    cancelLabelExplainTimer();
+    labelExplainId = '';
+    const tip = labelExplainTip(root);
+    if (tip) {
+      tip.hidden = true;
+      tip.textContent = '';
+      tip.removeAttribute('data-explain-active');
+    }
+  }
+
+  function showLabelExplain(root, host, id) {
+    const text = resolveExplain(id);
+    const tip = labelExplainTip(root);
+    if (!text || !tip || !host) return;
+    labelExplainId = id;
+    labelExplainPendingId = '';
+    tip.textContent = text;
+    tip.setAttribute('data-explain-active', id);
+    tip.hidden = false;
+    const r = host.getBoundingClientRect ? host.getBoundingClientRect() : { left: 8, bottom: 0 };
+    if (tip.style) {
+      tip.style.position = 'fixed';
+      tip.style.left = Math.max(8, r.left) + 'px';
+      tip.style.top = (r.bottom + 4) + 'px';
+      tip.style.zIndex = '200';
+    }
+    if (host.setAttribute) host.setAttribute('aria-describedby', 'star-lens-label-tip');
+  }
+
+  function scheduleLabelExplain(root, host) {
+    if (!host || !host.getAttribute) return;
+    const id = host.getAttribute('data-explain');
+    if (!resolveExplain(id)) return;
+    const tip = labelExplainTip(root);
+    if (labelExplainId === id && tip && !tip.hidden) return;
+    if (labelExplainTimer && labelExplainPendingId === id) return;
+    cancelLabelExplainTimer();
+    const seq = labelExplainSeq;
+    labelExplainPendingId = id;
+    labelExplainTimer = labelExplainSchedule(() => {
+      if (seq !== labelExplainSeq) return;
+      labelExplainTimer = 0;
+      labelExplainPendingId = '';
+      showLabelExplain(root, host, id);
+    }, LABEL_EXPLAIN_MS);
+  }
+
+  function bindLabelExplain(root) {
+    if (!root || !root.addEventListener) return;
+    const onHost = (el) => {
+      if (!el) return null;
+      if (el.getAttribute && el.getAttribute('data-explain')) return el;
+      return el.closest ? el.closest('[data-explain]') : null;
+    };
+    root.addEventListener('mouseover', (ev) => {
+      const host = onHost(ev.target);
+      if (!host || (root.contains && !root.contains(host))) return;
+      if (onHost(ev.relatedTarget) === host) return;
+      scheduleLabelExplain(root, host);
+    });
+    root.addEventListener('mouseout', (ev) => {
+      const host = onHost(ev.target);
+      if (!host) return;
+      const next = ev.relatedTarget;
+      if (onHost(next) === host) return;
+      if (next && host.contains && host.contains(next)) return;
+      hideLabelExplain(root);
+    });
+    root.addEventListener('focusin', (ev) => {
+      const host = onHost(ev.target);
+      if (!host) return;
+      cancelLabelExplainTimer();
+      showLabelExplain(root, host, host.getAttribute('data-explain'));
+    });
+    root.addEventListener('focusout', (ev) => {
+      const host = onHost(ev.target);
+      if (!host) return;
+      const next = ev.relatedTarget;
+      if (onHost(next) === host) return;
+      if (next && host.contains && host.contains(next)) return;
+      hideLabelExplain(root);
+    });
+    if (typeof document !== 'undefined' && !labelExplainEscBound) {
+      labelExplainEscBound = true;
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') hideLabelExplain(document.getElementById('star-lens') || root);
+      });
+    }
+  }
+
   function paintEvalPending(root) {
     if (!root) return;
     ['pop', 'lens', 'keep', 'disc', 'hold'].forEach((key) => {
@@ -2882,20 +3171,21 @@ const StarLens = (() => {
     FIELDS.forEach((item) => {
       fieldHtml += '<div class="star-lens-field">' +
         '<label class="star-lens-row"><input type="checkbox" data-num="' + item.field + '"> ' +
-        item.label + ' <span class="star-lens-off">off until checked</span></label>' +
+        xh(item.field, item.label) + ' <span class="star-lens-off">off until checked</span></label>' +
         '<div class="star-lens-row star-lens-row--controls">' +
-        '<select data-cmp="' + item.field + '"><option value=">=">&ge;</option><option value=">">&gt;</option>' +
+        '<select data-cmp="' + item.field + '" data-explain="editorCmp"><option value=">=">&ge;</option><option value=">">&gt;</option>' +
         '<option value="<=">&le;</option><option value="<">&lt;</option></select>' +
-        '<input data-bound="' + item.field + '" type="number" step="any" disabled>' +
+        '<input data-bound="' + item.field + '" type="number" step="any" disabled data-explain="editorBound">' +
         '</div>' +
-        '<input data-slide="' + item.field + '" type="range" disabled>' +
-        '<div data-hist="' + item.field + '"></div>' +
-        '<div class="star-lens-meta" data-miss="' + item.field + '"></div></div>';
+        '<input data-slide="' + item.field + '" type="range" disabled data-explain="editorSlide">' +
+        '<div data-hist="' + item.field + '" data-explain="editorHist"></div>' +
+        '<div class="star-lens-meta" data-miss="' + item.field + '" data-explain="editorMiss"></div></div>';
     });
     let eventHtml = '';
     EVENTS.forEach((item) => {
       const not = item.kind === 'stop' ? 'not_touched' : 'not_reached';
-      eventHtml += '<div class="star-lens-field"><div class="star-lens-row"><b>' + item.name + '</b>' +
+      const evId = item.kind === 'stop' ? 'eventStop' : ('eventR' + item.level);
+      eventHtml += '<div class="star-lens-field"><div class="star-lens-row"><b data-explain="' + evId + '">' + item.name + '</b>' +
         ' <select data-event="' + item.name + '"><option value="">off</option>' +
         '<option value="' + (item.kind === 'stop' ? 'touched' : 'reached') + '">reached</option>' +
         '<option value="' + not + '">not on valid</option></select></div>' +
@@ -2904,78 +3194,79 @@ const StarLens = (() => {
     root.innerHTML =
       '<div class="star-lens-chrome">' +
       '<div class="star-lens-row star-lens-row--controls">' +
-      '<button type="button" data-mode="build" class="is-on">Build</button>' +
-      '<button type="button" data-mode="compare">Compare</button>' +
-      '<button type="button" data-new-build>New</button>' +
+      '<button type="button" data-mode="build" class="is-on" data-explain="modeBuild">Build</button>' +
+      '<button type="button" data-mode="compare" data-explain="modeCompare">Compare</button>' +
+      '<button type="button" data-new-build data-explain="newBuild">New</button>' +
       '<button type="button" class="nav-info" data-lens-intro aria-label="' + INTRO_TIP.replace(/"/g, '&quot;') + '">i</button>' +
       '</div>' +
       '<div class="nav-tip-bubble star-lens-info-tip" data-lens-intro-tip hidden></div>' +
       '<div data-build-head>' +
       '<div class="star-lens-counts">' +
-      '<div>Population <b data-count-pop>—</b></div>' +
-      '<div>Lens <b data-count-lens>—</b></div>' +
-      '<div>Chart view <b data-count-view>—</b></div>' +
-      '<div>Kept <b data-count-keep>—</b></div>' +
-      '<div>Discovery <b data-count-disc>—</b></div>' +
-      '<div>Holdout <b data-count-hold>—</b></div></div></div></div>' +
+      '<div>' + xh('countPop', 'Population') + ' <b data-count-pop>—</b></div>' +
+      '<div>' + xh('countLens', 'Lens') + ' <b data-count-lens>—</b></div>' +
+      '<div>' + xh('countView', 'Chart view') + ' <b data-count-view>—</b></div>' +
+      '<div>' + xh('countKeep', 'Kept') + ' <b data-count-keep>—</b></div>' +
+      '<div>' + xh('countDisc', 'Discovery') + ' <b data-count-disc>—</b></div>' +
+      '<div>' + xh('countHold', 'Holdout') + ' <b data-count-hold>—</b></div></div></div></div>' +
       '<div data-build>' +
-      '<label class="star-lens-row"><input type="checkbox" data-show> Show stars on chart</label>' +
+      '<label class="star-lens-row"><input type="checkbox" data-show> ' + xh('showStars', 'Show stars on chart') + '</label>' +
       '<div class="star-lens-picker" data-pop-picker>' +
-      '<button type="button" class="star-lens-pop-trigger" data-pop-trigger>All Stars</button>' +
+      '<button type="button" class="star-lens-pop-trigger" data-pop-trigger data-explain="popPicker">All Stars</button>' +
       '<div class="star-lens-pop-menu" data-pop-menu hidden>' +
       '<div class="star-lens-pop-lineage" data-pop-lineage></div></div>' +
       '<div class="star-lens-pop-ctx" data-pop-ctx hidden>' +
-      '<button type="button" data-use-parent>Use as parent</button>' +
-      '<button type="button" data-copy-entry>Copy</button>' +
-      '<button type="button" data-delete-entry>Delete</button>' +
-      '<button type="button" data-new-folder>New folder</button>' +
-      '<button type="button" data-rename-folder>Rename folder</button>' +
-      '<button type="button" data-delete-folder>Delete folder</button>' +
-      '<div data-ctx-name-row hidden><input data-ctx-name placeholder="Folder name">' +
+      '<button type="button" data-use-parent data-explain="useParent">Use as parent</button>' +
+      '<button type="button" data-copy-entry data-explain="copyEntry">Copy</button>' +
+      '<button type="button" data-delete-entry data-explain="deleteEntry">Delete</button>' +
+      '<button type="button" data-new-folder data-explain="newFolder">New folder</button>' +
+      '<button type="button" data-rename-folder data-explain="renameFolder">Rename folder</button>' +
+      '<button type="button" data-delete-folder data-explain="deleteFolder">Delete folder</button>' +
+      '<div data-ctx-name-row hidden><input data-ctx-name data-explain="folderName" placeholder="Folder name">' +
       '<button type="button" data-ctx-name-ok>OK</button></div></div></div>' +
       '<div class="star-lens-row star-lens-row--controls">' +
-      '<button type="button" data-aligned4>Aligned-4</button>' +
+      '<button type="button" data-aligned4 data-explain="aligned4">Aligned-4</button>' +
       '</div>' +
       '<p class="star-lens-help">Aligned-4: VWEMA slope has the Star\'s sign on 15m, 1h, 4h, and 1d. Save stores one child. It replaces the whole draft.</p>' +
       '<details class="star-lens-draft" data-conditions-fold open>' +
-      '<summary class="star-lens-draft-sum"><span>All conditions · <span data-draft-count>0</span></span>' +
+      '<summary class="star-lens-draft-sum"><span data-explain="conditionsFold">All conditions · <span data-draft-count>0</span></span>' +
       '<button type="button" class="nav-info" data-lens-info aria-label="All conditions must pass (AND).">i</button></summary>' +
       '<div data-draft-list></div></details>' +
       '<div class="nav-tip-bubble star-lens-info-tip" data-lens-tip hidden></div>' +
       '<div class="star-lens-catalog">' +
-      '<p class="star-lens-help">Research coordinates. Labels are not saved. The Field ID is.</p>' +
-      '<input data-coord-search type="search" placeholder="Search coordinates">' +
+      '<p class="star-lens-help" data-explain="catalogHelp">Research coordinates. Labels are not saved. The Field ID is.</p>' +
+      '<input data-coord-search type="search" placeholder="Search coordinates" data-explain="catalogSearch">' +
       '<div class="star-lens-cat-wrap">' +
       '<div class="star-lens-cat-list" data-coord-list></div>' +
       '<div class="star-lens-cat-resize" data-coord-resize></div>' +
       '</div>' +
       '<div class="star-lens-field" data-coord-panel hidden>' +
-      '<div class="star-lens-row"><b data-coord-label></b> <code data-coord-shown></code></div>' +
+      '<div class="star-lens-row"><b data-coord-label data-explain="editorField"></b> <code data-coord-shown></code></div>' +
       '<div class="star-lens-meta" data-coord-meta></div>' +
       '<input type="hidden" data-coord-id value="">' +
       '<div class="star-lens-row star-lens-row--controls">' +
-      '<select data-coord-cmp><option value=">=">&ge;</option><option value=">">&gt;</option>' +
+      '<select data-coord-cmp data-explain="editorCmp"><option value=">=">&ge;</option><option value=">">&gt;</option>' +
       '<option value="<=">&le;</option><option value="<">&lt;</option></select>' +
-      '<input data-coord-bound type="number" step="any" disabled>' +
+      '<input data-coord-bound type="number" step="any" disabled data-explain="editorBound">' +
       '</div>' +
-      '<input data-slide="coord" type="range" disabled>' +
-      '<div data-hist="coord"></div>' +
-      '<div class="star-lens-meta" data-miss="coord"></div></div></div>' +
+      '<input data-slide="coord" type="range" disabled data-explain="editorSlide">' +
+      '<div data-hist="coord" data-explain="editorHist"></div>' +
+      '<div class="star-lens-meta" data-miss="coord" data-explain="editorMiss"></div></div></div>' +
       '<details class="star-lens-diagram" data-diagram-settings>' +
-      '<summary>Diagram settings</summary>' +
+      '<summary data-explain="diagramSettings">Diagram settings</summary>' +
       fieldHtml +
       '</details>' +
-      '<p class="star-lens-help" data-parent-source>Parent: All Stars</p>' +
+      '<p class="star-lens-help" data-parent-source><span data-explain="parent" tabindex="0">Parent</span>: All Stars</p>' +
+      '<div class="nav-tip-bubble star-lens-info-tip" data-label-tip id="star-lens-label-tip" hidden role="tooltip"></div>' +
       '<div class="star-lens-field" data-vs-stop-row>' +
       '<div class="star-lens-row star-lens-row--controls">' +
-      '<label class="star-lens-row">Target <select data-vs-target>' +
+      '<label class="star-lens-row"><span data-explain="target" tabindex="0">Target</span> <select data-vs-target>' +
       '<option value="1">1R</option><option value="2">2R</option><option value="3">3R</option></select></label>' +
       '<span class="star-lens-r1-dist">' +
       '<select data-cmp="r1DistancePercent"><option value=">=">&ge;</option><option value=">">&gt;</option>' +
       '<option value="<=">&le;</option><option value="<">&lt;</option></select>' +
       '<input data-bound="r1DistancePercent" type="number" step="any">' +
-      '<span>%</span></span>' +
-      '<label class="star-lens-row">Outcome <select data-vs-stop>' +
+      '<span data-explain="r1DistancePercent" tabindex="0">%</span></span>' +
+      '<label class="star-lens-row"><span data-explain="outcome" tabindex="0">Outcome</span> <select data-vs-stop>' +
       '<option value="">off</option>' +
       '<option value="target_first">Target first</option>' +
       '<option value="stop_before">Stop before target</option>' +
@@ -2985,9 +3276,9 @@ const StarLens = (() => {
       '<option value="custom">Custom</option></select></label></div>' +
       '<p class="star-lens-help">Target first = this R was reached before the stop bar, even if SL was hit later.</p></div>' +
       '<details class="star-lens-diagram" data-advanced-outcome>' +
-      '<summary>Advanced outcome filters</summary>' +
+      '<summary data-explain="advancedOutcome">Advanced outcome filters</summary>' +
       eventHtml +
-      '<label class="star-lens-row">Status <select data-status><option value="">off</option>' +
+      '<label class="star-lens-row">' + xh('status', 'Status') + ' <select data-status><option value="">off</option>' +
       '<option value="survived">survived</option><option value="stop first">stop first</option>' +
       '<option value="unordered">unordered</option><option value="no reading">no reading</option>' +
       '<option value="SURVIVED_WINDOW">SURVIVED_WINDOW</option>' +
@@ -2995,19 +3286,19 @@ const StarLens = (() => {
       '<option value="UNORDERED_BAR">UNORDERED_BAR</option>' +
       '<option value="INCOMPLETE_WINDOW">INCOMPLETE_WINDOW</option></select></label>' +
       '</details>' +
-      '<label class="star-lens-row">Side <select data-side><option value="">off</option>' +
+      '<label class="star-lens-row"><span data-explain="side" tabindex="0">Side</span> <select data-side><option value="">off</option>' +
       '<option value="up">up</option><option value="down">down</option></select></label>' +
-      '<label class="star-lens-row star-lens-name-field">Name <input data-save-name type="text" maxlength="80"></label>' +
+      '<label class="star-lens-row star-lens-name-field">' + xh('name', 'Name') + ' <input data-save-name type="text" maxlength="80"></label>' +
       '<div class="star-lens-row star-lens-row--controls star-lens-name-actions">' +
-      '<button type="button" data-save>Save population</button>' +
-      '<button type="button" data-update hidden>Update</button></div>' +
+      '<button type="button" data-save data-explain="savePop">Save population</button>' +
+      '<button type="button" data-update hidden data-explain="updatePop">Update</button></div>' +
       '<p class="star-lens-help" data-restore-note></p>' +
       '<p class="star-lens-help" data-save-note>Save does not paint. It stores this lens as a child you can open later.</p>' +
       '</div>' +
       '<div data-compare hidden>' +
-      '<p class="star-lens-help">Compare two saved Star populations. This does not change BUILD filters or the chart.</p>' +
-      '<label class="star-lens-row">A <select data-compare-a></select></label>' +
-      '<label class="star-lens-row">B <select data-compare-b></select></label>' +
+      '<p class="star-lens-help" data-explain="compareHelp">Compare two saved Star populations. This does not change BUILD filters or the chart.</p>' +
+      '<label class="star-lens-row">' + xh('compareA', 'A') + ' <select data-compare-a></select></label>' +
+      '<label class="star-lens-row">' + xh('compareB', 'B') + ' <select data-compare-b></select></label>' +
       '<p class="star-lens-help" data-compare-note></p>' +
       '<div class="star-lens-compare-body" data-compare-body></div>' +
       '</div>';
@@ -3031,6 +3322,11 @@ const StarLens = (() => {
     updateVsStopAmbiguousEnabled(root);
     bindLensInfo(root);
     bindIntroInfo(root);
+    bindLabelExplain(root);
+    const labelTip = root.querySelector('[data-label-tip]');
+    if (labelTip && typeof document !== 'undefined' && document.body) {
+      document.body.appendChild(labelTip);
+    }
     const resize = root.querySelector('[data-coord-resize]');
     if (resize) {
       resize.addEventListener('pointerdown', (ev) => {
@@ -3606,6 +3902,10 @@ const StarLens = (() => {
     state.introPinned = false;
     state.hadWorkspace = false;
     state.evaluated = null;
+    cancelLabelExplainTimer();
+    labelExplainId = '';
+    labelExplainSchedule = (fn, ms) => setTimeout(fn, ms);
+    labelExplainCancel = (id) => clearTimeout(id);
   }
 
   function getEvaluatedDefinition() {
@@ -3682,6 +3982,20 @@ const StarLens = (() => {
     hideLensInfo,
     CONDITIONS_TIP,
     INTRO_TIP,
+    LABEL_EXPLAIN,
+    LABEL_EXPLAIN_MS,
+    resolveExplain,
+    catalogExplainKey,
+    scheduleLabelExplain,
+    showLabelExplain,
+    hideLabelExplain,
+    cancelLabelExplainTimer,
+    bindLabelExplain,
+    activeLabelExplain() { return labelExplainId; },
+    _setLabelExplainClockForTests(schedule, cancel) {
+      labelExplainSchedule = typeof schedule === 'function' ? schedule : (fn, ms) => setTimeout(fn, ms);
+      labelExplainCancel = typeof cancel === 'function' ? cancel : (id) => clearTimeout(id);
+    },
     WORKSPACE_KEY,
     LINEAGE_OPEN_KEY,
     getRestoreNotice() { return state.restoreNotice; },

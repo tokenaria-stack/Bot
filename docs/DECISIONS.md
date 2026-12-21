@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STRATEGY-LAB-CHAPTER-C1 / C1.1 — Star Lens shared label explainer (Dec 2026)
+
+**Context:** Operators needed short meanings for Lens controls without a second help UI. C1 six BUILD labels did not appear until hover used bubbling `mouseover` (ancestor `mouseenter` never fired). C1.1 asked for the rest of the menu. Native `<select>` options cannot host a custom bubble.
+
+**Decision:** One `LABEL_EXPLAIN` dictionary, one `#star-lens-label-tip` (`position:fixed`, moved to `document.body`), 200 ms hover delay, immediate keyboard focus. Catalog fields map to one leaf key per TF. Cursor on hosts is `inherit`, not `help`. Intro/All-conditions `i` stay immediate hover + click-to-pin.
+
+**Rejected:** Per-control timers — **Reason:** C1 law. `cursor: help` — **Reason:** looks like a clickable hint. Tooltips on native option popups — **Reason:** unreliable. Inventing RSX/TVAge formulas — **Reason:** not established in this chapter.
+
+**Consequences:** Operator accepted and froze C1+C1.1. Evaluate, B1 recipes, B2 units, Compare, and identity unchanged.
+
+---
+
 ## STRATEGY-LAB-CHAPTER-B2 — 1R distance % (Dec 2026)
 
 **Context:** Operators needed to drop Stars whose planned 1R target is too small for commissions/spread. MFE % is path excursion, not planned geometry. A 0.5%-before-stop capture question is a different unauthorized chapter.

@@ -55,7 +55,7 @@ Pointer: `docs/NOW.md` (status) and `docs/strategy-lab/` (product/data/event spe
 
 ## Frozen tip
 
-Research chrome: `STRATEGY-LAB-CHAPTER-B2` — 1R distance %; `STRATEGY-LAB-CHAPTER-B1.1` / `STRATEGY-LAB-CHAPTER-B1` — Target/Outcome presets and Advanced fold; `STRATEGY-LAB-COMPARE-BASED-PARENT-1` — Compare children of BASED; `STRATEGY-LAB-CHAPTER-A` — MFE/MAE percent points + saved-child restore; `STAR-MICROSCOPE-CHAPTER-1` — Microscope ordinal + All conditions. Population picker: `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3`. Stages 1–2 and D1 BUILD remain frozen. Navigator: `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`. Status: `docs/NOW.md`. Do not start D2, 0.5%-before-stop data, or Follow Star unless the operator asks.
+Research chrome: `STRATEGY-LAB-CHAPTER-C1.1` / `STRATEGY-LAB-CHAPTER-C1` — Star Lens label explainer; `STRATEGY-LAB-CHAPTER-B2` — 1R distance %; `STRATEGY-LAB-CHAPTER-B1.1` / `STRATEGY-LAB-CHAPTER-B1` — Target/Outcome presets and Advanced fold; `STRATEGY-LAB-COMPARE-BASED-PARENT-1` — Compare children of BASED; `STRATEGY-LAB-CHAPTER-A` — MFE/MAE percent points + saved-child restore; `STAR-MICROSCOPE-CHAPTER-1` — Microscope ordinal + All conditions. Population picker: `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3`. Stages 1–2 and D1 BUILD remain frozen. Navigator: `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`. Status: `docs/NOW.md`. Do not start D2, 0.5%-before-stop data, or Follow Star unless the operator asks.
 
 ## Working state
 

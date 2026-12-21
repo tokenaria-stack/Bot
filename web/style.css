@@ -788,6 +788,10 @@
   position: fixed;
   z-index: 80;
 }
+#star-lens-label-tip {
+  z-index: 200;
+  pointer-events: none;
+}
 .nav-marker-style {
   display: grid;
   grid-template-columns: 1fr auto auto auto;
@@ -2652,6 +2656,13 @@ body.star-inspection-docked #tab-live,
 #star-lens .star-lens-r1-dist input[data-bound="r1DistancePercent"] {
   width: 3.2em;
   flex: 0 0 auto;
+}
+#star-lens [data-explain] {
+  cursor: inherit;
+  outline: none;
+}
+#star-lens [data-explain]:focus {
+  color: #d1d4dc;
 }
 .star-lens-off { color: #787b86; font-weight: 400; }
 #star-lens input[type="range"] { width: 100%; }

@@ -229,6 +229,8 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **POPULATION-LENS-DISPLAY-V2 ✅ frozen.** Report `research/cleanup/POPULATION-LENS-DISPLAY-V2.txt`. Population Stars sit on the 15m candle, green up / red down. The rail scrolls. Show is not Save.
 
+**STRATEGY-LAB-CHAPTER-C1 / C1.1 ✅ freeze this commit (push requested).** Shared Lens label explainer + full coverage; `i` unchanged; no `cursor: help`. SHA in record commit.
+
 **STRATEGY-LAB-CHAPTER-B2 ✅ frozen locally `1620a95` (not pushed).** Derived `r1DistancePercent`; compact Target-row `%` control.
 
 **STRATEGY-LAB-CHAPTER-B1.1 ✅ frozen locally `4ebc92c` (not pushed).** Outcome simple view; Advanced outcome filters; `advancedOpen` workspace chrome. Same commit as B1.
@@ -237,7 +239,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **STRATEGY-LAB-COMPARE-BASED-PARENT-1 ✅ frozen locally `2202164` (not pushed).** Compare eligibility joins BASED `source:*` parents. BASED itself stays out of A/B.
 
-**STRATEGY-LAB-CHAPTER-A ✅ frozen locally `569b9dd` (not pushed).** MFE/MAE percent-point UI; fractional stored bounds; saved-child outcome restore; Parent caption. Target-before-stop and tooltips are not this freeze.
+**STRATEGY-LAB-CHAPTER-A ✅ frozen locally `569b9dd` (not pushed).** MFE/MAE percent-point UI; fractional stored bounds; saved-child outcome restore; Parent caption. Target-before-stop is not this freeze. Status/tooltips are C1/C1.1.
 
 **STRATEGY-LAB-ALIGNED-4 + COMPARE V1–V1.2** operator accepted 2026-12-18, **not freeze tags.** Implementation in the Slice C freeze commit. Specs `docs/strategy-lab/`. Status `docs/NOW.md`. Historical pre-Matrix saved children remain ineligible (do not migrate). Overlay lifecycle remains parked. `go test ./server/` compile break is overlay, not this chapter. Next Strategy Lab chapter is plan-first after the operator names it.
 

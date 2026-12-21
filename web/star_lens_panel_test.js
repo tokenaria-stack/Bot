@@ -225,7 +225,8 @@ async function main() {
   await test('startup source load must not call evaluate', () => {
     const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
     assert.ok(src.includes("showStars: false"));
-    assert.ok(src.includes('data-show> Show stars on chart'));
+    assert.ok(src.includes('data-show'));
+    assert.ok(src.includes('Show stars on chart'));
     assert.ok(!src.includes('data-show checked'));
     assert.ok(src.includes('Promise.all([fetchSources(), fetchCatalog()])'));
     assert.ok(src.includes('if (state.hadWorkspace) return evaluate()'));
@@ -910,7 +911,7 @@ async function main() {
     const eventsAt = src.indexOf('eventHtml +', closeAt);
     assert.ok(foldAt > 0 && closeAt > foldAt && eventsAt > closeAt);
     const fold = src.slice(foldAt, closeAt);
-    assert.ok(fold.includes('<summary>Diagram settings</summary>'));
+    assert.ok(fold.includes('Diagram settings'));
     assert.ok(fold.includes('fieldHtml +'));
     assert.ok(!fold.includes('open'));
     assert.ok(!fold.includes('1R / 0.15'));
@@ -932,7 +933,8 @@ async function main() {
   await test('D1.1 New, tooltip, and workspace persistence', async () => {
     const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
     const css = fs.readFileSync(path.join(__dirname, 'style.css'), 'utf8');
-    assert.ok(src.includes('data-new-build>New'));
+    assert.ok(src.includes('data-new-build'));
+    assert.ok(src.includes('>New</button>'));
     assert.ok(src.includes('All conditions ·'));
     assert.ok(src.includes('data-lens-info'));
     assert.ok(src.includes('data-lens-intro'));
@@ -2063,7 +2065,7 @@ async function main() {
     const simple = src.slice(parentAt, advAt);
     assert.ok(simple.includes('data-vs-target'));
     assert.ok(simple.includes('data-bound="r1DistancePercent"'));
-    assert.ok(simple.includes('<span>%</span>'));
+    assert.ok(simple.includes('data-explain="r1DistancePercent"'));
     assert.ok(!simple.includes('data-num="r1DistancePercent"'));
     assert.ok(!simple.includes('1R distance %'));
     assert.strictEqual(StarLens.toStoredBound('r1DistancePercent', 0.5), 0.005);
@@ -2111,6 +2113,117 @@ async function main() {
       },
     };
     assert.strictEqual(StarLens.clausesFromForm(empty).some((c) => c.field === 'r1DistancePercent'), false);
+  });
+
+  await test('C1 label explainer uses one delayed bubble and leaves i hover immediate', () => {
+    const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
+    assert.ok(src.includes("btn.addEventListener('mouseenter', () => { showFn(root, false); });"));
+    assert.ok(!src.includes('scheduleLabelExplain(root, btn)'));
+    assert.strictEqual(StarLens.LABEL_EXPLAIN_MS, 200);
+    const ids = ['parent', 'target', 'outcome', 'r1DistancePercent', 'mfePercent', 'side'];
+    ids.forEach((id) => {
+      const hosted = src.includes('data-explain="' + id + '"') || src.includes("xh(item.field, item.label)");
+      assert.ok(hosted, id);
+      assert.ok(String(StarLens.LABEL_EXPLAIN[id] || '').length > 20);
+    });
+    assert.ok(StarLens.LABEL_EXPLAIN.r1DistancePercent.indexOf('not MFE') >= 0);
+    assert.ok(StarLens.LABEL_EXPLAIN.r1DistancePercent.indexOf('Empty value') >= 0);
+    assert.ok(StarLens.LABEL_EXPLAIN.mfePercent.indexOf('after the stop') >= 0);
+    assert.ok(src.includes('id="star-lens-label-tip"'));
+    assert.strictEqual((src.match(/id="star-lens-label-tip"/g) || []).length, 1);
+    assert.ok(src.includes("root.addEventListener('mouseover'"));
+    assert.ok(src.includes('document.body.appendChild(labelTip)'));
+    assert.ok(!src.includes("root.addEventListener('mouseenter'"));
+
+    StarLens._resetForTests();
+    const tip = {
+      hidden: true,
+      textContent: '',
+      style: {},
+      setAttribute() {},
+      removeAttribute() {},
+    };
+    const makeHost = (id) => ({
+      getAttribute(name) { return name === 'data-explain' ? id : ''; },
+      getBoundingClientRect() { return { left: 10, bottom: 20 }; },
+      setAttribute() {},
+    });
+    const root = {
+      querySelector(sel) { return sel === '[data-label-tip]' ? tip : null; },
+    };
+    const pending = [];
+    StarLens._setLabelExplainClockForTests((fn, ms) => {
+      pending.push({ fn: fn, ms: ms, n: pending.length + 1 });
+      return pending.length;
+    }, () => {});
+
+    StarLens.scheduleLabelExplain(root, makeHost('mfePercent'));
+    assert.strictEqual(pending.length, 1);
+    assert.strictEqual(pending[0].ms, 200);
+    assert.strictEqual(tip.hidden, true);
+    StarLens.hideLabelExplain(root);
+    pending[0].fn();
+    assert.strictEqual(tip.hidden, true);
+    assert.strictEqual(StarLens.activeLabelExplain(), '');
+
+    StarLens.scheduleLabelExplain(root, makeHost('mfePercent'));
+    StarLens.scheduleLabelExplain(root, makeHost('side'));
+    pending[1].fn();
+    assert.strictEqual(tip.hidden, true);
+    pending[2].fn();
+    assert.strictEqual(tip.hidden, false);
+    assert.strictEqual(tip.textContent, StarLens.LABEL_EXPLAIN.side);
+    assert.strictEqual(StarLens.activeLabelExplain(), 'side');
+
+    StarLens.showLabelExplain(root, makeHost('parent'), 'parent');
+    assert.strictEqual(tip.textContent, StarLens.LABEL_EXPLAIN.parent);
+    StarLens.hideLabelExplain(root);
+    assert.strictEqual(tip.hidden, true);
+    assert.strictEqual(StarLens.clausesFromForm({
+      querySelector() { return { checked: false, value: '' }; },
+    }).length, 0);
+
+    const listeners = {};
+    const host = {
+      getAttribute(name) { return name === 'data-explain' ? 'target' : ''; },
+      closest(sel) { return sel === '[data-explain]' ? this : null; },
+      contains() { return false; },
+      getBoundingClientRect() { return { left: 10, bottom: 20 }; },
+      setAttribute() {},
+    };
+    const inner = { closest(sel) { return sel === '[data-explain]' ? host : null; } };
+    const bindRoot = {
+      contains() { return true; },
+      addEventListener(type, fn) { listeners[type] = fn; },
+      querySelector(sel) { return sel === '[data-label-tip]' ? tip : null; },
+    };
+    pending.length = 0;
+    StarLens.bindLabelExplain(bindRoot);
+    listeners.mouseover({ target: inner, relatedTarget: null });
+    assert.strictEqual(pending.length, 1);
+    assert.strictEqual(pending[0].ms, 200);
+    pending[0].fn();
+    assert.strictEqual(tip.textContent, StarLens.LABEL_EXPLAIN.target);
+  });
+
+  await test('C1.1 covers catalog fields, chrome hosts, and drops help cursor', () => {
+    const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, 'style.css'), 'utf8');
+    assert.ok(!css.includes('cursor: help'));
+    assert.ok(css.includes('cursor: inherit'));
+    assert.ok(src.includes("btn.addEventListener('mouseenter', () => { showFn(root, false); });"));
+    assert.strictEqual(StarLens.resolveExplain('mfePercent'), StarLens.LABEL_EXPLAIN.mfePercent);
+    assert.strictEqual(StarLens.resolveExplain('M15.Vwema'), StarLens.LABEL_EXPLAIN['cat.Vwema']);
+    assert.strictEqual(StarLens.resolveExplain('H1.Vwema'), StarLens.LABEL_EXPLAIN['cat.Vwema']);
+    assert.strictEqual(StarLens.resolveExplain('H4RSX.Value'), StarLens.LABEL_EXPLAIN['cat.rsx.Value']);
+    assert.strictEqual(StarLens.resolveExplain('M15H1Vwema'), StarLens.LABEL_EXPLAIN['rel.Vwema']);
+    assert.ok(StarLens.resolveExplain('savePop'));
+    assert.ok(StarLens.resolveExplain('countKeep'));
+    assert.ok(src.includes('data-explain="popPicker"'));
+    assert.ok(src.includes('data-explain="savePop"'));
+    assert.ok(src.includes('data-explain="diagramSettings"'));
+    assert.ok(src.includes("data-explain=\"' + Metric.escapeText(pick)"));
+    assert.ok(Object.keys(StarLens.LABEL_EXPLAIN).length > 40);
   });
 
   await test('saved child restores outcome, R, Stop, Side, Status without rewriting fractions', async () => {
@@ -2317,7 +2430,8 @@ async function main() {
     assert.ok(src.includes('data-vs-stop'));
     assert.ok(src.includes('Target first = this R was reached before the stop bar, even if SL was hit later.'));
     assert.ok(src.includes('Unordered (ambiguous)'));
-    assert.ok(src.includes('>Outcome <select data-vs-stop>'));
+    assert.ok(src.includes('data-explain="outcome"'));
+    assert.ok(src.includes('data-vs-stop'));
     assert.ok(!src.includes('>Vs stop <select'));
     assert.ok(src.includes('data-advanced-outcome'));
     assert.ok(src.includes('Advanced outcome filters'));
