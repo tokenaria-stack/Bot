@@ -11,7 +11,7 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 | | |
 |--|--|
 | Branch | `2026-07-06-puvo` tracks `origin/2026-07-06-puvo` |
-| **HEAD** | `STRATEGY-LAB-CHAPTER-C1.1` — `be426ef` (push this freeze) |
+| **HEAD** | `STRATEGY-LAB-CHAPTER-C1.1` — `be426ef` (origin match `1a86eb3`) |
 | Freeze baseline | `STRATEGY-LAB-CHAPTER-C1` / `STRATEGY-LAB-CHAPTER-C1.1` = `be426ef`. `STRATEGY-LAB-CHAPTER-B2` = `1620a95`. `STRATEGY-LAB-CHAPTER-B1` / `STRATEGY-LAB-CHAPTER-B1.1` = `4ebc92c`. `STRATEGY-LAB-COMPARE-BASED-PARENT-1` = `2202164`. `STRATEGY-LAB-CHAPTER-A` = `569b9dd`. `STAR-MICROSCOPE-CHAPTER-1` = `2afed4f`. `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3` = `8b7608a`. `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-2` = `9577f05`. `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-1` = `b8e7cfe`. `STAR-RESEARCH-WORKSPACE-V1-D1` = `c7c47b2`. `STAR-RESEARCH-WORKSPACE-V1-SLICE-C-UI` = `5882ad6`. `STAR-RESEARCH-WORKSPACE-V1-SLICE-C` = `7d058c9`. `STAR-RESEARCH-WORKSPACE-V1-SLICE-B` = `e602cb8`. `STAR-RESEARCH-WORKSPACE-V1-SLICE-A` = `35320f8`. `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B` = `68bb0ae`. `WORKSPACE-NAV-LIFECYCLE-1` = `f03e414`. `EXTRA-RIGHT-APPEND-V1` = `8caf2d6`. `EXTRA-RIGHT-PAGING-V1` = `5894552`. `STAR-SYNC-SLOT-LOCAL-UI-1` = `d506ccd`. `STAR-SYNC-EXTRA-HISTORY-1` = `53b072b`. `WOZDUH-RSX-DEFAULT-SETTINGS-V1` = `7d7e5a9`. `EXCHANGE-CONNECTION-RECOVERY-1` = `4c9ca96`. `WOZDUH-CROSSOVER-HOST-ISOLATION-1` = `b5a6c10`. `WORKSPACE-ROSTER-P1` = `4c5574e`. `MTF-LEGEND-COLLAPSE-D` = `d7b9af7`. `MTF-NAV-MA-SLOT-SETTINGS-C1` = `6bf7b61`. `MTF-RULER-EVERY-CHART-A` = `41e0bd5`. `STAR-SYNC-TO-STAR-2B` = `4e2357e`. `WOZDUH-STAR-INTERACTION-2A` = `9541e6e`. `DRAWING-OBJECT-SETTINGS-V1` = `ce86b33`. `DRAWING-CHAPTER-5-V1` = `af5b781`. `WEEKEND-RANGE-1` = `55d5034`. Prior: `MOON-PHASES-1` = `b0411b4`. `BB-BANDS-1` = `530d5f8`. `MA-LINES-1` = `8b93a80`. `SVP-PHASE-2-UI-1` = `819eab3`. Gear toggle `INDICATOR-GEAR-TOGGLE-1` = `d9f4e9f`. |
 
 ## Frozen (do not reopen)
@@ -154,7 +154,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-**STRATEGY LAB — next chapter (plan first).** C1/C1.1 `be426ef` frozen (push this freeze). B2 `1620a95`, B1/B1.1 `4ebc92c`, Compare BASED-parent, and Chapter A remain frozen. Slices A–C, D1, population Stages 1–3, and Microscope Chapter 1 remain frozen. Compare V1–V1.2 remains accepted except the BASED-parent join. Do not redesign Compare UI. Not authorized unless assigned: 0.5%-before-stop data, D2 load-saved definition, Simulate, 30m / Aligned-5, event history, histogram-overlay comparison, old-population migration, overlay lifecycle resume.
+**STRATEGY LAB — next chapter (plan first).** C1/C1.1 frozen `be426ef` (origin `1a86eb3`). B2 `1620a95`, B1/B1.1 `4ebc92c`, Compare BASED-parent, and Chapter A remain frozen. Slices A–C, D1, population Stages 1–3, and Microscope Chapter 1 remain frozen. Compare V1–V1.2 remains accepted except the BASED-parent join. Do not redesign Compare UI. Not authorized unless assigned: 0.5%-before-stop data, D2 load-saved definition, Simulate, 30m / Aligned-5, event history, histogram-overlay comparison, old-population migration, overlay lifecycle resume.
 
 ## Parked (classified, not abandoned)
 
