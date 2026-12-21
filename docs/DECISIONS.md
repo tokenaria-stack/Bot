@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Using MFE % ≥ 0.5 — **Reason:** wrong measurement. Filtering raw `stopDistance` in dollars — **Reason:** not a percent of entry. New Diagram `FIELDS` row / checkbox — **Reason:** operator wanted a small Target-row control. Rewriting `star_sl_outcome.json` — **Reason:** operands already persist. Pre-stop capture / new clause kind — **Reason:** out of scope.
 
-**Consequences:** Operator accepted and froze locally (no push). Outcome digest, B1 recipes, R classification, Compare identity, and MFE/MAE units unchanged. New saves that include the clause get a new hash.
+**Consequences:** Operator accepted and froze locally `1620a95` (no push). Outcome digest, B1 recipes, R classification, Compare identity, and MFE/MAE units unchanged. New saves that include the clause get a new hash.
 
 ---
 

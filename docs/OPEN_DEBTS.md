@@ -229,7 +229,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **POPULATION-LENS-DISPLAY-V2 ✅ frozen.** Report `research/cleanup/POPULATION-LENS-DISPLAY-V2.txt`. Population Stars sit on the 15m candle, green up / red down. The rail scrolls. Show is not Save.
 
-**STRATEGY-LAB-CHAPTER-B2 ✅ frozen locally (not pushed).** Derived `r1DistancePercent`; compact Target-row `%` control. SHA in freeze record commit.
+**STRATEGY-LAB-CHAPTER-B2 ✅ frozen locally `1620a95` (not pushed).** Derived `r1DistancePercent`; compact Target-row `%` control.
 
 **STRATEGY-LAB-CHAPTER-B1.1 ✅ frozen locally `4ebc92c` (not pushed).** Outcome simple view; Advanced outcome filters; `advancedOpen` workspace chrome. Same commit as B1.
 

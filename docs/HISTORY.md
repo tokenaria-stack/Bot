@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## STRATEGY-LAB-CHAPTER-B2
 
-- Operator accepted freeze: derived `r1DistancePercent` (planned 1R distance as fraction of entry); compact Target-row `%` control; empty bound = off. Archive/digest/B1/`holds` unchanged. Tests: `go test ./forecast/starlens/ -count=1`, `node web/star_lens_panel_test.js`. SHA in follow-up record commit (not pushed).
+- Operator accepted freeze: derived `r1DistancePercent` (planned 1R distance as fraction of entry); compact Target-row `%` control; empty bound = off. Archive/digest/B1/`holds` unchanged. Tests: `go test ./forecast/starlens/ -count=1`, `node web/star_lens_panel_test.js`. Checkpoint `1620a95` (not pushed).
 
 ## STRATEGY-LAB-CHAPTER-B1.1
 
