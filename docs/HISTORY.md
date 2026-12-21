@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## STRATEGY-LAB-CHAPTER-C1.1
 
-- Operator accepted freeze with C1: full Lens chrome/catalog/editor coverage on the shared explainer; no help cursor; native options excluded. Tests: `node web/star_lens_panel_test.js`. SHA in record commit (push requested).
+- Operator accepted freeze with C1: full Lens chrome/catalog/editor coverage on the shared explainer; no help cursor; native options excluded. Tests: `node web/star_lens_panel_test.js`. Checkpoint `be426ef`.
 
 ## STRATEGY-LAB-CHAPTER-C1
 

@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Per-control timers — **Reason:** C1 law. `cursor: help` — **Reason:** looks like a clickable hint. Tooltips on native option popups — **Reason:** unreliable. Inventing RSX/TVAge formulas — **Reason:** not established in this chapter.
 
-**Consequences:** Operator accepted and froze C1+C1.1. Evaluate, B1 recipes, B2 units, Compare, and identity unchanged.
+**Consequences:** Operator accepted and froze C1+C1.1 at `be426ef`. Evaluate, B1 recipes, B2 units, Compare, and identity unchanged.
 
 ---
 
