@@ -12,11 +12,11 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## STRATEGY-LAB-CHAPTER-B1.1
 
-- Operator accepted freeze: Outcome label; simple Target/Outcome; raw R/Stop/Status in Advanced; workspace `advancedOpen` chrome-only. Auto-expand is a Custom transition, not every render. Tests: `node web/star_lens_panel_test.js`. SHA recorded in the follow-up freeze-SHA commit (not pushed).
+- Operator accepted freeze: Outcome label; simple Target/Outcome; raw R/Stop/Status in Advanced; workspace `advancedOpen` chrome-only. Auto-expand is a Custom transition, not every render. Tests: `node web/star_lens_panel_test.js`. Checkpoint `4ebc92c` (not pushed).
 
 ## STRATEGY-LAB-CHAPTER-B1
 
-- Operator accepted freeze: Target/Outcome presets write existing `r`+`status` only. Exact match; Custom when unmatched. Same JS commit as B1.1. Go/archive/`holds` unchanged. Tests: `node web/star_lens_panel_test.js`. SHA with B1.1 (not pushed).
+- Operator accepted freeze: Target/Outcome presets write existing `r`+`status` only. Exact match; Custom when unmatched. Same JS commit as B1.1. Go/archive/`holds` unchanged. Tests: `node web/star_lens_panel_test.js`. Checkpoint `4ebc92c` (not pushed).
 
 ## STRATEGY-LAB-COMPARE-BASED-PARENT-1
 
