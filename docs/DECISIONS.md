@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STRATEGY-LAB-STUDY-GEOMETRY-V1 — Discovery orange × RSX geometry contract (Dec 2026)
+
+**Context:** Residual RSX V4 on 429 orange parent Stars is not Discovery-wide structure. A heatmap of Pearson/Spearman cannot be painted from V0–V4 quantile results. The operator approved a named 16-field geometry study (orange ChanMid/MidSlope × RSX value/slope, four TFs) on unique Discovery A∪B, then hashing correction, then specification freeze — not a runner.
+
+**Decision:** Freeze `docs/strategy-lab/STUDY-DEFINITION-GEOMETRY-V1.md`. Versions `study-definition.geometry.v1` / `study-result.geometry.v1`. Population = unique Discovery A∪B of frozen orange-midline V0 snapshots. Sixteen catalog IDs in listed order; 120 pairwise-complete Pearson + midrank Spearman pairs; separate directional tables (RSX neighbors, orange neighbors, same-TF orange×RSX slopes, two four-TF codes). `sideAlign: false`. `definitionHash` = SHA-256 of exact definition **file bytes** (field order is identity). V0–V4 keep `hashStudyDefinition`. Result coefficient rounding is not part of that hash. No `definitionFileHash` on the geometry result.
+
+**Rejected:** Viewer or heatmap before a hashed result — **Reason:** paint must consume Go JSON. Reusing `hashStudyDefinition` — **Reason:** it sorts `fields` and hashes quantile knobs this study does not have. Dual `definitionHash` + `definitionFileHash` on geometry.v1 — **Reason:** one identity. Residual 429 as the population — **Reason:** mixture of orange cells, different question. Catalog 191 / Accel / Signal / MinusSignal / Matrix extras — **Reason:** named family only. `sideAlign: true` — **Reason:** market-state geometry, not trade-relative A/B. Outcome / A-vs-B stratified ρ / Holdout / Lens — **Reason:** structure study. Implementation in this freeze — **Reason:** spec-only chapter.
+
+**Consequences:** Spec freeze in docs. Git SHA when the operator commits. Runner, first Discovery result, and heatmap remain unauthorized until named. Do not reopen except a real spec defect.
+
+---
+
 ## STRATEGY-LAB-STUDY-V4-B — conditional parent runner (Dec 2026)
 
 **Context:** STRATEGY-LAB-STUDY-V4 froze the spec. The operator authorized `RunStudy` v4 on the existing path: parent edge replay, nested quantiles, raw sign-tuple, fail-closed hashes, then an engine-check RSX instance inside the orange residual. Not Findings or Lens.

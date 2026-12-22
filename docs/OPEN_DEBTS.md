@@ -229,6 +229,8 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **POPULATION-LENS-DISPLAY-V2 ✅ frozen.** Report `research/cleanup/POPULATION-LENS-DISPLAY-V2.txt`. Population Stars sit on the 15m candle, green up / red down. The rail scrolls. Show is not Save.
 
+**STRATEGY-LAB-STUDY-GEOMETRY-V1 ✅ frozen as specification (docs; git SHA pending operator commit).** `docs/strategy-lab/STUDY-DEFINITION-GEOMETRY-V1.md`. Unique Discovery A∪B; 16 orange/RSX coordinates; Pearson + Spearman; directional signs; `definitionHash` = definition file bytes. Spec only. Runner, result JSON, and heatmap **not authorized**. V0–V4 unchanged. Not Lens.
+
 **STRATEGY-LAB-STUDY-V4-B ✅ frozen `0d19d16` (origin `2cff6ec`).** `RunStudy` v4; `docs/strategy-lab/STUDY-V4-IMPLEMENTATION.md`; artifacts `research/starstop/studies/orange-residual-rsx-v4-*.json`. Engine verification only; not Lens. V0-C / Findings not authorized.
 
 **STRATEGY-LAB-STUDY-V4 ✅ frozen `4f43557` (origin `1f0889e`).** `docs/strategy-lab/STUDY-DEFINITION-V4.md`. Conditional parent contract. Spec only; runner still rejects v4. No RSX study until implementation chapter. V0-C / Findings / k-way search not authorized.
