@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## STRATEGY-LAB-STUDY-V4-B
 
-- Operator accepted freeze: `RunStudy` `study-definition.v4` / `study-result.v4` (parent edge replay, nested parent-member quantiles, raw sign-tuple). Tests `go test ./forecast/starlens/ -count=1` including frozen 429. Engine-check artifacts `orange-residual-rsx-v4-*.json` are not Lens. Spec remains `STRATEGY-LAB-STUDY-V4`. Checkpoint `0d19d16`.
+- Operator accepted freeze: `RunStudy` `study-definition.v4` / `study-result.v4` (parent edge replay, nested parent-member quantiles, raw sign-tuple). Tests `go test ./forecast/starlens/ -count=1` including frozen 429. Engine-check artifacts `orange-residual-rsx-v4-*.json` are not Lens. Spec remains `STRATEGY-LAB-STUDY-V4`. Checkpoint `0d19d16` (origin `2cff6ec`).
 
 ## STRATEGY-LAB-STUDY-V4
 

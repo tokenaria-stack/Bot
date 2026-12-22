@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Fake residual Lens snapshots — **Reason:** same as V4 spec. Changing v3 `definitionHash` via empty `parentPair` JSON — **Reason:** would invalidate frozen orange V3. Interpreting the RSX result in this freeze — **Reason:** sparse pattern cells; conditional ≠ interaction. Findings / V0-C / k-way search — **Reason:** still unauthorized. Bundling overlay or `populations/` — **Reason:** not this chapter.
 
-**Consequences:** Spec V4 stays frozen. Next authorized work is a **research read** of the v4 result, not more engine. V0-C / Findings remain unauthorized.
+**Consequences:** Spec V4 stays frozen. Checkpoint `0d19d16` (origin `2cff6ec`). Next authorized work is a **research read** of the v4 result, not more engine. V0-C / Findings remain unauthorized.
 
 ---
 
