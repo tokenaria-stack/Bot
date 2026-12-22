@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Product of lifts as independence — **Reason:** not the odds/LR model. Cohort lift as interaction — **Reason:** V0-B already reports that; UI would lie. Optional later `resultHash` in identity — **Reason:** would rename Findings. Ignore unknown definition keys — **Reason:** silent incomplete studies. Cartesian/beam search, temporal FSM, second study engine — **Reason:** sockets and cost.
 
-**Consequences:** Spec only. SHA recorded after this freeze commit. V0-C / Finding library / k-way remain unauthorized.
+**Consequences:** Spec only. Checkpoint `3f61209`. V0-C / Finding library / k-way remain unauthorized.
 
 ---
 
