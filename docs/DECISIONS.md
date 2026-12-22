@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** First study on `Ema5` — **Reason:** operator named the orange channel middle (`SMA(24)` of EMA5). Restricting V0 to 15m–1h only — **Reason:** that would make 4h/1D a new chapter; TFs are spec rows. Speculative pre-Star windows in V0 — **Reason:** sockets, not unused measurement kinds. Evolving Compare into a research workspace in V0-A — **Reason:** Compare freeze; charts are V0-C after a real result. Holdout/strategy/auto-Lens/agent in this freeze — **Reason:** process first. Cartesian combo search — **Reason:** overfitting and token cost.
 
-**Consequences:** Operator accepted and froze locally `4c0c5f1` (not pushed). No Go/UI in this freeze. Next named chapter is V0-B only when assigned.
+**Consequences:** Operator accepted and froze `4c0c5f1`; origin matches at `2beb5bc`. No Go/UI in this freeze. Next named chapter is V0-B only when assigned.
 
 ---
 

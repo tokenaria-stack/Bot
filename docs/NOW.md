@@ -16,7 +16,7 @@ Verified against git in this checkout (update SHAs when HEAD or freeze tip moves
 
 ## Frozen (do not reopen)
 
-**STRATEGY-LAB-STUDY-V0-A** (operator accepted / frozen locally `4c0c5f1`, not pushed): `docs/strategy-lab/STUDY-V0-A.md`. Reusable Discovery A/B study contract. First series = Volume RSI EMA5 **orange midline** (`ChanMid` / `MidSlope` / `MidAccel` on 15m, 1h, 4h, 1D). No runner, no UI. Do not reopen except a real spec defect.
+**STRATEGY-LAB-STUDY-V0-A** (operator accepted / frozen `4c0c5f1`, origin match `2beb5bc`): `docs/strategy-lab/STUDY-V0-A.md`. Reusable Discovery A/B study contract. First series = Volume RSI EMA5 **orange midline** (`ChanMid` / `MidSlope` / `MidAccel` on 15m, 1h, 4h, 1D). No runner, no UI. Do not reopen except a real spec defect.
 
 **STRATEGY-LAB-COMPARE-RETIRED-LIST-1** (operator accepted / frozen `3b596eb`): Compare A/B excludes Stage 3 retired snapshot IDs. BUILD remains Entries/lineage; Compare remains eligible snapshots. Save/delete already refetch `/sources`. BASED parents stay out; certified BASED children stay eligible when provenance matches. Snapshot files, IDs, and Compare set algebra unchanged. Tests: `node web/star_lens_panel_test.js`.
 
@@ -158,7 +158,7 @@ Full freeze catalog: search `docs/OPEN_DEBTS.md`. Do not load that file at chat 
 
 ## NEXT
 
-**STRATEGY-LAB-STUDY-V0-A frozen locally `4c0c5f1` (not pushed).** V0-B (deterministic study runner), V0-C (Compare research charts), Holdout, Simulate, and agent are **not authorized**. Do not reopen V0-A except a real spec defect. C1/C1.1 frozen `be426ef` (origin `1a86eb3`). B2 `1620a95`, B1/B1.1 `4ebc92c`, Compare BASED-parent, and Chapter A remain frozen. Slices A–C, D1, population Stages 1–3, and Microscope Chapter 1 remain frozen. Compare V1–V1.2 remains accepted except the BASED-parent join. Do not redesign Compare UI. Not authorized unless assigned: V0-B, V0-C, 0.5%-before-stop data, D2 load-saved definition, Simulate, 30m / Aligned-5, event history, histogram-overlay comparison, old-population migration, overlay lifecycle resume.
+**STRATEGY-LAB-STUDY-V0-A frozen `4c0c5f1` (origin `2beb5bc`).** V0-B (deterministic study runner), V0-C (Compare research charts), Holdout, Simulate, and agent are **not authorized**. Do not reopen V0-A except a real spec defect. C1/C1.1 frozen `be426ef` (origin `1a86eb3`). B2 `1620a95`, B1/B1.1 `4ebc92c`, Compare BASED-parent, and Chapter A remain frozen. Slices A–C, D1, population Stages 1–3, and Microscope Chapter 1 remain frozen. Compare V1–V1.2 remains accepted except the BASED-parent join. Do not redesign Compare UI. Not authorized unless assigned: V0-B, V0-C, 0.5%-before-stop data, D2 load-saved definition, Simulate, 30m / Aligned-5, event history, histogram-overlay comparison, old-population migration, overlay lifecycle resume.
 
 ## Parked (classified, not abandoned)
 
