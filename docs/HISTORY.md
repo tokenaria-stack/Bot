@@ -10,6 +10,18 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## STRATEGY-LAB-STUDY-GEOMETRY-V1-D1-H4-DESC-1
+
+- Operator accepted freeze: geometry.v1 runner + first Discovery result; HTF reuse (H1 rare, D1 2090 candles / 90.57% Stars reused); D1/H4 ChanMid×RSX descriptive CSVs (inventory, containment, latest-attached, same-close 85, one-H4 later-close 462). Typical latest-attached |diff| ~9; EQUAL 0; close-clock split does not change that. Result SHA `f8fee940…d0ccdc0b`. Spec `4b4877e`. Not Lens. NEXT: M15.ChanMid − H1RSX latest-attached when named. Git SHA of freeze commit.
+
+## STRATEGY-LAB-STUDY-GEOMETRY-V1-PAINT-1
+
+- Operator accepted: in-chat paint of frozen geometry.v1 120 pairs. ChanMid × next-TF RSX value is a selective stripe. Separate observation: H1/H4 and H4/D1 MidSlope × next RSX slope are strong; M15→H1 slope is not. Strongest negative is M15.MidSlope × RSX value. Result JSON unchanged. Directional 3×3 cells left in JSON. Next: HTF reuse inventory when named. Spec remains `4b4877e`. Docs-only (no git SHA until operator commit).
+
+## STRATEGY-LAB-STUDY-GEOMETRY-V1-READ-1
+
+- Operator accepted freeze: first Discovery geometry.v1 result is a real structural observation in unique A∪B; interpretation limited to four descriptive facts (same-TF slope opposition; weak same-TF ChanMid×RSX; strong ChanMid×next-TF RSX; mapping audit clean). Result JSON unchanged. Not Lens. Not a mechanism. Next named chapter: paint-only heatmap consumer. Spec freeze remains `4b4877e`. Docs-only (no git SHA until operator commit).
+
 ## STRATEGY-LAB-STUDY-GEOMETRY-V1
 
 - Operator accepted freeze: Discovery orange × RSX geometry **specification** only (`docs/strategy-lab/STUDY-DEFINITION-GEOMETRY-V1.md`). File-byte `definitionHash`; 16 fields; pairwise Pearson/Spearman; directional tables. Not implemented. Not Lens. V0–V4 hashes unchanged. Checkpoint `4b4877e`. SHA-record / origin `4bccbc4`.

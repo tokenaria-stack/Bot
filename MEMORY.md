@@ -41,7 +41,7 @@ Study V0-A (research process spec): [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-S
 Study V0-B (runner freeze): [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-STUDY-V0-B`.
 Research architecture V1: [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-RESEARCH-ARCHITECTURE-V1`. Spec: [`docs/strategy-lab/RESEARCH-ARCHITECTURE-V1.md`](docs/strategy-lab/RESEARCH-ARCHITECTURE-V1.md).
 Study V4-B (conditional parent runner): [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-STUDY-V4-B`.
-Study geometry V1 (Discovery orange × RSX spec): [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-STUDY-GEOMETRY-V1`. Spec: [`docs/strategy-lab/STUDY-DEFINITION-GEOMETRY-V1.md`](docs/strategy-lab/STUDY-DEFINITION-GEOMETRY-V1.md).
+Study geometry V1 (Discovery orange × RSX spec): [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-STUDY-GEOMETRY-V1`. Spec: [`docs/strategy-lab/STUDY-DEFINITION-GEOMETRY-V1.md`](docs/strategy-lab/STUDY-DEFINITION-GEOMETRY-V1.md). Interpretation: `STRATEGY-LAB-STUDY-GEOMETRY-V1-READ-1`. Paint: `STRATEGY-LAB-STUDY-GEOMETRY-V1-PAINT-1`. D1/H4 descriptive stack: `STRATEGY-LAB-STUDY-GEOMETRY-V1-D1-H4-DESC-1`. NEXT: M15.ChanMid − H1RSX latest-attached when named.
 Study V4 (conditional parent spec): [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-STUDY-V4`. Spec: [`docs/strategy-lab/STUDY-DEFINITION-V4.md`](docs/strategy-lab/STUDY-DEFINITION-V4.md).
 Study V3 (pair-valid + interaction kinds + orange-midline reviews): [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-STUDY-V3`.
 Compare retired-list sync: [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-COMPARE-RETIRED-LIST-1`.

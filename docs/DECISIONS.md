@@ -9,6 +9,42 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STRATEGY-LAB-STUDY-GEOMETRY-V1-D1-H4-DESC-1 — HTF reuse and D1/H4 descriptive stack (Dec 2026)
+
+**Context:** After Geometry V1 paint, the operator authorized HTF reuse inventory, then one-row-per-D1 H4 ChanMid vs D1RSX description, interval containment, latest-attached H4 comparison, same-close (85), and one-H4 later-close (462). No new Pearson.
+
+**Decision:** Freeze the descriptive stack. Unique Discovery A∪B = 5335 Stars. Distinct candles: H1 5241 (reuse rare), H4 4727 (moderate), D1 2090 (90.57% of Stars share a D1). H4.ChanMid × D1RSX.Value: D1RSX is usually outside the distinct-H4 ChanMid interval (~93%); latest-attached signed difference typically ~9 oscillator units, never EQUAL in sample; 85 same-close vs 462 later-close one-H4 days do not change that gap. Geometry result SHA `f8fee940c7ceebad8ee31470c56455234b348c12c3ebf6407c04a564d0ccdc0b` unchanged. Spec remains `4b4877e`. Artifacts: geometry.v1 runner + `discovery-orange-rsx-geometry-v1-*.json` + five D1/H4 CSVs under `research/starstop/studies/`. Not Lens. Next named chapter: `M15.ChanMid − H1RSX.Value` latest-attached signed difference (least HTF reuse), still without Pearson.
+
+**Rejected:** More D1 close-clock slices — **Reason:** 85 vs 462 does not move the ~9-unit description. Dependence-corrected ρ in this freeze — **Reason:** inventory and signed differences only. Treating LatestAttachedH4 as calendar-day close — **Reason:** Star causal clock; often after D1 close. Interval inclusion as confirmation — **Reason:** different formulas; width mechanically raises INSIDE. Mixing Navigator/web dirty tree — **Reason:** parked overlay.
+
+**Consequences:** Do not reopen this stack except a real artifact/hash defect. Do not start M15×H1 latest-attached until the operator names it. Git SHA of this freeze commit; origin match after push.
+
+---
+
+## STRATEGY-LAB-STUDY-GEOMETRY-V1-PAINT-1 — paint-only correlation matrix (Dec 2026)
+
+**Context:** READ-1 froze four descriptive facts. The operator authorized an in-chat consumer of frozen `discovery-orange-rsx-geometry-v1-result.json` (SHA `f8fee940c7ceebad8ee31470c56455234b348c12c3ebf6407c04a564d0ccdc0b`) to see whether ChanMid × next-TF RSX was a selective stripe or a filled block.
+
+**Decision:** Close the paint-only chapter. The 16×16 matrix (mirrored `{i<j}`; no new ρ) shows the three ChanMid × next-higher-TF RSX **value** cells as a **selective stripe**: same-TF ChanMid×RSX stays weak; skip-one is milder, not ~0.95. Preserve a **second, separate** observation: H1 MidSlope × H4 RSX Slope and H4 MidSlope × D1 RSX Slope are strong (~0.82–0.84) while M15 MidSlope × H1 RSX Slope is not (~0.17). Strongest stored negative is M15.MidSlope × RSX **value** (−0.6749), not slope×slope. Coverage: 91 pairs n=5335 / nMissing=0; 29 pairs n=5331 / nMissing=4 (D1 slope fields). Result JSON, spec `4b4877e`, and READ-1 facts stay unchanged. Directional **summaries** were painted; the 3×3 sign cells remain in JSON and were not invented. Next named chapter: HTF observation-reuse inventory only.
+
+**Rejected:** One universal +1 TF offset law — **Reason:** value stripe and slope pairs are different measurements and the M15→H1 slope cell is weak. Reopening Geometry V1 or recomputing ρ — **Reason:** paint chapter complete. Strategy Lab heatmap product — **Reason:** in-chat consumer was the chapter. Rebuilding the view for 3×3 sign cells — **Reason:** not required for the stripe question. Lead/lag, confirmation, Lens, dependence-corrected ρ in this freeze — **Reason:** not this chapter. HTF reuse implementation in this freeze — **Reason:** next named chapter.
+
+**Consequences:** Do not reopen PAINT-1 except a real paint/source mismatch. HTF reuse and D1/H4 description are **STRATEGY-LAB-STUDY-GEOMETRY-V1-D1-H4-DESC-1**.
+
+---
+
+## STRATEGY-LAB-STUDY-GEOMETRY-V1-READ-1 — first Discovery geometry result, interpretation freeze (Dec 2026)
+
+**Context:** Geometry.v1 runner and first unique Discovery A∪B result exist. Cross-family audit showed catalog → Schema 3 → `Row.Number` mapping is correct; ChanMid is volume-RSI oscillator space, not USD. Operator accepted a descriptive freeze, not a market mechanism.
+
+**Decision:** Freeze interpretation of `research/starstop/studies/discovery-orange-rsx-geometry-v1-result.json` at four facts only: (1) same-TF MidSlope × RSXSlope is a real negative relationship in this sample; (2) same-TF ChanMid × RSX is weak; (3) ChanMid(TF) × RSX(next higher TF) is a strong positive linear association in this sample; (4) those pairs are not a swapped ID, USD mix-up, or field copy. Result bytes stay unchanged. Spec freeze remains `STRATEGY-LAB-STUDY-GEOMETRY-V1` (`4b4877e`). Next named chapter is a **paint-only** heatmap consumer of the stored 120 pairs (mirror `{i<j}`; no new ρ; directional cells only from existing tables). Catalog `unit: price` on ChanMid is a separate metadata debt.
+
+**Rejected:** Lead/lag, confirmation, equivalent smoothing, or “offset law” as accepted explanation — **Reason:** Pearson is symmetric; no temporal study. Lens / Holdout / outcomes / A-vs-B ρ — **Reason:** structure description only. Recomputing correlations in a viewer — **Reason:** paint consumes Go JSON. Strategy Lab heatmap product in this freeze — **Reason:** smallest next chapter is paint-only, possibly in-chat. Changing ChanMid catalog unit in this freeze — **Reason:** metadata, not the frozen result. Independence / all-BTC-bars generalization — **Reason:** Discovery A∪B; HTF values repeat across Stars.
+
+**Consequences:** Do not reopen the four facts except a real result-file or mapping defect. Paint-only matrix is **STRATEGY-LAB-STUDY-GEOMETRY-V1-PAINT-1**. Do not treat 0.95 as a trade edge. Docs-only; git SHA when the operator commits.
+
+---
+
 ## STRATEGY-LAB-STUDY-GEOMETRY-V1 — Discovery orange × RSX geometry contract (Dec 2026)
 
 **Context:** Residual RSX V4 on 429 orange parent Stars is not Discovery-wide structure. A heatmap of Pearson/Spearman cannot be painted from V0–V4 quantile results. The operator approved a named 16-field geometry study (orange ChanMid/MidSlope × RSX value/slope, four TFs) on unique Discovery A∪B, then hashing correction, then specification freeze — not a runner.

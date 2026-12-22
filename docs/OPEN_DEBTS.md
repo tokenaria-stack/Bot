@@ -229,7 +229,15 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **POPULATION-LENS-DISPLAY-V2 ✅ frozen.** Report `research/cleanup/POPULATION-LENS-DISPLAY-V2.txt`. Population Stars sit on the 15m candle, green up / red down. The rail scrolls. Show is not Save.
 
-**STRATEGY-LAB-STUDY-GEOMETRY-V1 ✅ frozen as specification `4b4877e` (SHA-record / origin `4bccbc4`).** `docs/strategy-lab/STUDY-DEFINITION-GEOMETRY-V1.md`. Unique Discovery A∪B; 16 orange/RSX coordinates; Pearson + Spearman; directional signs; `definitionHash` = definition file bytes. Spec only. Runner, result JSON, and heatmap **not authorized**. V0–V4 unchanged. Not Lens.
+**STRATEGY-LAB-STUDY-GEOMETRY-V1-D1-H4-DESC-1 ✅ frozen (git SHA of freeze commit).** Geometry.v1 runner + result `f8fee940…d0ccdc0b`. HTF reuse + D1/H4 descriptive CSVs. Typical latest-attached |diff| ~9; 85 vs 462 one-H4 close split does not change it. Not Lens. NEXT: M15.ChanMid − H1RSX latest-attached when named.
+
+**STRATEGY-LAB-STUDY-GEOMETRY-V1-PAINT-1 ✅ accepted (git SHA with D1-H4-DESC-1 freeze).** Paint-only 16×16 of frozen 120 pairs. Selective ChanMid × next-TF RSX-value stripe. Not Lens.
+
+**STRATEGY-LAB-STUDY-GEOMETRY-V1-READ-1 ✅ accepted (docs; git SHA pending operator commit).** First Discovery geometry.v1 result: four descriptive facts only. Result JSON frozen unchanged. Not Lens. Paint chapter is **STRATEGY-LAB-STUDY-GEOMETRY-V1-PAINT-1**. Catalog ChanMid `unit: price` is `STARLENS-CHANMID-UNIT-1`.
+
+**STARLENS-CHANMID-UNIT-1 (deferred):** Catalog marks `*.ChanMid` as `unit: price`. Calculation is volume-RSI oscillator space (`WozduhNode` / Schema 3 `chanMid`). Do not change frozen Geometry result or `4b4877e`. Fix catalog metadata in a named chapter.
+
+**STRATEGY-LAB-STUDY-GEOMETRY-V1 ✅ frozen as specification `4b4877e` (SHA-record / origin `4bccbc4`).** `docs/strategy-lab/STUDY-DEFINITION-GEOMETRY-V1.md`. Unique Discovery A∪B; 16 orange/RSX coordinates; Pearson + Spearman; directional signs; `definitionHash` = definition file bytes. Spec freeze. Runner and first result exist; interpretation is **STRATEGY-LAB-STUDY-GEOMETRY-V1-READ-1**. Heatmap not this freeze. V0–V4 unchanged. Not Lens.
 
 **STRATEGY-LAB-STUDY-V4-B ✅ frozen `0d19d16` (origin `2cff6ec`).** `RunStudy` v4; `docs/strategy-lab/STUDY-V4-IMPLEMENTATION.md`; artifacts `research/starstop/studies/orange-residual-rsx-v4-*.json`. Engine verification only; not Lens. V0-C / Findings not authorized.
 

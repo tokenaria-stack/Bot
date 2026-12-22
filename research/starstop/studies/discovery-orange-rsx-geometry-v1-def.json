@@ -1,0 +1,33 @@
+{
+  "version": "study-definition.geometry.v1",
+  "name": "discovery-orange-rsx-geometry",
+  "aSnapshotId": "065186c7ebdcd72e1c256613d8cc06cf9b79fe28fb474b80dde7a5d501d9a803",
+  "bSnapshotId": "408b8888eeeed11a6c5d08fa1e203b4d4f0fbc06a7234ec0ca6841e108c2249a",
+  "split": "discovery",
+  "fields": [
+    "M15.ChanMid",
+    "H1.ChanMid",
+    "H4.ChanMid",
+    "D1.ChanMid",
+    "M15.MidSlope",
+    "H1.MidSlope",
+    "H4.MidSlope",
+    "D1.MidSlope",
+    "RSX",
+    "H1RSX.Value",
+    "H4RSX.Value",
+    "D1RSX.Value",
+    "RSXSlope",
+    "H1RSX.Slope",
+    "H4RSX.Slope",
+    "D1RSX.Slope"
+  ],
+  "transforms": {
+    "sideAlign": false
+  },
+  "measurements": {
+    "pearson": true,
+    "spearman": true,
+    "directionalAgreement": true
+  }
+}
