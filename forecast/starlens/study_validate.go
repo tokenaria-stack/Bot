@@ -34,6 +34,62 @@ func validateStudyDefinition(def StudyDefinition) error {
 	if def.Version != StudyDefinitionVersion {
 		return fmt.Errorf("starlens: study definition version %q", def.Version)
 	}
+	return validateStudyDefinitionBody(def)
+}
+
+func validateStudyDefinitionV1(def StudyDefinition) error {
+	if def.Version != StudyDefinitionVersionV1 {
+		return fmt.Errorf("starlens: study definition version %q", def.Version)
+	}
+	if def.InteractionBaselineKind != "" {
+		return fmt.Errorf("starlens: study definition v1 does not support interactionBaselineKind")
+	}
+	return validateStudyPairsV1(def)
+}
+
+func validateStudyDefinitionV2(def StudyDefinition) error {
+	if def.Version != StudyDefinitionVersionV2 {
+		return fmt.Errorf("starlens: study definition version %q", def.Version)
+	}
+	switch def.InteractionBaselineKind {
+	case "", InteractionMembershipIndependence:
+	default:
+		return fmt.Errorf("starlens: interactionBaselineKind %q", def.InteractionBaselineKind)
+	}
+	return validateStudyPairsV1(def)
+}
+
+func validateStudyDefinitionV3(def StudyDefinition) error {
+	if def.Version != StudyDefinitionVersionV3 {
+		return fmt.Errorf("starlens: study definition version %q", def.Version)
+	}
+	switch def.InteractionBaselineKind {
+	case "", InteractionMembershipIndependence, InteractionOutcomeLiftProduct, InteractionOutcomeOddsProduct:
+	default:
+		return fmt.Errorf("starlens: interactionBaselineKind %q", def.InteractionBaselineKind)
+	}
+	return validateStudyPairsV1(def)
+}
+
+func validateStudyPairsV1(def StudyDefinition) error {
+	if len(def.Pairs) == 0 {
+		return fmt.Errorf("starlens: study pairs are empty")
+	}
+	if err := validateStudyDefinitionBody(def); err != nil {
+		return err
+	}
+	seenPair := map[string]struct{}{}
+	for _, p := range def.Pairs {
+		key := p.X + "\x00" + p.Y
+		if _, dup := seenPair[key]; dup {
+			return fmt.Errorf("starlens: duplicate study pair %s,%s", p.X, p.Y)
+		}
+		seenPair[key] = struct{}{}
+	}
+	return nil
+}
+
+func validateStudyDefinitionBody(def StudyDefinition) error {
 	if def.ASnapshotID == "" || def.BSnapshotID == "" {
 		return fmt.Errorf("starlens: study needs two snapshot ids")
 	}

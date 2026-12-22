@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## STRATEGY-LAB-STUDY-V3
+
+- Operator accepted freeze: study definition/result `v1`–`v3` on existing `RunStudy` (pair-valid unique pools; occupancy independence; outcome lift/odds product). Orange-midline V3 real-data reviews: occupancy clustering on adjacent TFs; M15×D1 residual isolated, not wall-driven, not Lens. Populations untracked. V0-C / Findings not authorized.
+
 ## STRATEGY-LAB-RESEARCH-ARCHITECTURE-V1
 
 - Operator accepted freeze: Strategy Lab evidence-system contract (`docs/strategy-lab/RESEARCH-ARCHITECTURE-V1.md`). Named relationships; lift vs interaction; artifact-bound Findings; fail-closed new definition versions. Spec only; no V0-C. Checkpoint `3f61209` (origin `fa0fa95`).

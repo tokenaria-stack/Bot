@@ -25,8 +25,25 @@ type memberObs struct {
 // RunStudy computes study-result.v0. It does not Evaluate or rewrite Members.
 func RunStudy(def StudyDefinition, table []Row, a, b Population) (StudyResult, error) {
 	def = applyStudyDefaults(def)
-	if err := validateStudyDefinition(def); err != nil {
-		return StudyResult{}, err
+	switch def.Version {
+	case StudyDefinitionVersion:
+		if err := validateStudyDefinition(def); err != nil {
+			return StudyResult{}, err
+		}
+	case StudyDefinitionVersionV1:
+		if err := validateStudyDefinitionV1(def); err != nil {
+			return StudyResult{}, err
+		}
+	case StudyDefinitionVersionV2:
+		if err := validateStudyDefinitionV2(def); err != nil {
+			return StudyResult{}, err
+		}
+	case StudyDefinitionVersionV3:
+		if err := validateStudyDefinitionV3(def); err != nil {
+			return StudyResult{}, err
+		}
+	default:
+		return StudyResult{}, fmt.Errorf("starlens: study definition version %q", def.Version)
 	}
 	if err := validateStudySnapshots(a, b); err != nil {
 		return StudyResult{}, err
@@ -86,11 +103,14 @@ func RunStudy(def StudyDefinition, table []Row, a, b Population) (StudyResult, e
 		warn = append(warn, w...)
 	}
 
+	pairValid := def.Version == StudyDefinitionVersionV1 || def.Version == StudyDefinitionVersionV2 || def.Version == StudyDefinitionVersionV3
+	wantIndep := (def.Version == StudyDefinitionVersionV2 || def.Version == StudyDefinitionVersionV3) &&
+		def.InteractionBaselineKind == InteractionMembershipIndependence
 	pairs := make([]StudyPairResult, 0, len(def.Pairs))
 	for _, pr := range def.Pairs {
 		ix := fieldIdx[pr.X]
 		iy := fieldIdx[pr.Y]
-		pairs = append(pairs, analyzePair(pr, obsA, obsB, plans[ix], plans[iy], fields[ix], fields[iy], def, len(aKept), len(bKept)))
+		pairs = append(pairs, analyzePair(pr, obsA, obsB, plans[ix], plans[iy], fields[ix], fields[iy], def, len(aKept), len(bKept), overlap, pairValid, wantIndep))
 		if pairs[len(pairs)-1].Omit {
 			warn = append(warn, "no_valid_pair_bins:"+pr.X+","+pr.Y)
 		}
@@ -101,8 +121,17 @@ func RunStudy(def StudyDefinition, table []Row, a, b Population) (StudyResult, e
 	if err != nil {
 		return StudyResult{}, err
 	}
+	resVer := StudyResultVersion
+	switch def.Version {
+	case StudyDefinitionVersionV1:
+		resVer = StudyResultVersionV1
+	case StudyDefinitionVersionV2:
+		resVer = StudyResultVersionV2
+	case StudyDefinitionVersionV3:
+		resVer = StudyResultVersionV3
+	}
 	return StudyResult{
-		Version:           StudyResultVersion,
+		Version:           resVer,
 		QuantileMethod:    StudyQuantileMethod,
 		Assignment:        StudyAssignment,
 		DefinitionVersion: def.Version,
@@ -383,7 +412,7 @@ func summarize(xs []float64) StudySummary {
 	return s
 }
 
-func analyzePair(pr StudyPair, obsA, obsB []memberObs, px, py quantilePlan, fx, fy StudyFieldResult, def StudyDefinition, nCohortA, nCohortB int) StudyPairResult {
+func analyzePair(pr StudyPair, obsA, obsB []memberObs, px, py quantilePlan, fx, fy StudyFieldResult, def StudyDefinition, nCohortA, nCohortB, cohortOverlap int, attachPairValid, attachIndependence bool) StudyPairResult {
 	out := StudyPairResult{
 		XField: pr.X, YField: pr.Y,
 		XEffectiveBins: px.EffectiveBins, YEffectiveBins: py.EffectiveBins,
@@ -410,6 +439,13 @@ func analyzePair(pr StudyPair, obsA, obsB []memberObs, px, py quantilePlan, fx, 
 	}
 	if px.Omit || py.Omit || den == 0 {
 		out.Omit = true
+		if attachPairValid {
+			out.PairValid = pairValidDens(out, ov)
+		}
+		if attachIndependence {
+			out.MembershipIndependence = buildMembershipIndependence(out.PairValid, nil)
+		}
+		attachOutcomeReferences(&out, def, cohortOverlap)
 		return out
 	}
 	cellsA := make([][]map[StarRef]struct{}, px.EffectiveBins)
@@ -454,12 +490,312 @@ func analyzePair(pr StudyPair, obsA, obsB []memberObs, px, py quantilePlan, fx, 
 			out.Cells = append(out.Cells, cell)
 		}
 	}
+	if attachPairValid {
+		out.PairValid = buildPairValidPool(out, ov, cellsA, cellsB, px.EffectiveBins, py.EffectiveBins)
+	}
+	if attachIndependence {
+		out.MembershipIndependence = buildMembershipIndependence(out.PairValid, out.Cells)
+	}
+	attachOutcomeReferences(&out, def, cohortOverlap)
 	_ = fx
 	_ = fy
 	_ = def
 	_ = nCohortA
 	_ = nCohortB
 	return out
+}
+
+const (
+	pairValidNADen = "membership both X and Y OK in A"
+	pairValidNBDen = "membership both X and Y OK in B"
+	pairValidNDen  = "unique A∪B both X and Y OK"
+	pairValidP0Den = "nA / unique pair-valid A∪B"
+	pairValidBinP  = "unique A∪B pair-valid in bin"
+	pairValidBinA  = "membership pair-valid A in bin"
+	pairValidBinB  = "membership pair-valid B in bin"
+	pairValidBinN  = "unique A∪B pair-valid in bin"
+)
+
+func pairValidDens(out StudyPairResult, overlap int) *StudyPairValidPool {
+	return &StudyPairValidPool{
+		NA: out.NBothOkA, NB: out.NBothOkB,
+		N: uniqueDen(out.NBothOkA, out.NBothOkB, overlap), NOverlap: overlap,
+		NADen: pairValidNADen, NBDen: pairValidNBDen, NDen: pairValidNDen,
+		P0: out.P0Pair, P0Den: pairValidP0Den,
+	}
+}
+
+func buildPairValidPool(out StudyPairResult, overlap int, cellsA, cellsB [][]map[StarRef]struct{}, nx, ny int) *StudyPairValidPool {
+	pool := pairValidDens(out, overlap)
+	pool.XBins = make([]StudyPairValidBin, nx)
+	pool.YBins = make([]StudyPairValidBin, ny)
+	for ix := 0; ix < nx; ix++ {
+		a, b := map[StarRef]struct{}{}, map[StarRef]struct{}{}
+		for iy := 0; iy < ny; iy++ {
+			mergeRefs(a, cellsA[ix][iy])
+			mergeRefs(b, cellsB[ix][iy])
+		}
+		pool.XBins[ix] = pairValidBin(ix, a, b, out.P0Pair)
+	}
+	for iy := 0; iy < ny; iy++ {
+		a, b := map[StarRef]struct{}{}, map[StarRef]struct{}{}
+		for ix := 0; ix < nx; ix++ {
+			mergeRefs(a, cellsA[ix][iy])
+			mergeRefs(b, cellsB[ix][iy])
+		}
+		pool.YBins[iy] = pairValidBin(iy, a, b, out.P0Pair)
+	}
+	return pool
+}
+
+func mergeRefs(dst, src map[StarRef]struct{}) {
+	for r := range src {
+		dst[r] = struct{}{}
+	}
+}
+
+func pairValidBin(i int, a, b map[StarRef]struct{}, p0 float64) StudyPairValidBin {
+	na, nb := len(a), len(b)
+	ov := setOverlap(a, b)
+	n := uniqueDen(na, nb, ov)
+	bin := StudyPairValidBin{
+		I: i, NA: na, NB: nb, N: n, P0: p0,
+		PDen: pairValidBinP, NADen: pairValidBinA, NBDen: pairValidBinB, NDen: pairValidBinN,
+	}
+	p, lo, hi, wok := wilson95(na, n)
+	bin.P, bin.PLo, bin.PHi, bin.WilsonOK = p, lo, hi, wok
+	if p0 > 0 && wok {
+		bin.Lift = p / p0
+	}
+	return bin
+}
+
+const (
+	occupancyNXDen       = "unique pair-valid Stars in X bin"
+	occupancyNYDen       = "unique pair-valid Stars in Y bin"
+	occupancyObservedDen = "unique A∪B pair-valid in cell"
+	occupancyExpectedDen = "nX unique × nY unique / N unique pair-valid"
+)
+
+func buildMembershipIndependence(pool *StudyPairValidPool, cells []StudyPairCell) *StudyMembershipIndependence {
+	out := &StudyMembershipIndependence{
+		Kind:        InteractionMembershipIndependence,
+		NDen:        pairValidNDen,
+		NXDen:       occupancyNXDen,
+		NYDen:       occupancyNYDen,
+		ObservedDen: occupancyObservedDen,
+		ExpectedDen: occupancyExpectedDen,
+	}
+	if pool == nil {
+		out.Unavailable = "pair-valid pool missing"
+		return out
+	}
+	out.N = pool.N
+	out.NX = make([]int, len(pool.XBins))
+	out.NY = make([]int, len(pool.YBins))
+	for i, b := range pool.XBins {
+		out.NX[i] = b.N
+	}
+	for i, b := range pool.YBins {
+		out.NY[i] = b.N
+	}
+	if pool.N == 0 {
+		out.Unavailable = "pair-valid unique n is 0"
+		return out
+	}
+	out.Cells = make([]StudyOccupancyCell, 0, len(cells))
+	for _, c := range cells {
+		nxi, nyj := 0, 0
+		if c.IX >= 0 && c.IX < len(out.NX) {
+			nxi = out.NX[c.IX]
+		}
+		if c.IY >= 0 && c.IY < len(out.NY) {
+			nyj = out.NY[c.IY]
+		}
+		exp := float64(nxi) * float64(nyj) / float64(pool.N)
+		cell := StudyOccupancyCell{
+			IX: c.IX, IY: c.IY,
+			NObserved:  c.N,
+			NExpected:  exp,
+			Difference: float64(c.N) - exp,
+		}
+		if exp == 0 {
+			cell.RatioUnavailable = "expected occupancy is 0"
+		} else {
+			r := float64(c.N) / exp
+			cell.Ratio = &r
+		}
+		out.Cells = append(out.Cells, cell)
+	}
+	return out
+}
+
+const (
+	outcomeP0Den       = "nA / unique pair-valid A∪B"
+	outcomePDen        = "unique A∪B pair-valid in bin"
+	outcomeLiftDen     = "p / p0Pair on pair-valid unique pool"
+	outcomeCellPDen    = "unique A∪B pair-valid in cell"
+	outcomeLiftExpDen  = "p0 × liftX × liftY on pair-valid unique pool"
+	outcomeOddsExpDen  = "O0 × LR_X × LR_Y / (1 + O0 × LR_X × LR_Y) on pair-valid unique pool"
+	outcomeOverlapReason = "A/B overlap; outcome classes are not mutually exclusive"
+)
+
+func attachOutcomeReferences(out *StudyPairResult, def StudyDefinition, cohortOverlap int) {
+	if def.Version != StudyDefinitionVersionV3 {
+		return
+	}
+	switch def.InteractionBaselineKind {
+	case InteractionOutcomeLiftProduct:
+		out.OutcomeLiftProduct = buildOutcomeLiftProduct(out, cohortOverlap)
+	case InteractionOutcomeOddsProduct:
+		out.OutcomeOddsProduct = buildOutcomeOddsProduct(out, cohortOverlap)
+	}
+}
+
+func outcomeRefBase(kind string, out *StudyPairResult, cohortOverlap int) *StudyOutcomeReference {
+	ref := &StudyOutcomeReference{
+		Kind:          kind,
+		CohortOverlap: cohortOverlap,
+		NDen:          pairValidNDen,
+		P0Den:         outcomeP0Den,
+	}
+	if out.PairValid != nil {
+		ref.N = out.PairValid.N
+		ref.PairOverlap = out.PairValid.NOverlap
+		ref.P0 = out.PairValid.P0
+	} else {
+		ref.PairOverlap = 0
+		ref.P0 = out.P0Pair
+	}
+	return ref
+}
+
+func buildOutcomeLiftProduct(out *StudyPairResult, cohortOverlap int) *StudyOutcomeReference {
+	ref := outcomeRefBase(InteractionOutcomeLiftProduct, out, cohortOverlap)
+	if cohortOverlap > 0 || ref.PairOverlap > 0 {
+		ref.Unavailable = outcomeOverlapReason
+		return ref
+	}
+	if out.PairValid == nil || out.PairValid.N == 0 {
+		ref.Unavailable = "pair-valid unique n is 0"
+		return ref
+	}
+	if ref.P0 <= 0 {
+		ref.Unavailable = "pair-valid p0 is 0"
+		return ref
+	}
+	ref.X = outcomeMarginals(out.PairValid.XBins, ref.P0, false)
+	ref.Y = outcomeMarginals(out.PairValid.YBins, ref.P0, false)
+	ref.Cells = make([]StudyOutcomeRefCell, 0, len(out.Cells))
+	for _, c := range out.Cells {
+		cell := StudyOutcomeRefCell{
+			IX: c.IX, IY: c.IY, NA: c.NA, N: c.N,
+			PObserved: c.P, WilsonOK: c.WilsonOK, PObservedDen: outcomeCellPDen,
+		}
+		xm, ym := marginalAt(ref.X, c.IX), marginalAt(ref.Y, c.IY)
+		if xm == nil || ym == nil {
+			cell.Unavailable = "missing pair-valid marginal"
+			ref.Cells = append(ref.Cells, cell)
+			continue
+		}
+		if xm.Unavailable != "" || ym.Unavailable != "" {
+			cell.Unavailable = "pair-valid marginal unavailable"
+			ref.Cells = append(ref.Cells, cell)
+			continue
+		}
+		exp := ref.P0 * xm.Lift * ym.Lift
+		diff := c.P - exp
+		cell.PExpected = &exp
+		cell.Difference = &diff
+		cell.PExpectedDen = outcomeLiftExpDen
+		ref.Cells = append(ref.Cells, cell)
+	}
+	return ref
+}
+
+func buildOutcomeOddsProduct(out *StudyPairResult, cohortOverlap int) *StudyOutcomeReference {
+	ref := outcomeRefBase(InteractionOutcomeOddsProduct, out, cohortOverlap)
+	if cohortOverlap > 0 || ref.PairOverlap > 0 {
+		ref.Unavailable = outcomeOverlapReason
+		return ref
+	}
+	if out.PairValid == nil || out.PairValid.N == 0 {
+		ref.Unavailable = "pair-valid unique n is 0"
+		return ref
+	}
+	if ref.P0 <= 0 || ref.P0 >= 1 {
+		ref.Unavailable = "pair-valid p0 is 0 or 1"
+		return ref
+	}
+	o0 := ref.P0 / (1 - ref.P0)
+	ref.O0 = &o0
+	ref.X = outcomeMarginals(out.PairValid.XBins, ref.P0, true)
+	ref.Y = outcomeMarginals(out.PairValid.YBins, ref.P0, true)
+	ref.Cells = make([]StudyOutcomeRefCell, 0, len(out.Cells))
+	for _, c := range out.Cells {
+		cell := StudyOutcomeRefCell{
+			IX: c.IX, IY: c.IY, NA: c.NA, N: c.N,
+			PObserved: c.P, WilsonOK: c.WilsonOK, PObservedDen: outcomeCellPDen,
+		}
+		xm, ym := marginalAt(ref.X, c.IX), marginalAt(ref.Y, c.IY)
+		if xm == nil || ym == nil {
+			cell.Unavailable = "missing pair-valid marginal"
+			ref.Cells = append(ref.Cells, cell)
+			continue
+		}
+		if xm.Unavailable != "" || ym.Unavailable != "" || xm.LR == nil || ym.LR == nil {
+			cell.Unavailable = "pair-valid odds ratio unavailable"
+			ref.Cells = append(ref.Cells, cell)
+			continue
+		}
+		oExp := o0 * (*xm.LR) * (*ym.LR)
+		exp := oExp / (1 + oExp)
+		diff := c.P - exp
+		cell.PExpected = &exp
+		cell.Difference = &diff
+		cell.PExpectedDen = outcomeOddsExpDen
+		ref.Cells = append(ref.Cells, cell)
+	}
+	return ref
+}
+
+func outcomeMarginals(bins []StudyPairValidBin, p0 float64, odds bool) []StudyOutcomeMarginal {
+	out := make([]StudyOutcomeMarginal, len(bins))
+	for i, b := range bins {
+		m := StudyOutcomeMarginal{
+			I: b.I, NA: b.NA, N: b.N, P: b.P, WilsonOK: b.WilsonOK, PDen: outcomePDen,
+		}
+		if b.N == 0 || !b.WilsonOK {
+			m.Unavailable = "pair-valid bin unique n is 0"
+			out[i] = m
+			continue
+		}
+		if p0 > 0 {
+			m.Lift = b.P / p0
+			m.LiftDen = outcomeLiftDen
+		}
+		if odds {
+			if b.P <= 0 || b.P >= 1 {
+				m.Unavailable = "pair-valid rate is 0 or 1"
+				out[i] = m
+				continue
+			}
+			od := b.P / (1 - b.P)
+			o0 := p0 / (1 - p0)
+			lr := od / o0
+			m.Odds = &od
+			m.LR = &lr
+		}
+		out[i] = m
+	}
+	return out
+}
+
+func marginalAt(ms []StudyOutcomeMarginal, i int) *StudyOutcomeMarginal {
+	if i < 0 || i >= len(ms) {
+		return nil
+	}
+	return &ms[i]
 }
 
 func rankCandidates(fields []StudyFieldResult, pairs []StudyPairResult, def StudyDefinition, nCohortA, nCohortB int) []StudyCandidate {
@@ -558,7 +894,8 @@ type studyHashDTO struct {
 	MinBinN     int         `json:"minBinN"`
 	MaxUni      int         `json:"maxUnivariateCandidates"`
 	MaxPair     int         `json:"maxPairCandidates"`
-	Uncertainty string      `json:"uncertainty"`
+	Uncertainty             string `json:"uncertainty"`
+	InteractionBaselineKind string `json:"interactionBaselineKind,omitempty"`
 }
 
 func hashStudyDefinition(def StudyDefinition) (string, error) {
@@ -579,7 +916,8 @@ func hashStudyDefinition(def StudyDefinition) (string, error) {
 		MinBinN:   def.Analysis.MinBinN,
 		MaxUni:    def.Analysis.MaxUnivariateCandidates,
 		MaxPair:   def.Analysis.MaxPairCandidates,
-		Uncertainty: def.Analysis.Uncertainty,
+		Uncertainty:             def.Analysis.Uncertainty,
+		InteractionBaselineKind: def.InteractionBaselineKind,
 	}
 	body, err := json.Marshal(dto)
 	if err != nil {

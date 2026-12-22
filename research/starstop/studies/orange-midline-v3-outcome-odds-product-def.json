@@ -1,0 +1,30 @@
+{
+  "version": "study-definition.v3",
+  "name": "orange-midline-15m-1d-outcome-odds-product",
+  "aSnapshotId": "065186c7ebdcd72e1c256613d8cc06cf9b79fe28fb474b80dde7a5d501d9a803",
+  "bSnapshotId": "408b8888eeeed11a6c5d08fa1e203b4d4f0fbc06a7234ec0ca6841e108c2249a",
+  "split": "discovery",
+  "fields": [
+    "M15.ChanMid", "M15.MidSlope", "M15.MidAccel",
+    "H1.ChanMid", "H1.MidSlope", "H1.MidAccel",
+    "H4.ChanMid", "H4.MidSlope", "H4.MidAccel",
+    "D1.ChanMid", "D1.MidSlope", "D1.MidAccel"
+  ],
+  "pairs": [
+    {"x": "M15.MidSlope", "y": "H1.MidSlope"},
+    {"x": "M15.MidSlope", "y": "H4.MidSlope"},
+    {"x": "M15.MidSlope", "y": "D1.MidSlope"},
+    {"x": "H1.MidSlope", "y": "H4.MidSlope"},
+    {"x": "H4.MidSlope", "y": "D1.MidSlope"},
+    {"x": "H1.MidSlope", "y": "D1.MidSlope"}
+  ],
+  "transforms": { "sideAlign": true, "withinTfQuantile": true },
+  "analysis": {
+    "quantileCount": 5,
+    "minBinN": 50,
+    "maxUnivariateCandidates": 12,
+    "maxPairCandidates": 6,
+    "uncertainty": "wilson95"
+  },
+  "interactionBaselineKind": "outcome_odds_product"
+}

@@ -36,11 +36,11 @@ Institutional streaming-first market analysis for Binance USD-M futures. Primary
 
 One fact, one file. Link; do not copy. Chat is not long-term memory.
 
-## Strategy Lab (accepted, uncommitted)
+## Strategy Lab
 
 Do not repeat Compare audits. Do not redesign completed Compare UI. Do not reopen Aligned-4 or Compare V1–V1.2 without a demonstrated defect. Retired Compare-list sync is `STRATEGY-LAB-COMPARE-RETIRED-LIST-1`.
 
-Pointer: `docs/NOW.md` (status) and `docs/strategy-lab/` (product/data/event specs, including frozen `STUDY-V0-A.md` and `RESEARCH-ARCHITECTURE-V1.md`). V0-B runner is frozen; do not start V0-C unless the operator names that chapter.
+Pointer: `docs/NOW.md` (status) and `docs/strategy-lab/` (product/data/event specs, including frozen `STUDY-V0-A.md`, `RESEARCH-ARCHITECTURE-V1.md`, and V3 orange-midline reviews). V0-B and **STRATEGY-LAB-STUDY-V3** are frozen; do not start V0-C or Findings unless the operator names that chapter.
 
 ## Read only when the task needs it
 
@@ -55,11 +55,11 @@ Pointer: `docs/NOW.md` (status) and `docs/strategy-lab/` (product/data/event spe
 
 ## Frozen tip
 
-Research process spec: `STRATEGY-LAB-STUDY-V0-A` — orange midline study contract (`docs/strategy-lab/STUDY-V0-A.md`). Evidence architecture: `STRATEGY-LAB-RESEARCH-ARCHITECTURE-V1` (`docs/strategy-lab/RESEARCH-ARCHITECTURE-V1.md`). Runner: `STRATEGY-LAB-STUDY-V0-B` frozen; V0-C not authorized. Research chrome: `STRATEGY-LAB-COMPARE-RETIRED-LIST-1` — Compare drops retired snapshots; `STRATEGY-LAB-CHAPTER-C1.1` / `STRATEGY-LAB-CHAPTER-C1` — Star Lens label explainer; `STRATEGY-LAB-CHAPTER-B2` — 1R distance %; `STRATEGY-LAB-CHAPTER-B1.1` / `STRATEGY-LAB-CHAPTER-B1` — Target/Outcome presets and Advanced fold; `STRATEGY-LAB-COMPARE-BASED-PARENT-1` — Compare children of BASED; `STRATEGY-LAB-CHAPTER-A` — MFE/MAE percent points + saved-child restore; `STAR-MICROSCOPE-CHAPTER-1` — Microscope ordinal + All conditions. Population picker: `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3`. Stages 1–2 and D1 BUILD remain frozen. Navigator: `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`. Status: `docs/NOW.md`. Do not start D2, 0.5%-before-stop data, or Follow Star unless the operator asks.
+Research process spec: `STRATEGY-LAB-STUDY-V0-A` — orange midline study contract (`docs/strategy-lab/STUDY-V0-A.md`). Evidence architecture: `STRATEGY-LAB-RESEARCH-ARCHITECTURE-V1` (`docs/strategy-lab/RESEARCH-ARCHITECTURE-V1.md`). Runner: `STRATEGY-LAB-STUDY-V0-B` frozen. Interaction engine + orange-midline V3 reviews: `STRATEGY-LAB-STUDY-V3` frozen; V0-C and Findings not authorized. Research chrome: `STRATEGY-LAB-COMPARE-RETIRED-LIST-1` — Compare drops retired snapshots; `STRATEGY-LAB-CHAPTER-C1.1` / `STRATEGY-LAB-CHAPTER-C1` — Star Lens label explainer; `STRATEGY-LAB-CHAPTER-B2` — 1R distance %; `STRATEGY-LAB-CHAPTER-B1.1` / `STRATEGY-LAB-CHAPTER-B1` — Target/Outcome presets and Advanced fold; `STRATEGY-LAB-COMPARE-BASED-PARENT-1` — Compare children of BASED; `STRATEGY-LAB-CHAPTER-A` — MFE/MAE percent points + saved-child restore; `STAR-MICROSCOPE-CHAPTER-1` — Microscope ordinal + All conditions. Population picker: `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3`. Stages 1–2 and D1 BUILD remain frozen. Navigator: `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`. Status: `docs/NOW.md`. Do not start D2, 0.5%-before-stop data, or Follow Star unless the operator asks.
 
 ## Working state
 
-- Inspect `git status` and the diff of files **this task** changed. Large dirty/untracked tree: accepted Strategy Lab (uncommitted), parked Navigator Overlay Lifecycle V1, and other pre-existing work.
+- Inspect `git status` and the diff of files **this task** changed. Large dirty/untracked tree: parked Navigator Overlay Lifecycle V1 and other pre-existing work. **STRATEGY-LAB-STUDY-V3** is frozen.
 - Preserve all dirty and untracked files. Do not stash, reset, clean, checkout, commit, or push unless the user asks.
 - **NAVIGATOR OVERLAY LIFECYCLE V1** is parked, not complete. Do not mix it into Strategy Lab.
 - Minimum tests for the assigned task only. Do not run the full suite unless the operator asks. `go test ./server/` currently fails to compile on parked overlay `buildNavigatorOnlyState` — do not “fix” that unless the task is overlay.

@@ -11,8 +11,8 @@ import (
 )
 
 func main() {
-	defPath := flag.String("def", "", "study-definition.v0 JSON path")
-	outPath := flag.String("out", "", "optional study-result.v0 JSON path")
+	defPath := flag.String("def", "", "study definition JSON path (v0 or v1)")
+	outPath := flag.String("out", "", "optional study result JSON path")
 	flag.Parse()
 	if err := run(*defPath, *outPath); err != nil {
 		fmt.Fprintf(os.Stderr, "star_study: %v\n", err)
@@ -28,9 +28,9 @@ func run(defPath, outPath string) error {
 	if err != nil {
 		return err
 	}
-	var def starlens.StudyDefinition
-	if err := json.Unmarshal(body, &def); err != nil {
-		return fmt.Errorf("definition: %w", err)
+	def, err := starlens.ParseStudyDefinition(body)
+	if err != nil {
+		return err
 	}
 	table, err := loadTable()
 	if err != nil {

@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STRATEGY-LAB-STUDY-V3 — pair-valid pools, interaction kinds, orange-midline review (Dec 2026)
+
+**Context:** Architecture V1 specified named interaction kinds without implementing them. V0-B remains the archive runner. The operator needed fail-closed new definition versions, pair-valid unique pools, occupancy independence, then outcome lift/odds references, then a real orange-midline read — not Findings or V0-C.
+
+**Decision:** Freeze `RunStudy` extensions: `study-definition.v1` (pair-valid tables), `v2` (`membership_independence`), `v3` (`outcome_lift_product` / `outcome_odds_product`, one `interactionBaselineKind` per definition). Outcome models fail closed on A/B overlap and on odds rates 0 or 1; do not clamp lift `pExpected`. Orange-midline V3 artifacts and reviews are research evidence: occupancy ≠ outcome; M15×D1 `(3,1)`/`(4,1)` residual is isolated and not a Lens condition. Populations stay untracked.
+
+**Rejected:** Interaction keys on v0/v1/v2 — **Reason:** silent omit / dishonest advertisement. Multiple interaction kinds in one result — **Reason:** one statistical question per artifact. Cohort lift as interaction — **Reason:** already on the pair-valid lift column. Findings / V0-C in this freeze — **Reason:** no visualization until the numbers were read; still unauthorized. Holdout or threshold search on M15×D1 — **Reason:** that would be fitting, not this review. Bundling `populations/` or parked overlay — **Reason:** not this chapter.
+
+**Consequences:** V0-B `study-definition.v0` path unchanged. V0-C, Finding library, k-way, temporal remain unauthorized.
+
+---
+
 ## STRATEGY-LAB-RESEARCH-ARCHITECTURE-V1 — evidence-system contract (Dec 2026)
 
 **Context:** V0-A/V0-B freeze a named-pair Discovery runner. The operator needs a Lab that preserves weak threads and combines them later, without exhaustive search or merging Lens AND into joint statistics. Compare must eventually show research without becoming the calculator.
