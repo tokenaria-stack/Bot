@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STRATEGY-LAB-RESEARCH-ARCHITECTURE-V1 — evidence-system contract (Dec 2026)
+
+**Context:** V0-A/V0-B freeze a named-pair Discovery runner. The operator needs a Lab that preserves weak threads and combines them later, without exhaustive search or merging Lens AND into joint statistics. Compare must eventually show research without becoming the calculator.
+
+**Decision:** Freeze `docs/strategy-lab/RESEARCH-ARCHITECTURE-V1.md`. Two engines (Lens filter vs research). Named univariates/pairs/optional k-way. `liftBaselineKind` vs optional `interactionBaselineKind` (`membership_independence`, `outcome_lift_product`, `outcome_odds_product`). Overlap fail-closed for outcome-class models. Findings bind `resultHash` of the result artifact from the first Finding implementation. New analysis uses a new definition version so V0-B fail-closes. No V0-C in this freeze.
+
+**Rejected:** Product of lifts as independence — **Reason:** not the odds/LR model. Cohort lift as interaction — **Reason:** V0-B already reports that; UI would lie. Optional later `resultHash` in identity — **Reason:** would rename Findings. Ignore unknown definition keys — **Reason:** silent incomplete studies. Cartesian/beam search, temporal FSM, second study engine — **Reason:** sockets and cost.
+
+**Consequences:** Spec only. SHA recorded after this freeze commit. V0-C / Finding library / k-way remain unauthorized.
+
+---
+
 ## STRATEGY-LAB-STUDY-V0-B — deterministic study runner (Dec 2026)
 
 **Context:** V0-A froze the research-process spec. The operator needed a standalone Discovery A/B runner that preserves saved membership, labels unique vs membership denominators, and emits a compact `study-result.v0` without Compare UI, Lens children, or Holdout fitting.

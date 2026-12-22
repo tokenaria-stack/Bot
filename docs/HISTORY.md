@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## STRATEGY-LAB-RESEARCH-ARCHITECTURE-V1
+
+- Operator accepted freeze: Strategy Lab evidence-system contract (`docs/strategy-lab/RESEARCH-ARCHITECTURE-V1.md`). Named relationships; lift vs interaction; artifact-bound Findings; fail-closed new definition versions. Spec only; no V0-C. SHA recorded in the follow-up note commit.
+
 ## STRATEGY-LAB-STUDY-V0-B
 
 - Operator accepted freeze: deterministic Discovery A/B study runner (`forecast/starlens` + `cmd/star_study`), `study-result.v0` contract, artifact `research/starstop/studies/orange-midline-v0-final.json`. Orange-midline research outcome recorded as inconclusive; no Lens children. Checkpoint `2b41c25` (origin `cf11ffd`).

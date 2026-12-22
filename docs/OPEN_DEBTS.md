@@ -229,6 +229,8 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **POPULATION-LENS-DISPLAY-V2 ✅ frozen.** Report `research/cleanup/POPULATION-LENS-DISPLAY-V2.txt`. Population Stars sit on the 15m candle, green up / red down. The rail scrolls. Show is not Save.
 
+**STRATEGY-LAB-RESEARCH-ARCHITECTURE-V1 ✅ frozen (this commit).** `docs/strategy-lab/RESEARCH-ARCHITECTURE-V1.md`. Evidence-system contract. V0-C / Finding library / k-way not authorized.
+
 **STRATEGY-LAB-STUDY-V0-A ✅ frozen `4c0c5f1` (origin `2beb5bc`).** `docs/strategy-lab/STUDY-V0-A.md`. Orange midline study contract.
 
 **STRATEGY-LAB-STUDY-V0-B ✅ frozen `2b41c25` (origin `cf11ffd`).** Runner `forecast/starlens` + `cmd/star_study`. Artifact `research/starstop/studies/orange-midline-v0-final.json`. Orange-midline research outcome is inconclusive (not a Lens freeze). V0-C Compare charts not authorized.
