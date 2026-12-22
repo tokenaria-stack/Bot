@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## STRATEGY-LAB-STUDY-V4
+
+- Operator accepted freeze: conditional parent study contract only (`docs/strategy-lab/STUDY-DEFINITION-V4.md`). Hashed parent result+definition; edge replay; nested `quantilePool: parent_members`; raw slope-sign patterns; `parentMembership`. Spec only; no runner, no RSX study. V0–V3 unchanged.
+
 ## STRATEGY-LAB-STUDY-V3
 
 - Operator accepted freeze: study definition/result `v1`–`v3` on existing `RunStudy` (pair-valid unique pools; occupancy independence; outcome lift/odds product). Orange-midline V3 real-data reviews: occupancy clustering on adjacent TFs; M15×D1 residual isolated, not wall-driven, not Lens. Populations untracked. V0-C / Findings not authorized.

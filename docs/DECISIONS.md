@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STRATEGY-LAB-STUDY-V4 — conditional parent study contract (Dec 2026)
+
+**Context:** Named RSX structure inside the frozen orange M15×D1 residual `(3,1)∪(4,1)` cannot be expressed on `study-definition.v0`–`v3`. Those versions read full A/B Lens snapshots. A hand-cut residual snapshot with the same recipes would pass `validateStudySnapshots` and misrepresent the population. Frozen V3 cells store counts, not StarRefs.
+
+**Decision:** Freeze `docs/strategy-lab/STUDY-DEFINITION-V4.md` as the conditional-study contract. Parent identity is hashed result + definition files; membership is **edge replay** with fail-closed cell counts (209/220/429 unique for the first instance); nested quantiles use `parent_members` and existing `discovery_rank_v1`; `sign_tuple` patterns are raw (`0` ≠ missing); `parentMembership` retains cell of origin. Conditional evidence is not certified k-way interaction. V0–V3 unchanged.
+
+**Rejected:** Fake Lens children as the residual — **Reason:** recipe check does not bind Evaluate membership. Re-ranking orange on 429 Stars — **Reason:** that is a different parent. H1-only RSX — **Reason:** MTF structure is the question. Cartesian RSX / Accel / SignalSlope — **Reason:** over-calc on 429. Calling a nested split a 3-way — **Reason:** no lower-order orange×RSX baseline. Disposable extract as `star_study` — **Reason:** no definition hash. Implementation in this freeze — **Reason:** spec-only chapter.
+
+**Consequences:** Runner still rejects `study-definition.v4` until an implementation chapter. First RSX instance must not run until that chapter is verified. V0-C / Findings / auto combination search remain unauthorized.
+
+---
+
 ## STRATEGY-LAB-STUDY-V3 — pair-valid pools, interaction kinds, orange-midline review (Dec 2026)
 
 **Context:** Architecture V1 specified named interaction kinds without implementing them. V0-B remains the archive runner. The operator needed fail-closed new definition versions, pair-valid unique pools, occupancy independence, then outcome lift/odds references, then a real orange-midline read — not Findings or V0-C.
