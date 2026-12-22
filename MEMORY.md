@@ -37,6 +37,7 @@ Strategy Lab C1 / C1.1 (Lens label explainer): [`docs/NOW.md`](docs/NOW.md) `STR
 Strategy Lab B2 (1R distance %): [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-CHAPTER-B2`.
 Strategy Lab B1 / B1.1 (Target/Outcome + Advanced fold): [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-CHAPTER-B1.1`.
 Strategy Lab Chapter A (percent units + restore): [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-CHAPTER-A`.
+Study V0-A (research process spec): [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-STUDY-V0-A`. Spec: [`docs/strategy-lab/STUDY-V0-A.md`](docs/strategy-lab/STUDY-V0-A.md).
 Compare retired-list sync: [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-COMPARE-RETIRED-LIST-1`.
 Compare BASED-parent eligibility: [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-COMPARE-BASED-PARENT-1`.
 Star Lens chrome (sticky header + group bars): [`docs/NOW.md`](docs/NOW.md) `STAR-LENS-CHROME-1` (accepted, not frozen).

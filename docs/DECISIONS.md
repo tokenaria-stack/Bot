@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STRATEGY-LAB-STUDY-V0-A — research process spec (Dec 2026)
+
+**Context:** Lens is good at named populations, not at discovering which orange-midline ranges distinguish Target-first from Stop-first Stars. Manual threshold populations do not scale. The operator wants a reusable study process (generic field IDs, all four Schema 3 TFs, compact report) before any strategy, Holdout, or Compare charts.
+
+**Decision:** Freeze `docs/strategy-lab/STUDY-V0-A.md` as the research-process contract. First study series is Volume RSI EMA5 **channel orange midline** (`ChanMid` / `MidSlope` / `MidAccel` on M15, H1, H4, D1), not `Ema5` and not VWEMA. Cohorts: A = 1R reached + `r1DistancePercent >= 0.005`; B = `STOP_FIRST` + 1R `not_reached` + same floor. Runner intersects Discovery. Causal clock is 15m close for HTF. Definition ≠ result. V0-B/V0-C stay unauthorized.
+
+**Rejected:** First study on `Ema5` — **Reason:** operator named the orange channel middle (`SMA(24)` of EMA5). Restricting V0 to 15m–1h only — **Reason:** that would make 4h/1D a new chapter; TFs are spec rows. Speculative pre-Star windows in V0 — **Reason:** sockets, not unused measurement kinds. Evolving Compare into a research workspace in V0-A — **Reason:** Compare freeze; charts are V0-C after a real result. Holdout/strategy/auto-Lens/agent in this freeze — **Reason:** process first. Cartesian combo search — **Reason:** overfitting and token cost.
+
+**Consequences:** Operator accepted and froze this specification. No Go/UI in this freeze. Next named chapter is V0-B only when assigned.
+
+---
+
 ## STRATEGY-LAB-COMPARE-RETIRED-LIST-1 — Compare excludes retired snapshots (Dec 2026)
 
 **Context:** BUILD is an Entry/lineage tree that skips `retiredSnapshotIDs`. Compare A/B listed every provenance-eligible snapshot still loaded from disk. After Entry delete, Stage 3 retires unreferenced IDs in `entries.json` and keeps files. Those retired snapshots stayed `compareEligible`, so Compare kept old hashed test rows while new saves were hard to see in the native select. Save/delete already refetch `/sources`.

@@ -40,7 +40,7 @@ One fact, one file. Link; do not copy. Chat is not long-term memory.
 
 Do not repeat Compare audits. Do not redesign completed Compare UI. Do not reopen Aligned-4 or Compare V1–V1.2 without a demonstrated defect. Retired Compare-list sync is `STRATEGY-LAB-COMPARE-RETIRED-LIST-1`.
 
-Pointer: `docs/NOW.md` (status) and `docs/strategy-lab/` (product/data/event specs). NEXT in NOW is **plan first** — wait for the operator to name the chapter.
+Pointer: `docs/NOW.md` (status) and `docs/strategy-lab/` (product/data/event specs, including frozen `STUDY-V0-A.md`). Do not start V0-B unless the operator names it.
 
 ## Read only when the task needs it
 
@@ -55,7 +55,7 @@ Pointer: `docs/NOW.md` (status) and `docs/strategy-lab/` (product/data/event spe
 
 ## Frozen tip
 
-Research chrome: `STRATEGY-LAB-COMPARE-RETIRED-LIST-1` — Compare drops retired snapshots; `STRATEGY-LAB-CHAPTER-C1.1` / `STRATEGY-LAB-CHAPTER-C1` — Star Lens label explainer; `STRATEGY-LAB-CHAPTER-B2` — 1R distance %; `STRATEGY-LAB-CHAPTER-B1.1` / `STRATEGY-LAB-CHAPTER-B1` — Target/Outcome presets and Advanced fold; `STRATEGY-LAB-COMPARE-BASED-PARENT-1` — Compare children of BASED; `STRATEGY-LAB-CHAPTER-A` — MFE/MAE percent points + saved-child restore; `STAR-MICROSCOPE-CHAPTER-1` — Microscope ordinal + All conditions. Population picker: `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3`. Stages 1–2 and D1 BUILD remain frozen. Navigator: `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`. Status: `docs/NOW.md`. Do not start D2, 0.5%-before-stop data, or Follow Star unless the operator asks.
+Research process spec: `STRATEGY-LAB-STUDY-V0-A` — orange midline study contract (`docs/strategy-lab/STUDY-V0-A.md`); V0-B/V0-C not authorized. Research chrome: `STRATEGY-LAB-COMPARE-RETIRED-LIST-1` — Compare drops retired snapshots; `STRATEGY-LAB-CHAPTER-C1.1` / `STRATEGY-LAB-CHAPTER-C1` — Star Lens label explainer; `STRATEGY-LAB-CHAPTER-B2` — 1R distance %; `STRATEGY-LAB-CHAPTER-B1.1` / `STRATEGY-LAB-CHAPTER-B1` — Target/Outcome presets and Advanced fold; `STRATEGY-LAB-COMPARE-BASED-PARENT-1` — Compare children of BASED; `STRATEGY-LAB-CHAPTER-A` — MFE/MAE percent points + saved-child restore; `STAR-MICROSCOPE-CHAPTER-1` — Microscope ordinal + All conditions. Population picker: `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3`. Stages 1–2 and D1 BUILD remain frozen. Navigator: `EXTRA-NAVIGATOR-LOW-TF-MICROSCOPE-B`. Status: `docs/NOW.md`. Do not start D2, 0.5%-before-stop data, or Follow Star unless the operator asks.
 
 ## Working state
 

@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## STRATEGY-LAB-STUDY-V0-A
+
+- Operator accepted freeze: research-process specification only (`docs/strategy-lab/STUDY-V0-A.md`). Orange midline (`ChanMid` / `MidSlope` / `MidAccel`) across 15m–1D; A/B cohort recipes; Discovery intersect; generic study definition/result. No runner, no Compare charts, no strategies. Checkpoint SHA recorded in `docs/NOW.md` after the freeze commit.
+
 ## STRATEGY-LAB-COMPARE-RETIRED-LIST-1
 
 - Operator accepted freeze: Compare A/B drops Stage 3 retired snapshot IDs; BUILD Entries and Compare snapshots stay distinct contracts. Provenance/`POST {a,b}` unchanged. Tests: `node web/star_lens_panel_test.js`. `TestStarLensRetiredSnapshotNotCompareEligible` added (`./server/` still does not compile because of parked overlay). Checkpoint `3b596eb`.

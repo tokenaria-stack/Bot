@@ -229,6 +229,8 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **POPULATION-LENS-DISPLAY-V2 ✅ frozen.** Report `research/cleanup/POPULATION-LENS-DISPLAY-V2.txt`. Population Stars sit on the 15m candle, green up / red down. The rail scrolls. Show is not Save.
 
+**STRATEGY-LAB-STUDY-V0-A ✅ frozen (specification).** `docs/strategy-lab/STUDY-V0-A.md`. Orange midline study contract. V0-B runner and V0-C Compare charts not authorized. SHA in `docs/NOW.md` after freeze commit.
+
 **STRATEGY-LAB-CHAPTER-C1 / C1.1 ✅ frozen `be426ef`.** Shared Lens label explainer + full coverage; `i` unchanged; no `cursor: help`.
 
 **STRATEGY-LAB-CHAPTER-B2 ✅ frozen locally `1620a95` (not pushed).** Derived `r1DistancePercent`; compact Target-row `%` control.
