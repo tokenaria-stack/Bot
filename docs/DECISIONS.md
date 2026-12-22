@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Ranking sign classes as candidates — **Reason:** different question from quantile ranges. Wilson `pLo > p0` as a selection gate — **Reason:** would change frozen ranking. Retuning bins to force a prettier table — **Reason:** that turns process into search. Bundling population JSON or parked Navigator files — **Reason:** not the runner contract. V0-C charts in this freeze — **Reason:** no authorized Compare chapter.
 
-**Consequences:** Technical freeze of the runner ≠ acceptance of orange-midline Lens clauses. V0-C remains unauthorized. Checkpoint `2b41c25`.
+**Consequences:** Technical freeze of the runner ≠ acceptance of orange-midline Lens clauses. V0-C remains unauthorized. Checkpoint `2b41c25` (origin `cf11ffd`).
 
 ---
 

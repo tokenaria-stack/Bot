@@ -231,7 +231,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **STRATEGY-LAB-STUDY-V0-A ✅ frozen `4c0c5f1` (origin `2beb5bc`).** `docs/strategy-lab/STUDY-V0-A.md`. Orange midline study contract.
 
-**STRATEGY-LAB-STUDY-V0-B ✅ frozen `2b41c25`.** Runner `forecast/starlens` + `cmd/star_study`. Artifact `research/starstop/studies/orange-midline-v0-final.json`. Orange-midline research outcome is inconclusive (not a Lens freeze). V0-C Compare charts not authorized.
+**STRATEGY-LAB-STUDY-V0-B ✅ frozen `2b41c25` (origin `cf11ffd`).** Runner `forecast/starlens` + `cmd/star_study`. Artifact `research/starstop/studies/orange-midline-v0-final.json`. Orange-midline research outcome is inconclusive (not a Lens freeze). V0-C Compare charts not authorized.
 
 **STRATEGY-LAB-CHAPTER-C1 / C1.1 ✅ frozen `be426ef`.** Shared Lens label explainer + full coverage; `i` unchanged; no `cursor: help`.
 
