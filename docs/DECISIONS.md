@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** More D1 close-clock slices — **Reason:** 85 vs 462 does not move the ~9-unit description. Dependence-corrected ρ in this freeze — **Reason:** inventory and signed differences only. Treating LatestAttachedH4 as calendar-day close — **Reason:** Star causal clock; often after D1 close. Interval inclusion as confirmation — **Reason:** different formulas; width mechanically raises INSIDE. Mixing Navigator/web dirty tree — **Reason:** parked overlay.
 
-**Consequences:** Do not reopen this stack except a real artifact/hash defect. Do not start M15×H1 latest-attached until the operator names it. Git SHA of this freeze commit; origin match after push.
+**Consequences:** Do not reopen this stack except a real artifact/hash defect. Do not start M15×H1 latest-attached until the operator names it. Checkpoint `c36afdb`.
 
 ---
 
