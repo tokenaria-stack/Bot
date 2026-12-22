@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## STRATEGY-LAB-RESEARCH-ARCHITECTURE-V1
 
-- Operator accepted freeze: Strategy Lab evidence-system contract (`docs/strategy-lab/RESEARCH-ARCHITECTURE-V1.md`). Named relationships; lift vs interaction; artifact-bound Findings; fail-closed new definition versions. Spec only; no V0-C. Checkpoint `3f61209`.
+- Operator accepted freeze: Strategy Lab evidence-system contract (`docs/strategy-lab/RESEARCH-ARCHITECTURE-V1.md`). Named relationships; lift vs interaction; artifact-bound Findings; fail-closed new definition versions. Spec only; no V0-C. Checkpoint `3f61209` (origin `fa0fa95`).
 
 ## STRATEGY-LAB-STUDY-V0-B
 
