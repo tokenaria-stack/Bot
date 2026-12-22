@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## STRATEGY-LAB-STUDY-V0-B
 
-- Operator accepted freeze: deterministic Discovery A/B study runner (`forecast/starlens` + `cmd/star_study`), `study-result.v0` contract, artifact `research/starstop/studies/orange-midline-v0-final.json`. Orange-midline research outcome recorded as inconclusive; no Lens children. SHA recorded in the follow-up note commit.
+- Operator accepted freeze: deterministic Discovery A/B study runner (`forecast/starlens` + `cmd/star_study`), `study-result.v0` contract, artifact `research/starstop/studies/orange-midline-v0-final.json`. Orange-midline research outcome recorded as inconclusive; no Lens children. Checkpoint `2b41c25`.
 
 ## STRATEGY-LAB-STUDY-V0-A
 
