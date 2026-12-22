@@ -5,10 +5,17 @@ const (
 	StudyDefinitionVersionV1 = "study-definition.v1"
 	StudyDefinitionVersionV2 = "study-definition.v2"
 	StudyDefinitionVersionV3 = "study-definition.v3"
+	StudyDefinitionVersionV4 = "study-definition.v4"
 	StudyResultVersion       = "study-result.v0"
 	StudyResultVersionV1     = "study-result.v1"
 	StudyResultVersionV2     = "study-result.v2"
 	StudyResultVersionV3     = "study-result.v3"
+	StudyResultVersionV4     = "study-result.v4"
+
+	StudyParentPoolPairValidUnique = "pair_valid_unique"
+	StudyQuantilePoolParentMembers = "parent_members"
+	StudyPatternKindSignTuple      = "sign_tuple"
+	StudyPatternTransformRaw       = "raw"
 
 	InteractionMembershipIndependence = "membership_independence"
 	InteractionOutcomeLiftProduct     = "outcome_lift_product"
@@ -62,6 +69,35 @@ type StudyDefinition struct {
 	Transforms               StudyTransforms `json:"transforms"`
 	Analysis                 StudyAnalysis   `json:"analysis"`
 	InteractionBaselineKind  string          `json:"interactionBaselineKind,omitempty"`
+	Parent                   *StudyParentSpec `json:"parent,omitempty"`
+	Patterns                 []StudyPattern   `json:"patterns,omitempty"`
+}
+
+// StudyParentSpec names a frozen pair-cell union as the analysis membership.
+type StudyParentSpec struct {
+	ResultPath         string            `json:"resultPath"`
+	ResultHash         string            `json:"resultHash"`
+	DefinitionPath     string            `json:"definitionPath"`
+	DefinitionFileHash string            `json:"definitionFileHash"`
+	DefinitionHash     string            `json:"definitionHash"`
+	Pair               StudyPair         `json:"pair"`
+	Cells              []StudyParentCell `json:"cells"`
+	Pool               string            `json:"pool"`
+	QuantilePool       string            `json:"quantilePool"`
+}
+
+// StudyParentCell is one effective-bin coordinate in the parent pair.
+type StudyParentCell struct {
+	IX int `json:"ix"`
+	IY int `json:"iy"`
+}
+
+// StudyPattern is one named categorical over catalog fields.
+type StudyPattern struct {
+	ID         string   `json:"id"`
+	Kind       string   `json:"kind"`
+	Transform  string   `json:"transform"`
+	Fields     []string `json:"fields"`
 }
 
 // StudyResult is study-result.v0.
@@ -84,8 +120,65 @@ type StudyResult struct {
 	P0Cohort           float64            `json:"p0Cohort"`
 	Fields             []StudyFieldResult `json:"fields"`
 	Pairs              []StudyPairResult  `json:"pairs"`
-	Candidates         []StudyCandidate   `json:"candidates"`
-	Warnings           []string           `json:"warnings"`
+	Candidates            []StudyCandidate      `json:"candidates"`
+	Warnings              []string              `json:"warnings"`
+	Parent                *StudyParentSpec      `json:"parent,omitempty"`
+	ParentMembership      []StudyParentMember   `json:"parentMembership,omitempty"`
+	ParentCells           []StudyParentCellStat `json:"parentCells,omitempty"`
+	ParentSourceCohortA   int                   `json:"parentSourceCohortA,omitempty"`
+	ParentSourceCohortB   int                   `json:"parentSourceCohortB,omitempty"`
+	Patterns              []StudyPatternResult  `json:"patterns,omitempty"`
+}
+
+// StudyParentMember is one Star in the conditional parent, with cell of origin.
+type StudyParentMember struct {
+	Index      int    `json:"index"`
+	DecisionAt int64  `json:"decisionAt"`
+	Side       string `json:"side"`
+	Cohort     string `json:"cohort"`
+	ParentIX   int    `json:"parentIx"`
+	ParentIY   int    `json:"parentIy"`
+}
+
+// StudyParentCellStat is replayed occupancy of one requested parent cell.
+type StudyParentCellStat struct {
+	IX int `json:"ix"`
+	IY int `json:"iy"`
+	NA int `json:"nA"`
+	NB int `json:"nB"`
+	N  int `json:"n"`
+}
+
+// StudyPatternResult is observed sign-tuple codes on the parent pool.
+type StudyPatternResult struct {
+	ID         string              `json:"id"`
+	Kind       string              `json:"kind"`
+	Transform  string              `json:"transform"`
+	Fields     []string            `json:"fields"`
+	NOkA       int                 `json:"nOkA"`
+	NOkB       int                 `json:"nOkB"`
+	NMissingA  int                 `json:"nMissingA"`
+	NMissingB  int                 `json:"nMissingB"`
+	P0         float64             `json:"p0"`
+	P0Den      string              `json:"p0Den"`
+	Codes      []StudyPatternCode  `json:"codes,omitempty"`
+	Unavailable StudyPatternCode   `json:"unavailable"`
+}
+
+// StudyPatternCode is one observed code or the unavailable row.
+type StudyPatternCode struct {
+	Code     string                 `json:"code,omitempty"`
+	NA       int                    `json:"nA"`
+	NB       int                    `json:"nB"`
+	N        int                    `json:"n"`
+	P        float64                `json:"p,omitempty"`
+	P0       float64                `json:"p0,omitempty"`
+	Lift     float64                `json:"lift,omitempty"`
+	PLo      float64                `json:"pLo,omitempty"`
+	PHi      float64                `json:"pHi,omitempty"`
+	WilsonOK bool                   `json:"wilsonOk,omitempty"`
+	PDen     string                 `json:"pDen,omitempty"`
+	Cells    []StudyParentCellStat  `json:"cells,omitempty"`
 }
 
 // StudyCohort is Discovery-restricted membership size.

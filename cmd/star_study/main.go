@@ -11,7 +11,7 @@ import (
 )
 
 func main() {
-	defPath := flag.String("def", "", "study definition JSON path (v0 or v1)")
+	defPath := flag.String("def", "", "study definition JSON path (v0–v4)")
 	outPath := flag.String("out", "", "optional study result JSON path")
 	flag.Parse()
 	if err := run(*defPath, *outPath); err != nil {

@@ -51,6 +51,15 @@ func ParseStudyDefinition(body []byte) (StudyDefinition, error) {
 			return StudyDefinition{}, err
 		}
 		return def, nil
+	case StudyDefinitionVersionV4:
+		def, err := decodeStudyDefinitionStrict(body)
+		if err != nil {
+			return StudyDefinition{}, err
+		}
+		if err := validateStudyDefinitionV4(applyStudyDefaults(def)); err != nil {
+			return StudyDefinition{}, err
+		}
+		return def, nil
 	default:
 		return StudyDefinition{}, fmt.Errorf("starlens: study definition version %q", head.Version)
 	}

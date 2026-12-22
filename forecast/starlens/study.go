@@ -42,6 +42,10 @@ func RunStudy(def StudyDefinition, table []Row, a, b Population) (StudyResult, e
 		if err := validateStudyDefinitionV3(def); err != nil {
 			return StudyResult{}, err
 		}
+	case StudyDefinitionVersionV4:
+		if err := validateStudyDefinitionV4(def); err != nil {
+			return StudyResult{}, err
+		}
 	default:
 		return StudyResult{}, fmt.Errorf("starlens: study definition version %q", def.Version)
 	}
@@ -66,6 +70,21 @@ func RunStudy(def StudyDefinition, table []Row, a, b Population) (StudyResult, e
 	}
 	if len(aKept) == 0 || len(bKept) == 0 {
 		return StudyResult{}, fmt.Errorf("starlens: empty discovery cohort")
+	}
+
+	sourceA, sourceB := len(aKept), len(bKept)
+	var parentReplay *parentReplayResult
+	if def.Version == StudyDefinitionVersionV4 {
+		pr, err := replayParentMembership(table, aKept, bKept, a, b, def)
+		if err != nil {
+			return StudyResult{}, err
+		}
+		parentReplay = &pr
+		aKept = pr.membersA
+		bKept = pr.membersB
+		if len(aKept) == 0 || len(bKept) == 0 {
+			return StudyResult{}, fmt.Errorf("starlens: empty parent cohort")
+		}
 	}
 
 	overlap := overlapCount(aKept, bKept)
@@ -103,8 +122,9 @@ func RunStudy(def StudyDefinition, table []Row, a, b Population) (StudyResult, e
 		warn = append(warn, w...)
 	}
 
-	pairValid := def.Version == StudyDefinitionVersionV1 || def.Version == StudyDefinitionVersionV2 || def.Version == StudyDefinitionVersionV3
-	wantIndep := (def.Version == StudyDefinitionVersionV2 || def.Version == StudyDefinitionVersionV3) &&
+	pairValid := def.Version == StudyDefinitionVersionV1 || def.Version == StudyDefinitionVersionV2 ||
+		def.Version == StudyDefinitionVersionV3 || def.Version == StudyDefinitionVersionV4
+	wantIndep := (def.Version == StudyDefinitionVersionV2 || def.Version == StudyDefinitionVersionV3 || def.Version == StudyDefinitionVersionV4) &&
 		def.InteractionBaselineKind == InteractionMembershipIndependence
 	pairs := make([]StudyPairResult, 0, len(def.Pairs))
 	for _, pr := range def.Pairs {
@@ -117,6 +137,20 @@ func RunStudy(def StudyDefinition, table []Row, a, b Population) (StudyResult, e
 	}
 
 	cands := rankCandidates(fields, pairs, def, len(aKept), len(bKept))
+	var patternResults []StudyPatternResult
+	if parentReplay != nil {
+		for _, pat := range def.Patterns {
+			pr, err := analyzeSignTuple(pat, table, parentReplay, def)
+			if err != nil {
+				return StudyResult{}, err
+			}
+			patternResults = append(patternResults, pr)
+		}
+		warn = append(warn, "conditionalOnParent", "notHigherOrderCertified")
+		if def.InteractionBaselineKind != "" {
+			warn = append(warn, "interactionIsNestedNotCertifiedKWay")
+		}
+	}
 	hash, err := hashStudyDefinition(def)
 	if err != nil {
 		return StudyResult{}, err
@@ -129,8 +163,10 @@ func RunStudy(def StudyDefinition, table []Row, a, b Population) (StudyResult, e
 		resVer = StudyResultVersionV2
 	case StudyDefinitionVersionV3:
 		resVer = StudyResultVersionV3
+	case StudyDefinitionVersionV4:
+		resVer = StudyResultVersionV4
 	}
-	return StudyResult{
+	out := StudyResult{
 		Version:           resVer,
 		QuantileMethod:    StudyQuantileMethod,
 		Assignment:        StudyAssignment,
@@ -151,7 +187,17 @@ func RunStudy(def StudyDefinition, table []Row, a, b Population) (StudyResult, e
 		Pairs:             pairs,
 		Candidates:        cands,
 		Warnings:          warn,
-	}, nil
+	}
+	if parentReplay != nil {
+		echo := *def.Parent
+		out.Parent = &echo
+		out.ParentMembership = parentReplay.membership
+		out.ParentCells = parentReplay.cellStats
+		out.ParentSourceCohortA = sourceA
+		out.ParentSourceCohortB = sourceB
+		out.Patterns = patternResults
+	}
+	return out, nil
 }
 
 func applyStudyDefaults(def StudyDefinition) StudyDefinition {
@@ -641,7 +687,7 @@ const (
 )
 
 func attachOutcomeReferences(out *StudyPairResult, def StudyDefinition, cohortOverlap int) {
-	if def.Version != StudyDefinitionVersionV3 {
+	if def.Version != StudyDefinitionVersionV3 && def.Version != StudyDefinitionVersionV4 {
 		return
 	}
 	switch def.InteractionBaselineKind {
@@ -896,6 +942,10 @@ type studyHashDTO struct {
 	MaxPair     int         `json:"maxPairCandidates"`
 	Uncertainty             string `json:"uncertainty"`
 	InteractionBaselineKind string `json:"interactionBaselineKind,omitempty"`
+	ParentResultHash        string             `json:"parentResultHash,omitempty"`
+	ParentPair              *StudyPair         `json:"parentPair,omitempty"`
+	ParentCells             []StudyParentCell  `json:"parentCells,omitempty"`
+	Patterns                []StudyPattern     `json:"patterns,omitempty"`
 }
 
 func hashStudyDefinition(def StudyDefinition) (string, error) {
@@ -918,6 +968,24 @@ func hashStudyDefinition(def StudyDefinition) (string, error) {
 		MaxPair:   def.Analysis.MaxPairCandidates,
 		Uncertainty:             def.Analysis.Uncertainty,
 		InteractionBaselineKind: def.InteractionBaselineKind,
+	}
+	if def.Parent != nil {
+		dto.ParentResultHash = def.Parent.ResultHash
+		p := def.Parent.Pair
+		dto.ParentPair = &p
+		cells := append([]StudyParentCell(nil), def.Parent.Cells...)
+		sort.Slice(cells, func(i, j int) bool {
+			if cells[i].IX != cells[j].IX {
+				return cells[i].IX < cells[j].IX
+			}
+			return cells[i].IY < cells[j].IY
+		})
+		dto.ParentCells = cells
+	}
+	if len(def.Patterns) > 0 {
+		pats := append([]StudyPattern(nil), def.Patterns...)
+		sort.Slice(pats, func(i, j int) bool { return pats[i].ID < pats[j].ID })
+		dto.Patterns = pats
 	}
 	body, err := json.Marshal(dto)
 	if err != nil {

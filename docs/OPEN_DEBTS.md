@@ -229,6 +229,8 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **POPULATION-LENS-DISPLAY-V2 ✅ frozen.** Report `research/cleanup/POPULATION-LENS-DISPLAY-V2.txt`. Population Stars sit on the 15m candle, green up / red down. The rail scrolls. Show is not Save.
 
+**STRATEGY-LAB-STUDY-V4-B ✅ frozen (SHA in NOW after commit).** `RunStudy` v4; `docs/strategy-lab/STUDY-V4-IMPLEMENTATION.md`; artifacts `research/starstop/studies/orange-residual-rsx-v4-*.json`. Engine verification only; not Lens. V0-C / Findings not authorized.
+
 **STRATEGY-LAB-STUDY-V4 ✅ frozen `4f43557` (origin `1f0889e`).** `docs/strategy-lab/STUDY-DEFINITION-V4.md`. Conditional parent contract. Spec only; runner still rejects v4. No RSX study until implementation chapter. V0-C / Findings / k-way search not authorized.
 
 **STRATEGY-LAB-STUDY-V3 ✅ frozen `87343ab` (origin `3e976da`).** `study-definition.v1`–`v3`; pair-valid pools; `membership_independence`; `outcome_lift_product` / `outcome_odds_product`. Orange-midline V3 reviews are not Lens. V0-C / Findings / k-way not authorized.

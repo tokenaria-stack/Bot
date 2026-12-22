@@ -1,6 +1,6 @@
 # Strategy Lab — Study definition V4 (conditional parent)
 
-**Status:** accepted / frozen (**STRATEGY-LAB-STUDY-V4**). Specification only. Not implemented.
+**Status:** accepted / frozen (**STRATEGY-LAB-STUDY-V4**). Specification. Runner: **STRATEGY-LAB-STUDY-V4-B**.
 
 Does **not** authorize Findings, V0-C, k-way search, Holdout, strategy, UI, or higher-order certification.
 
@@ -8,7 +8,7 @@ Does **not** modify frozen `study-definition.v0`–`v3` or existing orange-midli
 
 Related: [RESEARCH-ARCHITECTURE-V1.md](RESEARCH-ARCHITECTURE-V1.md) (named questions, fail-closed versions, joint ≠ lift ≠ interaction), [ORANGE-RESIDUAL-RSX-CONDITIONAL-RESEARCH.md](ORANGE-RESIDUAL-RSX-CONDITIONAL-RESEARCH.md) (capability stop), [ORANGE-MIDLINE-M15-D1-CONTINUOUS-REVIEW.md](ORANGE-MIDLINE-M15-D1-CONTINUOUS-REVIEW.md) (parent cells).
 
-**First intended instance:** orange M15×D1 residual `(3,1)∪(4,1)` × named RSX structure. That instance is **not** run until this spec is operator-accepted and a later implementation chapter exists.
+**First instance (engine verification, not a research conclusion):** `research/starstop/studies/orange-residual-rsx-v4-def.json` / `orange-residual-rsx-v4-result.json`. See [STUDY-V4-IMPLEMENTATION.md](STUDY-V4-IMPLEMENTATION.md).
 
 ---
 

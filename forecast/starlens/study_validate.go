@@ -44,6 +44,9 @@ func validateStudyDefinitionV1(def StudyDefinition) error {
 	if def.InteractionBaselineKind != "" {
 		return fmt.Errorf("starlens: study definition v1 does not support interactionBaselineKind")
 	}
+	if def.Parent != nil || len(def.Patterns) > 0 {
+		return fmt.Errorf("starlens: study definition v1 does not support parent")
+	}
 	return validateStudyPairsV1(def)
 }
 
@@ -55,6 +58,9 @@ func validateStudyDefinitionV2(def StudyDefinition) error {
 	case "", InteractionMembershipIndependence:
 	default:
 		return fmt.Errorf("starlens: interactionBaselineKind %q", def.InteractionBaselineKind)
+	}
+	if def.Parent != nil || len(def.Patterns) > 0 {
+		return fmt.Errorf("starlens: study definition v2 does not support parent")
 	}
 	return validateStudyPairsV1(def)
 }
@@ -68,7 +74,97 @@ func validateStudyDefinitionV3(def StudyDefinition) error {
 	default:
 		return fmt.Errorf("starlens: interactionBaselineKind %q", def.InteractionBaselineKind)
 	}
+	if def.Parent != nil || len(def.Patterns) > 0 {
+		return fmt.Errorf("starlens: study definition v3 does not support parent")
+	}
 	return validateStudyPairsV1(def)
+}
+
+func validateStudyDefinitionV4(def StudyDefinition) error {
+	if def.Version != StudyDefinitionVersionV4 {
+		return fmt.Errorf("starlens: study definition version %q", def.Version)
+	}
+	switch def.InteractionBaselineKind {
+	case "", InteractionMembershipIndependence, InteractionOutcomeLiftProduct, InteractionOutcomeOddsProduct:
+	default:
+		return fmt.Errorf("starlens: interactionBaselineKind %q", def.InteractionBaselineKind)
+	}
+	if def.Parent == nil {
+		return fmt.Errorf("starlens: study parent is required")
+	}
+	if err := validateStudyParentSpec(*def.Parent); err != nil {
+		return err
+	}
+	if len(def.Pairs) == 0 && len(def.Patterns) == 0 {
+		return fmt.Errorf("starlens: study pairs and patterns are empty")
+	}
+	if err := validateStudyDefinitionBody(def); err != nil {
+		return err
+	}
+	seenPair := map[string]struct{}{}
+	for _, p := range def.Pairs {
+		key := p.X + "\x00" + p.Y
+		if _, dup := seenPair[key]; dup {
+			return fmt.Errorf("starlens: duplicate study pair %s,%s", p.X, p.Y)
+		}
+		seenPair[key] = struct{}{}
+	}
+	seenPat := map[string]struct{}{}
+	fieldSet := map[string]struct{}{}
+	for _, id := range def.Fields {
+		fieldSet[id] = struct{}{}
+	}
+	for _, p := range def.Patterns {
+		if p.ID == "" {
+			return fmt.Errorf("starlens: pattern id is empty")
+		}
+		if _, dup := seenPat[p.ID]; dup {
+			return fmt.Errorf("starlens: duplicate pattern %s", p.ID)
+		}
+		seenPat[p.ID] = struct{}{}
+		if p.Kind != StudyPatternKindSignTuple {
+			return fmt.Errorf("starlens: pattern kind %q", p.Kind)
+		}
+		if p.Transform != StudyPatternTransformRaw {
+			return fmt.Errorf("starlens: pattern transform %q", p.Transform)
+		}
+		if len(p.Fields) < 2 {
+			return fmt.Errorf("starlens: pattern %s fields", p.ID)
+		}
+		for _, id := range p.Fields {
+			if _, ok := fieldSet[id]; !ok {
+				return fmt.Errorf("starlens: pattern field %q is not in fields", id)
+			}
+		}
+	}
+	return nil
+}
+
+func validateStudyParentSpec(p StudyParentSpec) error {
+	if p.ResultPath == "" || p.ResultHash == "" || p.DefinitionPath == "" || p.DefinitionFileHash == "" || p.DefinitionHash == "" {
+		return fmt.Errorf("starlens: study parent hashes")
+	}
+	if p.Pair.X == "" || p.Pair.Y == "" || p.Pair.X == p.Pair.Y {
+		return fmt.Errorf("starlens: study parent pair")
+	}
+	if p.Pool != StudyParentPoolPairValidUnique {
+		return fmt.Errorf("starlens: study parent pool %q", p.Pool)
+	}
+	if p.QuantilePool != StudyQuantilePoolParentMembers {
+		return fmt.Errorf("starlens: study quantile pool %q", p.QuantilePool)
+	}
+	if len(p.Cells) == 0 {
+		return fmt.Errorf("starlens: study parent cells are empty")
+	}
+	seen := map[string]struct{}{}
+	for _, c := range p.Cells {
+		key := fmt.Sprintf("%d,%d", c.IX, c.IY)
+		if _, dup := seen[key]; dup {
+			return fmt.Errorf("starlens: duplicate parent cell %s", key)
+		}
+		seen[key] = struct{}{}
+	}
+	return nil
 }
 
 func validateStudyPairsV1(def StudyDefinition) error {
