@@ -229,7 +229,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **POPULATION-LENS-DISPLAY-V2 ✅ frozen.** Report `research/cleanup/POPULATION-LENS-DISPLAY-V2.txt`. Population Stars sit on the 15m candle, green up / red down. The rail scrolls. Show is not Save.
 
-**STRATEGY-LAB-STUDY-V3 ✅ frozen (this commit).** `study-definition.v1`–`v3`; pair-valid pools; `membership_independence`; `outcome_lift_product` / `outcome_odds_product`. Orange-midline V3 reviews are not Lens. V0-C / Findings / k-way not authorized.
+**STRATEGY-LAB-STUDY-V3 ✅ frozen `87343ab`.** `study-definition.v1`–`v3`; pair-valid pools; `membership_independence`; `outcome_lift_product` / `outcome_odds_product`. Orange-midline V3 reviews are not Lens. V0-C / Findings / k-way not authorized.
 
 **STRATEGY-LAB-RESEARCH-ARCHITECTURE-V1 ✅ frozen `3f61209` (origin `fa0fa95`).** `docs/strategy-lab/RESEARCH-ARCHITECTURE-V1.md`. Evidence-system contract. V0-C / Finding library / k-way not authorized.
 
