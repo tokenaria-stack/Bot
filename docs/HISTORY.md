@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## STRATEGY-LAB-STUDY-GEOMETRY-V1
 
-- Operator accepted freeze: Discovery orange × RSX geometry **specification** only (`docs/strategy-lab/STUDY-DEFINITION-GEOMETRY-V1.md`). File-byte `definitionHash`; 16 fields; pairwise Pearson/Spearman; directional tables. Not implemented. Not Lens. V0–V4 hashes unchanged. Checkpoint `4b4877e` (origin match after freeze push).
+- Operator accepted freeze: Discovery orange × RSX geometry **specification** only (`docs/strategy-lab/STUDY-DEFINITION-GEOMETRY-V1.md`). File-byte `definitionHash`; 16 fields; pairwise Pearson/Spearman; directional tables. Not implemented. Not Lens. V0–V4 hashes unchanged. Checkpoint `4b4877e`. SHA-record / origin `4bccbc4`.
 
 ## STRATEGY-LAB-STUDY-V4-B
 
