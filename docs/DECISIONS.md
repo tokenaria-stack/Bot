@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STRATEGY-LAB-STUDY-V0-B — deterministic study runner (Dec 2026)
+
+**Context:** V0-A froze the research-process spec. The operator needed a standalone Discovery A/B runner that preserves saved membership, labels unique vs membership denominators, and emits a compact `study-result.v0` without Compare UI, Lens children, or Holdout fitting.
+
+**Decision:** Freeze the runner in `forecast/starlens` (`RunStudy`) and `cmd/star_study`. Canonical real-data artifact `research/starstop/studies/orange-midline-v0-final.json`. Candidate ranking stays V0-A (lift, then nA, then stable ties); `with`/`against`/`flat` remain diagnostics; Wilson is evidence, not a rank gate. Orange-midline **research** finding is inconclusive and is not a trading-condition freeze. Operator snapshots under `populations/` stay untracked.
+
+**Rejected:** Ranking sign classes as candidates — **Reason:** different question from quantile ranges. Wilson `pLo > p0` as a selection gate — **Reason:** would change frozen ranking. Retuning bins to force a prettier table — **Reason:** that turns process into search. Bundling population JSON or parked Navigator files — **Reason:** not the runner contract. V0-C charts in this freeze — **Reason:** no authorized Compare chapter.
+
+**Consequences:** Technical freeze of the runner ≠ acceptance of orange-midline Lens clauses. V0-C remains unauthorized. SHA recorded after this freeze commit.
+
+---
+
 ## STRATEGY-LAB-STUDY-V0-A — research process spec (Dec 2026)
 
 **Context:** Lens is good at named populations, not at discovering which orange-midline ranges distinguish Target-first from Stop-first Stars. Manual threshold populations do not scale. The operator wants a reusable study process (generic field IDs, all four Schema 3 TFs, compact report) before any strategy, Holdout, or Compare charts.
