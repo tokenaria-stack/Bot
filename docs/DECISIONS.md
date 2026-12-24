@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1 — Extreme Fast / Extreme Steps specification (Dec 2026)
+
+**Context:** The operator wanted Lens temporal conditions for the first test strategy (RSX critical-zone exit, stairs/deceleration, adjustable clocks) without another Discovery/geometry research chapter. A single `rsx_zone_exit` with min/max dwell and 6–10 exit-age ranges mixed two episode shapes and tied validity to a Star lookback.
+
+**Decision:** Freeze `docs/strategy-lab/STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1.md` as two independent Lens event types: `rsx_extreme_fast` (exact dwell ∈ {1,2,3}) and `rsx_extreme_steps` (min-run path measurements, no dwell filter). Shared post-exit lifespan `1 ≤ T−E ≤ N` on the **event** timeframe; exit bar invalid; covering-first then latest `E` (do not fail an expired later exit while an earlier covering episode remains). Star is a consumer via `M15.CloseTime` / `latestCloseIndex`, not event identity. `searchBars` is a search bound. Evaluate needs `ClosedRSXSource` over `SlotJurikRSX` / `ResearchRSXSettings`. Spec only.
+
+**Rejected:** One `rsx_zone_exit` clause — **Reason:** Fast and Steps are different properties and may both hold. `exitAgeMin`/`exitAgeMax` and dwell min–max ranges — **Reason:** one exact Fast dwell and one `N`. Pick-latest-then-test-N — **Reason:** overlapping lifespans false-fail. Artificial Fast/Steps disjointness — **Reason:** a short poke may satisfy both. Fractal pivots for Steps legs — **Reason:** confirm delay vs short paths; min-run. Baking into Schema 3 / `Row` / `candidate_geometry` / `FeatureRuntime2` — **Reason:** existing RSX replay; no second engine. Implementation, strategy, backtester, optimization in this freeze — **Reason:** spec-only.
+
+**Consequences:** Do not reopen except a real spec defect. Do not start implementation, strategy, or backtester until named. HTTP kline handle, chart host, Jurik warmup, and Steps `searchBars` default stay unresolved. Geometry V1 and M15×H1 latest-attached stay closed/unnamed.
+
+---
+
 ## STRATEGY-LAB-STUDY-GEOMETRY-V1-D1-H4-DESC-1 — HTF reuse and D1/H4 descriptive stack (Dec 2026)
 
 **Context:** After Geometry V1 paint, the operator authorized HTF reuse inventory, then one-row-per-D1 H4 ChanMid vs D1RSX description, interval containment, latest-attached H4 comparison, same-close (85), and one-H4 later-close (462). No new Pearson.

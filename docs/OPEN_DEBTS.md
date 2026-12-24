@@ -229,6 +229,8 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **POPULATION-LENS-DISPLAY-V2 ✅ frozen.** Report `research/cleanup/POPULATION-LENS-DISPLAY-V2.txt`. Population Stars sit on the 15m candle, green up / red down. The rail scrolls. Show is not Save.
 
+**STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1 ✅ frozen as specification.** `docs/strategy-lab/STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1.md`. Extreme Fast / Extreme Steps Lens events. Spec only. Implementation when named.
+
 **STRATEGY-LAB-STUDY-GEOMETRY-V1-D1-H4-DESC-1 ✅ frozen `c36afdb`.** Geometry.v1 runner + result `f8fee940…d0ccdc0b`. HTF reuse + D1/H4 descriptive CSVs. Typical latest-attached |diff| ~9; 85 vs 462 one-H4 close split does not change it. Not Lens. NEXT: M15.ChanMid − H1RSX latest-attached when named.
 
 **STRATEGY-LAB-STUDY-GEOMETRY-V1-PAINT-1 ✅ accepted (git SHA with D1-H4-DESC-1 freeze).** Paint-only 16×16 of frozen 120 pairs. Selective ChanMid × next-TF RSX-value stripe. Not Lens.

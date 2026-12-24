@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1
+
+- Operator accepted freeze: Extreme Fast / Extreme Steps **specification** only (`docs/strategy-lab/STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1.md`). Two independent clause kinds; exact Fast dwell 1/2/3; Steps min-run path; covering-first `N` lifespan on the event TF. Not implemented. Not a strategy or backtester. Git SHA at freeze commit.
+
 ## STRATEGY-LAB-STUDY-GEOMETRY-V1-D1-H4-DESC-1
 
 - Operator accepted freeze: geometry.v1 runner + first Discovery result; HTF reuse (H1 rare, D1 2090 candles / 90.57% Stars reused); D1/H4 ChanMid×RSX descriptive CSVs (inventory, containment, latest-attached, same-close 85, one-H4 later-close 462). Typical latest-attached |diff| ~9; EQUAL 0; close-clock split does not change that. Result SHA `f8fee940…d0ccdc0b`. Spec `4b4877e`. Not Lens. NEXT: M15.ChanMid − H1RSX latest-attached when named. Checkpoint `c36afdb`.
