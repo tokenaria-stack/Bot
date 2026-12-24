@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** One `rsx_zone_exit` clause — **Reason:** Fast and Steps are different properties and may both hold. `exitAgeMin`/`exitAgeMax` and dwell min–max ranges — **Reason:** one exact Fast dwell and one `N`. Pick-latest-then-test-N — **Reason:** overlapping lifespans false-fail. Artificial Fast/Steps disjointness — **Reason:** a short poke may satisfy both. Fractal pivots for Steps legs — **Reason:** confirm delay vs short paths; min-run. Baking into Schema 3 / `Row` / `candidate_geometry` / `FeatureRuntime2` — **Reason:** existing RSX replay; no second engine. Implementation, strategy, backtester, optimization in this freeze — **Reason:** spec-only.
 
-**Consequences:** Do not reopen except a real spec defect. Do not start implementation, strategy, or backtester until named. HTTP kline handle, chart host, Jurik warmup, and Steps `searchBars` default stay unresolved. Geometry V1 and M15×H1 latest-attached stay closed/unnamed.
+**Consequences:** Do not reopen except a real spec defect. Do not start implementation, strategy, or backtester until named. HTTP kline handle, chart host, Jurik warmup, and Steps `searchBars` default stay unresolved. Geometry V1 and M15×H1 latest-attached stay closed/unnamed. Checkpoint `e65507b`.
 
 ---
 

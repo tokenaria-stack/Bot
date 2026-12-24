@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1
 
-- Operator accepted freeze: Extreme Fast / Extreme Steps **specification** only (`docs/strategy-lab/STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1.md`). Two independent clause kinds; exact Fast dwell 1/2/3; Steps min-run path; covering-first `N` lifespan on the event TF. Not implemented. Not a strategy or backtester. Git SHA at freeze commit.
+- Operator accepted freeze: Extreme Fast / Extreme Steps **specification** only (`docs/strategy-lab/STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1.md`). Two independent clause kinds; exact Fast dwell 1/2/3; Steps min-run path; covering-first `N` lifespan on the event TF. Not implemented. Not a strategy or backtester. Checkpoint `e65507b`.
 
 ## STRATEGY-LAB-STUDY-GEOMETRY-V1-D1-H4-DESC-1
 
