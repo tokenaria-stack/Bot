@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## STAR-MICROSCOPE-CONDITION-INSPECTION-POLISH-1
+
+- Operator accepted freeze: Microscope All conditions are compact expandable rows (name + color; no verdict words; hide unavailable; clause-keyed fold memory). Explain payload unchanged. Tests: `node web/star_inspection_conditions_test.js`, `node web/star_inspection_grammar_test.js`, `node web/star_lens_panel_test.js`. Checkpoint pending origin SHA.
+
 ## STAR-LENS-RSX-EXTREME-STEPS-BREAK-V2
 
 - Operator accepted freeze: Extreme Steps V2 break-depth membership, min bars to exit, optional exit-accel checkbox; V1 clauses without the new fields unchanged; Go teaching preview in the gear editor. Spec `docs/strategy-lab/STAR-LENS-RSX-EXTREME-STEPS-BREAK-V2.md`. Tests: `go test ./forecast/starlens/ -count=1`, `node web/star_lens_panel_test.js`. Frozen V1 spec untouched. Checkpoint `3df0513`.

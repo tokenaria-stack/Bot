@@ -32,7 +32,7 @@ Slice D1 multi-condition BUILD: [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORK
 Population Stage 1 (Entry catalog): [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-1`.
 Population Stage 2 (picker search): [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-2`.
 Population Stage 3 (lineage picker): [`docs/NOW.md`](docs/NOW.md) `STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3`.
-Microscope Chapter 1 (ordinal + All conditions): [`docs/NOW.md`](docs/NOW.md) `STAR-MICROSCOPE-CHAPTER-1`.
+Microscope Chapter 1 (ordinal + All conditions): [`docs/NOW.md`](docs/NOW.md) `STAR-MICROSCOPE-CHAPTER-1`. Compact All conditions: [`docs/NOW.md`](docs/NOW.md) `STAR-MICROSCOPE-CONDITION-INSPECTION-POLISH-1`.
 Strategy Lab C1 / C1.1 (Lens label explainer): [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-CHAPTER-C1.1`.
 Strategy Lab B2 (1R distance %): [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-CHAPTER-B2`.
 Strategy Lab B1 / B1.1 (Target/Outcome + Advanced fold): [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-CHAPTER-B1.1`.

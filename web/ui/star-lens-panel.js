@@ -5178,6 +5178,7 @@ const StarLens = (() => {
     _setLastForTests,
     getEvaluatedDefinition,
     clauseLabel,
+    fieldLabel,
     validClause,
     defaultFastClause,
     defaultStepsClause,

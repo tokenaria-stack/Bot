@@ -2724,7 +2724,7 @@ async function main() {
     assert.strictEqual(StarLens.resolveExplain('rsxDwell'), StarLens.LABEL_EXPLAIN.rsxDwell);
     assert.strictEqual(StarLens.resolveExplain('rsxSearch'), StarLens.LABEL_EXPLAIN.rsxSearch);
     const insp = fs.readFileSync(path.join(__dirname, 'ui/star-inspection-panel.js'), 'utf8');
-    assert.ok(insp.includes('eventRecordHtml'));
+    assert.ok(insp.includes('Conditions.rowHtml'));
   });
 
   await test('Fast and Steps on one timeframe default to ANY OF', () => {

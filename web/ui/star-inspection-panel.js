@@ -6,6 +6,9 @@ const StarInspection = (() => {
   const Grammar = typeof StarInspectionGrammar !== 'undefined'
     ? StarInspectionGrammar
     : require('./star-inspection-grammar.js');
+  const Conditions = typeof StarInspectionConditions !== 'undefined'
+    ? StarInspectionConditions
+    : require('./star-inspection-conditions.js');
   const Swatches = typeof StarInspectionSwatches !== 'undefined'
     ? StarInspectionSwatches
     : require('./star-inspection-swatches.js');
@@ -25,6 +28,7 @@ const StarInspection = (() => {
   let lastBody = null;
   let lastExplain = null;
   let foldMemory = null;
+  let painting = false;
   let loadSeq = 0;
   let condInfoPinned = false;
 
@@ -218,66 +222,10 @@ const StarInspection = (() => {
     return { ordinal: st.ordinal, walkLength: st.walkLength };
   }
 
-  function clauseLabel(c) {
-    if (typeof StarLens !== 'undefined' && typeof StarLens.clauseLabel === 'function') {
-      const lab = StarLens.clauseLabel(c);
-      if (lab) return lab;
-    }
-    if (!c) return 'clause';
-    return c.kind || 'clause';
-  }
-
-  function condStateClass(result) {
-    if (result === 'pass') return 'star-cond--pass';
-    if (result === 'fail') return 'star-cond--fail';
-    return 'star-cond--unk';
-  }
-
-  function clockMs(ms) {
-    const n = Number(ms);
-    if (!Number.isFinite(n) || n <= 0) return '';
-    return new Date(n).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
-  }
-
-  function eventRecordHtml(ev) {
-    if (!ev || typeof ev !== 'object') return '';
-    const lines = [];
-    const add = (k, v) => {
-      if (v == null || v === '') return;
-      lines.push('<div>' + escapeText(k) + ' ' + escapeText(String(v)) + '</div>');
-    };
-    add('version', ev.version);
-    add('episode', ev.episodeId);
-    if (ev.zoneEntryAt) add('entry', clockMs(ev.zoneEntryAt));
-    if (ev.extremeAt) add('extreme', clockMs(ev.extremeAt));
-    if (ev.exitAt) add('exit', clockMs(ev.exitAt));
-    add('dwellBars', ev.dwellBars);
-    add('durationBars', ev.durationBars);
-    add('age', ev.age);
-    add('N', ev.n);
-    if (ev.validFromAt) add('validFrom', clockMs(ev.validFromAt));
-    if (ev.validToAt) add('validTo', clockMs(ev.validToAt));
-    if (ev.efficiency != null) add('efficiency', ev.efficiency);
-    if (ev.pathLength) add('pathLength', ev.pathLength);
-    if (ev.netProgress) add('netProgress', ev.netProgress);
-    add('steps', ev.stepCount);
-    add('pauses', ev.pauseCount);
-    add('retraces', ev.retraceCount);
-    if (ev.breakStrength != null) add('break', ev.breakStrength);
-    add('breakCount', ev.breakCount);
-    if (ev.breakThreshold != null) add('breakMin', ev.breakThreshold);
-    if (ev.minBarsToExit) add('minBarsToExit', ev.minBarsToExit);
-    if (ev.exitAccel != null) add('exitAccel', ev.exitAccel);
-    add('slowdown', ev.slowdownBars);
-    add('reaccel', ev.reaccelBars);
-    if (ev.postExitSlope != null) add('postExitSlope', ev.postExitSlope);
-    if (!lines.length) return '';
-    return '<div class="star-cond-event">' + lines.join('') + '</div>';
-  }
-
   function conditionsHtml(explain) {
     const open = foldOpen('conditions', true);
-    const n = explain && Array.isArray(explain.clauses) ? explain.clauses.length : 0;
+    const visible = Conditions.visibleItems(explain && explain.clauses);
+    const n = visible.length;
     const sum = '<span class="star-cond-sum"><span>All conditions · <span data-star-cond-count>' + n +
       '</span></span><button type="button" class="nav-info" data-star-cond-info aria-label="' +
       escapeText(CONDITIONS_TIP) + '">i</button></span>';
@@ -287,18 +235,13 @@ const StarInspection = (() => {
         ? 'Parent: in'
         : 'Parent: out') + '</p>';
     }
-    if (!explain || !n) {
+    if (!explain || !(explain.clauses && explain.clauses.length)) {
       body += '<div class="star-empty">No active conditions.</div>';
     } else {
-      body += explain.clauses.map((item) => {
+      body += visible.map((item) => {
         const c = item.clause || item;
-        const lab = clauseLabel(c);
-        const id = c && c.field ? c.field : '';
-        const verdict = item.result ? ' · ' + item.result : '';
-        return '<div class="star-cond ' + condStateClass(item.result) + '">' +
-          '<span class="star-cond-lab">' + escapeText(lab) + verdict +
-          (id ? ' <code>' + escapeText(id) + '</code>' : '') + '</span>' +
-          eventRecordHtml(item.event) + '</div>';
+        const key = Conditions.foldKey(c);
+        return Conditions.rowHtml(item, key, foldOpen(key, false));
       }).join('');
     }
     return '<details class="star-lens-draft star-cond-fold" data-fold="conditions"' + (open ? ' open' : '') + '>' +
@@ -337,11 +280,13 @@ const StarInspection = (() => {
     const captured = captureFolds();
     if (captured) foldMemory = Object.assign({}, captured, foldMemory || {});
     else if (!foldMemory) foldMemory = {};
+    painting = true;
     if (!body) {
       lastBody = null;
       lastExplain = null;
       card.innerHTML = '<p class="star-empty">Select a Star.</p>';
       workspace.selectedIndex = null;
+      painting = false;
       return;
     }
     lastBody = body;
@@ -373,6 +318,7 @@ const StarInspection = (() => {
       fold('path', 'Path', pathBody, true) +
       conditionsHtml(explain) +
       '<section><h3>State</h3>' + groups(body.readings).join('') + '</section>';
+    painting = false;
     fitValueColumns(card);
   }
 
@@ -507,7 +453,13 @@ const StarInspection = (() => {
     }
     const card = root.querySelector('[data-star-card]');
     card.addEventListener('toggle', (ev) => {
-      if (ev.target && ev.target.matches && ev.target.matches('details')) fitValueColumns(card);
+      const el = ev.target;
+      if (!el || !el.matches || !el.matches('details')) return;
+      if (!painting && el.getAttribute && el.getAttribute('data-fold')) {
+        if (!foldMemory) foldMemory = {};
+        foldMemory[el.getAttribute('data-fold')] = !!el.open;
+      }
+      fitValueColumns(card);
     }, true);
     card.addEventListener('click', (ev) => {
       const tri = ev.target && ev.target.closest ? ev.target.closest('[data-metric-tri]') : null;
@@ -517,7 +469,7 @@ const StarInspection = (() => {
       if (!wrap) return;
       const key = wrap.getAttribute('data-metric-key');
       const captured = captureFolds();
-      if (captured) foldMemory = Object.assign({}, captured, foldMemory);
+      if (captured) foldMemory = Object.assign({}, foldMemory || {}, captured);
       if (!foldMemory) foldMemory = {};
       foldMemory['metric:' + key] = wrap.getAttribute('data-open') !== '1';
       paint(lastBody, lastExplain);
@@ -741,7 +693,10 @@ const StarInspection = (() => {
     }
   }
 
-  return { init, noteCursor, noteViewport, getWorkspace, applyWidth, setDest, refresh, CONDITIONS_TIP };
+  return {
+    init, noteCursor, noteViewport, getWorkspace, applyWidth, setDest, refresh, CONDITIONS_TIP,
+    Conditions,
+  };
 })();
 
 if (typeof document !== 'undefined') {

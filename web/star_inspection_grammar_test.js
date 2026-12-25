@@ -95,6 +95,8 @@ test('microscope identity uses StarResearch ordinal, not a second count', () => 
   assert.ok(!src.includes("Star ' + escapeText(body.index + 1)"));
   assert.ok(src.includes('All conditions ·'));
   assert.ok(src.includes('/api/research/star-lens/explain'));
+  assert.ok(src.includes('Conditions.rowHtml'));
+  assert.ok(!src.includes('eventRecordHtml'));
   assert.ok(!src.includes('holdContinuous'));
   assert.ok(!src.includes('same_direction'));
 });

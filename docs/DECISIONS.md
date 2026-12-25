@@ -261,6 +261,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STAR-MICROSCOPE-CONDITION-INSPECTION-POLISH-1 — compact All conditions (Dec 2026)
+
+**Context:** Microscope All conditions dumped the raw Explain `event` object (episode ids, clocks, efficiency, path length). The list was unreadable. Operator asked for one name line per rule, settings inside expand, no right-hand PASS/FAIL/UNAVAILABLE text, no UNAVAILABLE rows, and expand state that survives Star change.
+
+**Decision:** Shape existing Explain JSON in the UI. Collapsed row is timeframe + name, colored by pass/fail. Expand shows type-specific essentials (Steps V2: direction, break vs required, bars to exit, optional exit accel, Search; Fast: dwell vs required, N, Search). Hide `unavailable`. Persist fold by clause identity on toggle; ignore toggle while remounting. No Go membership or Explain schema change.
+
+**Rejected:** Settings on the collapsed line (GPT draft) — **Reason:** operator required simple rows. A second JS explanation engine — **Reason:** presentation only. Showing unavailable as gray rows — **Reason:** operator forbade display. Index-keyed folds — **Reason:** hiding unavailable reorders rows and remount forgot native collapse.
+
+**Consequences:** Operator accepted and froze. Chapter 1 Explain contract unchanged. Tests: `node web/star_inspection_conditions_test.js`. Do not reopen except a real defect.
+
+---
+
 ## STAR-MICROSCOPE-CHAPTER-1 — walk ordinal and per-Star condition explain (Dec 2026)
 
 **Context:** Microscope titled Stars by universe `index+1` while the navigator used Lens walk ordinal `k / N`. Slice E still had no per-Star All conditions. Membership AND in Go already existed; the UI needed pass/fail/unavailable without a second engine.

@@ -273,6 +273,8 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **STAR-LENS-CHROME-1** operator accepted 2026-12-20, **not a freeze tag.** Sticky counts; intro `i`; catalog group bars. Status `docs/NOW.md`.
 
+**STAR-MICROSCOPE-CONDITION-INSPECTION-POLISH-1 ✅ frozen (SHA in NOW after commit).** Compact All conditions rows; hide unavailable; fold persists across Stars. Explain/membership unchanged.
+
 **STAR-MICROSCOPE-CHAPTER-1 ✅ frozen `2afed4f`.** Walk ordinal `k / N`; last-Evaluate All conditions; Go Explain; parent line separate. D2 is not this freeze.
 
 **STAR-RESEARCH-WORKSPACE-V1-POP-STAGE-3 ✅ frozen `8b7608a`.** Lineage-only picker; BASED/SAVED; retire skip; folders/Copy/Delete. Slice E became `STAR-MICROSCOPE-CHAPTER-1`.
