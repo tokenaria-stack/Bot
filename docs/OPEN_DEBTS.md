@@ -229,7 +229,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **POPULATION-LENS-DISPLAY-V2 ✅ frozen.** Report `research/cleanup/POPULATION-LENS-DISPLAY-V2.txt`. Population Stars sit on the 15m candle, green up / red down. The rail scrolls. Show is not Save.
 
-**STAR-LENS-RSX-EXTREME-STEPS-BREAK-V2 ✅ frozen (SHA in record commit).** `docs/strategy-lab/STAR-LENS-RSX-EXTREME-STEPS-BREAK-V2.md`. Steps V2 break-depth membership + compact gear preview. V1 covering-exit when V2 fields omitted. Frozen V1 spec unchanged.
+**STAR-LENS-RSX-EXTREME-STEPS-BREAK-V2 ✅ frozen `3df0513`.** `docs/strategy-lab/STAR-LENS-RSX-EXTREME-STEPS-BREAK-V2.md`. Steps V2 break-depth membership + compact gear preview. V1 covering-exit when V2 fields omitted. Frozen V1 spec unchanged.
 
 **STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1 ✅ frozen as specification `e65507b`.** `docs/strategy-lab/STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1.md`. Extreme Fast / Extreme Steps Lens events. Spec freeze. Fast/Steps implementation in `f9738c3`. Break V2 is **STAR-LENS-RSX-EXTREME-STEPS-BREAK-V2**.
 

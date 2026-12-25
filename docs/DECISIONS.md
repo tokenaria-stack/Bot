@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Forcing min-steps = 2 — **Reason:** references vary; not the visual grammar. Absolute `PauseSlope` as the shape slider — **Reason:** smoothed RSX still moves more than 0.15/bar on a shoulder. Fastest-since-extremum pace — **Reason:** later slower legs look like breaks. Peak-basin / pace-floor controls — **Reason:** operator asked for simpler curvature. Epsilon on exit equality — **Reason:** operator forbade it until asked. Three static preview cards — **Reason:** not an adjuster. Morphing market data in the preview — **Reason:** teaching curve is synthetic.
 
-**Consequences:** Do not reopen except a real defect. Do not treat as strategy or backtester authorization. V1 spec `STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1` stays frozen separately.
+**Consequences:** Do not reopen except a real defect. Do not treat as strategy or backtester authorization. V1 spec `STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1` stays frozen separately. Checkpoint `3df0513`.
 
 ---
 
