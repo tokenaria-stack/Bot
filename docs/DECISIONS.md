@@ -269,7 +269,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Settings on the collapsed line (GPT draft) — **Reason:** operator required simple rows. A second JS explanation engine — **Reason:** presentation only. Showing unavailable as gray rows — **Reason:** operator forbade display. Index-keyed folds — **Reason:** hiding unavailable reorders rows and remount forgot native collapse.
 
-**Consequences:** Operator accepted and froze. Chapter 1 Explain contract unchanged. Tests: `node web/star_inspection_conditions_test.js`. Do not reopen except a real defect.
+**Consequences:** Operator accepted and froze. Chapter 1 Explain contract unchanged. Tests: `node web/star_inspection_conditions_test.js`. Do not reopen except a real defect. Checkpoint `533a0a1`.
 
 ---
 
