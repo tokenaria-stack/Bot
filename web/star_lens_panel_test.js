@@ -2697,11 +2697,15 @@ async function main() {
     assert.strictEqual(steps.searchBars, 40);
     assert.strictEqual(StarLens.sectionInterval('Daily'), '1d');
     assert.ok(StarLens.validClause(steps));
-    assert.strictEqual(StarLens.clauseLabel(steps), '1h Extreme Steps N 8');
+    assert.strictEqual(StarLens.clauseLabel(steps), '1h Extreme Steps N 8 break 60% bars 7');
     assert.ok(!StarLens.validClause({ kind: 'rsx_extreme_fast', interval: '15m', dwell: 4, n: 8, searchBars: 16 }));
     StarLens._resetForTests();
     StarLens.setPersistEnabled(false);
     const html = StarLens.eventRowsHtml('15m');
+    assert.ok(!html.includes('data-rsx-break-pct'));
+    assert.ok(!html.includes('data-rsx-min-step'));
+    assert.ok(!html.includes('data-rsx-pause'));
+    assert.ok(!html.includes('data-rsx-retrace'));
     assert.ok(html.includes('Extreme Fast'));
     assert.ok(html.includes('Extreme Steps'));
     assert.ok(html.includes('star-rsx-event-name'));
@@ -2715,6 +2719,7 @@ async function main() {
     assert.ok(!src.includes('data-rsx-event-edit'));
     assert.ok(!src.includes('data-rsx-direction'));
     assert.ok(src.includes("b.band === 'rsx') html += eventRowsHtml"));
+    assert.ok(src.includes('data-rsx-break-pct'));
     assert.ok(src.includes("xh('rsxDwell'"));
     assert.strictEqual(StarLens.resolveExplain('rsxDwell'), StarLens.LABEL_EXPLAIN.rsxDwell);
     assert.strictEqual(StarLens.resolveExplain('rsxSearch'), StarLens.LABEL_EXPLAIN.rsxSearch);

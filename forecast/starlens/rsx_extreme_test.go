@@ -567,6 +567,196 @@ func TestNewExtremeJSONOmitsDirection(t *testing.T) {
 	}
 }
 
+func TestBreakV2SmoothFailsPositiveThreshold(t *testing.T) {
+	rsx := pad50([]float64{50, 20, 24, 28, 33}, 16)
+	s := src15(rsx)
+	series := s["15m"]
+	row := eventRow(series, 12)
+	c := stepsClause(8, 12)
+	c.BreakStrength = f64(0.3)
+	views, err := ExplainSource(row, []Clause{c}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views[0].Result != VerdictFail {
+		t.Fatalf("smooth got %s B=%v", views[0].Result, views[0].Event)
+	}
+}
+
+func TestBreakV2ShoulderAndReversal(t *testing.T) {
+	// Speeds after 20: +3, +1, -0.5, +3, +8 → v_before=3, vmin=-0.5, B=1.167
+	rsx := pad50([]float64{50, 20, 23, 24, 23.5, 26.5, 34.5}, 16)
+	s := src15(rsx)
+	series := s["15m"]
+	row := eventRow(series, 14)
+	low := stepsClause(8, 14)
+	low.BreakStrength = f64(0.3)
+	high := stepsClause(8, 14)
+	high.BreakStrength = f64(2)
+	rev := stepsClause(8, 14)
+	rev.BreakStrength = f64(1)
+	views, err := ExplainSource(row, []Clause{low}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views[0].Result != VerdictPass || views[0].Event == nil || views[0].Event.BreakCount < 1 {
+		t.Fatalf("shoulder %+v", views[0])
+	}
+	if views[0].Event.BreakStrength <= 1 {
+		t.Fatalf("reversal should exceed 100%% got %f", views[0].Event.BreakStrength)
+	}
+	views, err = ExplainSource(row, []Clause{high}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views[0].Result != VerdictFail {
+		t.Fatalf("high threshold %s", views[0].Result)
+	}
+	views, err = ExplainSource(row, []Clause{rev}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views[0].Result != VerdictPass {
+		t.Fatalf("100%% reversal %s", views[0].Result)
+	}
+}
+
+func TestBreakV2ThresholdMonotone(t *testing.T) {
+	rsx := pad50([]float64{50, 20, 23, 24, 23.5, 26.5, 34.5}, 16)
+	s := src15(rsx)
+	series := s["15m"]
+	row := eventRow(series, 14)
+	parent, err := OutcomeUniverse([]Row{row})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var prev int
+	for i, th := range []float64{0, 0.2, 0.5, 1, 3} {
+		c := stepsClause(8, 14)
+		c.BreakStrength = f64(th)
+		got, err := EvaluateSource(parent, []Row{row}, []Clause{c}, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := len(got.Pass)
+		if i > 0 && n > prev {
+			t.Fatalf("threshold %g pass %d > prev %d", th, n, prev)
+		}
+		prev = n
+	}
+}
+
+func TestBreakV2MinBarsToExit(t *testing.T) {
+	rsx := pad50([]float64{50, 20, 23, 24, 23.5, 26.5, 34.5}, 16)
+	s := src15(rsx)
+	series := s["15m"]
+	row := eventRow(series, 14)
+	ok := stepsClause(8, 14)
+	ok.MinBarsToExit = 5
+	fail := stepsClause(8, 14)
+	fail.MinBarsToExit = 8
+	views, err := ExplainSource(row, []Clause{ok, fail}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views[0].Result != VerdictPass || views[1].Result != VerdictFail {
+		t.Fatalf("%s %s dur=%d", views[0].Result, views[1].Result, views[0].Event.DurationBars)
+	}
+}
+
+func TestBreakV2ExitAccel(t *testing.T) {
+	slow := pad50([]float64{50, 18, 22, 20, 26, 30, 32}, 16) // last speeds +4 then +2
+	fast := pad50([]float64{50, 18, 22, 20, 24, 26, 34}, 16) // last speeds +2 then +8
+	eq := pad50([]float64{50, 18, 22, 20, 24, 28, 32}, 16)   // last speeds +4 then +4
+	c := stepsClause(8, 14)
+	c.RequireExitAccel = true
+	for _, tc := range []struct {
+		rsx    []float64
+		result string
+	}{
+		{slow, VerdictFail},
+		{fast, VerdictPass},
+		{eq, VerdictPass},
+	} {
+		s := src15(tc.rsx)
+		row := eventRow(s["15m"], 14)
+		views, err := ExplainSource(row, []Clause{c}, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if views[0].Result != tc.result {
+			t.Fatalf("want %s got %s", tc.result, views[0].Result)
+		}
+	}
+	off := stepsClause(8, 14)
+	s := src15(slow)
+	row := eventRow(s["15m"], 14)
+	views, err := ExplainSource(row, []Clause{off}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views[0].Result != VerdictPass {
+		t.Fatalf("checkbox off %s", views[0].Result)
+	}
+}
+
+func TestBreakV2LegacyOmitsFilter(t *testing.T) {
+	rsx := pad50([]float64{50, 20, 24, 28, 33}, 16)
+	s := src15(rsx)
+	series := s["15m"]
+	row := eventRow(series, 12)
+	c := stepsClause(8, 12)
+	views, err := ExplainSource(row, []Clause{c}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views[0].Result != VerdictPass {
+		t.Fatalf("v1 smooth %s", views[0].Result)
+	}
+	if views[0].Event != nil && views[0].Event.Version != rsxExtremeStepsVersion {
+		t.Fatalf("version %s", views[0].Event.Version)
+	}
+}
+
+func TestClassifyStepsPreview(t *testing.T) {
+	c := stepsClause(8, 16)
+	c.BreakStrength = f64(0.3)
+	c.MinBarsToExit = 7
+	samples := ClassifyStepsPreview(c)
+	if len(samples) != 1 {
+		t.Fatalf("n %d", len(samples))
+	}
+	if samples[0].DurationBars != 7 || !samples[0].Pass {
+		t.Fatalf("%+v", samples[0])
+	}
+	c.MinBarsToExit = 3
+	short := ClassifyStepsPreview(c)
+	if short[0].DurationBars != 3 {
+		t.Fatalf("bars %d", short[0].DurationBars)
+	}
+	c.MinBarsToExit = 7
+	c.BreakStrength = f64(1.2)
+	rev := ClassifyStepsPreview(c)
+	if rev[0].BreakStrength < 1 {
+		t.Fatalf("reversal shape %f", rev[0].BreakStrength)
+	}
+}
+
+func TestScanSpeedBreaks(t *testing.T) {
+	b, n, _, _ := scanSpeedBreaks([]float64{1, 2, 3, 4})
+	if n != 0 || b != 0 {
+		t.Fatalf("smooth %f %d", b, n)
+	}
+	b, n, _, _ = scanSpeedBreaks([]float64{3, 1, 2})
+	if n != 1 || b < 0.6 {
+		t.Fatalf("dip %f %d", b, n)
+	}
+	b, n, _, _ = scanSpeedBreaks([]float64{2, -1, 3})
+	if n != 1 || b <= 1 {
+		t.Fatalf("rev %f %d", b, n)
+	}
+}
+
 func TestShortSearchUnavailable(t *testing.T) {
 	rsx := []float64{50, 20, 50, 50}
 	s := src15(rsx)

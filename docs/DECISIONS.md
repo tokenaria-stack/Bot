@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STAR-LENS-RSX-EXTREME-STEPS-BREAK-V2 — Steps break-depth membership (Dec 2026)
+
+**Context:** Extreme Steps V1 selected any covering zone exit. Path knobs (`minStepDelta`, `pauseSlope`, `minRetraceDelta`) were descriptive only, so Stars often did not match the operator’s recovery-from-extremum shapes. The operator wanted a compact visual editor for interruption strength and duration, not a staircase counter.
+
+**Decision:** Freeze Break V2. Membership uses signed speed toward the exit; a break is a slowdown then resumption; strength `1 − v_min / v_before` (reversal > 100%). Filters: `breakStrength`, `minBarsToExit`, optional exact `v_exit >= v_previous`. Omitted fields keep V1. New inserts default break 60% and 7 bars. Gear shows one Go-synthesized minimum Long pattern (not market data). Search stays; V1 path knobs stay in JSON, off the editor. Fast and the frozen V1 spec file are unchanged.
+
+**Rejected:** Forcing min-steps = 2 — **Reason:** references vary; not the visual grammar. Absolute `PauseSlope` as the shape slider — **Reason:** smoothed RSX still moves more than 0.15/bar on a shoulder. Fastest-since-extremum pace — **Reason:** later slower legs look like breaks. Peak-basin / pace-floor controls — **Reason:** operator asked for simpler curvature. Epsilon on exit equality — **Reason:** operator forbade it until asked. Three static preview cards — **Reason:** not an adjuster. Morphing market data in the preview — **Reason:** teaching curve is synthetic.
+
+**Consequences:** Do not reopen except a real defect. Do not treat as strategy or backtester authorization. V1 spec `STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1` stays frozen separately.
+
+---
+
 ## LENS-GROUP-SELECTION-OPERATOR-FIX-1 — Group-as operator retention (Dec 2026)
 
 **Context:** After selecting two All Conditions rows, choosing Any of in the selection toolbar immediately reverted to All of. Changing an already created group's operator worked.

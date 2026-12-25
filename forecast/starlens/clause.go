@@ -42,10 +42,13 @@ type Clause struct {
 	Dwell           int      `json:"dwell,omitempty"`
 	N               int      `json:"n,omitempty"`
 	SearchBars      int      `json:"searchBars,omitempty"`
-	MinStepDelta    *float64 `json:"minStepDelta,omitempty"`
-	PauseSlope      *float64 `json:"pauseSlope,omitempty"`
-	MinRetraceDelta *float64 `json:"minRetraceDelta,omitempty"`
-	PostExitBars    int      `json:"postExitBars,omitempty"`
+	MinStepDelta     *float64 `json:"minStepDelta,omitempty"`
+	PauseSlope       *float64 `json:"pauseSlope,omitempty"`
+	MinRetraceDelta  *float64 `json:"minRetraceDelta,omitempty"`
+	PostExitBars     int      `json:"postExitBars,omitempty"`
+	BreakStrength    *float64 `json:"breakStrength,omitempty"`
+	MinBarsToExit    int      `json:"minBarsToExit,omitempty"`
+	RequireExitAccel bool     `json:"requireExitAccel,omitempty"`
 }
 
 // Continuous is a threshold on one outcome field.
@@ -180,7 +183,11 @@ func (c Clause) key() string {
 		if c.MinRetraceDelta != nil {
 			mr = *c.MinRetraceDelta
 		}
-		return fmt.Sprintf("steps:%s:%d:%d:%g:%g:%g", c.Interval, c.N, c.SearchBars, ms, ps, mr)
+		bs := 0.0
+		if c.BreakStrength != nil {
+			bs = *c.BreakStrength
+		}
+		return fmt.Sprintf("steps:%s:%d:%d:%g:%g:%g:%g:%d:%t", c.Interval, c.N, c.SearchBars, ms, ps, mr, bs, c.MinBarsToExit, c.RequireExitAccel)
 	default:
 		return "unknown"
 	}

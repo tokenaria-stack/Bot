@@ -229,7 +229,9 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **POPULATION-LENS-DISPLAY-V2 ✅ frozen.** Report `research/cleanup/POPULATION-LENS-DISPLAY-V2.txt`. Population Stars sit on the 15m candle, green up / red down. The rail scrolls. Show is not Save.
 
-**STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1 ✅ frozen as specification `e65507b`.** `docs/strategy-lab/STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1.md`. Extreme Fast / Extreme Steps Lens events. Spec only. Implementation when named.
+**STAR-LENS-RSX-EXTREME-STEPS-BREAK-V2 ✅ frozen (SHA in record commit).** `docs/strategy-lab/STAR-LENS-RSX-EXTREME-STEPS-BREAK-V2.md`. Steps V2 break-depth membership + compact gear preview. V1 covering-exit when V2 fields omitted. Frozen V1 spec unchanged.
+
+**STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1 ✅ frozen as specification `e65507b`.** `docs/strategy-lab/STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1.md`. Extreme Fast / Extreme Steps Lens events. Spec freeze. Fast/Steps implementation in `f9738c3`. Break V2 is **STAR-LENS-RSX-EXTREME-STEPS-BREAK-V2**.
 
 **STRATEGY-LAB-STUDY-GEOMETRY-V1-D1-H4-DESC-1 ✅ frozen `c36afdb`.** Geometry.v1 runner + result `f8fee940…d0ccdc0b`. HTF reuse + D1/H4 descriptive CSVs. Typical latest-attached |diff| ~9; 85 vs 462 one-H4 close split does not change it. Not Lens. NEXT: M15.ChanMid − H1RSX latest-attached when named.
 

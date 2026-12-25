@@ -10,7 +10,8 @@ import (
 
 const (
 	rsxExtremeFastVersion  = "rsx-extreme-fast-v1"
-	rsxExtremeStepsVersion = "rsx-extreme-steps-v1"
+	rsxExtremeStepsVersion   = "rsx-extreme-steps-v1"
+	rsxExtremeStepsVersionV2 = "rsx-extreme-steps-v2"
 
 	rsxZoneLow  = 30.0
 	rsxZoneHigh = 70.0
@@ -70,6 +71,12 @@ func (c Clause) validateExtreme() error {
 		if *c.PauseSlope < 0 || *c.PauseSlope >= *c.MinStepDelta {
 			return fmt.Errorf("starlens: pauseSlope")
 		}
+		if c.BreakStrength != nil && *c.BreakStrength < 0 {
+			return fmt.Errorf("starlens: breakStrength")
+		}
+		if c.MinBarsToExit < 0 {
+			return fmt.Errorf("starlens: minBarsToExit")
+		}
 	}
 	return nil
 }
@@ -91,6 +98,12 @@ type extremeEpisode struct {
 	retraceCount     int
 	slowdown         int
 	reaccel          int
+	breakMax         float64
+	breakCount       int
+	breakFrom        int
+	breakTo          int
+	exitAccelOK      bool
+	exitAccelSet     bool
 }
 
 // ExtremeEvent is the Go-selected Fast/Steps record for Explain.
@@ -112,9 +125,16 @@ type ExtremeEvent struct {
 	StepCount     int             `json:"stepCount,omitempty"`
 	PauseCount    int             `json:"pauseCount,omitempty"`
 	RetraceCount  int             `json:"retraceCount,omitempty"`
-	SlowdownBars  int             `json:"slowdownBars,omitempty"`
-	ReaccelBars   int             `json:"reaccelBars,omitempty"`
-	PostExitSlope *float64        `json:"postExitSlope,omitempty"`
+	SlowdownBars     int      `json:"slowdownBars,omitempty"`
+	ReaccelBars      int      `json:"reaccelBars,omitempty"`
+	PostExitSlope    *float64 `json:"postExitSlope,omitempty"`
+	BreakStrength    float64  `json:"breakStrength,omitempty"`
+	BreakCount       int      `json:"breakCount,omitempty"`
+	BreakFromAt      int64    `json:"breakFromAt,omitempty"`
+	BreakToAt        int64    `json:"breakToAt,omitempty"`
+	ExitAccel        *bool    `json:"exitAccel,omitempty"`
+	BreakThreshold   *float64 `json:"breakThreshold,omitempty"`
+	MinBarsToExit    int      `json:"minBarsToExit,omitempty"`
 	ValidFromAt   int64           `json:"validFromAt,omitempty"`
 	ValidToAt     int64           `json:"validToAt,omitempty"`
 	Age           int             `json:"age,omitempty"`
@@ -128,8 +148,11 @@ type ExtremeSettings struct {
 	SearchBars      int      `json:"searchBars"`
 	MinStepDelta    *float64 `json:"minStepDelta,omitempty"`
 	PauseSlope      *float64 `json:"pauseSlope,omitempty"`
-	MinRetraceDelta *float64 `json:"minRetraceDelta,omitempty"`
-	PostExitBars    int      `json:"postExitBars,omitempty"`
+	MinRetraceDelta  *float64 `json:"minRetraceDelta,omitempty"`
+	PostExitBars     int      `json:"postExitBars,omitempty"`
+	BreakStrength    *float64 `json:"breakStrength,omitempty"`
+	MinBarsToExit    int      `json:"minBarsToExit,omitempty"`
+	RequireExitAccel bool     `json:"requireExitAccel,omitempty"`
 }
 
 func (c Clause) extremeSettings() ExtremeSettings {
@@ -141,6 +164,9 @@ func (c Clause) extremeSettings() ExtremeSettings {
 		s.MinStepDelta = c.MinStepDelta
 		s.PauseSlope = c.PauseSlope
 		s.MinRetraceDelta = c.MinRetraceDelta
+		s.BreakStrength = c.BreakStrength
+		s.MinBarsToExit = c.MinBarsToExit
+		s.RequireExitAccel = c.RequireExitAccel
 	}
 	return s
 }
@@ -292,7 +318,79 @@ func completeEpisode(rsx []float64, dir string, entry, ext, exit int, c Clause) 
 	if c.Kind == KindRSXExtremeSteps && c.MinStepDelta != nil && c.PauseSlope != nil && c.MinRetraceDelta != nil {
 		measureSteps(&ep, rsx, dir, *c.MinStepDelta, *c.PauseSlope, *c.MinRetraceDelta)
 	}
+	if c.Kind == KindRSXExtremeSteps {
+		measureBreakV2(&ep, rsx, dir)
+	}
 	return ep
+}
+
+func (c Clause) usesStepsV2() bool {
+	return c.Kind == KindRSXExtremeSteps && (c.BreakStrength != nil || c.MinBarsToExit > 0 || c.RequireExitAccel)
+}
+
+// measureBreakV2 fills breakMax / breakCount from signed speed toward the exit.
+func measureBreakV2(ep *extremeEpisode, rsx []float64, dir string) {
+	s := pathSign(dir)
+	if ep.exit <= ep.ext {
+		return
+	}
+	n := ep.exit - ep.ext
+	v := make([]float64, n)
+	for i := 0; i < n; i++ {
+		k := ep.ext + 1 + i
+		v[i] = s * (rsx[k] - rsx[k-1])
+	}
+	if n >= 2 {
+		ep.exitAccelSet = true
+		ep.exitAccelOK = v[n-1] >= v[n-2]
+	}
+	maxB, count, from, to := scanSpeedBreaks(v)
+	ep.breakMax = maxB
+	ep.breakCount = count
+	if count > 0 {
+		ep.breakFrom = ep.ext + 1 + from
+		ep.breakTo = ep.ext + 1 + to
+	}
+}
+
+func scanSpeedBreaks(v []float64) (maxB float64, count, from, to int) {
+	i := 0
+	for i < len(v) {
+		for i+1 < len(v) && v[i+1] >= v[i] {
+			i++
+		}
+		peak := i
+		if peak+1 >= len(v) || v[peak+1] >= v[peak] {
+			i++
+			continue
+		}
+		vmin := v[peak]
+		i = peak
+		for i+1 < len(v) && v[i+1] <= v[i] {
+			i++
+			if v[i] < vmin {
+				vmin = v[i]
+			}
+		}
+		if i+1 >= len(v) || v[i+1] <= v[i] {
+			i++
+			continue
+		}
+		rise := i
+		for i+1 < len(v) && v[i+1] >= v[i] {
+			i++
+		}
+		if v[peak] > 0 && vmin < v[peak] {
+			b := 1 - vmin/v[peak]
+			count++
+			if b > maxB {
+				maxB = b
+				from = peak
+				to = rise
+			}
+		}
+	}
+	return
 }
 
 func measureSteps(ep *extremeEpisode, rsx []float64, dir string, minStep, pause, minRetrace float64) {
@@ -396,6 +494,17 @@ func pickCovering(eps []extremeEpisode, t int, c Clause) (*extremeEpisode, bool)
 		if c.Kind == KindRSXExtremeFast && eps[i].dwell != c.Dwell {
 			continue
 		}
+		if c.Kind == KindRSXExtremeSteps {
+			if c.MinBarsToExit > 0 && eps[i].duration < c.MinBarsToExit {
+				continue
+			}
+			if c.BreakStrength != nil && eps[i].breakMax < *c.BreakStrength {
+				continue
+			}
+			if c.RequireExitAccel && (!eps[i].exitAccelSet || !eps[i].exitAccelOK) {
+				continue
+			}
+		}
 		hits = append(hits, i)
 	}
 	if len(hits) == 0 {
@@ -439,7 +548,28 @@ func (c Clause) packEvent(series ClosedRSXSeries, ep extremeEpisode, t int) *Ext
 		return rec
 	}
 	rec.Version = rsxExtremeStepsVersion
+	if c.usesStepsV2() {
+		rec.Version = rsxExtremeStepsVersionV2
+	}
 	rec.DurationBars = ep.duration
+	rec.BreakStrength = ep.breakMax
+	rec.BreakCount = ep.breakCount
+	if ep.breakCount > 0 && ep.breakFrom >= 0 && ep.breakFrom < len(series.Opens) {
+		rec.BreakFromAt = series.Opens[ep.breakFrom]
+	}
+	if ep.breakCount > 0 && ep.breakTo >= 0 && ep.breakTo < len(series.Opens) {
+		rec.BreakToAt = series.Opens[ep.breakTo]
+	}
+	if c.BreakStrength != nil {
+		rec.BreakThreshold = c.BreakStrength
+	}
+	if c.MinBarsToExit > 0 {
+		rec.MinBarsToExit = c.MinBarsToExit
+	}
+	if c.RequireExitAccel && ep.exitAccelSet {
+		ok := ep.exitAccelOK
+		rec.ExitAccel = &ok
+	}
 	rec.NetProgress = ep.net
 	rec.PathLength = ep.pathLen
 	if ep.efficiencyOK {

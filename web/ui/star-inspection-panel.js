@@ -263,6 +263,11 @@ const StarInspection = (() => {
     add('steps', ev.stepCount);
     add('pauses', ev.pauseCount);
     add('retraces', ev.retraceCount);
+    if (ev.breakStrength != null) add('break', ev.breakStrength);
+    add('breakCount', ev.breakCount);
+    if (ev.breakThreshold != null) add('breakMin', ev.breakThreshold);
+    if (ev.minBarsToExit) add('minBarsToExit', ev.minBarsToExit);
+    if (ev.exitAccel != null) add('exitAccel', ev.exitAccel);
     add('slowdown', ev.slowdownBars);
     add('reaccel', ev.reaccelBars);
     if (ev.postExitSlope != null) add('postExitSlope', ev.postExitSlope);

@@ -482,6 +482,30 @@ func wireEvent(name string, pic starlens.EventPicture) lensEventWire {
 	}
 }
 
+func (d *DashboardServer) handleStarLensStepsPreview(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var c starlens.Clause
+	if err := json.NewDecoder(r.Body).Decode(&c); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	c.Kind = starlens.KindRSXExtremeSteps
+	if c.Interval == "" {
+		c.Interval = "15m"
+	}
+	if c.N < 1 {
+		c.N = 8
+	}
+	if c.SearchBars < c.N+2 {
+		c.SearchBars = c.N + 2
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"samples": starlens.ClassifyStepsPreview(c)})
+}
+
 func (d *DashboardServer) handleStarLensEvaluate(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
