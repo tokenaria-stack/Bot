@@ -1,7 +1,9 @@
 /**
- * STAR-RESEARCH-OVERLAY-1 / STAR-CHART-VISUAL-DISPLAY-V1.
+ * STAR-RESEARCH-OVERLAY-1 / STAR-CHART-VISUAL-DISPLAY-V1 /
+ * STAR-MICROSCOPE-TPSL-BOX-POLISH-1.
  * Selected Star and path from the certified row. Population glyphs are canvas.
  * Does not compute a swing, ATR, stop, entry, or R, and does not move the camera.
+ * TP/SL paint is visual only: fills and 1/2/3 labels. Geometry is the certified prices.
  */
 const StarResearchOverlay = (() => {
   const STAR_UP = '#00E676';
@@ -10,6 +12,11 @@ const StarResearchOverlay = (() => {
   const WINDOW_BARS = 96;
   const BAR_SEC = 15 * 60;
   const OUTLINE = '#111111';
+  const FILL_TP = 'rgba(38, 166, 154, 0.16)';
+  const FILL_SL = 'rgba(239, 83, 80, 0.16)';
+  const ENTRY_LINE = 'rgba(255, 255, 255, 0.88)';
+  const R_LINE = 'rgba(230, 235, 240, 0.55)';
+  const R_LABEL = 'rgba(196, 202, 212, 0.95)';
 
   function chartSec(ms) {
     const n = Number(ms);
@@ -158,17 +165,6 @@ const StarResearchOverlay = (() => {
         position: side === 'down' ? 'aboveBar' : 'belowBar',
         color: STAR_SELECTED,
         shape: side === 'down' ? 'arrowDown' : 'arrowUp',
-        text: 'Star',
-      });
-    }
-    const swingTime = chartSec(row.swingAt);
-    const swingWick = finite(row.swingWick);
-    if (swingTime != null && swingWick != null) {
-      markers.push({
-        time: swingTime,
-        position: side === 'down' ? 'aboveBar' : 'belowBar',
-        color: '#5b8def',
-        shape: 'circle',
       });
     }
     const entryTime = chartSec(row.entryAt);
@@ -184,9 +180,9 @@ const StarResearchOverlay = (() => {
       lines.push({
         id: 'entry',
         price: entry,
-        color: entryColor,
-        title: 'entry',
-        dash: [6, 4],
+        color: ENTRY_LINE,
+        title: '',
+        dash: [],
       });
     }
     const stop = finite(row.stopPrice);
@@ -194,8 +190,8 @@ const StarResearchOverlay = (() => {
       lines.push({
         id: 'stop',
         price: stop,
-        color: '#ff5a6a',
-        title: 'stop',
+        color: FILL_SL,
+        title: '',
         dash: [],
       });
       const distance = Math.abs(entry - stop);
@@ -204,9 +200,9 @@ const StarResearchOverlay = (() => {
         lines.push({
           id: 'r' + n,
           price: entry + dir * n * distance,
-          color: n === 1 ? '#c9a227' : (n === 2 ? '#e0c36a' : '#f3e2a8'),
-          title: n + 'R',
-          dash: [2, 4],
+          color: R_LINE,
+          title: String(n),
+          dash: [4, 4],
         });
       }
     }
@@ -354,27 +350,53 @@ const StarResearchOverlay = (() => {
           try { x1 = ts.timeToCoordinate(this._owner.toSec); } catch { x1 = null; }
         }
         const haveSpan = x0 != null && x1 != null && Number.isFinite(x0) && Number.isFinite(x1);
-        ctx.font = (12 * vr) + 'px sans-serif';
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'bottom';
+        function yOf(id) {
+          const line = lines.find((item) => item.id === id);
+          if (!line) return null;
+          let y = null;
+          try { y = series.priceToCoordinate(line.price); } catch { y = null; }
+          return (y != null && Number.isFinite(y)) ? y : null;
+        }
+        const left = haveSpan ? Math.round(Math.min(x0, x1) * hr) : 0;
+        const right = haveSpan ? Math.round(Math.max(x0, x1) * hr) : 0;
+        const width = right - left;
+        const yEntry = yOf('entry');
+        const yStop = yOf('stop');
+        const yR3 = yOf('r3');
+        if (haveSpan && width > 0 && yEntry != null && yStop != null) {
+          const pe = yEntry * vr;
+          const ps = yStop * vr;
+          ctx.fillStyle = FILL_SL;
+          ctx.fillRect(left, Math.min(pe, ps), width, Math.abs(ps - pe));
+        }
+        if (haveSpan && width > 0 && yEntry != null && yR3 != null) {
+          const pe = yEntry * vr;
+          const p3 = yR3 * vr;
+          ctx.fillStyle = FILL_TP;
+          ctx.fillRect(left, Math.min(pe, p3), width, Math.abs(p3 - pe));
+        }
+        ctx.font = (11 * vr) + 'px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
         for (let i = 0; i < lines.length; i++) {
           const line = lines[i];
           let y = null;
           try { y = series.priceToCoordinate(line.price); } catch { y = null; }
           if (y == null || !Number.isFinite(y) || !haveSpan) continue;
+          if (line.id === 'stop') continue;
           const py = Math.round(y * vr);
-          const left = Math.round(Math.min(x0, x1) * hr);
-          const right = Math.round(Math.max(x0, x1) * hr);
           ctx.beginPath();
           ctx.strokeStyle = line.color;
           ctx.lineWidth = Math.max(1, vr);
-          ctx.setLineDash(Array.isArray(line.dash) ? line.dash.map((d) => d * hr) : []);
+          ctx.setLineDash(Array.isArray(line.dash) && line.dash.length
+            ? line.dash.map((d) => d * hr) : []);
           ctx.moveTo(left, py);
           ctx.lineTo(right, py);
           ctx.stroke();
           ctx.setLineDash([]);
-          ctx.fillStyle = line.color;
-          ctx.fillText(line.title, right, py - 2 * vr);
+          if (!line.title) continue;
+          ctx.fillStyle = R_LABEL;
+          ctx.fillText(line.title, right + 6 * hr, py);
         }
       });
     }

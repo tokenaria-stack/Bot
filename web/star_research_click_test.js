@@ -158,7 +158,8 @@ async function main() {
     assert.deepStrictEqual(seeks, [1000 + 3455]);
     const plan = Overlay.researchPlan(StarResearch.getState().row);
     assert.strictEqual(plan.entries[0].shape, 'triangleDown');
-    assert.strictEqual(plan.entries[0].color, plan.lines.find((item) => item.id === 'entry').color);
+    assert.strictEqual(plan.entries[0].color, Overlay.STAR_DOWN);
+    assert.strictEqual(plan.lines.find((item) => item.id === 'entry').title, '');
   });
 
   console.log('star research click tests passed');

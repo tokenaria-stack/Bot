@@ -80,13 +80,11 @@ function main() {
 
   test('star, swing, and next-open entry use the supplied times', () => {
     const plan = Overlay.researchPlan(star2);
-    const byText = Object.fromEntries(plan.markers.filter((m) => m.text).map((m) => [m.text.split(' ')[0], m]));
-    assert.strictEqual(byText.Star.time, 1567997100);
-    assert.strictEqual(byText.swing, undefined);
-    const swing = plan.markers.find((m) => m.shape === 'circle');
-    assert.strictEqual(swing.time, 1567985400);
-    assert.strictEqual(swing.text, undefined);
-    assert.strictEqual(byText.entry, undefined);
+    const star = plan.markers.find((m) => m.color === '#f0b429');
+    assert.strictEqual(star.time, 1567997100);
+    assert.strictEqual(star.text, undefined);
+    assert.ok(!plan.markers.some((m) => m.shape === 'circle'));
+    assert.ok(!plan.markers.some((m) => m.color === '#5b8def'));
     assert.strictEqual(plan.entries[0].time, 1567998000);
     assert.strictEqual(plan.entries[0].price, 10295.81);
     assert.strictEqual(line(plan, 'entry').price, 10295.81);
@@ -97,12 +95,14 @@ function main() {
     const down = Overlay.researchPlan(star2);
     assert.strictEqual(down.entries[0].shape, 'triangleDown');
     assert.strictEqual(down.entries[0].color, '#FF1744');
-    assert.strictEqual(line(down, 'entry').color, '#FF1744');
-    assert.strictEqual(line(down, 'stop').color, '#ff5a6a');
+    assert.strictEqual(line(down, 'entry').title, '');
+    assert.strictEqual(line(down, 'stop').title, '');
     const up = Overlay.researchPlan(star127);
     assert.strictEqual(up.entries[0].shape, 'triangleUp');
     assert.strictEqual(up.entries[0].color, '#00E676');
-    assert.strictEqual(line(up, 'entry').color, '#00E676');
+    assert.strictEqual(line(up, 'r1').title, '1');
+    assert.strictEqual(line(up, 'r2').title, '2');
+    assert.strictEqual(line(up, 'r3').title, '3');
     assert.ok(!down.markers.some((m) => m.shape === 'square'));
     assert.ok(!up.markers.some((m) => m.shape === 'square'));
   });
@@ -143,13 +143,15 @@ function main() {
     assert.strictEqual(plan.entries.length, 1);
     assert.deepStrictEqual(plan.lines.map((item) => item.id), ['entry']);
     assert.strictEqual(plan.markers[0].time, 1567965600);
+    assert.ok(!plan.markers[0].text);
   });
 
   test('invalid geometry paints no stop and no rulers', () => {
     const plan = Overlay.researchPlan(star272);
     assert.strictEqual(plan.status, 'invalid_geometry');
-    assert.ok(plan.markers.some((m) => m.text === 'Star'));
-    assert.ok(plan.markers.some((m) => m.shape === 'circle' && m.time === 1574471700 && m.text == null));
+    assert.ok(plan.markers.some((m) => m.color === '#f0b429'));
+    assert.ok(!plan.markers.some((m) => m.shape === 'circle'));
+    assert.ok(!plan.markers.some((m) => m.text === 'Star'));
     assert.ok(plan.lines.some((item) => item.id === 'entry'));
     assert.strictEqual(line(plan, 'swing'), null);
     assert.strictEqual(line(plan, 'stop'), null);
@@ -191,8 +193,9 @@ function main() {
       proposeFromPane: () => { cameras += 1; },
     });
     const plan = Overlay.refresh();
-    assert.ok(plan.markers.some((m) => m.text === 'Star'));
-    assert.ok(markers.every((m) => m.text === 'Star' || m.shape === 'circle'));
+    assert.ok(plan.markers.some((m) => m.color === '#f0b429' && !m.text));
+    assert.ok(!markers.some((m) => m.shape === 'circle'));
+    assert.ok(!markers.some((m) => m.text === 'Star' || m.text === 'entry' || m.text === 'stop'));
     assert.ok(!markers.some((m) => m.shape === 'star4'));
     assert.strictEqual(line(plan, 'stop').price, star2.stopPrice);
     assert.strictEqual(drawn, 1);
@@ -231,11 +234,18 @@ function main() {
     assert.ok(!src.includes('bitmapSize.width'));
   });
 
-  test('selected Star stays the yellow labeled arrow', () => {
+  test('selected Star stays the yellow arrow without a Star label', () => {
     const plan = Overlay.researchPlan(star127);
-    const star = plan.markers.find((m) => m.text === 'Star');
-    assert.strictEqual(star.color, '#f0b429');
+    const star = plan.markers.find((m) => m.color === '#f0b429');
     assert.strictEqual(star.shape, 'arrowUp');
+    assert.ok(!star.text);
+    assert.ok(!src.includes('#5b8def'));
+    assert.ok(src.includes('FILL_TP'));
+    assert.ok(src.includes('FILL_SL'));
+    assert.ok(!src.includes('strokeRect'));
+    assert.ok(!src.includes("title: 'entry'"));
+    assert.ok(!src.includes("title: 'stop'"));
+    assert.ok(!src.includes("title: n + 'R'"));
   });
 
   test('syncPopulation paints only the viewport crowd, not the walk', () => {
