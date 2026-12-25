@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## LENS-GROUP-SELECTION-OPERATOR-FIX-1
+
+- Operator accepted freeze: selection-toolbar Group-as keeps an explicit ANY OF / ALL OF choice in `state.exprOp`. Empty boolean `data-expr-group-op` had been treated as missing. Focused test `node web/star_lens_panel_test.js`. Checkpoint `f9738c3`. The freeze commit also lands the previously uncommitted Lens expression, Fast/Steps, and grouping bundle.
+
 ## STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1
 
 - Operator accepted freeze: Extreme Fast / Extreme Steps **specification** only (`docs/strategy-lab/STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1.md`). Two independent clause kinds; exact Fast dwell 1/2/3; Steps min-run path; covering-first `N` lifespan on the event TF. Not implemented. Not a strategy or backtester. Checkpoint `e65507b`.

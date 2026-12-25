@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## LENS-GROUP-SELECTION-OPERATOR-FIX-1 — Group-as operator retention (Dec 2026)
+
+**Context:** After selecting two All Conditions rows, choosing Any of in the selection toolbar immediately reverted to All of. Changing an already created group's operator worked.
+
+**Decision:** Freeze the accepted toolbar fix. Empty boolean `data-expr-group-op` was treated as missing, so the change handler never stored the explicit operator. The handler now writes ANY OF / ALL OF into `state.exprOp`. Suggestions still initialize a new selection; Cancel and successful Group still clear that temporary state. Focused test `node web/star_lens_panel_test.js` passed. Checkpoint `f9738c3`, origin match. The same commit lands the previously uncommitted Lens expression / Fast/Steps / grouping bundle required by the panel files.
+
+**Rejected:** Staging only the operator-fix hunks against the previous HEAD — **Reason:** those hunks depended on uncommitted grouping code. Committing navigator, study, or other dirty work — **Reason:** unrelated to this Lens freeze.
+
+**Consequences:** Do not reopen except a real defect. Do not treat this freeze as authorization for Strategy or Backtester work.
+
+---
+
 ## STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1 — Extreme Fast / Extreme Steps specification (Dec 2026)
 
 **Context:** The operator wanted Lens temporal conditions for the first test strategy (RSX critical-zone exit, stairs/deceleration, adjustable clocks) without another Discovery/geometry research chapter. A single `rsx_zone_exit` with min/max dwell and 6–10 exit-age ranges mixed two episode shapes and tied validity to a Star lookback.
