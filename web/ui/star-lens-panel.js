@@ -69,6 +69,16 @@ const StarLens = (() => {
     hadWorkspace: false,
     lineageOpen: null,
     evaluated: null,
+    rsxGear: '',
+    draftExpr: { op: 'all_of', children: [] },
+    exprCustom: false,
+    exprInspect: '',
+    exprOpen: {},
+    exprMenu: '',
+    exprDrag: '',
+    exprSel: {},
+    exprOp: '',
+    exprNote: '',
   };
 
   const CAT_HEIGHT_KEY = 'star-lens-cat-height';
@@ -97,7 +107,16 @@ const StarLens = (() => {
     popPicker: 'Opens the population tree: BASED built-ins and saved snapshots. Left-click loads a saved definition; built-ins set the parent.',
     showStars: 'When on, paints the current lens Stars on the 15m chart. Off leaves the chart empty of Stars.',
     aligned4: 'Replaces the whole draft with four same-direction VWEMA-slope conditions (15m, 1h, 4h, 1d). Save stores one child.',
-    conditionsFold: 'Every listed condition must pass (AND). Click a row to edit it.',
+    rsxFast: 'Detects a short RSX critical-zone episode with an exact configured dwell before the first exit from the critical zone. Polarity follows the Star: up uses the 30 zone, down uses the 70 zone.',
+    rsxSteps: 'Detects an RSX critical-zone recovery episode and characterizes the path from the episode extreme to its exit. Polarity follows the Star color.',
+    rsxDwell: 'Exact number of closed RSX bars inside the critical zone. Allowed values: 1, 2 or 3. The exit bar is not included.',
+    rsxN: 'Event lifespan in closed bars after the exit. The exit bar itself is not valid.',
+    rsxSearch: 'Maximum historical range used to reconstruct the episode body. This is not the event\'s validity lifespan.',
+    rsxMinStep: 'Minimum accumulated RSX movement required for a recovery step to qualify.',
+    rsxPause: 'Maximum absolute RSX movement per bar treated as a pause rather than active movement.',
+    rsxMinRetrace: 'Minimum accumulated counter-movement required to qualify as a retracement.',
+    rsxGear: 'Advanced settings for this Extreme Fast or Extreme Steps row only.',
+    conditionsFold: 'All of: every line must pass. Any of: at least one line may pass. Click a row to inspect its parent-population count.',
     catalogHelp: 'Research coordinates. Labels are display only. Save stores the Field ID.',
     catalogSearch: 'Filters the coordinate list by name or Field ID. It does not change the draft.',
     diagramSettings: 'MFE/MAE thresholds on the observation window. Checking a box adds that condition.',
@@ -490,6 +509,14 @@ const StarLens = (() => {
     if (c.kind === 'side' && c.side) return 'Side: ' + c.side;
     if (c.kind === 'stop' && c.state) return 'Stop ' + String(c.state).replace(/_/g, ' ');
     if (c.kind === 'same_direction' && c.field) return 'Same direction ' + fieldLabel(c.field);
+    if (c.kind === 'rsx_extreme_fast') {
+      const tf = c.interval === '1d' ? '1D' : (c.interval || '');
+      return tf + ' Extreme Fast dwell ' + c.dwell + ' N ' + c.n;
+    }
+    if (c.kind === 'rsx_extreme_steps') {
+      const tf = c.interval === '1d' ? '1D' : (c.interval || '');
+      return tf + ' Extreme Steps N ' + c.n;
+    }
     return null;
   }
 
@@ -894,7 +921,84 @@ const StarLens = (() => {
     state.lastVsOutcome = next;
   }
 
+  function leafKey(c) {
+    return JSON.stringify(stripEventDirection(c || {}));
+  }
+
+  function flattenExpr(expr) {
+    if (!expr) return [];
+    if (expr.clause) return [stripEventDirection(expr.clause)];
+    const out = [];
+    (expr.children || []).forEach((ch) => {
+      flattenExpr(ch).forEach((c) => out.push(c));
+    });
+    return out;
+  }
+
+  function defaultExpr(clauses) {
+    const list = (clauses || []).map(stripEventDirection);
+    const used = {};
+    const children = [];
+    list.forEach((c, i) => {
+      if (used[i]) return;
+      if (c && (c.kind === 'rsx_extreme_fast' || c.kind === 'rsx_extreme_steps')) {
+        const pair = list.findIndex((o, j) => j !== i && !used[j] && o &&
+          (o.kind === 'rsx_extreme_fast' || o.kind === 'rsx_extreme_steps') &&
+          o.kind !== c.kind && o.interval === c.interval);
+        if (pair >= 0) {
+          used[i] = true;
+          used[pair] = true;
+          const first = c.kind === 'rsx_extreme_fast' ? c : list[pair];
+          const second = c.kind === 'rsx_extreme_steps' ? c : list[pair];
+          children.push({ op: 'any_of', children: [{ clause: first }, { clause: second }] });
+          return;
+        }
+      }
+      used[i] = true;
+      children.push({ clause: c });
+    });
+    return { op: 'all_of', children: children };
+  }
+
+  function reconcileExpr(expr, clauses) {
+    const want = {};
+    (clauses || []).forEach((c) => { want[leafKey(c)] = stripEventDirection(c); });
+    const seen = {};
+    function walk(node) {
+      if (!node) return null;
+      if (node.clause) {
+        const key = leafKey(node.clause);
+        if (!want[key] || seen[key]) return null;
+        seen[key] = true;
+        return { id: node.id, clause: want[key] };
+      }
+      const kids = (node.children || []).map(walk).filter(Boolean);
+      if (!kids.length) return null;
+      return { id: node.id, op: node.op === 'any_of' ? 'any_of' : 'all_of', children: kids };
+    }
+    const kept = walk(expr) || { op: 'all_of', children: [] };
+    const root = kept.op ? kept : { op: 'all_of', children: [kept] };
+    (clauses || []).forEach((c) => {
+      const key = leafKey(c);
+      if (!seen[key]) {
+        root.children.push({ clause: stripEventDirection(c) });
+        seen[key] = true;
+      }
+    });
+    return root;
+  }
+
+  function syncExprFromClauses() {
+    if (!state.exprCustom) state.draftExpr = defaultExpr(state.draftClauses);
+    else state.draftExpr = reconcileExpr(state.draftExpr, state.draftClauses);
+  }
+
   function commitDraftMirror() {
+    state.draftClauses = state.draftClauses.map(stripEventDirection);
+    syncExprFromClauses();
+    state.draftExpr = normalizeExpr(state.draftExpr, true) || { op: 'all_of', children: [] };
+    ensureExprIds(state.draftExpr);
+    state.draftClauses = flattenExpr(state.draftExpr);
     state.clauses = state.draftClauses.slice();
   }
 
@@ -920,7 +1024,60 @@ const StarLens = (() => {
     if (c.kind === 'stop') return c.state === 'touched' || c.state === 'not_touched';
     if (c.kind === 'side') return c.side === 'up' || c.side === 'down';
     if (c.kind === 'status') return !!c.status;
+    if (c.kind === 'rsx_extreme_fast') {
+      const dwell = Number(c.dwell);
+      const n = Number(c.n);
+      const search = Number(c.searchBars);
+      return (c.interval === '15m' || c.interval === '1h' || c.interval === '4h' || c.interval === '1d')
+        && (dwell === 1 || dwell === 2 || dwell === 3)
+        && n >= 1 && search >= n + dwell + 2;
+    }
+    if (c.kind === 'rsx_extreme_steps') {
+      const n = Number(c.n);
+      const search = Number(c.searchBars);
+      const minStep = Number(c.minStepDelta);
+      const pause = Number(c.pauseSlope);
+      const retr = Number(c.minRetraceDelta);
+      return (c.interval === '15m' || c.interval === '1h' || c.interval === '4h' || c.interval === '1d')
+        && n >= 1 && search >= n + 2
+        && Number.isFinite(minStep) && minStep > 0
+        && Number.isFinite(pause) && pause >= 0 && pause < minStep
+        && Number.isFinite(retr) && retr > 0;
+    }
     return false;
+  }
+
+  function isRsxEvent(c) {
+    return !!(c && (c.kind === 'rsx_extreme_fast' || c.kind === 'rsx_extreme_steps'));
+  }
+
+  function stripEventDirection(c) {
+    if (!c || !isRsxEvent(c) || c.direction == null) return c;
+    const out = Object.assign({}, c);
+    delete out.direction;
+    return out;
+  }
+
+  function sectionInterval(title) {
+    if (title === 'Daily' || title === '1D' || title === '1d') return '1d';
+    return title;
+  }
+
+  function defaultFastClause(interval) {
+    const tf = interval || '15m';
+    return { kind: 'rsx_extreme_fast', interval: tf, dwell: 2, n: 8, searchBars: 16 };
+  }
+
+  function defaultStepsClause(interval) {
+    const tf = interval || '15m';
+    return {
+      kind: 'rsx_extreme_steps', interval: tf, n: 8, searchBars: 40,
+      minStepDelta: 1, pauseSlope: 0.15, minRetraceDelta: 1,
+    };
+  }
+
+  function defaultEventClause(kind, interval) {
+    return kind === 'rsx_extreme_steps' ? defaultStepsClause(interval) : defaultFastClause(interval);
   }
 
   function workspaceSnapshot(root) {
@@ -931,7 +1088,9 @@ const StarLens = (() => {
       v: WORKSPACE_VER,
       source: state.source || 'all',
       entryId: state.entryId || '',
-      draftClauses: state.draftClauses.filter(validClause).map((c) => Object.assign({}, c)),
+      draftClauses: state.draftClauses.filter(validClause).map((c) => stripEventDirection(Object.assign({}, c))),
+      draftExpr: state.draftExpr,
+      exprCustom: !!state.exprCustom,
       selectedField: state.selectedField || '',
       editorCmp: (cmp && cmp.value) || state.editorCmp || '>=',
       editorBound: (bound && bound.value != null) ? String(bound.value) : String(state.editorBound || ''),
@@ -951,13 +1110,16 @@ const StarLens = (() => {
   }
 
   function persistWorkspace(root) {
-    if (state.persistMuted || state.skipPersist) return;
+    if (state.persistMuted || state.skipPersist) return true;
     const box = storage();
-    if (!box) return;
+    if (!box) return true;
     try {
       box.setItem(WORKSPACE_KEY, JSON.stringify(workspaceSnapshot(root ||
         (typeof document !== 'undefined' ? document.getElementById('star-lens') : null))));
-    } catch { /* preference only */ }
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   function persistSoon(root) {
@@ -977,7 +1139,8 @@ const StarLens = (() => {
       if (!raw) return null;
       const doc = JSON.parse(raw);
       if (!doc || (doc.v !== 1 && doc.v !== 2)) return null;
-      const clauses = Array.isArray(doc.draftClauses) ? doc.draftClauses.filter(validClause) : [];
+      const clauses = Array.isArray(doc.draftClauses)
+        ? doc.draftClauses.map(stripEventDirection).filter(validClause) : [];
       const hints = {};
       if (doc.clauseHints && typeof doc.clauseHints === 'object') {
         Object.keys(doc.clauseHints).forEach((k) => {
@@ -993,6 +1156,8 @@ const StarLens = (() => {
         source: typeof doc.source === 'string' && doc.source ? doc.source : 'all',
         entryId: doc.v === 2 && typeof doc.entryId === 'string' ? doc.entryId : '',
         draftClauses: clauses,
+        draftExpr: doc.draftExpr && doc.draftExpr.op ? doc.draftExpr : null,
+        exprCustom: !!doc.exprCustom,
         selectedField: typeof doc.selectedField === 'string' ? doc.selectedField : '',
         editorCmp: doc.editorCmp === '>' || doc.editorCmp === '<' || doc.editorCmp === '<=' ? doc.editorCmp : '>=',
         editorBound: doc.editorBound == null ? '' : String(doc.editorBound),
@@ -1020,6 +1185,8 @@ const StarLens = (() => {
     state.source = doc.source || 'all';
     state.entryId = doc.entryId || '';
     state.draftClauses = (doc.draftClauses || []).slice();
+    state.exprCustom = !!doc.exprCustom;
+    if (doc.draftExpr && doc.draftExpr.op) state.draftExpr = doc.draftExpr;
     commitDraftMirror();
     state.selectedField = doc.selectedField || '';
     state.editorCmp = doc.editorCmp || '>=';
@@ -1067,7 +1234,12 @@ const StarLens = (() => {
   }
 
   function rememberHint(clause) {
-    if (!clause || !clause.field) return;
+    if (!clause) return;
+    if (isRsxEvent(clause)) {
+      state.clauseHints[eventRowKey(clause.kind, clause.interval)] = stripEventDirection(Object.assign({}, clause));
+      return;
+    }
+    if (!clause.field) return;
     state.clauseHints[clause.field] = Object.assign({}, clause);
   }
 
@@ -1188,23 +1360,515 @@ const StarLens = (() => {
     if (slide) slide.disabled = false;
   }
 
+  function nodeReport(path) {
+    const nodes = state.last && Array.isArray(state.last.nodes) ? state.last.nodes : [];
+    return nodes.find((n) => n && n.path === path) || null;
+  }
+
+  function clauseTitle(c) {
+    if (!c || !c.kind) return 'Condition';
+    if (c.kind === 'rsx_extreme_fast') return 'Extreme Fast';
+    if (c.kind === 'rsx_extreme_steps') return 'Extreme Steps';
+    if (c.kind === 'continuous' && c.field) {
+      return fieldLabel(c.field) + ' ' + (c.cmp || '') + ' ' + formatBoundLabel(toDisplayBound(c.field, c.bound));
+    }
+    return clauseLabel(c) || c.kind;
+  }
+
+  function clauseMeta(c) {
+    if (!c) return '';
+    if (c.kind === 'rsx_extreme_fast') {
+      const tf = c.interval === '1d' ? '1D' : (c.interval || '');
+      return tf + ' · Dwell ' + c.dwell + ' · N ' + c.n;
+    }
+    if (c.kind === 'rsx_extreme_steps') {
+      const tf = c.interval === '1d' ? '1D' : (c.interval || '');
+      return tf + ' · N ' + c.n;
+    }
+    if (c.field) return fieldLabel(c.field);
+    return '';
+  }
+
+  function exprDisplayName(node) {
+    if (!node) return 'Condition';
+    if (node.clause) {
+      const meta = clauseMeta(node.clause);
+      return clauseTitle(node.clause) + (meta ? ' · ' + meta : '');
+    }
+    return node.op === 'any_of' ? 'Any of · at least one' : 'All of · every requirement';
+  }
+
+  function exprShortName(node) {
+    if (!node) return 'item';
+    if (node.clause) {
+      if (node.clause.kind === 'rsx_extreme_fast') return 'Fast';
+      if (node.clause.kind === 'rsx_extreme_steps') return 'Steps';
+      return clauseLabel(node.clause) || 'item';
+    }
+    return node.op === 'any_of' ? 'Any of' : 'All of';
+  }
+
+  function unwrapVisual(node, path) {
+    let cur = node;
+    let curPath = path;
+    while (cur && cur.op && (cur.children || []).length === 1) {
+      cur = cur.children[0];
+      curPath = curPath + '.0';
+    }
+    return { node: cur, path: curPath };
+  }
+
+  function pairLineHtml(node, path) {
+    const rep = nodeReport(path);
+    if (!rep || !rep.hasPair || !node || !node.children || node.children.length !== 2) return '';
+    const a = exprShortName(node.children[0]);
+    const b = exprShortName(node.children[1]);
+    return '<div class="star-lens-expr-pair">Union ' + formatCount(rep.union) +
+      ' · Shared ' + formatCount(rep.shared) +
+      ' · ' + escapeText(a) + ' only ' + formatCount(rep.firstOnly) +
+      ' · ' + escapeText(b) + ' only ' + formatCount(rep.secondOnly) + '</div>';
+  }
+
+  function findPairGroup() {
+    if (state.exprInspect) {
+      const node = nodeAt(state.exprInspect);
+      const rep = nodeReport(state.exprInspect);
+      if (node && node.op && node.children && node.children.length === 2 && rep && rep.hasPair) {
+        return { node: node, path: state.exprInspect, rep: rep };
+      }
+    }
+    let found = null;
+    function walk(node, path) {
+      if (!node || found) return;
+      const rep = nodeReport(path);
+      if (node.op && node.children && node.children.length === 2 && rep && rep.hasPair) {
+        found = { node: node, path: path, rep: rep };
+        return;
+      }
+      (node.children || []).forEach((ch, i) => walk(ch, path + '.' + i));
+    }
+    walk(state.draftExpr, 'r');
+    return found;
+  }
+
+  function exprScaleHtml() {
+    const last = state.last;
+    if (!last || !Number.isFinite(Number(last.population)) || !Number.isFinite(Number(last.lensPass))) {
+      return '<div class="star-lens-expr-scale star-lens-expr-scale--empty">Population scale unavailable</div>';
+    }
+    const pop = Number(last.population);
+    const kept = Number(last.lensPass);
+    if (!(pop > 0)) {
+      return '<div class="star-lens-expr-scale star-lens-expr-scale--empty">Population scale unavailable</div>';
+    }
+    const excluded = pop - kept;
+    const keptW = (100 * kept) / pop;
+    const exclW = (100 * excluded) / pop;
+    return '<div class="star-lens-expr-scale">' +
+      '<div class="star-lens-mbar" aria-hidden="true">' +
+      (kept > 0 ? '<span class="star-lens-mbar-share" style="width:' + keptW.toFixed(2) + '%"></span>' : '') +
+      (excluded > 0 ? '<span class="star-lens-mbar-a" style="width:' + exclW.toFixed(2) + '%"></span>' : '') +
+      '</div>' +
+      '<div class="star-lens-expr-pair">Kept ' + formatCount(kept) +
+      ' · Excluded ' + formatCount(excluded) + '</div></div>';
+  }
+
+  function exprHeaderHtml() {
+    const inspectNode = state.exprInspect ? nodeAt(state.exprInspect) : null;
+    const inspectRep = state.exprInspect ? nodeReport(state.exprInspect) : null;
+    const inspectHtml = inspectNode && inspectRep
+      ? '<div class="star-lens-expr-inspect">Inspect · ' + escapeText(exprDisplayName(inspectNode)) +
+        ' · ' + formatCount(inspectRep.count) + ' in parent</div>'
+      : '';
+    return exprScaleHtml() + inspectHtml;
+  }
+
+  let exprIdSeq = 1;
+
+  function newExprId() {
+    exprIdSeq += 1;
+    return 'n' + exprIdSeq;
+  }
+
+  function ensureExprIds(node) {
+    if (!node) return;
+    if (!node.id) node.id = newExprId();
+    (node.children || []).forEach(ensureExprIds);
+  }
+
+  function findById(id, node, path) {
+    node = node || state.draftExpr;
+    path = path || 'r';
+    if (!node) return null;
+    if (node.id === id) return { node: node, path: path };
+    const kids = node.children || [];
+    for (let i = 0; i < kids.length; i++) {
+      const hit = findById(id, kids[i], path + '.' + i);
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  function selectedIds() {
+    return Object.keys(state.exprSel || {}).filter((id) => state.exprSel[id] && findById(id));
+  }
+
+  function selectedClauses() {
+    return selectedIds().map((id) => findById(id)).filter((hit) => hit && hit.node && hit.node.clause);
+  }
+
+  function suggestOp(ids) {
+    const nodes = ids.map((id) => findById(id)).filter((hit) => hit && hit.node && hit.node.clause);
+    if (nodes.length < 2) return 'all_of';
+    const kinds = nodes.map((hit) => hit.node.clause.kind);
+    const tfs = nodes.map((hit) => hit.node.clause.interval || '');
+    const events = kinds.every((k) => k === 'rsx_extreme_fast' || k === 'rsx_extreme_steps');
+    const sameTf = tfs.every((tf) => tf && tf === tfs[0]);
+    return events && sameTf ? 'any_of' : 'all_of';
+  }
+
+  function sameParentIds(ids) {
+    if (!ids.length) return false;
+    const parents = ids.map((id) => {
+      const hit = findById(id);
+      return hit ? parentPath(hit.path) : '';
+    });
+    return parents.every((p) => p && p === parents[0]);
+  }
+
+  function groupChoiceLabel(node) {
+    if (!node || !node.op) return 'Group';
+    const names = (node.children || []).map((ch) => ch.clause ? clauseTitle(ch.clause) : groupChoiceLabel(ch));
+    const op = node.op === 'any_of' ? 'Any of' : 'All of';
+    return op + ' · ' + names.join(' / ');
+  }
+
+  function exprToolbarHtml() {
+    const ids = selectedIds();
+    const note = state.exprNote ? '<div class="star-lens-expr-note">' + escapeText(state.exprNote) + '</div>' : '';
+    if (!ids.length) return note;
+    const op = state.exprOp || suggestOp(ids);
+    let actions = '';
+    if (ids.length >= 2) {
+      if (sameParentIds(ids)) {
+        actions = '<span>Group as</span>' +
+          '<select data-expr-group-op aria-label="Group as">' +
+          '<option value="any_of"' + (op === 'any_of' ? ' selected' : '') + '>Any of</option>' +
+          '<option value="all_of"' + (op === 'all_of' ? ' selected' : '') + '>All of</option>' +
+          '</select>' +
+          '<button type="button" data-expr-group>Group</button>';
+      } else {
+        actions = '<span>Select conditions in the same group to combine them.</span>';
+      }
+    } else {
+      const hit = findById(ids[0]);
+      const parent = hit ? parentPath(hit.path) : '';
+      const canOut = parent && parent !== 'r';
+      const dests = listGroupChoices().filter((g) => g.id && g.id !== (hit && findById(ids[0]) && nodeAt(parent) && nodeAt(parent).id));
+      if (canOut) actions += '<button type="button" data-expr-out>Move out</button>';
+      if (dests.length) {
+        actions += '<select data-expr-dest aria-label="Move to group">' +
+          dests.map((g) => '<option value="' + escapeText(g.id) + '">' + escapeText(g.label) + '</option>').join('') +
+          '</select><button type="button" data-expr-move>Move</button>';
+      }
+    }
+    return note + '<div class="star-lens-proto-bar">' +
+      '<span>' + ids.length + ' selected</span>' +
+      actions +
+      '<button type="button" data-expr-cancel>Cancel</button>' +
+      '</div>';
+  }
+
+  function exprNodeHtml(node, path, visualRoot) {
+    if (!node) return '';
+    const vis = unwrapVisual(node, path);
+    node = vis.node;
+    path = vis.path;
+    const rep = nodeReport(path);
+    const count = rep ? formatCount(rep.count) : '—';
+    if (node.clause) {
+      const title = clauseTitle(node.clause);
+      const meta = clauseMeta(node.clause);
+      const gear = isRsxEvent(node.clause)
+        ? '<button type="button" class="star-rsx-gear" data-expr-gear="' + escapeText(path) +
+          '" aria-label="Settings">⚙</button>'
+        : '';
+      const on = !!(node.id && state.exprSel[node.id]);
+      return '<div class="star-lens-expr-leaf' + (on ? ' is-selected' : '') +
+        '" draggable="true" data-expr-path="' + escapeText(path) + '">' +
+        '<button type="button" class="star-lens-proto-sel' + (on ? ' is-on' : '') +
+          '" data-expr-sel="' + escapeText(node.id || '') + '" aria-label="Select condition"></button>' +
+        '<button type="button" class="star-lens-expr-name" data-draft-open-path="' + escapeText(path) + '">' +
+        '<span class="star-lens-expr-title">' + escapeText(title) + '</span>' +
+        (meta ? '<span class="star-lens-expr-meta">' + escapeText(meta) + '</span>' : '') +
+        '</button>' +
+        '<span class="star-lens-expr-count" title="Against parent">' + count + '</span>' +
+        gear +
+        '<button type="button" class="star-lens-expr-x" data-expr-remove="' + escapeText(node.id || path) +
+        '" aria-label="Remove condition">×</button>' +
+        '</div>';
+    }
+    const open = state.exprOpen[path] !== false;
+    const any = node.op === 'any_of';
+    const title = any ? 'Any of · at least one' : 'All of · every requirement';
+    const kids = open ? (node.children || []).map((ch, i) => exprNodeHtml(ch, path + '.' + i, false)).join('') : '';
+    const nestedCount = visualRoot
+      ? ''
+      : '<span class="star-lens-expr-count" title="Group against parent">' + count + ' in parent</span>';
+    const cls = 'star-lens-expr-group' + (any ? ' star-lens-expr-group--any' : ' star-lens-expr-group--all');
+    return '<div class="' + cls + '" data-expr-drop="' + escapeText(path) + '">' +
+      '<div class="star-lens-expr-group-h">' +
+      '<button type="button" class="star-lens-expr-fold" data-expr-fold="' + escapeText(path) + '">' +
+        (open ? '▾' : '▸') + '</button>' +
+      '<button type="button" class="star-lens-expr-opname" data-expr-inspect="' + escapeText(path) + '">' +
+        title + '</button>' +
+      '<select class="star-lens-expr-op" data-expr-op="' + escapeText(node.id || path) + '" aria-label="Change group relationship">' +
+        '<option value="all_of"' + (node.op === 'all_of' ? ' selected' : '') + '>All of</option>' +
+        '<option value="any_of"' + (node.op === 'any_of' ? ' selected' : '') + '>Any of</option>' +
+      '</select>' +
+      nestedCount +
+      '</div>' + pairLineHtml(node, path) +
+      (open ? '<div class="star-lens-expr-kids">' + kids + '</div>' : '') +
+      '</div>';
+  }
+
   function paintDraftList(root) {
     if (!root) return;
     const box = root.querySelector('[data-draft-list]');
     const count = root.querySelector('[data-draft-count]');
     if (count) count.textContent = String(state.draftClauses.length);
     if (!box) return;
-    if (!state.draftClauses.length) {
-      box.innerHTML = '<div class="star-lens-empty">No active conditions.</div>';
+    ensureExprIds(state.draftExpr);
+    const recipe = (!state.draftExpr || !(state.draftExpr.children || []).length)
+      ? '<div class="star-lens-empty">No active conditions.</div>'
+      : '<div class="star-lens-expr-recipe" data-expr-drop="r">' + exprNodeHtml(state.draftExpr, 'r', true) + '</div>';
+    box.innerHTML = exprHeaderHtml() + recipe + exprToolbarHtml();
+  }
+
+  function nodeAt(path) {
+    const parts = String(path || '').split('.');
+    if (parts[0] !== 'r') return null;
+    let node = state.draftExpr;
+    for (let i = 1; i < parts.length; i++) {
+      const idx = Number(parts[i]);
+      if (!node || !node.children || !node.children[idx]) return null;
+      node = node.children[idx];
+    }
+    return node;
+  }
+
+  function parentPath(path) {
+    const i = String(path).lastIndexOf('.');
+    return i < 0 ? '' : path.slice(0, i);
+  }
+
+  function markExprCustom() {
+    state.exprCustom = true;
+  }
+
+  function setGroupOp(pathOrId, op) {
+    const hit = findById(pathOrId);
+    const node = hit ? hit.node : nodeAt(pathOrId);
+    if (!node || !node.op) return false;
+    node.op = op === 'any_of' ? 'any_of' : 'all_of';
+    markExprCustom();
+    return true;
+  }
+
+  function cloneNode(node) {
+    return JSON.parse(JSON.stringify(node));
+  }
+
+  function normalizeExpr(node, isRoot) {
+    if (!node) return null;
+    if (node.clause) return node;
+    node.children = (node.children || []).map((ch) => normalizeExpr(ch, false)).filter(Boolean);
+    if (!isRoot && node.children.length === 1) return node.children[0];
+    if (!isRoot && node.children.length === 0) return null;
+    return node;
+  }
+
+  function commitExprMutation() {
+    state.draftExpr = normalizeExpr(state.draftExpr, true) || { op: 'all_of', children: [] };
+    markExprCustom();
+    state.draftClauses = flattenExpr(state.draftExpr);
+  }
+
+  function takePath(path) {
+    if (!path || path === 'r') return null;
+    const p = parentPath(path);
+    const parent = nodeAt(p);
+    const idx = Number(path.slice(p.length + 1));
+    if (!parent || !parent.children || !parent.children[idx]) return null;
+    const node = parent.children[idx];
+    parent.children.splice(idx, 1);
+    return { node: node, parentPath: p, index: idx };
+  }
+
+  function removePath(path) {
+    if (!takePath(path)) return false;
+    commitExprMutation();
+    return true;
+  }
+
+  function removeById(id) {
+    const hit = findById(id);
+    if (hit) return removePath(hit.path);
+    return removePath(id);
+  }
+
+  function movePath(path, destPath, atIndex) {
+    if (!path || path === 'r' || path === destPath) return;
+    if (destPath.indexOf(path + '.') === 0) return;
+    const taken = takePath(path);
+    if (!taken) return;
+    const dest = destPath === 'r' ? state.draftExpr : nodeAt(destPath);
+    if (!dest || !dest.op) {
+      const parent = nodeAt(taken.parentPath);
+      if (parent && parent.children) parent.children.splice(taken.index, 0, taken.node);
       return;
     }
-    box.innerHTML = state.draftClauses.map((c, i) => {
-      const lab = clauseLabel(c) || (c && c.kind ? String(c.kind) : 'clause');
-      const id = c && c.field ? c.field : '';
-      return '<button type="button" class="star-lens-draft-item" data-draft-open="' + i + '">' +
-        '<span class="star-lens-draft-lab">' + escapeText(lab) +
-        (id ? ' <code>' + escapeText(id) + '</code>' : '') + '</span></button>';
-    }).join('');
+    dest.children = dest.children || [];
+    const idx = Number.isFinite(atIndex) ? Math.max(0, Math.min(atIndex, dest.children.length)) : dest.children.length;
+    dest.children.splice(idx, 0, taken.node);
+    commitExprMutation();
+  }
+
+  function moveOut(path) {
+    if (!path || path === 'r') return;
+    const p = parentPath(path);
+    if (!p || p === 'r') return;
+    const gp = parentPath(p);
+    const groupIndex = Number(p.slice(gp.length + 1));
+    movePath(path, gp || 'r', groupIndex + 1);
+  }
+
+  function groupWith(path, otherPath, op) {
+    if (!path || !otherPath || path === otherPath) return;
+    const nodeA = nodeAt(path);
+    const nodeB = nodeAt(otherPath);
+    if (!nodeA || !nodeB) return;
+    const copyA = cloneNode(nodeA);
+    const copyB = cloneNode(nodeB);
+    const parentA = parentPath(path) || 'r';
+    const parentB = parentPath(otherPath) || 'r';
+    const idxA = Number(path.slice(parentA.length + 1));
+    const idxB = Number(otherPath.slice(parentB.length + 1));
+    const removals = [
+      { path: path, parent: parentA, idx: idxA },
+      { path: otherPath, parent: parentB, idx: idxB },
+    ].sort((x, y) => y.path.length - x.path.length || y.idx - x.idx);
+    removals.forEach((item) => takePath(item.path));
+    const destParentPath = parentA === parentB ? parentA : 'r';
+    const dest = destParentPath === 'r' ? state.draftExpr : nodeAt(destParentPath);
+    if (!dest || !dest.op) return;
+    const insertAt = parentA === parentB ? Math.min(idxA, idxB) : dest.children.length;
+    const first = idxA <= idxB || parentA !== parentB ? copyA : copyB;
+    const second = first === copyA ? copyB : copyA;
+    dest.children.splice(Math.max(0, insertAt), 0, {
+      op: op === 'all_of' ? 'all_of' : 'any_of',
+      children: [first, second],
+    });
+    commitExprMutation();
+  }
+
+  function wrapPath(path, op) {
+    const node = nodeAt(path);
+    if (!node) return;
+    const p = parentPath(path) || 'r';
+    const parent = p === 'r' ? state.draftExpr : nodeAt(p);
+    const idx = Number(path.slice(p.length + 1));
+    if (!parent || !parent.children || !parent.children[idx]) return;
+    parent.children[idx] = {
+      op: op === 'all_of' ? 'all_of' : 'any_of',
+      children: [parent.children[idx]],
+    };
+    markExprCustom();
+    state.draftClauses = flattenExpr(state.draftExpr);
+  }
+
+  function listGroupChoices() {
+    ensureExprIds(state.draftExpr);
+    const out = [];
+    function walk(node, path) {
+      if (!node || !node.op) return;
+      out.push({ id: node.id, path: path, label: path === 'r' ? 'All of · every requirement' : groupChoiceLabel(node) });
+      (node.children || []).forEach((ch, i) => walk(ch, path + '.' + i));
+    }
+    walk(state.draftExpr, 'r');
+    return out;
+  }
+
+  function groupSelected(ids, op) {
+    if (!ids || ids.length < 2 || !sameParentIds(ids)) return false;
+    const hits = ids.map((id) => findById(id)).filter(Boolean);
+    if (hits.length !== ids.length) return false;
+    const parent = parentPath(hits[0].path) || 'r';
+    const dest = parent === 'r' ? state.draftExpr : nodeAt(parent);
+    if (!dest || !dest.op) return false;
+    const ordered = hits.slice().sort((a, b) => {
+      const ia = Number(a.path.slice(parent.length + 1));
+      const ib = Number(b.path.slice(parent.length + 1));
+      return ia - ib;
+    });
+    const copies = ordered.map((hit) => cloneNode(hit.node));
+    ordered.slice().reverse().forEach((hit) => takePath(hit.path));
+    const insertAt = Math.min.apply(null, ordered.map((hit) => Number(hit.path.slice(parent.length + 1))));
+    dest.children.splice(Math.max(0, insertAt), 0, {
+      id: newExprId(),
+      op: op === 'all_of' ? 'all_of' : 'any_of',
+      children: copies,
+    });
+    commitExprMutation();
+    return true;
+  }
+
+  function applyExprEdit(root, mutate, keepSelection) {
+    const prevExpr = cloneNode(state.draftExpr);
+    const prevClauses = state.draftClauses.slice();
+    const prevCustom = state.exprCustom;
+    const ok = mutate();
+    if (ok === false) return false;
+    ensureExprIds(state.draftExpr);
+    if (!keepSelection) {
+      state.exprSel = {};
+      state.exprOp = '';
+    }
+    state.last = null;
+    if (!persistWorkspace(root)) {
+      state.draftExpr = prevExpr;
+      state.draftClauses = prevClauses;
+      state.exprCustom = prevCustom;
+      state.exprNote = 'The expression could not be saved. The previous recipe was kept.';
+      if (root) {
+        syncFormControlsFromDraft(root);
+        refreshDraftViews(root);
+      } else {
+        paintDraftList(root);
+      }
+      return false;
+    }
+    state.exprNote = '';
+    if (root) {
+      syncFormControlsFromDraft(root);
+      refreshDraftViews(root);
+      evaluate();
+    }
+    return true;
+  }
+
+  function listLeafChoices(exceptPath) {
+    const out = [];
+    function walk(node, path) {
+      if (!node) return;
+      if (node.clause && path !== exceptPath) {
+        out.push({ path: path, label: exprDisplayName(node) });
+        return;
+      }
+      (node.children || []).forEach((ch, i) => walk(ch, path + '.' + i));
+    }
+    walk(state.draftExpr, 'r');
+    return out;
   }
 
   function refreshDraftViews(root) {
@@ -1966,6 +2630,8 @@ const StarLens = (() => {
     state.source = 'all';
     state.entryId = '';
     state.draftClauses = aligned4Clauses();
+    state.exprCustom = false;
+    state.rsxGear = '';
     rememberHints(state.draftClauses);
     commitDraftMirror();
     clearFormFilters(root);
@@ -2052,9 +2718,146 @@ const StarLens = (() => {
     return true;
   }
 
+  function eventRowKey(kind, interval) {
+    return String(kind || '') + ':' + String(interval || '');
+  }
+
+  function findEventIndex(kind, interval) {
+    return state.draftClauses.findIndex((c) => c && c.kind === kind && c.interval === interval);
+  }
+
+  function eventSettings(kind, interval) {
+    const i = findEventIndex(kind, interval);
+    if (i >= 0) return stripEventDirection(state.draftClauses[i]);
+    const hint = state.clauseHints[eventRowKey(kind, interval)];
+    if (hint && validClause(hint)) return stripEventDirection(hint);
+    return defaultEventClause(kind, interval);
+  }
+
+  function bumpSearch(c) {
+    const out = Object.assign({}, c);
+    if (out.kind === 'rsx_extreme_fast') {
+      const min = Number(out.n) + Number(out.dwell) + 2;
+      if (!(Number(out.searchBars) >= min)) out.searchBars = min;
+    } else {
+      const min = Number(out.n) + 2;
+      if (!(Number(out.searchBars) >= min)) out.searchBars = min;
+    }
+    return out;
+  }
+
+  function writeEventClause(kind, interval, patch) {
+    const i = findEventIndex(kind, interval);
+    let next = bumpSearch(stripEventDirection(Object.assign({}, eventSettings(kind, interval), patch, {
+      kind: kind, interval: interval,
+    })));
+    if (!validClause(next)) return null;
+    state.draftClauses = state.draftClauses.slice();
+    if (i >= 0) state.draftClauses[i] = next;
+    else state.draftClauses = state.draftClauses.concat([next]);
+    rememberHint(next);
+    return next;
+  }
+
+  function toggleEventRow(root, kind, interval, on) {
+    if (on) {
+      writeEventClause(kind, interval, eventSettings(kind, interval));
+    } else {
+      const hit = eventSettings(kind, interval);
+      rememberHint(hit);
+      state.draftClauses = state.draftClauses.filter((c) => !(c && c.kind === kind && c.interval === interval));
+    }
+    refreshDraftViews(root);
+    return evaluate();
+  }
+
+  function applyEventControl(root, el) {
+    const kind = el.getAttribute('data-rsx-kind');
+    const interval = el.getAttribute('data-rsx-tf');
+    if (!kind || !interval) return null;
+    if (el.getAttribute('data-rsx-on') != null) {
+      return toggleEventRow(root, kind, interval, !!el.checked);
+    }
+    const i = findEventIndex(kind, interval);
+    const patch = {};
+    if (el.getAttribute('data-rsx-dwell') != null) patch.dwell = Number(el.value);
+    if (el.getAttribute('data-rsx-n') != null) patch.n = Number(el.value);
+    if (el.getAttribute('data-rsx-search') != null) patch.searchBars = Number(el.value);
+    if (el.getAttribute('data-rsx-min-step') != null) patch.minStepDelta = Number(el.value);
+    if (el.getAttribute('data-rsx-pause') != null) patch.pauseSlope = Number(el.value);
+    if (el.getAttribute('data-rsx-retrace') != null) patch.minRetraceDelta = Number(el.value);
+    if (i < 0) {
+      rememberHint(bumpSearch(Object.assign({}, eventSettings(kind, interval), patch)));
+      renderCatalog(root, state.catalog);
+      persistSoon(root);
+      return null;
+    }
+    if (!writeEventClause(kind, interval, patch)) return null;
+    refreshDraftViews(root);
+    return evaluate();
+  }
+
+  function rsxEventNeedle(q) {
+    if (!q) return true;
+    return 'extreme fast steps dwell search min step pause retrace'.indexOf(q) >= 0;
+  }
+
+  function eventRowsHtml(interval) {
+    const gear = state.rsxGear || '';
+    const row = (kind, name, explain) => {
+      const c = eventSettings(kind, interval);
+      const on = findEventIndex(kind, interval) >= 0;
+      const key = eventRowKey(kind, interval);
+      const open = gear === key;
+      const dwell = kind === 'rsx_extreme_fast'
+        ? '<label class="star-rsx-mini star-rsx-dwell">' + xh('rsxDwell', 'Dwell') +
+          ' <select data-rsx-dwell data-rsx-kind="' + kind + '" data-rsx-tf="' + interval + '">' +
+          [1, 2, 3].map((d) => '<option value="' + d + '"' + (Number(c.dwell) === d ? ' selected' : '') + '>' + d + '</option>').join('') +
+          '</select></label>'
+        : '<span class="star-rsx-dwell" aria-hidden="true"></span>';
+      const advFast = '<label class="star-rsx-mini">' + xh('rsxSearch', 'Search') +
+        ' <input class="star-rsx-num" data-rsx-search data-rsx-kind="' + kind + '" data-rsx-tf="' + interval +
+        '" type="number" min="3" step="1" value="' + escapeText(String(c.searchBars)) + '"></label>';
+      const advSteps = advFast +
+        '<label class="star-rsx-mini">' + xh('rsxMinStep', 'Min step') +
+        ' <input class="star-rsx-num" data-rsx-min-step data-rsx-kind="' + kind + '" data-rsx-tf="' + interval +
+        '" type="number" step="any" value="' + escapeText(String(c.minStepDelta)) + '"></label>' +
+        '<label class="star-rsx-mini">' + xh('rsxPause', 'Pause') +
+        ' <input class="star-rsx-num" data-rsx-pause data-rsx-kind="' + kind + '" data-rsx-tf="' + interval +
+        '" type="number" step="any" value="' + escapeText(String(c.pauseSlope)) + '"></label>' +
+        '<label class="star-rsx-mini">' + xh('rsxMinRetrace', 'Min retrace') +
+        ' <input class="star-rsx-num" data-rsx-retrace data-rsx-kind="' + kind + '" data-rsx-tf="' + interval +
+        '" type="number" step="any" value="' + escapeText(String(c.minRetraceDelta)) + '"></label>';
+      return '<div class="star-rsx-event' + (on ? ' is-on' : '') + '">' +
+        '<div class="star-rsx-event-row">' +
+        '<input type="checkbox" class="star-metric-check" data-rsx-on data-rsx-kind="' + kind +
+          '" data-rsx-tf="' + interval + '" data-explain="' + explain + '"' + (on ? ' checked' : '') + '>' +
+        '<span class="star-rsx-event-name" data-explain="' + explain + '">' + name + '</span>' +
+        '<div class="star-rsx-event-tools">' +
+        dwell +
+        '<label class="star-rsx-mini">' + xh('rsxN', 'N') +
+          ' <input class="star-rsx-num" data-rsx-n data-rsx-kind="' + kind + '" data-rsx-tf="' + interval +
+          '" type="number" min="1" step="1" value="' + escapeText(String(c.n)) + '"></label>' +
+        '<button type="button" class="star-rsx-gear" data-rsx-gear data-rsx-kind="' + kind +
+          '" data-rsx-tf="' + interval + '" data-explain="rsxGear" aria-label="Advanced settings">⚙</button>' +
+        '</div></div>' +
+        (open ? '<div class="star-rsx-event-adv">' + (kind === 'rsx_extreme_fast' ? advFast : advSteps) + '</div>' : '') +
+        '</div>';
+    };
+    return row('rsx_extreme_fast', 'Extreme Fast', 'rsxFast') +
+      row('rsx_extreme_steps', 'Extreme Steps', 'rsxSteps');
+  }
+
   function openDraftRow(root, index) {
     const c = state.draftClauses[index];
-    if (!c || !c.field) return;
+    if (!c) return;
+    if (isRsxEvent(c)) {
+      state.rsxGear = eventRowKey(c.kind, c.interval);
+      if (root) renderCatalog(root, state.catalog);
+      return;
+    }
+    state.rsxGear = '';
+    if (!c.field) return;
     pickCoordinate(root, c.field);
   }
 
@@ -2067,6 +2870,9 @@ const StarLens = (() => {
     state.source = source || 'all';
     state.entryId = '';
     state.draftClauses = [];
+    state.exprCustom = false;
+    state.draftExpr = { op: 'all_of', children: [] };
+    state.rsxGear = '';
     commitDraftMirror();
     state.nameTouched = false;
     const nameEl = root && root.querySelector('[data-save-name]');
@@ -2189,7 +2995,7 @@ const StarLens = (() => {
       if (note) note.textContent = 'This saved population has a missing parent and cannot be loaded.';
       return state.last;
     }
-    const clauses = (ent.clauses || []).filter(validClause);
+    const clauses = (ent.clauses || []).map(stripEventDirection).filter(validClause);
     if ((ent.clauses || []).length && clauses.length !== ent.clauses.length) {
       const note = root && root.querySelector('[data-save-note]');
       if (note) note.textContent = 'This saved definition has a clause that cannot be loaded.';
@@ -2206,6 +3012,10 @@ const StarLens = (() => {
     state.source = ent.evalParentSource;
     state.entryId = ent.id;
     state.draftClauses = clauses.map((c) => Object.assign({}, c));
+    state.exprCustom = true;
+    state.draftExpr = ent.expression && ent.expression.op
+      ? ent.expression
+      : { op: 'all_of', children: state.draftClauses.map((c) => ({ clause: c })) };
     rememberHints(state.draftClauses);
     commitDraftMirror();
     state.nameTouched = false;
@@ -2322,6 +3132,12 @@ const StarLens = (() => {
   }
 
   function revealDraftFolds() {
+    state.draftClauses.forEach((c) => {
+      if (!isRsxEvent(c)) return;
+      const title = c.interval === '1d' ? 'Daily' : c.interval;
+      state.catalogOpen['tf:' + title] = true;
+      state.catalogOpen['band:' + title + ':rsx'] = true;
+    });
     Metric.bundleCatalog(state.catalog).forEach((sec) => {
       let tfHit = false;
       (sec.bands || []).forEach((b) => {
@@ -2429,15 +3245,26 @@ const StarLens = (() => {
     if (!box) return;
     const q = String((root.querySelector('[data-coord-search]') || {}).value || '').trim().toLowerCase();
     const searching = !!q;
-    const sections = Metric.bundleCatalog(entries);
+    let sections = Metric.bundleCatalog(entries);
+    if (!sections.length) {
+      sections = [
+        { title: '15m', displayTitle: '15m', bands: [] },
+        { title: '1h', displayTitle: '1h', bands: [] },
+        { title: '4h', displayTitle: '4h', bands: [] },
+        { title: 'Daily', displayTitle: '1D', bands: [] },
+      ];
+    }
     let html = '';
     sections.forEach((sec) => {
       const bands = [];
       (sec.bands || []).forEach((b) => {
         const groups = (b.groups || []).filter((g) => groupHit(g, q));
-        if (!groups.length) return;
+        if (!groups.length && !(b.band === 'rsx' && rsxEventNeedle(q))) return;
         bands.push({ band: b.band, label: b.label, groups: groups });
       });
+      if (!bands.some((b) => b.band === 'rsx') && rsxEventNeedle(q)) {
+        bands.unshift({ band: 'rsx', label: 'RSX', groups: [] });
+      }
       if (!bands.length) return;
       const tfKey = 'tf:' + sec.title;
       const tfOpen = searching || catalogFoldOpen(tfKey, sec.title === '15m');
@@ -2446,11 +3273,12 @@ const StarLens = (() => {
         '<summary>' + (tfExplain ? xh(tfExplain, escapeText(sec.displayTitle || sec.title)) : escapeText(sec.displayTitle || sec.title)) + '</summary>';
       bands.forEach((b) => {
         const bandKey = 'band:' + sec.title + ':' + b.band;
-        const bandOpen = searching || catalogFoldOpen(bandKey, false);
+        const bandOpen = searching || catalogFoldOpen(bandKey, b.band === 'rsx');
         const bandExplain = b.band === 'wozduh' ? 'bandWozduh' : b.band === 'rsx' ? 'bandRsx' : b.band === 'rsi_close' ? 'bandRsi' : b.band === 'relations' ? 'bandRel' : b.band === 'tv' ? 'bandTv' : '';
         html += '<details class="star-lens-band" data-fold="' + escapeText(bandKey) + '"' +
           (bandOpen ? ' open' : '') + '>' +
           '<summary>' + (bandExplain ? xh(bandExplain, escapeText(b.label)) : escapeText(b.label)) + '</summary>';
+        if (b.band === 'rsx') html += eventRowsHtml(sectionInterval(sec.title));
         b.groups.forEach((g) => {
           const expanded = !!state.catalogOpen[g.key];
           html += '<div class="star-metric star-metric--catalog' + (expanded ? ' is-open' : '') +
@@ -2591,6 +3419,7 @@ const StarLens = (() => {
     if (disc) disc.textContent = String(last.discovery);
     if (hold) hold.textContent = String(last.holdout);
     paintDraftList(root);
+    renderCatalog(root, state.catalog);
     if (show) show.checked = state.showStars;
     const nums = last.numbers || [];
     FIELDS.forEach((item) => {
@@ -3116,6 +3945,7 @@ const StarLens = (() => {
     const body = await fetchEval({
       source: source,
       clauses: clauses,
+      expression: state.draftExpr,
       selectedField: state.selectedField,
       viewFrom: state.viewFrom,
       viewTo: state.viewTo,
@@ -3131,6 +3961,7 @@ const StarLens = (() => {
       source: body.source || source,
       parentId: body.parentId || '',
       clauses: clauses.map(cloneClause),
+      expression: state.draftExpr,
     };
     if (typeof StarResearch !== 'undefined' && typeof StarResearch.setWalk === 'function') {
       StarResearch.setWalk((body.pass || []).map((m) => m.index));
@@ -3394,7 +4225,97 @@ const StarLens = (() => {
     }
     const neu = root.querySelector('[data-new-build]');
     if (neu) neu.addEventListener('click', () => { newBuild(root); });
+    root.addEventListener('dragstart', (ev) => {
+      const leaf = ev.target && ev.target.closest ? ev.target.closest('[data-expr-path]') : null;
+      if (!leaf || !ev.dataTransfer) return;
+      ev.dataTransfer.effectAllowed = 'move';
+      ev.dataTransfer.setData('text/plain', leaf.getAttribute('data-expr-path') || '');
+      state.exprDrag = leaf.getAttribute('data-expr-path') || '';
+    });
+    root.addEventListener('dragover', (ev) => {
+      const dest = ev.target && ev.target.closest
+        ? (ev.target.closest('[data-expr-drop]') || ev.target.closest('[data-expr-path]'))
+        : null;
+      if (!dest) return;
+      ev.preventDefault();
+      root.querySelectorAll('.is-drop').forEach((el) => el.classList.remove('is-drop'));
+      dest.classList.add('is-drop');
+    });
+    root.addEventListener('drop', (ev) => {
+      const from = (ev.dataTransfer && ev.dataTransfer.getData('text/plain')) || state.exprDrag || '';
+      const leaf = ev.target && ev.target.closest ? ev.target.closest('[data-expr-path]') : null;
+      const group = ev.target && ev.target.closest ? ev.target.closest('[data-expr-drop]') : null;
+      ev.preventDefault();
+      root.querySelectorAll('.is-drop').forEach((el) => el.classList.remove('is-drop'));
+      if (!from) return;
+      if (leaf) {
+        const onto = leaf.getAttribute('data-expr-path');
+        if (onto && onto !== from) {
+          if (parentPath(from) === parentPath(onto)) {
+            const destParent = parentPath(onto) || 'r';
+            const at = Number(onto.slice(destParent.length + 1));
+            movePath(from, destParent, at);
+          } else {
+            groupWith(from, onto, 'any_of');
+          }
+        }
+      } else if (group) {
+        movePath(from, group.getAttribute('data-expr-drop'));
+      }
+      state.exprDrag = '';
+      refreshDraftViews(root);
+      evaluate();
+    });
     root.addEventListener('click', (ev) => {
+      const exprSel = ev.target && ev.target.closest ? ev.target.closest('[data-expr-sel]') : null;
+      if (exprSel) {
+        ev.preventDefault();
+        const id = exprSel.getAttribute('data-expr-sel');
+        if (!id) return;
+        state.exprSel[id] = !state.exprSel[id];
+        state.exprOp = suggestOp(selectedIds());
+        state.exprNote = '';
+        paintDraftList(root);
+        return;
+      }
+      const exprCancel = ev.target && ev.target.closest ? ev.target.closest('[data-expr-cancel]') : null;
+      if (exprCancel) {
+        ev.preventDefault();
+        state.exprSel = {};
+        state.exprOp = '';
+        state.exprNote = '';
+        paintDraftList(root);
+        return;
+      }
+      const exprGroup = ev.target && ev.target.closest ? ev.target.closest('[data-expr-group]') : null;
+      if (exprGroup) {
+        ev.preventDefault();
+        const ids = selectedIds();
+        applyExprEdit(root, () => groupSelected(ids, state.exprOp || suggestOp(ids)));
+        return;
+      }
+      const exprOut = ev.target && ev.target.closest ? ev.target.closest('[data-expr-out]') : null;
+      if (exprOut) {
+        ev.preventDefault();
+        const ids = selectedIds();
+        if (ids.length !== 1) return;
+        const hit = findById(ids[0]);
+        if (!hit) return;
+        applyExprEdit(root, () => { moveOut(hit.path); return true; });
+        return;
+      }
+      const exprMove = ev.target && ev.target.closest ? ev.target.closest('[data-expr-move]') : null;
+      if (exprMove) {
+        ev.preventDefault();
+        const ids = selectedIds();
+        const dest = root.querySelector('[data-expr-dest]');
+        if (ids.length !== 1 || !dest) return;
+        const hit = findById(ids[0]);
+        const group = findById(dest.value);
+        if (!hit || !group) return;
+        applyExprEdit(root, () => { movePath(hit.path, group.path); return true; });
+        return;
+      }
       const bar = ev.target && ev.target.closest ? ev.target.closest('[data-hist-bar]') : null;
       if (bar) {
         const field = bar.getAttribute('data-hist-field');
@@ -3430,6 +4351,79 @@ const StarLens = (() => {
           }
           paint(root);
         }
+        return;
+      }
+      const gear = ev.target && ev.target.closest ? ev.target.closest('[data-rsx-gear]') : null;
+      if (gear) {
+        ev.preventDefault();
+        const key = eventRowKey(gear.getAttribute('data-rsx-kind'), gear.getAttribute('data-rsx-tf'));
+        state.rsxGear = state.rsxGear === key ? '' : key;
+        renderCatalog(root, state.catalog);
+        return;
+      }
+      const exprFold = ev.target && ev.target.closest ? ev.target.closest('[data-expr-fold]') : null;
+      if (exprFold) {
+        ev.preventDefault();
+        const path = exprFold.getAttribute('data-expr-fold');
+        state.exprOpen[path] = state.exprOpen[path] === false;
+        paintDraftList(root);
+        return;
+      }
+      const exprGear = ev.target && ev.target.closest ? ev.target.closest('[data-expr-gear]') : null;
+      if (exprGear) {
+        ev.preventDefault();
+        const node = nodeAt(exprGear.getAttribute('data-expr-gear'));
+        if (node && node.clause && isRsxEvent(node.clause)) {
+          const key = eventRowKey(node.clause.kind, node.clause.interval);
+          state.rsxGear = state.rsxGear === key ? '' : key;
+          renderCatalog(root, state.catalog);
+        }
+        return;
+      }
+      const exprInspect = ev.target && ev.target.closest ? ev.target.closest('[data-expr-inspect]') : null;
+      if (exprInspect) {
+        ev.preventDefault();
+        state.exprInspect = exprInspect.getAttribute('data-expr-inspect') || '';
+        paintDraftList(root);
+        return;
+      }
+      const exprRemove = ev.target && ev.target.closest ? ev.target.closest('[data-expr-remove]') : null;
+      if (exprRemove) {
+        ev.preventDefault();
+        applyExprEdit(root, () => removeById(exprRemove.getAttribute('data-expr-remove')));
+        return;
+      }
+      const exprAct = ev.target && ev.target.closest ? ev.target.closest('[data-expr-act]') : null;
+      if (exprAct) {
+        ev.preventDefault();
+        const path = exprAct.getAttribute('data-expr-path');
+        const act = exprAct.getAttribute('data-expr-act');
+        if (act === 'remove') removePath(path);
+        else if (act === 'out') moveOut(path);
+        else if (act === 'with') groupWith(path, exprAct.getAttribute('data-expr-with'), 'any_of');
+        else if (act === 'into') movePath(path, exprAct.getAttribute('data-expr-dest'));
+        else if (act === 'wrap-any') wrapPath(path, 'any_of');
+        else if (act === 'wrap-all') wrapPath(path, 'all_of');
+        state.exprMenu = '';
+    state.exprSel = {};
+    state.exprOp = '';
+    state.exprNote = '';
+        refreshDraftViews(root);
+        evaluate();
+        return;
+      }
+      const openPath = ev.target && ev.target.closest ? ev.target.closest('[data-draft-open-path]') : null;
+      if (openPath) {
+        ev.preventDefault();
+        const path = openPath.getAttribute('data-draft-open-path');
+        state.exprInspect = path;
+        state.exprMenu = '';
+    state.exprSel = {};
+    state.exprOp = '';
+    state.exprNote = '';
+        const node = nodeAt(path);
+        if (node && node.clause && node.clause.field) pickCoordinate(root, node.clause.field);
+        paintDraftList(root);
         return;
       }
       const openBtn = ev.target && ev.target.closest ? ev.target.closest('[data-draft-open]') : null;
@@ -3566,6 +4560,18 @@ const StarLens = (() => {
     }
     root.addEventListener('change', (ev) => {
       if (state.mode !== 'build') return;
+      if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-expr-group-op') != null) {
+        state.exprOp = ev.target.value === 'any_of' ? 'any_of' : 'all_of';
+        return;
+      }
+      if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-expr-op')) {
+        applyExprEdit(root, () => setGroupOp(ev.target.getAttribute('data-expr-op'), ev.target.value), true);
+        return;
+      }
+      if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-rsx-kind')) {
+        applyEventControl(root, ev.target);
+        return;
+      }
       const chk = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-coord-check');
       if (chk) {
         if (ev.target.checked) {
@@ -3797,7 +4803,7 @@ const StarLens = (() => {
     const note = root && root.querySelector('[data-save-note]');
     const name = nameEl ? nameEl.value : '';
     const saved = await fetchEntries({
-      source: state.source, clauses: state.draftClauses, name: name, anyway: !!anyway,
+      source: state.source, clauses: state.draftClauses, expression: state.draftExpr, name: name, anyway: !!anyway,
     });
     if (saved && saved.conflict) {
       paintSaveConflict(root, saved);
@@ -3834,6 +4840,7 @@ const StarLens = (() => {
       entryId: state.entryId,
       source: state.source,
       clauses: state.draftClauses,
+      expression: state.draftExpr,
       name: nameEl ? nameEl.value : '',
     });
     if (!body || body.error || !body.entryId) {
@@ -3881,6 +4888,14 @@ const StarLens = (() => {
     state.catalogOpen = {};
     state.catHeight = 280;
     state.draftClauses = [];
+    state.draftExpr = { op: 'all_of', children: [] };
+    state.exprCustom = false;
+    state.exprInspect = '';
+    state.exprMenu = '';
+    state.exprSel = {};
+    state.exprOp = '';
+    state.exprNote = '';
+    state.rsxGear = '';
     state.clauseHints = {};
     state.mode = 'build';
     state.compareA = 'all';
@@ -3978,7 +4993,7 @@ const StarLens = (() => {
     getSelectedField() { return state.selectedField; },
     getDraftClauses() { return state.draftClauses.slice(); },
     setDraftClauses(rows) {
-      state.draftClauses = Array.isArray(rows) ? rows.slice() : [];
+      state.draftClauses = Array.isArray(rows) ? rows.map(stripEventDirection) : [];
       commitDraftMirror();
     },
     setCatalogForTests(rows) { state.catalog = rows || []; },
@@ -4050,6 +5065,47 @@ const StarLens = (() => {
     _setLastForTests,
     getEvaluatedDefinition,
     clauseLabel,
+    validClause,
+    defaultFastClause,
+    defaultStepsClause,
+    defaultExpr,
+    flattenExpr,
+    unwrapVisual,
+    exprDisplayName,
+    clauseTitle,
+    clauseMeta,
+    moveOut,
+    groupWith,
+    movePath,
+    wrapPath,
+    getDraftExpr() { return state.draftExpr; },
+    groupSelected,
+    exprToolbarHtml,
+    suggestOp,
+    getExprOp() { return state.exprOp || ''; },
+    _selectExprForTests(ids) {
+      state.exprSel = {};
+      (ids || []).forEach((id) => { if (id) state.exprSel[id] = true; });
+      state.exprOp = suggestOp(selectedIds());
+      state.exprNote = '';
+    },
+    _setExprOpForTests(op) {
+      state.exprOp = op === 'any_of' ? 'any_of' : (op === 'all_of' ? 'all_of' : '');
+    },
+    _cancelExprSelForTests() {
+      state.exprSel = {};
+      state.exprOp = '';
+      state.exprNote = '';
+    },
+    setGroupOp,
+    removePath,
+    removeById,
+    refreshDraftViews,
+    toggleEventRow,
+    selectedIds,
+    stripEventDirection,
+    sectionInterval,
+    eventRowsHtml,
     setPersistEnabled(on) {
       state.skipPersist = !on;
       state.persistMuted = !on;

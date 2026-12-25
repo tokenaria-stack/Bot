@@ -7,12 +7,14 @@ import (
 
 // Clause kinds. They are not one equality test.
 const (
-	KindContinuous = "continuous"
-	KindR          = "r"
-	KindStatus     = "status"
-	KindSide          = "side"
-	KindStop          = "stop"
-	KindSameDirection = "same_direction"
+	KindContinuous      = "continuous"
+	KindR               = "r"
+	KindStatus          = "status"
+	KindSide            = "side"
+	KindStop            = "stop"
+	KindSameDirection   = "same_direction"
+	KindRSXExtremeFast  = "rsx_extreme_fast"
+	KindRSXExtremeSteps = "rsx_extreme_steps"
 )
 
 // Comparisons for a continuous threshold.
@@ -34,6 +36,16 @@ type Clause struct {
 	State  string  `json:"state,omitempty"`
 	Status string  `json:"status,omitempty"`
 	Side   string  `json:"side,omitempty"`
+
+	Interval        string   `json:"interval,omitempty"`
+	Direction       string   `json:"direction,omitempty"`
+	Dwell           int      `json:"dwell,omitempty"`
+	N               int      `json:"n,omitempty"`
+	SearchBars      int      `json:"searchBars,omitempty"`
+	MinStepDelta    *float64 `json:"minStepDelta,omitempty"`
+	PauseSlope      *float64 `json:"pauseSlope,omitempty"`
+	MinRetraceDelta *float64 `json:"minRetraceDelta,omitempty"`
+	PostExitBars    int      `json:"postExitBars,omitempty"`
 }
 
 // Continuous is a threshold on one outcome field.
@@ -106,6 +118,8 @@ func (c Clause) validate() error {
 		if _, ok := knownField(c.Field); !ok {
 			return fmt.Errorf("starlens: same_direction field %q", c.Field)
 		}
+	case KindRSXExtremeFast, KindRSXExtremeSteps:
+		return c.validateExtreme()
 	default:
 		return fmt.Errorf("starlens: clause kind %q", c.Kind)
 	}
@@ -153,6 +167,20 @@ func (c Clause) key() string {
 		return "stop"
 	case KindSameDirection:
 		return "d:" + c.Field
+	case KindRSXExtremeFast:
+		return fmt.Sprintf("fast:%s:%d:%d:%d", c.Interval, c.Dwell, c.N, c.SearchBars)
+	case KindRSXExtremeSteps:
+		ms, ps, mr := 0.0, 0.0, 0.0
+		if c.MinStepDelta != nil {
+			ms = *c.MinStepDelta
+		}
+		if c.PauseSlope != nil {
+			ps = *c.PauseSlope
+		}
+		if c.MinRetraceDelta != nil {
+			mr = *c.MinRetraceDelta
+		}
+		return fmt.Sprintf("steps:%s:%d:%d:%g:%g:%g", c.Interval, c.N, c.SearchBars, ms, ps, mr)
 	default:
 		return "unknown"
 	}
@@ -202,6 +230,10 @@ func statusMatches(want, stored string) (bool, error) {
 }
 
 func (c Clause) holds(row Row) (bool, error) {
+	return c.holdsSource(row, nil)
+}
+
+func (c Clause) holdsSource(row Row, src ClosedRSXSource) (bool, error) {
 	switch c.Kind {
 	case KindContinuous:
 		n, ok := row.Number(c.Field)
@@ -237,6 +269,12 @@ func (c Clause) holds(row Row) (bool, error) {
 		}
 	case KindSameDirection:
 		return holdSameDirection(row, c.Field)
+	case KindRSXExtremeFast, KindRSXExtremeSteps:
+		verdict, _, err := c.extremeVerdict(row, src)
+		if err != nil {
+			return false, err
+		}
+		return verdict == VerdictPass, nil
 	default:
 		return false, fmt.Errorf("starlens: clause kind %q", c.Kind)
 	}

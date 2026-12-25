@@ -28,6 +28,25 @@ func ChildID(parent Population, clauses []Clause) (string, error) {
 	return populationID(parent.ID, "lens", parent.Provenance, clauses)
 }
 
+// ChildIDExpr is the snapshot id for a nested expression.
+// A flat ALL OF of the same clauses keeps the legacy clause hash.
+func ChildIDExpr(parent Population, expr Expr) (string, error) {
+	if parent.ID == "" {
+		return "", fmt.Errorf("starlens: parent has no id")
+	}
+	if parent.Provenance.OutcomeDigest == "" {
+		return "", fmt.Errorf("starlens: outcome digest is required")
+	}
+	if err := expr.validate(true); err != nil {
+		return "", err
+	}
+	clauses := expr.Flatten()
+	if err := requireMatrixProvenance(parent.Provenance, clauses); err != nil {
+		return "", err
+	}
+	return populationExprID(parent.ID, "lens", parent.Provenance, expr, clauses)
+}
+
 // EnsureChild loads an existing certified snapshot or writes a new one.
 // It does not rewrite an existing file.
 func EnsureChild(parent Population, table []Row, clauses []Clause, path string, savedAt time.Time, name string) (Population, bool, error) {
@@ -47,25 +66,57 @@ func EnsureChild(parent Population, table []Row, clauses []Clause, path string, 
 	return pop, true, nil
 }
 
+// EnsureChildExpr loads an existing snapshot or writes a nested expression child.
+func EnsureChildExpr(parent Population, table []Row, expr Expr, path string, savedAt time.Time, name string, src ClosedRSXSource) (Population, bool, error) {
+	if _, err := os.Stat(path); err == nil {
+		pop, err := LoadPopulation(path)
+		if err != nil {
+			return Population{}, false, err
+		}
+		return pop, false, nil
+	} else if !os.IsNotExist(err) {
+		return Population{}, false, err
+	}
+	pop, err := SaveChildExprSource(parent, table, expr, path, savedAt, name, src)
+	if err != nil {
+		return Population{}, false, err
+	}
+	return pop, true, nil
+}
+
 // SaveChild evaluates the lens and writes a new population file.
 // The parent value is not modified. The outcome file is not modified.
 // savedAt and name are recorded and are not part of the child id.
 // An empty name is omitted. A non-empty name is validated.
 func SaveChild(parent Population, table []Row, clauses []Clause, path string, savedAt time.Time, name string) (Population, error) {
+	return SaveChildSource(parent, table, clauses, path, savedAt, name, nil)
+}
+
+// SaveChildSource is SaveChild with a closed RSX series for Fast/Steps.
+func SaveChildSource(parent Population, table []Row, clauses []Clause, path string, savedAt time.Time, name string, src ClosedRSXSource) (Population, error) {
+	return SaveChildExprSource(parent, table, ExprFromClauses(clauses), path, savedAt, name, src)
+}
+
+// SaveChildExprSource evaluates a nested expression and writes a new population file.
+func SaveChildExprSource(parent Population, table []Row, expr Expr, path string, savedAt time.Time, name string, src ClosedRSXSource) (Population, error) {
 	if parent.ID == "" {
 		return Population{}, fmt.Errorf("starlens: parent has no id")
 	}
 	if parent.Provenance.OutcomeDigest == "" {
 		return Population{}, fmt.Errorf("starlens: outcome digest is required")
 	}
+	if err := expr.validate(true); err != nil {
+		return Population{}, err
+	}
+	clauses := expr.Flatten()
 	if err := requireMatrixProvenance(parent.Provenance, clauses); err != nil {
 		return Population{}, err
 	}
-	result, err := Evaluate(parent, table, clauses)
+	result, err := EvaluateExprSource(parent, table, expr, src)
 	if err != nil {
 		return Population{}, err
 	}
-	id, err := populationID(parent.ID, "lens", parent.Provenance, clauses)
+	id, err := populationExprID(parent.ID, "lens", parent.Provenance, expr, clauses)
 	if err != nil {
 		return Population{}, err
 	}
@@ -75,6 +126,10 @@ func SaveChild(parent Population, table []Row, clauses []Clause, path string, sa
 		Provenance: parent.Provenance,
 		Clauses:    append([]Clause(nil), clauses...),
 		Members:    result.Pass,
+	}
+	if !expr.isFlatAllOf(clauses) {
+		cp := expr
+		child.Expression = &cp
 	}
 	if name != "" {
 		cleaned, err := NormalizeName(name)
@@ -142,6 +197,11 @@ func LoadPopulation(path string) (Population, error) {
 // Certify replays the child clauses against the parent.
 // A mismatch is returned. The child file is not rewritten.
 func Certify(parent Population, table []Row, child Population) error {
+	return CertifySource(parent, table, child, nil)
+}
+
+// CertifySource is Certify with a closed RSX series for Fast/Steps.
+func CertifySource(parent Population, table []Row, child Population, src ClosedRSXSource) error {
 	if child.Operation != "lens" {
 		return fmt.Errorf("starlens: certify operation %q", child.Operation)
 	}
@@ -151,14 +211,18 @@ func Certify(parent Population, table []Row, child Population) error {
 	if child.Provenance != parent.Provenance {
 		return fmt.Errorf("starlens: child provenance differs from the parent")
 	}
-	wantID, err := populationID(parent.ID, "lens", parent.Provenance, child.Clauses)
+	expr, err := resolveExpr(child.Expression, child.Clauses)
+	if err != nil {
+		return err
+	}
+	wantID, err := populationExprID(parent.ID, "lens", parent.Provenance, expr, child.Clauses)
 	if err != nil {
 		return err
 	}
 	if child.ID != wantID {
 		return fmt.Errorf("starlens: child id does not match the clauses")
 	}
-	result, err := Evaluate(parent, table, child.Clauses)
+	result, err := EvaluateExprSource(parent, table, expr, src)
 	if err != nil {
 		return err
 	}

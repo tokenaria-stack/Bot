@@ -51,6 +51,7 @@ type Population struct {
 	SavedAt    string     `json:"savedAt,omitempty"`
 	Provenance Provenance `json:"provenance"`
 	Clauses    []Clause   `json:"clauses,omitempty"`
+	Expression *Expr      `json:"expression,omitempty"`
 	Members    []StarRef  `json:"members"`
 }
 

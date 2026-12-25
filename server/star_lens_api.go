@@ -247,6 +247,7 @@ type lensSourceInfo struct {
 	Operation                string            `json:"operation"`
 	SavedAt                  string            `json:"savedAt,omitempty"`
 	Clauses                  []starlens.Clause `json:"clauses,omitempty"`
+	Expression               *starlens.Expr    `json:"expression,omitempty"`
 	CompareEligible          bool              `json:"compareEligible"`
 	CompareUnavailableReason string            `json:"compareUnavailableReason,omitempty"`
 }
@@ -260,6 +261,7 @@ type lensEntryInfo struct {
 	ParentID          string            `json:"parentId,omitempty"`
 	EvalParentSource  string            `json:"evalParentSource,omitempty"`
 	Clauses           []starlens.Clause `json:"clauses,omitempty"`
+	Expression        *starlens.Expr    `json:"expression,omitempty"`
 	Count             int               `json:"count"`
 	Operation         string            `json:"operation,omitempty"`
 	Available         bool              `json:"available"`
@@ -339,7 +341,7 @@ func (d *DashboardServer) handleStarLensSources(w http.ResponseWriter, r *http.R
 			ID: pop.ID, Name: name, Count: len(pop.Members),
 			Discovery: disc, Holdout: hold, ParentID: pop.ParentID,
 			Operation: pop.Operation, SavedAt: pop.SavedAt,
-			Clauses: pop.Clauses, CompareEligible: ok, CompareUnavailableReason: reason,
+			Clauses: pop.Clauses, Expression: pop.Expression, CompareEligible: ok, CompareUnavailableReason: reason,
 		}
 		out = append(out, info)
 	}
@@ -362,6 +364,7 @@ func (d *DashboardServer) handleStarLensSources(w http.ResponseWriter, r *http.R
 			info.UnavailableReason = ""
 			info.ParentID = pop.ParentID
 			info.Clauses = pop.Clauses
+			info.Expression = pop.Expression
 			info.Count = len(pop.Members)
 			info.Operation = pop.Operation
 			src, err := store.evalSource(pop.ParentID)
@@ -377,12 +380,12 @@ func (d *DashboardServer) handleStarLensSources(w http.ResponseWriter, r *http.R
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"outcomeDigest": store.digest,
-		"holdoutAt":     market.DiscoveryHoldoutAt,
-		"folders":             entryIdx.Folders,
-		"populations":         out,
-		"entries":             entryOut,
-		"retiredSnapshotIDs":  entryIdx.RetiredSnapshotIDs,
+		"outcomeDigest":      store.digest,
+		"holdoutAt":          market.DiscoveryHoldoutAt,
+		"folders":            entryIdx.Folders,
+		"populations":        out,
+		"entries":            entryOut,
+		"retiredSnapshotIDs": entryIdx.RetiredSnapshotIDs,
 	})
 }
 
@@ -406,6 +409,7 @@ func (d *DashboardServer) handleStarLensCatalog(w http.ResponseWriter, r *http.R
 type lensEvalRequest struct {
 	Source        string            `json:"source"`
 	Clauses       []starlens.Clause `json:"clauses"`
+	Expression    *starlens.Expr    `json:"expression,omitempty"`
 	SelectedField string            `json:"selectedField"`
 	ViewFrom      int64             `json:"viewFrom"`
 	ViewTo        int64             `json:"viewTo"`
@@ -501,11 +505,18 @@ func (d *DashboardServer) handleStarLensEvaluate(w http.ResponseWriter, r *http.
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	result, err := starlens.Evaluate(parent, store.rows, req.Clauses)
+	expr, clauses, err := requestExpr(req.Expression, req.Clauses)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	src := lensSourceFor(clauses)
+	got, err := starlens.EvaluateExprSource(parent, store.rows, expr, src)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	result := got.Result
 	fields := []string{
 		starlens.FieldMFEATR, starlens.FieldMAEATR,
 		starlens.FieldMFEPercent, starlens.FieldMAEPercent,
@@ -585,15 +596,33 @@ func (d *DashboardServer) handleStarLensEvaluate(w http.ResponseWriter, r *http.
 			wireEvent("3R / 0.15", r3),
 			wireEvent("stop / 0.15", result.StopPicture()),
 		},
-		"status": result.StatusPicture().Counts,
-		"pass":   result.Pass,
+		"status":   result.StatusPicture().Counts,
+		"pass":     result.Pass,
+		"nodes":    got.Nodes,
+		"retained": retainedPct(result.LensPass, result.Population),
 	})
 }
 
+func retainedPct(pass, parent int) float64 {
+	if parent <= 0 {
+		return 0
+	}
+	return 100 * float64(pass) / float64(parent)
+}
+
+func requestExpr(expr *starlens.Expr, clauses []starlens.Clause) (starlens.Expr, []starlens.Clause, error) {
+	if expr != nil {
+		flat := expr.Flatten()
+		return *expr, flat, nil
+	}
+	return starlens.ExprFromClauses(clauses), clauses, nil
+}
+
 type lensExplainRequest struct {
-	Source  string            `json:"source"`
-	Clauses []starlens.Clause `json:"clauses"`
-	Index   int               `json:"index"`
+	Source     string            `json:"source"`
+	Clauses    []starlens.Clause `json:"clauses"`
+	Expression *starlens.Expr    `json:"expression,omitempty"`
+	Index      int               `json:"index"`
 }
 
 func (d *DashboardServer) handleStarLensExplain(w http.ResponseWriter, r *http.Request) {
@@ -624,17 +653,15 @@ func (d *DashboardServer) handleStarLensExplain(w http.ResponseWriter, r *http.R
 		return
 	}
 	row := store.rows[req.Index]
-	views, err := starlens.Explain(row, req.Clauses)
+	expr, clauses, err := requestExpr(req.Expression, req.Clauses)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	allPass := true
-	for _, item := range views {
-		if item.Result != starlens.VerdictPass {
-			allPass = false
-			break
-		}
+	root, views, err := starlens.ExplainExpr(row, expr, lensSourceFor(clauses))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
 	}
 	inParent := starlens.InParent(parent, row)
 	w.Header().Set("Content-Type", "application/json")
@@ -645,15 +672,17 @@ func (d *DashboardServer) handleStarLensExplain(w http.ResponseWriter, r *http.R
 		"source":     req.Source,
 		"parentId":   parent.ID,
 		"inParent":   inParent,
-		"inLens":     inParent && allPass,
+		"inLens":     inParent && root == starlens.VerdictPass,
+		"root":       root,
 		"clauses":    views,
 	})
 }
 
 type lensSaveRequest struct {
-	Source  string            `json:"source"`
-	Clauses []starlens.Clause `json:"clauses"`
-	Name    string            `json:"name"`
+	Source     string            `json:"source"`
+	Clauses    []starlens.Clause `json:"clauses"`
+	Expression *starlens.Expr    `json:"expression,omitempty"`
+	Name       string            `json:"name"`
 }
 
 type lensSaveResult struct {
@@ -915,13 +944,19 @@ func (d *DashboardServer) handleStarLensSave(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	_ = tmp.Close()
-	child, err := starlens.SaveChild(parent, store.rows, req.Clauses, tmp.Name(), time.Now().UTC(), name)
+	expr, clauses, err := requestExpr(req.Expression, req.Clauses)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	src := lensSourceFor(clauses)
+	child, err := starlens.SaveChildExprSource(parent, store.rows, expr, tmp.Name(), time.Now().UTC(), name, src)
 	if err != nil {
 		_ = os.Remove(tmp.Name())
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if err := starlens.Certify(parent, store.rows, child); err != nil {
+	if err := starlens.CertifySource(parent, store.rows, child, src); err != nil {
 		_ = os.Remove(tmp.Name())
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -1042,17 +1077,19 @@ func (d *DashboardServer) handleStarLensRename(w http.ResponseWriter, r *http.Re
 }
 
 type lensEntryWriteRequest struct {
-	Source  string            `json:"source"`
-	Clauses []starlens.Clause `json:"clauses"`
-	Name    string            `json:"name"`
-	Anyway  bool              `json:"anyway"`
+	Source     string            `json:"source"`
+	Clauses    []starlens.Clause `json:"clauses"`
+	Expression *starlens.Expr    `json:"expression,omitempty"`
+	Name       string            `json:"name"`
+	Anyway     bool              `json:"anyway"`
 }
 
 type lensEntryUpdateRequest struct {
-	EntryID string            `json:"entryId"`
-	Source  string            `json:"source"`
-	Clauses []starlens.Clause `json:"clauses"`
-	Name    string            `json:"name"`
+	EntryID    string            `json:"entryId"`
+	Source     string            `json:"source"`
+	Clauses    []starlens.Clause `json:"clauses"`
+	Expression *starlens.Expr    `json:"expression,omitempty"`
+	Name       string            `json:"name"`
 }
 
 type lensEntryWriteResult struct {
@@ -1211,9 +1248,9 @@ func (d *DashboardServer) handleStarLensEntriesDelete(w http.ResponseWriter, r *
 	store.entries = next
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"entryId":          ent.ID,
-		"retired":          starlens.IsRetired(next, ent.SnapshotID),
-		"descendantCount":  desc,
+		"entryId":         ent.ID,
+		"retired":         starlens.IsRetired(next, ent.SnapshotID),
+		"descendantCount": desc,
 	})
 }
 
@@ -1248,7 +1285,12 @@ func (d *DashboardServer) handleStarLensEntries(w http.ResponseWriter, r *http.R
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	snapID, err := starlens.ChildID(parent, req.Clauses)
+	expr, clauses, err := requestExpr(req.Expression, req.Clauses)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	snapID, err := starlens.ChildIDExpr(parent, expr)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -1279,13 +1321,14 @@ func (d *DashboardServer) handleStarLensEntries(w http.ResponseWriter, r *http.R
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	child, created, err := starlens.EnsureChild(parent, store.rows, req.Clauses, dest, time.Now().UTC(), plan.AssignedName)
+	src := lensSourceFor(clauses)
+	child, created, err := starlens.EnsureChildExpr(parent, store.rows, expr, dest, time.Now().UTC(), plan.AssignedName, src)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	if created {
-		if err := starlens.Certify(parent, store.rows, child); err != nil {
+		if err := starlens.CertifySource(parent, store.rows, child, src); err != nil {
 			_ = os.Remove(dest)
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -1348,7 +1391,12 @@ func (d *DashboardServer) handleStarLensEntryUpdate(w http.ResponseWriter, r *ht
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	snapID, err := starlens.ChildID(parent, req.Clauses)
+	expr, clauses, err := requestExpr(req.Expression, req.Clauses)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	snapID, err := starlens.ChildIDExpr(parent, expr)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -1402,13 +1450,14 @@ func (d *DashboardServer) handleStarLensEntryUpdate(w http.ResponseWriter, r *ht
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	child, created, err := starlens.EnsureChild(parent, store.rows, req.Clauses, dest, time.Now().UTC(), cleaned)
+	src := lensSourceFor(clauses)
+	child, created, err := starlens.EnsureChildExpr(parent, store.rows, expr, dest, time.Now().UTC(), cleaned, src)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	if created {
-		if err := starlens.Certify(parent, store.rows, child); err != nil {
+		if err := starlens.CertifySource(parent, store.rows, child, src); err != nil {
 			_ = os.Remove(dest)
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

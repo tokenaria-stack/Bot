@@ -688,7 +688,7 @@ async function main() {
 
   await test('save payload includes name; rename keeps BUILD and COMPARE ids', () => {
     const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
-    assert.ok(src.includes('clauses: state.draftClauses, name: name'));
+    assert.ok(src.includes('clauses: state.draftClauses, expression: state.draftExpr, name: name'));
     assert.ok(src.includes("fetch('/api/research/star-lens/entries'"));
     assert.ok(src.includes('data-save-name'));
     assert.ok(src.includes('data-update'));
@@ -853,7 +853,7 @@ async function main() {
       assert.strictEqual(StarLens.getEntryId(), '');
 
       const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
-      assert.ok(src.includes('clauses: state.draftClauses, name: name'));
+      assert.ok(src.includes('clauses: state.draftClauses, expression: state.draftExpr, name: name'));
       assert.ok(!src.includes('data-coord-add'));
       assert.ok(!src.includes('templateClauses'));
     } finally {
@@ -2679,6 +2679,491 @@ async function main() {
     } finally {
       delete global.document;
       delete global.localStorage;
+    }
+  });
+
+  await test('Extreme Fast and Steps live in the RSX band without polarity', () => {
+    const fast = StarLens.defaultFastClause('15m');
+    const steps = StarLens.defaultStepsClause('1h');
+    assert.strictEqual(fast.kind, 'rsx_extreme_fast');
+    assert.strictEqual(fast.dwell, 2);
+    assert.strictEqual(fast.searchBars, 16);
+    assert.ok(!Object.prototype.hasOwnProperty.call(fast, 'direction'));
+    assert.ok(StarLens.validClause(fast));
+    assert.ok(StarLens.validClause({ kind: 'rsx_extreme_fast', interval: '15m', direction: 'bear', dwell: 2, n: 8, searchBars: 16 }));
+    assert.deepStrictEqual(StarLens.stripEventDirection({ kind: 'rsx_extreme_fast', interval: '15m', direction: 'bear', dwell: 2, n: 8, searchBars: 16 }).direction, undefined);
+    assert.strictEqual(StarLens.clauseLabel(fast), '15m Extreme Fast dwell 2 N 8');
+    assert.strictEqual(steps.kind, 'rsx_extreme_steps');
+    assert.strictEqual(steps.searchBars, 40);
+    assert.strictEqual(StarLens.sectionInterval('Daily'), '1d');
+    assert.ok(StarLens.validClause(steps));
+    assert.strictEqual(StarLens.clauseLabel(steps), '1h Extreme Steps N 8');
+    assert.ok(!StarLens.validClause({ kind: 'rsx_extreme_fast', interval: '15m', dwell: 4, n: 8, searchBars: 16 }));
+    StarLens._resetForTests();
+    StarLens.setPersistEnabled(false);
+    const html = StarLens.eventRowsHtml('15m');
+    assert.ok(html.includes('Extreme Fast'));
+    assert.ok(html.includes('Extreme Steps'));
+    assert.ok(html.includes('star-rsx-event-name'));
+    assert.ok(html.includes('star-rsx-event-tools'));
+    assert.ok(!html.includes('star-metric-row star-rsx-event-row'));
+    assert.ok(html.includes('data-rsx-gear'));
+    assert.ok(!html.includes('bull'));
+    assert.ok(!html.includes('bear'));
+    const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
+    assert.ok(!src.includes('data-add-fast'));
+    assert.ok(!src.includes('data-rsx-event-edit'));
+    assert.ok(!src.includes('data-rsx-direction'));
+    assert.ok(src.includes("b.band === 'rsx') html += eventRowsHtml"));
+    assert.ok(src.includes("xh('rsxDwell'"));
+    assert.strictEqual(StarLens.resolveExplain('rsxDwell'), StarLens.LABEL_EXPLAIN.rsxDwell);
+    assert.strictEqual(StarLens.resolveExplain('rsxSearch'), StarLens.LABEL_EXPLAIN.rsxSearch);
+    const insp = fs.readFileSync(path.join(__dirname, 'ui/star-inspection-panel.js'), 'utf8');
+    assert.ok(insp.includes('eventRecordHtml'));
+  });
+
+  await test('Fast and Steps on one timeframe default to ANY OF', () => {
+    const expr = StarLens.defaultExpr([
+      StarLens.defaultFastClause('15m'),
+      StarLens.defaultStepsClause('15m'),
+      StarLens.defaultFastClause('1h'),
+    ]);
+    assert.strictEqual(expr.op, 'all_of');
+    assert.strictEqual(expr.children[0].op, 'any_of');
+    assert.strictEqual(expr.children[0].children.length, 2);
+    assert.strictEqual(expr.children[1].clause.interval, '1h');
+    const flat = StarLens.flattenExpr(expr);
+    assert.strictEqual(flat.length, 3);
+    const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
+    assert.ok(src.includes('Any of · at least one'));
+    assert.ok(src.includes('All of · every requirement'));
+    assert.ok(src.includes('data-expr-remove'));
+    assert.ok(src.includes('unwrapVisual'));
+    assert.ok(src.includes('clauseTitle'));
+    assert.ok(!src.includes('Inspect r.'));
+    assert.ok(!src.includes('Make ANY OF'));
+    assert.ok(!src.includes('<span>Parent</span>'));
+    assert.ok(!src.includes('<span>Current</span>'));
+    assert.ok(!src.includes('first only'));
+    assert.ok(!src.includes('205 + 1728'));
+    assert.strictEqual(StarLens.clauseTitle(StarLens.defaultFastClause('15m')), 'Extreme Fast');
+  });
+
+  await test('Move out and manual Any of regroup keep both conditions', () => {
+    StarLens._resetForTests();
+    StarLens.setPersistEnabled(false);
+    const fast = StarLens.defaultFastClause('15m');
+    const steps = StarLens.defaultStepsClause('15m');
+    StarLens.setDraftClauses([fast, steps]);
+    let expr = StarLens.getDraftExpr();
+    assert.strictEqual(expr.children[0].op, 'any_of');
+    StarLens.moveOut('r.0.1');
+    expr = StarLens.getDraftExpr();
+    assert.strictEqual(expr.children.length, 2);
+    assert.ok(expr.children[0].clause);
+    assert.ok(expr.children[1].clause);
+    StarLens.groupWith('r.0', 'r.1', 'any_of');
+    expr = StarLens.getDraftExpr();
+    assert.strictEqual(expr.children.length, 1);
+    assert.strictEqual(expr.children[0].op, 'any_of');
+    assert.strictEqual(expr.children[0].children.length, 2);
+    const srcPanel = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
+    assert.ok(!srcPanel.includes('Preview · not saved'));
+    assert.ok(!srcPanel.includes('protoPreview'));
+    assert.ok(srcPanel.includes('data-expr-sel'));
+    assert.ok(srcPanel.includes('draftExpr: doc.draftExpr'));
+    assert.ok(srcPanel.includes('star-lens-expr-scale'));
+    assert.ok(srcPanel.includes('Kept '));
+    assert.ok(srcPanel.includes('Excluded '));
+    assert.ok(srcPanel.includes('data-expr-remove'));
+    assert.ok(!srcPanel.includes('data-expr-menu'));
+    assert.ok(srcPanel.includes('exprHeaderHtml() + recipe + exprToolbarHtml()'));
+    assert.ok(srcPanel.includes('state.rsxGear === key ? \'\' : key'));
+    StarLens.setDraftClauses([fast, steps]);
+    const grouped = StarLens.getDraftExpr();
+    const ids = [];
+    (function walk(n) {
+      if (n && n.clause) ids.push(n.id);
+      (n && n.children || []).forEach(walk);
+    }(grouped));
+    assert.strictEqual(ids.length, 2);
+    assert.notStrictEqual(ids[0], ids[1]);
+  });
+
+  await test('Lens checkboxes stay synchronized with All Conditions', async () => {
+    const catalog = { innerHTML: '' };
+    const draft = { innerHTML: '', textContent: '' };
+    const event1R = { value: '' };
+    const map = {
+      '[data-draft-list]': draft,
+      '[data-draft-count]': { textContent: '' },
+      '[data-coord-list]': catalog,
+      '[data-coord-search]': { value: '' },
+      '[data-coord-panel]': { hidden: true },
+      '[data-coord-id]': { value: '' },
+      '[data-coord-cmp]': { value: '>=' },
+      '[data-coord-bound]': { value: '0' },
+      '[data-coord-label]': { textContent: '' },
+      '[data-coord-shown]': { textContent: '' },
+      '[data-coord-meta]': { textContent: '' },
+      '[data-event="1R / 0.15"]': event1R,
+      '[data-event="2R / 0.15"]': { value: '' },
+      '[data-event="3R / 0.15"]': { value: '' },
+      '[data-event="Stop / 0.15"]': { value: '' },
+      '[data-side]': { value: '' },
+      '[data-status]': { value: '' },
+      '[data-show]': { checked: false },
+      '[data-save-name]': { value: '' },
+    };
+    const root = {
+      querySelector(sel) {
+        return map[sel] || { value: '', checked: false, textContent: '', innerHTML: '', hidden: false, disabled: false };
+      },
+      querySelectorAll() { return []; },
+    };
+    const evals = [];
+    StarLens._resetForTests();
+    StarLens.setPersistEnabled(false);
+    global.document = { getElementById(id) { return id === 'star-lens' ? root : null; } };
+    StarLens.init({
+      fetchEval: async (body) => {
+        evals.push(body);
+        return { population: 10, lensPass: 4, chartView: 0, discovery: 0, holdout: 0, pass: [], numbers: [], events: [] };
+      },
+    });
+    StarLens.setCatalogForTests([
+      { id: 'M15.Distance', label: '15m Distance', group: 'RSX', timeframe: '15m', unit: 'x' },
+      { id: 'M15.RSX', label: '15m RSX', group: 'RSX', timeframe: '15m', unit: 'x' },
+    ]);
+    const mem = {};
+    global.localStorage = {
+      getItem(k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+      setItem(k, v) { mem[k] = String(v); },
+      removeItem(k) { delete mem[k]; },
+    };
+    try {
+      await StarLens.toggleEventRow(root, 'rsx_extreme_fast', '15m', true);
+      await StarLens.toggleEventRow(root, 'rsx_extreme_steps', '15m', true);
+      assert.strictEqual(StarLens.getDraftClauses().length, 2);
+      assert.ok(/data-rsx-kind="rsx_extreme_fast"[^>]*checked/.test(catalog.innerHTML));
+      assert.ok(/data-rsx-kind="rsx_extreme_steps"[^>]*checked/.test(catalog.innerHTML));
+
+      const fastLeaf = (function find(n) {
+        if (n && n.clause && n.clause.kind === 'rsx_extreme_fast') return n;
+        const kids = (n && n.children) || [];
+        for (let i = 0; i < kids.length; i++) {
+          const hit = find(kids[i]);
+          if (hit) return hit;
+        }
+        return null;
+      }(StarLens.getDraftExpr()));
+      assert.ok(fastLeaf && fastLeaf.id);
+      StarLens.removeById(fastLeaf.id);
+      StarLens.refreshDraftViews(root);
+      assert.ok(!StarLens.getDraftClauses().some((c) => c.kind === 'rsx_extreme_fast'));
+      assert.ok(!/data-rsx-kind="rsx_extreme_fast"[^>]*checked/.test(catalog.innerHTML));
+      assert.ok(/data-rsx-kind="rsx_extreme_steps"[^>]*checked/.test(catalog.innerHTML));
+
+      await StarLens.toggleEventRow(root, 'rsx_extreme_fast', '15m', true);
+      assert.ok(StarLens.getDraftClauses().some((c) => c.kind === 'rsx_extreme_fast'));
+      assert.ok(/data-rsx-kind="rsx_extreme_fast"[^>]*checked/.test(catalog.innerHTML));
+
+      await StarLens.toggleEventRow(root, 'rsx_extreme_steps', '15m', false);
+      assert.ok(!StarLens.getDraftClauses().some((c) => c.kind === 'rsx_extreme_steps'));
+      assert.ok(!/data-rsx-kind="rsx_extreme_steps"[^>]*checked/.test(catalog.innerHTML));
+
+      await StarLens.checkCoordinate(root, 'M15.Distance');
+      assert.ok(StarLens.fieldDraftCount('M15.Distance') > 0);
+      assert.ok(/data-coord-check="M15.Distance"[^>]*checked/.test(catalog.innerHTML));
+      const distLeaf = (function find(n) {
+        if (n && n.clause && n.clause.field === 'M15.Distance') return n;
+        const kids = (n && n.children) || [];
+        for (let i = 0; i < kids.length; i++) {
+          const hit = find(kids[i]);
+          if (hit) return hit;
+        }
+        return null;
+      }(StarLens.getDraftExpr()));
+      StarLens.removeById(distLeaf.id);
+      StarLens.refreshDraftViews(root);
+      assert.strictEqual(StarLens.fieldDraftCount('M15.Distance'), 0);
+      assert.ok(!/data-coord-check="M15.Distance"[^>]*checked/.test(catalog.innerHTML));
+      await StarLens.checkCoordinate(root, 'M15.Distance');
+      assert.ok(/data-coord-check="M15.Distance"[^>]*checked/.test(catalog.innerHTML));
+      await StarLens.uncheckCoordinate(root, 'M15.Distance');
+      assert.strictEqual(StarLens.fieldDraftCount('M15.Distance'), 0);
+      assert.ok(!StarLens.getDraftClauses().some((c) => c.field === 'M15.Distance'));
+
+      event1R.value = 'reached';
+      StarLens.setDraftClauses(StarLens.getDraftClauses().concat([{ kind: 'r', level: 1, state: 'reached' }]));
+      StarLens.syncFormControlsFromDraft(root);
+      assert.strictEqual(event1R.value, 'reached');
+      const rLeaf = (function find(n) {
+        if (n && n.clause && n.clause.kind === 'r') return n;
+        const kids = (n && n.children) || [];
+        for (let i = 0; i < kids.length; i++) {
+          const hit = find(kids[i]);
+          if (hit) return hit;
+        }
+        return null;
+      }(StarLens.getDraftExpr()));
+      StarLens.removeById(rLeaf.id);
+      StarLens.syncFormControlsFromDraft(root);
+      StarLens.refreshDraftViews(root);
+      assert.ok(!StarLens.getDraftClauses().some((c) => c.kind === 'r'));
+      assert.strictEqual(event1R.value, '');
+
+      StarLens.setPersistEnabled(true);
+      await StarLens.toggleEventRow(root, 'rsx_extreme_fast', '15m', true);
+      await StarLens.checkCoordinate(root, 'M15.Distance');
+      StarLens.persistWorkspace(root);
+      const saved = StarLens.readWorkspace();
+      const savedKinds = saved.draftClauses.map((c) => c.kind + ':' + (c.field || c.interval || '')).sort();
+      StarLens._resetForTests();
+      StarLens.setPersistEnabled(true);
+      StarLens.setCatalogForTests([
+        { id: 'M15.Distance', label: '15m Distance', group: 'RSX', timeframe: '15m', unit: 'x' },
+        { id: 'M15.RSX', label: '15m RSX', group: 'RSX', timeframe: '15m', unit: 'x' },
+      ]);
+      StarLens.applyWorkspaceState(saved);
+      StarLens.refreshDraftViews(root);
+      assert.deepStrictEqual(
+        StarLens.getDraftClauses().map((c) => c.kind + ':' + (c.field || c.interval || '')).sort(),
+        savedKinds
+      );
+      assert.ok(/data-rsx-kind="rsx_extreme_fast"[^>]*checked/.test(catalog.innerHTML));
+      assert.ok(/data-coord-check="M15.Distance"[^>]*checked/.test(catalog.innerHTML));
+      assert.ok(!/data-rsx-kind="rsx_extreme_steps"[^>]*checked/.test(catalog.innerHTML));
+    } finally {
+      delete global.document;
+      delete global.localStorage;
+    }
+  });
+
+  await test('ANY OF and ALL OF work for every condition type', async () => {
+    const draft = { innerHTML: '', textContent: '' };
+    const catalog = { innerHTML: '' };
+    const root = {
+      querySelector(sel) {
+        const map = {
+          '[data-draft-list]': draft,
+          '[data-draft-count]': { textContent: '' },
+          '[data-coord-list]': catalog,
+          '[data-coord-search]': { value: '' },
+          '[data-show]': { checked: false },
+        };
+        return map[sel] || { value: '', checked: false, textContent: '', innerHTML: '', hidden: false, disabled: false };
+      },
+      querySelectorAll() { return []; },
+    };
+    const evals = [];
+    StarLens._resetForTests();
+    StarLens.setPersistEnabled(false);
+    global.document = { getElementById(id) { return id === 'star-lens' ? root : null; } };
+    StarLens.init({
+      fetchEval: async (body) => {
+        evals.push(body);
+        return { population: 20, lensPass: 7, chartView: 0, discovery: 0, holdout: 0, pass: [], numbers: [], events: [] };
+      },
+    });
+    function leaves(node, out) {
+      out = out || [];
+      if (!node) return out;
+      if (node.clause) out.push(node);
+      (node.children || []).forEach((ch) => leaves(ch, out));
+      return out;
+    }
+    function groupByOp(node, op) {
+      if (!node) return null;
+      if (node.op === op && (node.children || []).length >= 2) return node;
+      const kids = node.children || [];
+      for (let i = 0; i < kids.length; i++) {
+        const hit = groupByOp(kids[i], op);
+        if (hit) return hit;
+      }
+      return null;
+    }
+    try {
+      const fast = StarLens.defaultFastClause('15m');
+      const steps = StarLens.defaultStepsClause('15m');
+      const r1 = { kind: 'r', level: 1, state: 'reached' };
+      const dist = { kind: 'continuous', field: 'M15.Distance', cmp: '>=', bound: 0 };
+      const rsx = { kind: 'continuous', field: 'M15.RSX', cmp: '>=', bound: 0 };
+
+      StarLens.setDraftClauses([fast, steps]);
+      let expr = StarLens.getDraftExpr();
+      assert.strictEqual(expr.children[0].op, 'any_of');
+
+      StarLens._resetForTests();
+      StarLens.setDraftClauses([r1, dist]);
+      let ids = leaves(StarLens.getDraftExpr()).map((n) => n.id);
+      assert.strictEqual(StarLens.groupSelected(ids, 'any_of'), true);
+      expr = StarLens.getDraftExpr();
+      assert.strictEqual(groupByOp(expr, 'any_of').children.length, 2);
+      const ordinaryIds = leaves(expr).map((n) => n.id).sort().join(',');
+      const ordinaryGroup = groupByOp(expr, 'any_of');
+      assert.strictEqual(StarLens.setGroupOp(ordinaryGroup.id, 'all_of'), true);
+      StarLens.setDraftClauses(StarLens.getDraftClauses());
+      expr = StarLens.getDraftExpr();
+      assert.strictEqual(groupByOp(expr, 'all_of').children.length, 2);
+      assert.strictEqual(leaves(expr).map((n) => n.id).sort().join(','), ordinaryIds);
+      assert.strictEqual(leaves(expr).find((n) => n.clause.field === 'M15.Distance').clause.bound, 0);
+
+      StarLens._resetForTests();
+      StarLens.setDraftClauses([fast, r1, rsx]);
+      ids = leaves(StarLens.getDraftExpr()).map((n) => n.id);
+      assert.strictEqual(StarLens.groupSelected(ids, 'any_of'), true);
+      expr = StarLens.getDraftExpr();
+      assert.strictEqual(groupByOp(expr, 'any_of').children.length, 3);
+
+      StarLens._resetForTests();
+      StarLens.setDraftClauses([fast, steps, r1, dist]);
+      expr = StarLens.getDraftExpr();
+      const fastId = leaves(expr).find((n) => n.clause.kind === 'rsx_extreme_fast').id;
+      const stepsId = leaves(expr).find((n) => n.clause.kind === 'rsx_extreme_steps').id;
+      const fastSettings = Object.assign({}, leaves(expr).find((n) => n.clause.kind === 'rsx_extreme_fast').clause);
+      const genericIds = leaves(expr)
+        .filter((n) => n.clause.kind === 'r' || n.clause.field === 'M15.Distance')
+        .map((n) => n.id);
+      assert.strictEqual(StarLens.groupSelected(genericIds, 'any_of'), true);
+      expr = StarLens.getDraftExpr();
+      assert.strictEqual(expr.op, 'all_of');
+      assert.strictEqual(expr.children.length, 2);
+      assert.strictEqual(expr.children[0].op, 'any_of');
+      assert.strictEqual(expr.children[1].op, 'any_of');
+      const nestedFast = leaves(expr).find((n) => n.clause.kind === 'rsx_extreme_fast');
+      assert.strictEqual(nestedFast.id, fastId);
+      assert.deepStrictEqual(nestedFast.clause, fastSettings);
+      assert.strictEqual(leaves(expr).find((n) => n.clause.kind === 'rsx_extreme_steps').id, stepsId);
+
+      const nestedGroup = expr.children[1];
+      const keptSel = nestedGroup.children[0].id;
+      assert.strictEqual(StarLens.setGroupOp(nestedGroup.id, 'all_of'), true);
+      await StarLens.evaluate();
+      expr = StarLens.getDraftExpr();
+      assert.strictEqual(expr.children[1].op, 'all_of');
+      assert.strictEqual(expr.children[1].children.length, 2);
+      assert.strictEqual(expr.children[0].op, 'any_of');
+      assert.ok(evals.length > 0);
+      assert.strictEqual(evals[evals.length - 1].expression.children[1].op, 'all_of');
+      assert.ok(keptSel);
+
+      const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
+      assert.ok(src.includes("applyExprEdit(root, () => setGroupOp(ev.target.getAttribute('data-expr-op'), ev.target.value), true)"));
+      assert.ok(src.includes('data-expr-op="\' + escapeText(node.id || path)'));
+
+      StarLens.setPersistEnabled(true);
+      const mem = {};
+      global.localStorage = {
+        getItem(k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+        setItem(k, v) { mem[k] = String(v); },
+        removeItem(k) { delete mem[k]; },
+      };
+      StarLens.persistWorkspace(root);
+      const saved = StarLens.readWorkspace();
+      assert.strictEqual(saved.exprCustom, true);
+      assert.strictEqual(saved.draftExpr.children[1].op, 'all_of');
+      StarLens._resetForTests();
+      StarLens.setPersistEnabled(true);
+      StarLens.applyWorkspaceState(saved);
+      expr = StarLens.getDraftExpr();
+      assert.strictEqual(expr.children[0].op, 'any_of');
+      assert.strictEqual(expr.children[1].op, 'all_of');
+      assert.strictEqual(expr.children[1].children.length, 2);
+
+      StarLens._resetForTests();
+      StarLens.setPersistEnabled(false);
+      StarLens.setDraftClauses([r1, dist]);
+      expr = StarLens.getDraftExpr();
+      assert.strictEqual(expr.op, 'all_of');
+      assert.ok(expr.children.every((ch) => ch.clause));
+    } finally {
+      delete global.document;
+      delete global.localStorage;
+    }
+  });
+
+  await test('Selection toolbar keeps an explicit Group-as operator', () => {
+    const draft = { innerHTML: '', textContent: '' };
+    const root = {
+      querySelector(sel) {
+        const map = {
+          '[data-draft-list]': draft,
+          '[data-draft-count]': { textContent: '' },
+          '[data-coord-list]': { innerHTML: '' },
+          '[data-coord-search]': { value: '' },
+        };
+        return map[sel] || { value: '', checked: false, textContent: '', innerHTML: '', hidden: false, disabled: false };
+      },
+      querySelectorAll() { return []; },
+    };
+    function leaves(node, out) {
+      out = out || [];
+      if (!node) return out;
+      if (node.clause) out.push(node);
+      (node.children || []).forEach((ch) => leaves(ch, out));
+      return out;
+    }
+    function groupOpSelected(html, op) {
+      const re = new RegExp('data-expr-group-op[\\s\\S]*<option value="' + op + '" selected>');
+      return re.test(html);
+    }
+    const src = fs.readFileSync(path.join(__dirname, 'ui/star-lens-panel.js'), 'utf8');
+    assert.ok(src.includes("getAttribute('data-expr-group-op') != null"));
+
+    StarLens._resetForTests();
+    StarLens.setPersistEnabled(false);
+    global.document = { getElementById(id) { return id === 'star-lens' ? root : null; } };
+    try {
+      const r1 = { kind: 'r', level: 1, state: 'reached' };
+      const dist = { kind: 'continuous', field: 'M15.Distance', cmp: '>=', bound: 0 };
+      StarLens.setDraftClauses([r1, dist]);
+      let ids = leaves(StarLens.getDraftExpr()).map((n) => n.id);
+      StarLens._selectExprForTests(ids);
+      assert.strictEqual(StarLens.suggestOp(ids), 'all_of');
+      assert.strictEqual(StarLens.getExprOp(), 'all_of');
+      assert.ok(groupOpSelected(StarLens.exprToolbarHtml(), 'all_of'));
+
+      StarLens._setExprOpForTests('any_of');
+      assert.strictEqual(StarLens.getExprOp(), 'any_of');
+      assert.ok(groupOpSelected(StarLens.exprToolbarHtml(), 'any_of'));
+      assert.ok(!groupOpSelected(StarLens.exprToolbarHtml(), 'all_of'));
+
+      assert.strictEqual(StarLens.groupSelected(StarLens.selectedIds(), StarLens.getExprOp() || StarLens.suggestOp(StarLens.selectedIds())), true);
+      let expr = StarLens.getDraftExpr();
+      assert.strictEqual(expr.children[0].op, 'any_of');
+      assert.strictEqual(expr.children[0].children.length, 2);
+
+      StarLens._resetForTests();
+      const fast = StarLens.defaultFastClause('15m');
+      const steps = StarLens.defaultStepsClause('15m');
+      StarLens.setDraftClauses([fast, steps]);
+      StarLens.moveOut('r.0.1');
+      ids = leaves(StarLens.getDraftExpr()).map((n) => n.id);
+      StarLens._selectExprForTests(ids);
+      assert.strictEqual(StarLens.suggestOp(ids), 'any_of');
+      assert.strictEqual(StarLens.getExprOp(), 'any_of');
+      assert.ok(groupOpSelected(StarLens.exprToolbarHtml(), 'any_of'));
+
+      StarLens._setExprOpForTests('all_of');
+      assert.strictEqual(StarLens.getExprOp(), 'all_of');
+      assert.ok(groupOpSelected(StarLens.exprToolbarHtml(), 'all_of'));
+      assert.strictEqual(StarLens.groupSelected(StarLens.selectedIds(), StarLens.getExprOp()), true);
+      expr = StarLens.getDraftExpr();
+      assert.strictEqual(expr.children[0].op, 'all_of');
+      assert.strictEqual(expr.children[0].children.length, 2);
+
+      StarLens._resetForTests();
+      StarLens.setDraftClauses([r1, dist]);
+      ids = leaves(StarLens.getDraftExpr()).map((n) => n.id);
+      StarLens._selectExprForTests(ids);
+      StarLens._setExprOpForTests('any_of');
+      StarLens._cancelExprSelForTests();
+      StarLens._selectExprForTests(ids);
+      assert.strictEqual(StarLens.getExprOp(), 'all_of');
+      assert.ok(groupOpSelected(StarLens.exprToolbarHtml(), 'all_of'));
+    } finally {
+      delete global.document;
     }
   });
 

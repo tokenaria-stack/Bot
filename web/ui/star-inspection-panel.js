@@ -233,6 +233,43 @@ const StarInspection = (() => {
     return 'star-cond--unk';
   }
 
+  function clockMs(ms) {
+    const n = Number(ms);
+    if (!Number.isFinite(n) || n <= 0) return '';
+    return new Date(n).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+  }
+
+  function eventRecordHtml(ev) {
+    if (!ev || typeof ev !== 'object') return '';
+    const lines = [];
+    const add = (k, v) => {
+      if (v == null || v === '') return;
+      lines.push('<div>' + escapeText(k) + ' ' + escapeText(String(v)) + '</div>');
+    };
+    add('version', ev.version);
+    add('episode', ev.episodeId);
+    if (ev.zoneEntryAt) add('entry', clockMs(ev.zoneEntryAt));
+    if (ev.extremeAt) add('extreme', clockMs(ev.extremeAt));
+    if (ev.exitAt) add('exit', clockMs(ev.exitAt));
+    add('dwellBars', ev.dwellBars);
+    add('durationBars', ev.durationBars);
+    add('age', ev.age);
+    add('N', ev.n);
+    if (ev.validFromAt) add('validFrom', clockMs(ev.validFromAt));
+    if (ev.validToAt) add('validTo', clockMs(ev.validToAt));
+    if (ev.efficiency != null) add('efficiency', ev.efficiency);
+    if (ev.pathLength) add('pathLength', ev.pathLength);
+    if (ev.netProgress) add('netProgress', ev.netProgress);
+    add('steps', ev.stepCount);
+    add('pauses', ev.pauseCount);
+    add('retraces', ev.retraceCount);
+    add('slowdown', ev.slowdownBars);
+    add('reaccel', ev.reaccelBars);
+    if (ev.postExitSlope != null) add('postExitSlope', ev.postExitSlope);
+    if (!lines.length) return '';
+    return '<div class="star-cond-event">' + lines.join('') + '</div>';
+  }
+
   function conditionsHtml(explain) {
     const open = foldOpen('conditions', true);
     const n = explain && Array.isArray(explain.clauses) ? explain.clauses.length : 0;
@@ -252,9 +289,11 @@ const StarInspection = (() => {
         const c = item.clause || item;
         const lab = clauseLabel(c);
         const id = c && c.field ? c.field : '';
+        const verdict = item.result ? ' · ' + item.result : '';
         return '<div class="star-cond ' + condStateClass(item.result) + '">' +
-          '<span class="star-cond-lab">' + escapeText(lab) +
-          (id ? ' <code>' + escapeText(id) + '</code>' : '') + '</span></div>';
+          '<span class="star-cond-lab">' + escapeText(lab) + verdict +
+          (id ? ' <code>' + escapeText(id) + '</code>' : '') + '</span>' +
+          eventRecordHtml(item.event) + '</div>';
       }).join('');
     }
     return '<details class="star-lens-draft star-cond-fold" data-fold="conditions"' + (open ? ' open' : '') + '>' +
@@ -364,7 +403,12 @@ const StarInspection = (() => {
     const res = await fetch('/api/research/star-lens/explain', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ source: def.source || 'all', clauses: def.clauses || [], index: index }),
+      body: JSON.stringify({
+        source: def.source || 'all',
+        clauses: def.clauses || [],
+        expression: def.expression || null,
+        index: index,
+      }),
     });
     if (!res.ok) return null;
     return res.json();

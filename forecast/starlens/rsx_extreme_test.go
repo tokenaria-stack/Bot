@@ -1,0 +1,583 @@
+package starlens
+
+import (
+	"encoding/json"
+	"fmt"
+	"testing"
+
+	"trading_bot/data"
+)
+
+type memRSX map[string]ClosedRSXSeries
+
+func (m memRSX) Series(interval string) (ClosedRSXSeries, error) {
+	s, ok := m[interval]
+	if !ok {
+		return ClosedRSXSeries{}, fmt.Errorf("missing %s", interval)
+	}
+	return s, nil
+}
+
+func f64(v float64) *float64 { return &v }
+
+func packSeries(interval string, start int64, rsx []float64) ClosedRSXSeries {
+	opens := make([]int64, len(rsx))
+	closes := make([]int64, len(rsx))
+	o := start
+	for i := range rsx {
+		opens[i] = o
+		c, err := data.BarCloseTimeMs(o, interval)
+		if err != nil {
+			panic(err)
+		}
+		closes[i] = c
+		next, err := data.NextBarOpen(o, interval)
+		if err != nil {
+			panic(err)
+		}
+		o = next
+	}
+	return ClosedRSXSeries{Opens: opens, Closes: closes, RSX: rsx}
+}
+
+const testStart15 = int64(1567964700000)
+
+func eventRow(series ClosedRSXSeries, i int) Row {
+	return Row{Index: 0, DecisionAt: series.Opens[i], Side: "up"}
+}
+
+func fastClause(dwell, n, search int) Clause {
+	return Clause{
+		Kind: KindRSXExtremeFast, Interval: "15m", Direction: "bull",
+		Dwell: dwell, N: n, SearchBars: search,
+	}
+}
+
+func stepsClause(n, search int) Clause {
+	return Clause{
+		Kind: KindRSXExtremeSteps, Interval: "15m", Direction: "bull",
+		N: n, SearchBars: search,
+		MinStepDelta: f64(1), PauseSlope: f64(0.15), MinRetraceDelta: f64(1),
+	}
+}
+
+func src15(rsx []float64) memRSX {
+	return memRSX{"15m": packSeries("15m", testStart15, rsx)}
+}
+
+func pad50(head []float64, extra int) []float64 {
+	out := make([]float64, len(head)+extra)
+	copy(out, head)
+	for i := len(head); i < len(out); i++ {
+		out[i] = 50
+	}
+	return out
+}
+
+func TestFastDwellExact(t *testing.T) {
+	// 50,20,50 dwell 1; 50,20,20,50 dwell 2; 50,20,20,20,50 dwell 3.
+	rsx := pad50([]float64{
+		50, 20, 50,
+		50, 20, 20, 50,
+		50, 20, 20, 20, 50,
+	}, 20)
+	s := src15(rsx)
+	series := s["15m"]
+	for _, tc := range []struct {
+		dwell  int
+		i      int
+		n      int
+		search int
+	}{
+		{1, 10, 8, 11},
+		{2, 12, 8, 12},
+		{3, 16, 8, 13},
+	} {
+		c := fastClause(tc.dwell, tc.n, tc.search)
+		row := eventRow(series, tc.i)
+		parent, err := OutcomeUniverse([]Row{row})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := EvaluateSource(parent, []Row{row}, []Clause{c}, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Pass) != 1 {
+			t.Fatalf("dwell %d pass %d", tc.dwell, len(got.Pass))
+		}
+		views, err := ExplainSource(row, []Clause{c}, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if views[0].Result != VerdictPass || views[0].Event == nil || views[0].Event.DwellBars != tc.dwell {
+			t.Fatalf("dwell %d explain %+v", tc.dwell, views[0])
+		}
+	}
+}
+
+func TestFastInvalidDwell(t *testing.T) {
+	c := fastClause(4, 8, 16)
+	if err := c.validate(); err == nil {
+		t.Fatal("dwell 4")
+	}
+}
+
+func TestStepsAllowsLongDwell(t *testing.T) {
+	rsx := pad50([]float64{50, 20, 20, 20, 20, 50}, 16)
+	s := src15(rsx)
+	series := s["15m"]
+	row := eventRow(series, 12)
+	parent, err := OutcomeUniverse([]Row{row})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent.Members[0].DecisionAt = row.DecisionAt
+	got, err := EvaluateSource(parent, []Row{row}, []Clause{stepsClause(8, 12)}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Pass) != 1 {
+		t.Fatalf("steps pass %d", len(got.Pass))
+	}
+	fast := fastClause(1, 8, 12)
+	got, err = EvaluateSource(parent, []Row{row}, []Clause{fast}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Pass) != 0 {
+		t.Fatal("fast dwell 1 should miss 4-bar poke")
+	}
+}
+
+func TestOneEpisodeCanPassBoth(t *testing.T) {
+	rsx := pad50([]float64{50, 20, 50}, 16)
+	s := src15(rsx)
+	series := s["15m"]
+	row := eventRow(series, 10)
+	parent, err := OutcomeUniverse([]Row{row})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent.Members[0].DecisionAt = row.DecisionAt
+	clauses := []Clause{fastClause(1, 8, 11), stepsClause(8, 11)}
+	got, err := EvaluateSource(parent, []Row{row}, clauses, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Pass) != 1 {
+		t.Fatalf("and %d", len(got.Pass))
+	}
+	views, err := ExplainSource(row, clauses, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views[0].Result != VerdictPass || views[1].Result != VerdictPass {
+		t.Fatalf("%s %s", views[0].Result, views[1].Result)
+	}
+	if views[0].Event == nil || views[1].Event == nil {
+		t.Fatal("records")
+	}
+	if views[0].Event.EpisodeID != views[1].Event.EpisodeID {
+		t.Fatalf("ids %s %s", views[0].Event.EpisodeID, views[1].Event.EpisodeID)
+	}
+}
+
+func TestCoveringFirstIgnoresAgeZeroLatest(t *testing.T) {
+	// Exit at 3 then later exit at 12. Consumer on bar 12: latest age 0.
+	rsx := pad50([]float64{50, 50, 50, 20, 50, 50, 50, 50, 50, 50, 50, 20, 50}, 8)
+	s := src15(rsx)
+	series := s["15m"]
+	row := eventRow(series, 12)
+	c := fastClause(1, 8, 11)
+	views, err := ExplainSource(row, []Clause{c}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views[0].Result != VerdictPass {
+		t.Fatalf("got %s", views[0].Result)
+	}
+	if views[0].Event.ExitAt != series.Opens[4] {
+		t.Fatalf("selected %d want %d", views[0].Event.ExitAt, series.Opens[4])
+	}
+}
+
+func TestNBoundaries(t *testing.T) {
+	rsx := make([]float64, 24)
+	for i := range rsx {
+		rsx[i] = 50
+	}
+	rsx[9] = 20
+	s := src15(rsx)
+	series := s["15m"]
+	c := fastClause(1, 3, 8)
+	for _, tc := range []struct {
+		i      int
+		result string
+	}{
+		{10, VerdictFail},
+		{11, VerdictPass},
+		{13, VerdictPass},
+		{14, VerdictFail},
+	} {
+		row := eventRow(series, tc.i)
+		views, err := ExplainSource(row, []Clause{c}, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if views[0].Result != tc.result {
+			t.Fatalf("i=%d got %s want %s", tc.i, views[0].Result, tc.result)
+		}
+	}
+}
+
+func TestLeftEdgeInsideUnavailable(t *testing.T) {
+	rsx := make([]float64, 28)
+	for i := range rsx {
+		rsx[i] = 20
+	}
+	rsx[22] = 50
+	s := src15(rsx)
+	series := s["15m"]
+	row := eventRow(series, 26)
+	c := fastClause(1, 8, 16)
+	views, err := ExplainSource(row, []Clause{c}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views[0].Result != VerdictUnavailable {
+		t.Fatalf("got %s", views[0].Result)
+	}
+	parent, err := OutcomeUniverse([]Row{row})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent.Members[0].DecisionAt = row.DecisionAt
+	got, err := EvaluateSource(parent, []Row{row}, []Clause{c}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Pass) != 0 {
+		t.Fatal("holds")
+	}
+}
+
+func TestCompleteEmptyCoveringFails(t *testing.T) {
+	rsx := pad50(nil, 20)
+	s := src15(rsx)
+	series := s["15m"]
+	row := eventRow(series, 16)
+	views, err := ExplainSource(row, []Clause{fastClause(1, 8, 16)}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views[0].Result != VerdictFail {
+		t.Fatalf("got %s", views[0].Result)
+	}
+}
+
+func TestMissingSourceError(t *testing.T) {
+	row := Row{Index: 0, DecisionAt: testStart15, Side: "up"}
+	parent, err := OutcomeUniverse([]Row{row})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = Evaluate(parent, []Row{row}, []Clause{fastClause(1, 8, 16)})
+	if err == nil {
+		t.Fatal("expected source error")
+	}
+	_, err = Explain(row, []Clause{fastClause(1, 8, 16)})
+	if err == nil {
+		t.Fatal("explain source")
+	}
+}
+
+func TestDuplicateExitError(t *testing.T) {
+	eps := []extremeEpisode{{exit: 4, dwell: 1}, {exit: 4, dwell: 1}}
+	_, dup := pickCovering(eps, 6, fastClause(1, 8, 16))
+	if !dup {
+		t.Fatal("dup")
+	}
+}
+
+func TestCausalCrossTimeframe(t *testing.T) {
+	h1 := packSeries("1h", 1567962000000, pad50([]float64{50, 20, 50}, 16))
+	src := memRSX{"1h": h1}
+	// 15m consumer whose close equals 1h bar 10 close (latest-close, not a 1h index).
+	decisionAt := h1.Opens[11] - 15*60*1000
+	closeMs, err := data.BarCloseTimeMs(decisionAt, "15m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if closeMs != h1.Closes[10] {
+		t.Fatalf("consumer close %d want 1h close %d", closeMs, h1.Closes[10])
+	}
+	row := Row{Index: 0, DecisionAt: decisionAt, Side: "up"}
+	c := Clause{
+		Kind: KindRSXExtremeFast, Interval: "1h", Direction: "bull",
+		Dwell: 1, N: 8, SearchBars: 11,
+	}
+	views, err := ExplainSource(row, []Clause{c}, src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views[0].Result != VerdictPass {
+		t.Fatalf("got %s", views[0].Result)
+	}
+	if views[0].Event.ExitAt != h1.Opens[2] {
+		t.Fatalf("exit %d", views[0].Event.ExitAt)
+	}
+}
+
+func TestOldClauseJSONOmitsNewFields(t *testing.T) {
+	c := Continuous(FieldMFEATR, CmpGTE, 1)
+	body, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(body)
+	for _, part := range []string{"searchBars", "interval", "dwell", "minStepDelta", "\"n\""} {
+		if containsJSON(s, part) {
+			t.Fatalf("old clause contains %s: %s", part, s)
+		}
+	}
+}
+
+func containsJSON(s, part string) bool {
+	return len(s) >= len(part) && (s == part || (len(s) > 0 && jsonHas(s, part)))
+}
+
+func jsonHas(s, part string) bool {
+	for i := 0; i+len(part) <= len(s); i++ {
+		if s[i:i+len(part)] == part {
+			return true
+		}
+	}
+	return false
+}
+
+func TestIndependentSelection(t *testing.T) {
+	rsx := pad50([]float64{50, 20, 50, 50, 20, 20, 20, 50}, 16)
+	s := src15(rsx)
+	series := s["15m"]
+	row := eventRow(series, 10)
+	fast := fastClause(1, 8, 11)
+	steps := stepsClause(8, 11)
+	views, err := ExplainSource(row, []Clause{fast, steps}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views[0].Result != VerdictPass || views[1].Result != VerdictPass {
+		t.Fatalf("%s %s", views[0].Result, views[1].Result)
+	}
+	if views[0].Event.DwellBars != 1 {
+		t.Fatalf("fast dwell %d", views[0].Event.DwellBars)
+	}
+	if views[1].Event.DwellBars != 3 {
+		t.Fatalf("steps dwell %d", views[1].Event.DwellBars)
+	}
+}
+
+func TestPolarityFollowsStarSide(t *testing.T) {
+	bull := pad50([]float64{50, 20, 50}, 16)
+	bear := pad50([]float64{50, 80, 50}, 16)
+	s := src15(bull)
+	c := fastClause(1, 8, 11)
+	c.Direction = "bear" // stored JSON must not override Star side
+	series := s["15m"]
+	up := eventRow(series, 10)
+	parent, err := OutcomeUniverse([]Row{up})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := EvaluateSource(parent, []Row{up}, []Clause{c}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Pass) != 1 {
+		t.Fatal("up star must use bull")
+	}
+	views, err := ExplainSource(up, []Clause{c}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views[0].Event == nil || views[0].Event.Direction != "bull" {
+		t.Fatalf("record %+v", views[0].Event)
+	}
+
+	down := up
+	down.Side = "down"
+	sBear := src15(bear)
+	parent, err = OutcomeUniverse([]Row{down})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = EvaluateSource(parent, []Row{down}, []Clause{c}, sBear)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Pass) != 1 {
+		t.Fatal("down star must use bear")
+	}
+	got, err = EvaluateSource(parent, []Row{down}, []Clause{c}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Pass) != 0 {
+		t.Fatal("bull poke must not pass a down star")
+	}
+	parent, err = OutcomeUniverse([]Row{up})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = EvaluateSource(parent, []Row{up}, []Clause{c}, sBear)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Pass) != 0 {
+		t.Fatal("bear poke must not pass an up star")
+	}
+
+	steps := stepsClause(8, 11)
+	parent, err = OutcomeUniverse([]Row{down})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = EvaluateSource(parent, []Row{down}, []Clause{steps}, sBear)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Pass) != 1 {
+		t.Fatal("steps down")
+	}
+}
+
+func TestUnknownSideUnavailable(t *testing.T) {
+	s := src15(pad50([]float64{50, 20, 50}, 16))
+	row := eventRow(s["15m"], 10)
+	row.Side = ""
+	views, err := ExplainSource(row, []Clause{fastClause(1, 8, 11)}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views[0].Result != VerdictUnavailable {
+		t.Fatalf("got %s", views[0].Result)
+	}
+	parent, err := OutcomeUniverse([]Row{eventRow(s["15m"], 10)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent.Members[0].Side = ""
+	row.Side = ""
+	got, err := EvaluateSource(parent, []Row{row}, []Clause{fastClause(1, 8, 11)}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Pass) != 0 {
+		t.Fatal("unknown side must not hold")
+	}
+}
+
+func TestANDAcrossTimeframes(t *testing.T) {
+	rsx15 := make([]float64, 60)
+	rsx1h := make([]float64, 24)
+	for i := range rsx15 {
+		rsx15[i] = 50
+	}
+	for i := range rsx1h {
+		rsx1h[i] = 50
+	}
+	rsx1h[1] = 20
+	m15 := packSeries("15m", testStart15, rsx15)
+	h1 := packSeries("1h", 1567962000000, rsx1h)
+	src := memRSX{"15m": m15, "1h": h1}
+	consumer := -1
+	for i := 10; i < len(m15.Opens); i++ {
+		closeMs, err := data.BarCloseTimeMs(m15.Opens[i], "15m")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t1h := -1
+		for j, cl := range h1.Closes {
+			if cl <= closeMs {
+				t1h = j
+			}
+		}
+		if t1h != 10 {
+			continue
+		}
+		rsx15[i-9] = 20
+		m15 = packSeries("15m", testStart15, rsx15)
+		src["15m"] = m15
+		consumer = i
+		break
+	}
+	if consumer < 0 {
+		t.Fatal("no 15m consumer at 1h t=10")
+	}
+	row := eventRow(m15, consumer)
+	clauses := []Clause{
+		fastClause(1, 8, 11),
+		{Kind: KindRSXExtremeFast, Interval: "1h", Dwell: 1, N: 8, SearchBars: 11},
+	}
+	parent, err := OutcomeUniverse([]Row{row})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := EvaluateSource(parent, []Row{row}, clauses, src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Pass) != 1 {
+		t.Fatalf("and %d", len(got.Pass))
+	}
+}
+
+func TestOldDirectionJSONIgnored(t *testing.T) {
+	raw := []byte(`{"kind":"rsx_extreme_fast","interval":"15m","direction":"bear","dwell":1,"n":8,"searchBars":11}`)
+	var c Clause
+	if err := json.Unmarshal(raw, &c); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.validate(); err != nil {
+		t.Fatal(err)
+	}
+	s := src15(pad50([]float64{50, 20, 50}, 16))
+	row := eventRow(s["15m"], 10)
+	views, err := ExplainSource(row, []Clause{c}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views[0].Result != VerdictPass || views[0].Event.Direction != "bull" {
+		t.Fatalf("%+v", views[0])
+	}
+}
+
+func TestNewExtremeJSONOmitsDirection(t *testing.T) {
+	c := Clause{Kind: KindRSXExtremeFast, Interval: "15m", Dwell: 2, N: 8, SearchBars: 16}
+	body, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if containsJSON(string(body), "direction") {
+		t.Fatalf("%s", body)
+	}
+	if c.key() != fastClause(2, 8, 16).key() {
+		t.Fatal("direction must not change identity")
+	}
+}
+
+func TestShortSearchUnavailable(t *testing.T) {
+	rsx := []float64{50, 20, 50, 50}
+	s := src15(rsx)
+	series := s["15m"]
+	row := eventRow(series, 3)
+	c := fastClause(1, 8, 16)
+	views, err := ExplainSource(row, []Clause{c}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views[0].Result != VerdictUnavailable {
+		t.Fatalf("got %s", views[0].Result)
+	}
+}

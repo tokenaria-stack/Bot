@@ -14,8 +14,9 @@ const (
 
 // ClauseView is one clause and that Star's explanation of it.
 type ClauseView struct {
-	Clause Clause `json:"clause"`
-	Result string `json:"result"`
+	Clause Clause        `json:"clause"`
+	Result string        `json:"result"`
+	Event  *ExtremeEvent `json:"event,omitempty"`
 }
 
 // InParent is true when the row's StarRef is a parent member.
@@ -32,21 +33,42 @@ func InParent(parent Population, row Row) bool {
 // Explain reports pass, fail, or unavailable for each clause on one row.
 // It does not change membership. holds still treats unavailable observations as fail.
 func Explain(row Row, clauses []Clause) ([]ClauseView, error) {
+	return ExplainSource(row, clauses, nil)
+}
+
+// ExplainSource is Explain with a closed RSX series for Fast/Steps.
+func ExplainSource(row Row, clauses []Clause, src ClosedRSXSource) ([]ClauseView, error) {
+	if err := requireClosedRSX(clauses, src); err != nil {
+		return nil, err
+	}
 	out := make([]ClauseView, 0, len(clauses))
 	for i := range clauses {
 		if err := clauses[i].validate(); err != nil {
 			return nil, err
 		}
-		result, err := clauses[i].explain(row)
+		result, rec, err := clauses[i].explainSource(row, src)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, ClauseView{Clause: clauses[i], Result: result})
+		out = append(out, ClauseView{Clause: clauses[i], Result: result, Event: rec})
 	}
 	return out, nil
 }
 
 func (c Clause) explain(row Row) (string, error) {
+	result, _, err := c.explainSource(row, nil)
+	return result, err
+}
+
+func (c Clause) explainSource(row Row, src ClosedRSXSource) (string, *ExtremeEvent, error) {
+	if c.isExtreme() {
+		return c.extremeVerdict(row, src)
+	}
+	result, err := c.explainPlain(row)
+	return result, nil, err
+}
+
+func (c Clause) explainPlain(row Row) (string, error) {
 	switch c.Kind {
 	case KindContinuous:
 		n, ok := row.Number(c.Field)

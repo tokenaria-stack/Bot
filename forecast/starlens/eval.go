@@ -43,10 +43,19 @@ type StatusPicture struct {
 // Evaluate applies clauses to parent. An empty clause list passes the parent.
 // The viewport is not an argument.
 func Evaluate(parent Population, table []Row, clauses []Clause) (Result, error) {
+	return EvaluateSource(parent, table, clauses, nil)
+}
+
+// EvaluateSource is Evaluate with a closed RSX series for Fast/Steps.
+// A nil source is an error when those kinds are present.
+func EvaluateSource(parent Population, table []Row, clauses []Clause, src ClosedRSXSource) (Result, error) {
 	for i := range clauses {
 		if err := clauses[i].validate(); err != nil {
 			return Result{}, err
 		}
+	}
+	if err := requireClosedRSX(clauses, src); err != nil {
+		return Result{}, err
 	}
 	if err := requireCoordinatesAttached(table, clauses); err != nil {
 		return Result{}, err
@@ -65,13 +74,13 @@ func Evaluate(parent Population, table []Row, clauses []Clause) (Result, error) 
 	}
 	base := map[string][]int{}
 	for key := range keys {
-		idx, err := filter(table, parentIdx, clauses, key)
+		idx, err := filter(table, parentIdx, clauses, key, src)
 		if err != nil {
 			return Result{}, err
 		}
 		base[key] = idx
 	}
-	passIdx, err := filter(table, parentIdx, clauses, "")
+	passIdx, err := filter(table, parentIdx, clauses, "", src)
 	if err != nil {
 		return Result{}, err
 	}
@@ -98,7 +107,7 @@ func rowAt(table []Row, member StarRef) (Row, error) {
 
 // filter keeps parent rows that satisfy every clause except those with skip key.
 // An empty skip applies every clause.
-func filter(table []Row, parent []int, clauses []Clause, skip string) ([]int, error) {
+func filter(table []Row, parent []int, clauses []Clause, skip string, src ClosedRSXSource) ([]int, error) {
 	out := make([]int, 0, len(parent))
 	for _, idx := range parent {
 		ok := true
@@ -106,7 +115,7 @@ func filter(table []Row, parent []int, clauses []Clause, skip string) ([]int, er
 			if skip != "" && clause.key() == skip {
 				continue
 			}
-			holds, err := clause.holds(table[idx])
+			holds, err := clause.holdsSource(table[idx], src)
 			if err != nil {
 				return nil, err
 			}
