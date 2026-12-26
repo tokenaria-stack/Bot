@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Adding ledger fields for inspection — **Reason:** audit READY WITHOUT SCHEMA CHANGES. Replaying `BuildStarStop` / `cashPnL` in Inspect — **Reason:** second truth. Treating incomplete as closed with zero PnL — **Reason:** hides a real status. Reusing float `Optional` for timestamps — **Reason:** different semantics. Calling `Project` from Inspect — **Reason:** layer contamination. Building Backtester UI in this freeze — **Reason:** prove Go layers first.
 
-**Consequences:** Next authorized chapter is `BACKTESTER-V1-UI-FOUNDATION-SPEC-1` (spec only). JavaScript must not reconstruct fills or PnL. Do not reopen execution or analytics contracts except a real defect.
+**Consequences:** Next authorized chapter is `BACKTESTER-V1-UI-FOUNDATION-SPEC-1` (spec only). JavaScript must not reconstruct fills or PnL. Do not reopen execution or analytics contracts except a real defect. Checkpoint `2fe93a6`.
 
 ---
 

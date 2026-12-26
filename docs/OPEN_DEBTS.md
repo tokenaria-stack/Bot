@@ -273,7 +273,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **STAR-LENS-CHROME-1** operator accepted 2026-12-20, **not a freeze tag.** Sticky counts; intro `i`; catalog group bars. Status `docs/NOW.md`.
 
-**BACKTESTER-V1-INSPECTION-1 ✅ frozen 2026-12-27.** `starbacktest.Inspect`; spec `docs/strategy-lab/BACKTESTER-V1-INSPECTION-CONTRACT.md`. Execution + analytics freeze with this commit. UI not included. NEXT: `BACKTESTER-V1-UI-FOUNDATION-SPEC-1`.
+**BACKTESTER-V1-INSPECTION-1 ✅ frozen `2fe93a6`.** `starbacktest.Inspect`; spec `docs/strategy-lab/BACKTESTER-V1-INSPECTION-CONTRACT.md`. Execution + analytics freeze with this commit. UI not included. NEXT: `BACKTESTER-V1-UI-FOUNDATION-SPEC-1`.
 
 **STAR-MICROSCOPE-CONDITION-INSPECTION-POLISH-1 ✅ frozen `533a0a1` (origin `f0fe779`).** Compact All conditions rows; hide unavailable; fold persists across Stars. Explain/membership unchanged.
 
