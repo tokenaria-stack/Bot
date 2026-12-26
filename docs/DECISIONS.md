@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## BACKTESTER-V1-UI-FOUNDATION-SPEC — research workspace (Dec 2026)
+
+**Context:** After freezing `Run` / `Project` / `Inspect`, the operator needed a single-run visual workspace: Lens draft → report → equity as trade index → Inspect, plus session pins, without a candle Microscope or a second condition builder.
+
+**Decision:** Freeze `docs/strategy-lab/BACKTESTER-V1-UI-FOUNDATION-SPEC.md`. Adapter consumes the same evaluate POST body plus execution, required `startingEquity`, and research `[periodFromMs, toMs)`. Period filters `DecisionAt` after Evaluate; not an execution deadline. Empty post-filter membership is a valid empty `Project` report. Archive-end unresolved trades stay frozen engine incomplete. Pins overlay on exit-fill time; one active ledger. Session RAM. Frontend paints only. Implementation not authorized in this freeze.
+
+**Rejected:** Mandatory Lens file save before Run — **Reason:** blocks fast draft experiments. Embedding a second Lens builder — **Reason:** two UIs for one Evaluate. Flattening trades at period `toMs` — **Reason:** manufactures incomplete/false closes. Reusing Lens `viewFrom`/`viewTo` as the experiment window — **Reason:** presentation count, does not change `Pass`. JS PnL/equity — **Reason:** second truth. Durable backtest SQLite on `history.db` — **Reason:** WAL / second writer. Treating zero members as HTTP failure — **Reason:** hides “no signals in regime.”
+
+**Consequences:** Do not start `/api/research/backtests` or workspace chrome until the operator names an implementation chapter. Do not amend frozen `Run`/`Project`/`Inspect` for calendar behavior.
+
+---
+
 ## BACKTESTER-V1-INSPECTION-1 — one-trade ledger inspection (Dec 2026)
 
 **Context:** After freezing execution (`Run`) and analytics (`Project`), the operator needed a way to explain one trade without a second PnL model or schema growth. A read-only audit showed Trade → Signal → Trigger → Fills plus Spec is enough.

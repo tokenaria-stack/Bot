@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## BACKTESTER-V1-UI-FOUNDATION-SPEC
+
+- Operator accepted freeze: Backtester workspace specification only (`docs/strategy-lab/BACKTESTER-V1-UI-FOUNDATION-SPEC.md`). Period filters membership; `Run` unchanged; empty membership is a valid empty report; post-period unresolved paths stay engine `open_incomplete`. No Go adapter or frontend in this freeze.
+
 ## BACKTESTER-V1-INSPECTION-1
 
 - Operator accepted freeze: `starbacktest.Inspect` is a lookup-and-copy projection of one ledger trade (`closed` and `open_incomplete`). Spec `docs/strategy-lab/BACKTESTER-V1-INSPECTION-CONTRACT.md`. Tests: `go test ./starbacktest/ -count=1`. Engine `Run`, `Project`, and ledger schema unchanged. Same freeze lands execution + analytics contracts and the `starbacktest` package. Next named chapter is UI foundation spec, not Microscope. Checkpoint `2fe93a6`.
