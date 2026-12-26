@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## BACKTESTER-V1-ADAPTER-IMPLEMENTATION-1 — POST adapter (Dec 2026)
+
+**Context:** Frozen UI foundation spec required a transactional research POST without changing `Run` / `Project` / `Inspect`. Operator accepted after a three-point defect audit (last-bar `DecisionAt`, dual-touch 1m, session cap).
+
+**Decision:** Freeze `server/backtest.Execute` + `POST /api/research/backtests`. Period half-open on 15m **open** `DecisionAt`; preset `to` = `NextBarOpen(archive tip)`. 1m only via engine `Minutes` on dual-touch, load `[parentOpen, next15-1]`. Session cap 8, fail `session_full`, no eviction. Zero members = valid empty report. Failures leave the previous session untouched. Subpackage isolation from parked `server/` overlay tests.
+
+**Rejected:** Changing preset `to` to tip open — **Reason:** would drop the last closed Star (`DecisionAt` = open). Prefetching all 1m into `Run` — **Reason:** engine already owns dual-touch via `Minutes`. LRU eviction at cap — **Reason:** silent loss; pin chapter must name current vs pin slots. Flattening exits at `periodToMs` — **Reason:** frozen engine incomplete. JS PnL — **Reason:** second truth.
+
+**Consequences:** Next named chapter is Inspect GET + pin/session lifecycle. Do not start frontend until that API is frozen. Do not amend frozen `Run`/`Project`/`Inspect`. Checkpoint pending this freeze SHA.
+
+---
+
 ## BACKTESTER-V1-UI-FOUNDATION-SPEC — research workspace (Dec 2026)
 
 **Context:** After freezing `Run` / `Project` / `Inspect`, the operator needed a single-run visual workspace: Lens draft → report → equity as trade index → Inspect, plus session pins, without a candle Microscope or a second condition builder.

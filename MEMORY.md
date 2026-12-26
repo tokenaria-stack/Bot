@@ -48,4 +48,4 @@ Study V3 (pair-valid + interaction kinds + orange-midline reviews): [`docs/NOW.m
 Compare retired-list sync: [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-COMPARE-RETIRED-LIST-1`.
 Compare BASED-parent eligibility: [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-COMPARE-BASED-PARENT-1`.
 Star Lens chrome (sticky header + group bars): [`docs/NOW.md`](docs/NOW.md) `STAR-LENS-CHROME-1` (accepted, not frozen).
-Backtester V1 (`Run` / `Project` / `Inspect`): [`docs/NOW.md`](docs/NOW.md) `BACKTESTER-V1-INSPECTION-1`. Workspace spec: [`docs/NOW.md`](docs/NOW.md) `BACKTESTER-V1-UI-FOUNDATION-SPEC`. Implementation not authorized.
+Backtester V1 (`Run` / `Project` / `Inspect`): [`docs/NOW.md`](docs/NOW.md) `BACKTESTER-V1-INSPECTION-1`. Workspace spec: [`docs/NOW.md`](docs/NOW.md) `BACKTESTER-V1-UI-FOUNDATION-SPEC`. Adapter POST: [`docs/NOW.md`](docs/NOW.md) `BACKTESTER-V1-ADAPTER-IMPLEMENTATION-1`. NEXT: Inspect GET + pins.

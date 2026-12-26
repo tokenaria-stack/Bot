@@ -23,6 +23,7 @@ import (
 	"trading_bot/domain"
 	"trading_bot/exchange"
 	"trading_bot/market"
+	"trading_bot/server/backtest"
 	"trading_bot/server/wire"
 	"trading_bot/ui_config"
 )
@@ -107,6 +108,7 @@ type DashboardServer struct {
 	ensureInFlight   map[string]*historyEnsureCall
 	uiRegistry       *core.UIRegistry
 	projector        *wire.Projector
+	backtests        backtest.Session
 }
 
 // MarketState is the JSON payload for GET /api/state.
@@ -318,6 +320,7 @@ func (d *DashboardServer) Start(port string) error {
 	mux.HandleFunc("/api/research/star-lens/entries/delete", withGzip(d.handleStarLensEntriesDelete))
 	mux.HandleFunc("/api/research/star-lens/entries", withGzip(d.handleStarLensEntries))
 	mux.HandleFunc("/api/research/star-lens/compare", withGzip(d.handleStarLensCompare))
+	mux.HandleFunc("/api/research/backtests", withGzip(d.handleResearchBacktests))
 	mux.HandleFunc("/ws", d.handleWS)
 
 	webRoot, err := filepath.Abs(d.staticDir)
