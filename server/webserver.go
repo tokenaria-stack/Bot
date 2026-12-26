@@ -320,7 +320,12 @@ func (d *DashboardServer) Start(port string) error {
 	mux.HandleFunc("/api/research/star-lens/entries/delete", withGzip(d.handleStarLensEntriesDelete))
 	mux.HandleFunc("/api/research/star-lens/entries", withGzip(d.handleStarLensEntries))
 	mux.HandleFunc("/api/research/star-lens/compare", withGzip(d.handleStarLensCompare))
-	mux.HandleFunc("/api/research/backtests", withGzip(d.handleResearchBacktests))
+	mux.HandleFunc("POST /api/research/backtests", withGzip(d.handleResearchBacktests))
+	mux.HandleFunc("GET /api/research/backtests", withGzip(d.handleResearchBacktestsSession))
+	mux.HandleFunc("GET /api/research/backtests/{runId}", withGzip(d.handleResearchBacktestRun))
+	mux.HandleFunc("GET /api/research/backtests/{runId}/trades/{tradeId}", withGzip(d.handleResearchBacktestInspect))
+	mux.HandleFunc("POST /api/research/backtests/{runId}/pin", withGzip(d.handleResearchBacktestPin))
+	mux.HandleFunc("DELETE /api/research/backtests/{runId}/pin", withGzip(d.handleResearchBacktestUnpin))
 	mux.HandleFunc("/ws", d.handleWS)
 
 	webRoot, err := filepath.Abs(d.staticDir)

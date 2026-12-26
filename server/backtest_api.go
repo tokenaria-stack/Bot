@@ -10,13 +10,9 @@ import (
 )
 
 func (d *DashboardServer) handleResearchBacktests(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
 	var req backtest.Request
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeBacktestErr(w, http.StatusBadRequest, backtest.Error{Code: "invalid_request", Message: "bad json"})
+		backtest.WriteErr(w, backtest.Error{Code: "invalid_request", Message: "bad json"})
 		return
 	}
 	pack, err := backtest.Execute(req, &d.backtests, backtest.Deps{
@@ -26,25 +22,30 @@ func (d *DashboardServer) handleResearchBacktests(w http.ResponseWriter, r *http
 		Run:        starbacktest.Run,
 	})
 	if err != nil {
-		code := http.StatusBadRequest
-		if be, ok := err.(backtest.Error); ok && be.Code == "session_full" {
-			code = http.StatusConflict
-		}
-		writeBacktestErr(w, code, err)
+		backtest.WriteErr(w, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(pack)
+	backtest.WriteJSON(w, pack)
 }
 
-func writeBacktestErr(w http.ResponseWriter, status int, err error) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	be, ok := err.(backtest.Error)
-	if !ok {
-		be = backtest.Error{Code: "invalid_request", Message: err.Error()}
-	}
-	_ = json.NewEncoder(w).Encode(be)
+func (d *DashboardServer) handleResearchBacktestsSession(w http.ResponseWriter, r *http.Request) {
+	backtest.HandleSessionGet(&d.backtests)(w, r)
+}
+
+func (d *DashboardServer) handleResearchBacktestRun(w http.ResponseWriter, r *http.Request) {
+	backtest.HandleRunGet(&d.backtests)(w, r)
+}
+
+func (d *DashboardServer) handleResearchBacktestInspect(w http.ResponseWriter, r *http.Request) {
+	backtest.HandleInspectGet(&d.backtests)(w, r)
+}
+
+func (d *DashboardServer) handleResearchBacktestPin(w http.ResponseWriter, r *http.Request) {
+	backtest.HandlePinPost(&d.backtests)(w, r)
+}
+
+func (d *DashboardServer) handleResearchBacktestUnpin(w http.ResponseWriter, r *http.Request) {
+	backtest.HandlePinDelete(&d.backtests)(w, r)
 }
 
 func liveEvaluatePass(req backtest.Request) ([]starlens.StarRef, starlens.Population, error) {

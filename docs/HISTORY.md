@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## BACKTESTER-V1-INSPECTION-AND-PIN-LIFECYCLE-1
+
+- Operator accepted freeze: Inspect GET, pin/unpin, session snapshot, GET `{runId}` Pack. Active run is client-side. Eight stored ledgers and four pins, fail-closed, no eviction. GET Pack JSON matches committed POST Pack (report, equity, trades, period, provenance); snapshot scalars omit series. Tests: `go test ./server/backtest/ -count=1`. No frontend. Checkpoint pending this freeze SHA.
+
 ## BACKTESTER-V1-ADAPTER-IMPLEMENTATION-1
 
 - Operator accepted freeze: first Backtester V1 adapter slice. `POST /api/research/backtests` evaluates Lens, filters `DecisionAt` on `[from, to)`, runs frozen `Run`, stamps analytics equity on a ledger copy, `Project`, commits session RAM (8, fail-closed). Defect audit passed: last-bar membership, dual-touch 1m `Minutes` window, no silent eviction. Tests: `go test ./server/backtest/ -count=1`. No Inspect GET, pins, or frontend. Checkpoint `7da247b`.

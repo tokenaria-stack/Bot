@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## BACKTESTER-V1-INSPECTION-AND-PIN-LIFECYCLE-1 — Inspect GET and pins (Dec 2026)
+
+**Context:** The POST adapter stored ledgers in RAM but the frontend needed Inspect, pin overlay, reconnect metadata, and a full Pack when switching runs. Operator accepted after a Pack serialization check.
+
+**Decision:** Freeze session APIs: `GET /api/research/backtests/{runId}/trades/{tradeId}` calls frozen `Inspect` on a copied ledger; `POST`/`DELETE …/pin`; `GET /api/research/backtests` headline snapshot; `GET /api/research/backtests/{runId}` returns the stored Pack. Active run is client-side. Pin cap 4 independent of ledger cap 8. Fail closed; unpin does not delete.
+
+**Rejected:** Server-owned activeRunId — **Reason:** UI selection, not authority. LRU / current-slot eviction to force 1+4 — **Reason:** silent loss; keep 8+4 explicit. Snapshot carrying equity[] — **Reason:** list payload; full series lives on GET Pack. Discard — **Reason:** X is unpin.
+
+**Consequences:** Frontend paints Go JSON only. Spec wording “current + 4 pins” vs eight ledgers remains documented actual behavior. Checkpoint pending this freeze SHA.
+
+---
+
 ## BACKTESTER-V1-ADAPTER-IMPLEMENTATION-1 — POST adapter (Dec 2026)
 
 **Context:** Frozen UI foundation spec required a transactional research POST without changing `Run` / `Project` / `Inspect`. Operator accepted after a three-point defect audit (last-bar `DecisionAt`, dual-touch 1m, session cap).
