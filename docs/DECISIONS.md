@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Server-owned activeRunId — **Reason:** UI selection, not authority. LRU / current-slot eviction to force 1+4 — **Reason:** silent loss; keep 8+4 explicit. Snapshot carrying equity[] — **Reason:** list payload; full series lives on GET Pack. Discard — **Reason:** X is unpin.
 
-**Consequences:** Frontend paints Go JSON only. Spec wording “current + 4 pins” vs eight ledgers remains documented actual behavior. Checkpoint pending this freeze SHA.
+**Consequences:** Frontend paints Go JSON only. Spec wording “current + 4 pins” vs eight ledgers remains documented actual behavior. Checkpoint `87b9274`.
 
 ---
 

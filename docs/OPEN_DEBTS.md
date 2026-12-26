@@ -273,7 +273,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **STAR-LENS-CHROME-1** operator accepted 2026-12-20, **not a freeze tag.** Sticky counts; intro `i`; catalog group bars. Status `docs/NOW.md`.
 
-**BACKTESTER-V1-INSPECTION-AND-PIN-LIFECYCLE-1 ✅ frozen this freeze.** Inspect GET, pin/unpin, session snapshot, GET Pack. No frontend. NEXT: `BACKTESTER-V1-FRONTEND-IMPLEMENTATION-1`.
+**BACKTESTER-V1-INSPECTION-AND-PIN-LIFECYCLE-1 ✅ frozen `87b9274`.** Inspect GET, pin/unpin, session snapshot, GET Pack. No frontend. NEXT: `BACKTESTER-V1-FRONTEND-IMPLEMENTATION-1`.
 
 **BACKTESTER-V1-ADAPTER-IMPLEMENTATION-1 ✅ frozen `7da247b`.** `POST /api/research/backtests`; `server/backtest`.
 
