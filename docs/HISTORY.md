@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## BACKTESTER-V1-INSPECTION-1
+
+- Operator accepted freeze: `starbacktest.Inspect` is a lookup-and-copy projection of one ledger trade (`closed` and `open_incomplete`). Spec `docs/strategy-lab/BACKTESTER-V1-INSPECTION-CONTRACT.md`. Tests: `go test ./starbacktest/ -count=1`. Engine `Run`, `Project`, and ledger schema unchanged. Same freeze lands execution + analytics contracts and the `starbacktest` package. Next named chapter is UI foundation spec, not Microscope.
+
 ## STAR-MICROSCOPE-CONDITION-INSPECTION-POLISH-1
 
 - Operator accepted freeze: Microscope All conditions are compact expandable rows (name + color; no verdict words; hide unavailable; clause-keyed fold memory). Explain payload unchanged. Tests: `node web/star_inspection_conditions_test.js`, `node web/star_inspection_grammar_test.js`, `node web/star_lens_panel_test.js`. Checkpoint `533a0a1`.

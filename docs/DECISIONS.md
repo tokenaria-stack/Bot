@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## BACKTESTER-V1-INSPECTION-1 — one-trade ledger inspection (Dec 2026)
+
+**Context:** After freezing execution (`Run`) and analytics (`Project`), the operator needed a way to explain one trade without a second PnL model or schema growth. A read-only audit showed Trade → Signal → Trigger → Fills plus Spec is enough.
+
+**Decision:** Freeze `Inspect(ledger, tradeId) (View, error)` as lookup, structural validation, and copy. Closed and `open_incomplete` only. Stored `realizedPnl` / `realizedR` / MAE / MFE are authoritative. Incomplete realized fields are unavailable `not_closed`, not defined zero. `OptionalTime` for MAEAt/MFEAt. `InspectReject` prefix `starbacktest inspect: `. Deterministic full-slice error precedence. UI and Trade Microscope are not this freeze.
+
+**Rejected:** Adding ledger fields for inspection — **Reason:** audit READY WITHOUT SCHEMA CHANGES. Replaying `BuildStarStop` / `cashPnL` in Inspect — **Reason:** second truth. Treating incomplete as closed with zero PnL — **Reason:** hides a real status. Reusing float `Optional` for timestamps — **Reason:** different semantics. Calling `Project` from Inspect — **Reason:** layer contamination. Building Backtester UI in this freeze — **Reason:** prove Go layers first.
+
+**Consequences:** Next authorized chapter is `BACKTESTER-V1-UI-FOUNDATION-SPEC-1` (spec only). JavaScript must not reconstruct fills or PnL. Do not reopen execution or analytics contracts except a real defect.
+
+---
+
 ## STAR-LENS-RSX-EXTREME-STEPS-BREAK-V2 — Steps break-depth membership (Dec 2026)
 
 **Context:** Extreme Steps V1 selected any covering zone exit. Path knobs (`minStepDelta`, `pauseSlope`, `minRetraceDelta`) were descriptive only, so Stars often did not match the operator’s recovery-from-extremum shapes. The operator wanted a compact visual editor for interruption strength and duration, not a staircase counter.
