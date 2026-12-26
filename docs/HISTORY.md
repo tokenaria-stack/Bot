@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## BACKTESTER-V1-UI-FOUNDATION-SPEC
 
-- Operator accepted freeze: Backtester workspace specification only (`docs/strategy-lab/BACKTESTER-V1-UI-FOUNDATION-SPEC.md`). Period filters membership; `Run` unchanged; empty membership is a valid empty report; post-period unresolved paths stay engine `open_incomplete`. No Go adapter or frontend in this freeze.
+- Operator accepted freeze: Backtester workspace specification only (`docs/strategy-lab/BACKTESTER-V1-UI-FOUNDATION-SPEC.md`). Period filters membership; `Run` unchanged; empty membership is a valid empty report; post-period unresolved paths stay engine `open_incomplete`. No Go adapter or frontend in this freeze. Checkpoint `7a5e8f5`.
 
 ## BACKTESTER-V1-INSPECTION-1
 

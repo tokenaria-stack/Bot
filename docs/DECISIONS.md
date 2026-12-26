@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Mandatory Lens file save before Run — **Reason:** blocks fast draft experiments. Embedding a second Lens builder — **Reason:** two UIs for one Evaluate. Flattening trades at period `toMs` — **Reason:** manufactures incomplete/false closes. Reusing Lens `viewFrom`/`viewTo` as the experiment window — **Reason:** presentation count, does not change `Pass`. JS PnL/equity — **Reason:** second truth. Durable backtest SQLite on `history.db` — **Reason:** WAL / second writer. Treating zero members as HTTP failure — **Reason:** hides “no signals in regime.”
 
-**Consequences:** Do not start `/api/research/backtests` or workspace chrome until the operator names an implementation chapter. Do not amend frozen `Run`/`Project`/`Inspect` for calendar behavior.
+**Consequences:** Do not start `/api/research/backtests` or workspace chrome until the operator names an implementation chapter. Do not amend frozen `Run`/`Project`/`Inspect` for calendar behavior. Checkpoint `7a5e8f5`.
 
 ---
 

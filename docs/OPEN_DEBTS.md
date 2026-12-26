@@ -273,7 +273,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **STAR-LENS-CHROME-1** operator accepted 2026-12-20, **not a freeze tag.** Sticky counts; intro `i`; catalog group bars. Status `docs/NOW.md`.
 
-**BACKTESTER-V1-UI-FOUNDATION-SPEC ✅ frozen as specification.** `docs/strategy-lab/BACKTESTER-V1-UI-FOUNDATION-SPEC.md`. No adapter/UI until named. Empty membership = valid empty report. Post-period unresolved = engine incomplete.
+**BACKTESTER-V1-UI-FOUNDATION-SPEC ✅ frozen as specification `7a5e8f5`.** `docs/strategy-lab/BACKTESTER-V1-UI-FOUNDATION-SPEC.md`. No adapter/UI until named. Empty membership = valid empty report. Post-period unresolved = engine incomplete.
 
 **BACKTESTER-V1-INSPECTION-1 ✅ frozen `2fe93a6`.** `starbacktest.Inspect`; spec `docs/strategy-lab/BACKTESTER-V1-INSPECTION-CONTRACT.md`. Execution + analytics freeze with this commit. UI not included. NEXT: `BACKTESTER-V1-UI-FOUNDATION-SPEC-1`.
 
