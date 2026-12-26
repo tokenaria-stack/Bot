@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## BACKTESTER-V1-ADAPTER-IMPLEMENTATION-1
 
-- Operator accepted freeze: first Backtester V1 adapter slice. `POST /api/research/backtests` evaluates Lens, filters `DecisionAt` on `[from, to)`, runs frozen `Run`, stamps analytics equity on a ledger copy, `Project`, commits session RAM (8, fail-closed). Defect audit passed: last-bar membership, dual-touch 1m `Minutes` window, no silent eviction. Tests: `go test ./server/backtest/ -count=1`. No Inspect GET, pins, or frontend. Checkpoint pending this freeze SHA.
+- Operator accepted freeze: first Backtester V1 adapter slice. `POST /api/research/backtests` evaluates Lens, filters `DecisionAt` on `[from, to)`, runs frozen `Run`, stamps analytics equity on a ledger copy, `Project`, commits session RAM (8, fail-closed). Defect audit passed: last-bar membership, dual-touch 1m `Minutes` window, no silent eviction. Tests: `go test ./server/backtest/ -count=1`. No Inspect GET, pins, or frontend. Checkpoint `7da247b`.
 
 ## BACKTESTER-V1-UI-FOUNDATION-SPEC
 

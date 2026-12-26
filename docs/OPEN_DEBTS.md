@@ -273,7 +273,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **STAR-LENS-CHROME-1** operator accepted 2026-12-20, **not a freeze tag.** Sticky counts; intro `i`; catalog group bars. Status `docs/NOW.md`.
 
-**BACKTESTER-V1-ADAPTER-IMPLEMENTATION-1 ✅ frozen this freeze.** `POST /api/research/backtests`; `server/backtest`. No Inspect GET, pins, or frontend. NEXT: Inspect GET + pin/session lifecycle.
+**BACKTESTER-V1-ADAPTER-IMPLEMENTATION-1 ✅ frozen `7da247b`.** `POST /api/research/backtests`; `server/backtest`. No Inspect GET, pins, or frontend. NEXT: Inspect GET + pin/session lifecycle.
 
 **BACKTESTER-V1-UI-FOUNDATION-SPEC ✅ frozen as specification `7a5e8f5`.** `docs/strategy-lab/BACKTESTER-V1-UI-FOUNDATION-SPEC.md`. Adapter POST is `BACKTESTER-V1-ADAPTER-IMPLEMENTATION-1`. Empty membership = valid empty report. Post-period unresolved = engine incomplete.
 

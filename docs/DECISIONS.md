@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Changing preset `to` to tip open — **Reason:** would drop the last closed Star (`DecisionAt` = open). Prefetching all 1m into `Run` — **Reason:** engine already owns dual-touch via `Minutes`. LRU eviction at cap — **Reason:** silent loss; pin chapter must name current vs pin slots. Flattening exits at `periodToMs` — **Reason:** frozen engine incomplete. JS PnL — **Reason:** second truth.
 
-**Consequences:** Next named chapter is Inspect GET + pin/session lifecycle. Do not start frontend until that API is frozen. Do not amend frozen `Run`/`Project`/`Inspect`. Checkpoint pending this freeze SHA.
+**Consequences:** Next named chapter is Inspect GET + pin/session lifecycle. Do not start frontend until that API is frozen. Do not amend frozen `Run`/`Project`/`Inspect`. Checkpoint `7da247b`.
 
 ---
 
