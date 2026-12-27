@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## BACKTESTER-V1-TOOLTIPS-AND-EQUITY-CURVES-LABEL-1 — hover help and Equity Curves (Dec 2026)
+
+**Context:** Controls lacked explanations; the chart heading still said Comparison after multi-run curves existed.
+
+**Decision:** One Backtester help bubble (`#bt-help-tip`, class `nav-tip-bubble`). `data-tip` on controls, KPIs, journal headers, and chart titles. Debounce **800 ms**. Heading **Equity Curves**. Chart value hover stays on `[data-bt-tip]`. Pointer-events none; hide on leave and pointerdown.
+
+**Rejected:** 0.8 ms delay — **Reason:** that is 800 microseconds and would flicker; the intended pause is 0.8 s. A second tooltip library — **Reason:** Lens already uses `nav-tip-bubble`. Native `title` for every control — **Reason:** delayed, styled, viewport-clamped tips.
+
+**Consequences:** Presentation only. Frozen Go contracts unchanged.
+
+---
+
 ## BACKTESTER-V1-INSPECTION-AND-PIN-LIFECYCLE-1 — Inspect GET and pins (Dec 2026)
 
 **Context:** The POST adapter stored ledgers in RAM but the frontend needed Inspect, pin overlay, reconnect metadata, and a full Pack when switching runs. Operator accepted after a Pack serialization check.

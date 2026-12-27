@@ -1,6 +1,8 @@
 package backtest
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"testing"
 
@@ -182,6 +184,214 @@ func TestExecuteBacktest_StampEquityOnCopy(t *testing.T) {
 	}
 	if pack.Spec.StartingEquity != 0 {
 		t.Fatalf("returned execution spec %v", pack.Spec.StartingEquity)
+	}
+}
+
+func TestSnapshotLensIndependentOfRequest(t *testing.T) {
+	delta := 0.15
+	req := Request{
+		Source: "all",
+		Clauses: []starlens.Clause{{
+			Kind: starlens.KindContinuous, Field: "mfe", Cmp: ">=", Bound: 0.2, MinStepDelta: &delta,
+		}},
+		Expression: &starlens.Expr{Op: starlens.OpAllOf, Children: []starlens.Expr{
+			{Clause: &starlens.Clause{Kind: starlens.KindSide, Side: "up"}},
+		}},
+	}
+	snap, err := snapshotLens(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Source = "mutated"
+	req.Clauses[0].Bound = 9
+	*req.Clauses[0].MinStepDelta = 9
+	req.Expression.Children[0].Clause.Side = "down"
+	if snap.Source != "all" || snap.Clauses[0].Bound != 0.2 || snap.Clauses[0].MinStepDelta == nil || *snap.Clauses[0].MinStepDelta != 0.15 {
+		t.Fatalf("%+v", snap)
+	}
+	if snap.Expression == nil || snap.Expression.Children[0].Clause.Side != "up" {
+		t.Fatalf("%+v", snap.Expression)
+	}
+	raw, err := json.Marshal(snap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var round LensSnapshot
+	if err := json.Unmarshal(raw, &round); err != nil {
+		t.Fatal(err)
+	}
+	again, _ := json.Marshal(round)
+	if string(again) != string(raw) {
+		t.Fatalf("round-trip\n%s\n%s", raw, again)
+	}
+}
+
+func TestExecuteBacktest_LensSnapshotOnPack(t *testing.T) {
+	req, k15, tip := coveredRequest(t)
+	req.Source = "based"
+	req.Clauses = []starlens.Clause{starlens.Side("up")}
+	expr := starlens.CondExpr(req.Clauses[0])
+	req.Expression = &expr
+	sess := &Session{}
+	deps := pipeDeps(k15, tip, nil, okRun)
+	pack, err := Execute(req, sess, deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pack.Lens.Source != "based" || len(pack.Lens.Clauses) != 1 || pack.Lens.Clauses[0].Side != "up" {
+		t.Fatalf("%+v", pack.Lens)
+	}
+	if pack.Lens.Expression == nil || pack.Lens.Expression.Clause == nil || pack.Lens.Expression.Clause.Side != "up" {
+		t.Fatalf("%+v", pack.Lens.Expression)
+	}
+	got, err := sess.Run(pack.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wb, _ := json.Marshal(pack.Lens)
+	gb, _ := json.Marshal(got.Run.Lens)
+	if string(wb) != string(gb) {
+		t.Fatalf("GET lens != POST\n%s\n%s", gb, wb)
+	}
+	hb, _ := json.Marshal(sess.Snapshot().Runs[0])
+	if bytes.Contains(hb, []byte(`"clauses"`)) || bytes.Contains(hb, []byte(`"expression"`)) {
+		t.Fatalf("headline carried lens %s", hb)
+	}
+}
+
+func TestTradeRowsResultMatchesProject(t *testing.T) {
+	led := starbacktest.Ledger{
+		RunID: "mix",
+		Spec:  starbacktest.Spec{StartingEquity: 10_000, DataFromMs: 1},
+		Signals: []starbacktest.Signal{
+			{SignalID: "Sw", TradeID: "Tw", Trigger: starbacktest.Trigger{KnownAt: 1}},
+			{SignalID: "Sl", TradeID: "Tl", Trigger: starbacktest.Trigger{KnownAt: 1}},
+			{SignalID: "Sb", TradeID: "Tb", Trigger: starbacktest.Trigger{KnownAt: 1}},
+			{SignalID: "Si", TradeID: "Ti", Trigger: starbacktest.Trigger{KnownAt: 1}},
+		},
+		Trades: []starbacktest.Trade{
+			{TradeID: "Tw", SignalID: "Sw", Side: starbacktest.SideLong, Qty: 1, Status: starbacktest.StatusClosed,
+				StopPrice: 90, TPPrice: 110, PlannedR: 10, EntryFillID: "Ew", ExitFillID: "Xw", RealizedPnl: 8, RealizedR: 0.8},
+			{TradeID: "Tl", SignalID: "Sl", Side: starbacktest.SideLong, Qty: 1, Status: starbacktest.StatusClosed,
+				StopPrice: 90, TPPrice: 110, PlannedR: 10, EntryFillID: "El", ExitFillID: "Xl", RealizedPnl: -5, RealizedR: -0.5},
+			{TradeID: "Tb", SignalID: "Sb", Side: starbacktest.SideLong, Qty: 1, Status: starbacktest.StatusClosed,
+				StopPrice: 90, TPPrice: 110, PlannedR: 10, EntryFillID: "Eb", ExitFillID: "Xb", RealizedPnl: 0, RealizedR: 0},
+			{TradeID: "Ti", SignalID: "Si", Side: starbacktest.SideLong, Qty: 1, Status: starbacktest.StatusOpenIncomplete,
+				StopPrice: 88, TPPrice: 112, PlannedR: 10, EntryFillID: "Ei", IncompleteReason: starbacktest.IncompleteDataEnd},
+		},
+		Fills: []starbacktest.Fill{
+			{FillID: "Ew", TradeID: "Tw", Role: starbacktest.FillEntry, Time: 10, Price: 100, Qty: 1},
+			{FillID: "Xw", TradeID: "Tw", Role: starbacktest.FillExit, Time: 20, Price: 110, Qty: 1},
+			{FillID: "El", TradeID: "Tl", Role: starbacktest.FillEntry, Time: 11, Price: 100, Qty: 1},
+			{FillID: "Xl", TradeID: "Tl", Role: starbacktest.FillExit, Time: 21, Price: 90, Qty: 1},
+			{FillID: "Eb", TradeID: "Tb", Role: starbacktest.FillEntry, Time: 12, Price: 100, Qty: 1},
+			{FillID: "Xb", TradeID: "Tb", Role: starbacktest.FillExit, Time: 22, Price: 100, Qty: 1},
+			{FillID: "Ei", TradeID: "Ti", Role: starbacktest.FillEntry, Time: 13, Price: 100, Qty: 1},
+		},
+	}
+	rep, err := starbacktest.Project(led)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := projectTradeRows(led)
+	by := map[string]TradeRow{}
+	for _, r := range rows {
+		by[r.TradeID] = r
+	}
+	if by["Tw"].Result != ResultWin || by["Tl"].Result != ResultLoss || by["Tb"].Result != ResultBreakeven {
+		t.Fatalf("%+v", rows)
+	}
+	if by["Ti"].Result != ResultIncomplete || by["Ti"].Status != starbacktest.StatusOpenIncomplete {
+		t.Fatalf("incomplete %+v", by["Ti"])
+	}
+	if by["Ti"].RealizedPnl.Unavailable == "" || by["Ti"].ExitTime != nil {
+		t.Fatalf("incomplete invented values %+v", by["Ti"])
+	}
+	wins, losses, be, inc := 0, 0, 0, 0
+	for _, r := range rows {
+		switch r.Result {
+		case ResultWin:
+			wins++
+		case ResultLoss:
+			losses++
+		case ResultBreakeven:
+			be++
+		case ResultIncomplete:
+			inc++
+		}
+	}
+	if wins != rep.Wins || losses != rep.Losses || be != rep.Breakeven || inc != rep.Incomplete {
+		t.Fatalf("rows %d/%d/%d/%d report %d/%d/%d/%d", wins, losses, be, inc, rep.Wins, rep.Losses, rep.Breakeven, rep.Incomplete)
+	}
+	if by["Tw"].StopPrice != 90 || by["Tw"].TPPrice != 110 || by["Ti"].StopPrice != 88 || by["Ti"].TPPrice != 112 {
+		t.Fatalf("stop/tp %+v %+v", by["Tw"], by["Ti"])
+	}
+}
+
+func TestPackReturnSeriesAlignsWithEquity(t *testing.T) {
+	start := 10_000.0
+	eq := []starbacktest.EquityPoint{
+		{Time: 1, Equity: start},
+		{Time: 2, TradeID: "T1", ExitFillID: "X1", PnL: 250, Equity: 10_250},
+		{Time: 3, TradeID: "T2", ExitFillID: "X2", PnL: -250, Equity: 10_000},
+	}
+	got, err := packReturnSeries(start, eq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != len(eq) {
+		t.Fatalf("len %d", len(got))
+	}
+	for i := range eq {
+		if got[i].Time != eq[i].Time || got[i].TradeID != eq[i].TradeID || got[i].ExitFillID != eq[i].ExitFillID {
+			t.Fatalf("%d %+v vs %+v", i, got[i], eq[i])
+		}
+		want := (eq[i].Equity - start) / start * 100
+		if got[i].Percent != want {
+			t.Fatalf("%d percent %v want %v", i, got[i].Percent, want)
+		}
+	}
+	if got[0].Percent != 0 || got[2].Percent != 0 {
+		t.Fatalf("defined zeros %+v", got)
+	}
+	other, err := packReturnSeries(20_000, eq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if other[1].Percent == got[1].Percent {
+		t.Fatal("must use that run starting equity")
+	}
+}
+
+func TestExecuteBacktest_ReturnSeriesOnPack(t *testing.T) {
+	req, k15, tip := coveredRequest(t)
+	req.StartingEquity = 12_500
+	led := closedLedger("T1", req.PeriodFromMs, req.PeriodFromMs+900000, 125)
+	led.Trades[0].StopPrice = 90
+	led.Trades[0].TPPrice = 110
+	sess := &Session{}
+	deps := pipeDeps(k15, tip, []starlens.StarRef{{DecisionAt: req.PeriodFromMs}}, func(starbacktest.Spec, []starlens.StarRef, []exchange.Kline, starbacktest.Minutes) (starbacktest.Ledger, error) {
+		return led, nil
+	})
+	pack, err := Execute(req, sess, deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pack.EquityReturnPercent) != len(pack.Report.Equity) {
+		t.Fatalf("align %d %d", len(pack.EquityReturnPercent), len(pack.Report.Equity))
+	}
+	for i, p := range pack.Report.Equity {
+		rp := pack.EquityReturnPercent[i]
+		if rp.Time != p.Time || rp.TradeID != p.TradeID {
+			t.Fatalf("%d %+v vs %+v", i, rp, p)
+		}
+		want := (p.Equity - pack.Report.StartingEquity) / pack.Report.StartingEquity * 100
+		if rp.Percent != want {
+			t.Fatalf("percent %v want %v", rp.Percent, want)
+		}
+	}
+	if pack.Trades[0].StopPrice != 90 || pack.Trades[0].TPPrice != 110 || pack.Trades[0].Result != ResultWin {
+		t.Fatalf("%+v", pack.Trades[0])
 	}
 }
 

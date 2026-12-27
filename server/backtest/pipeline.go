@@ -1,6 +1,7 @@
 package backtest
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"time"
@@ -46,6 +47,13 @@ type Request struct {
 	PeriodPreset      string            `json:"periodPreset,omitempty"`
 }
 
+const (
+	ResultWin        = "Win"
+	ResultLoss       = "Loss"
+	ResultBreakeven  = "Breakeven"
+	ResultIncomplete = "Incomplete"
+)
+
 type TradeRow struct {
 	TradeID          string                `json:"tradeId"`
 	SignalID         string                `json:"signalId"`
@@ -54,12 +62,28 @@ type TradeRow struct {
 	KnownAt          int64                 `json:"knownAt"`
 	EntryTime        int64                 `json:"entryTime"`
 	EntryPrice       float64               `json:"entryPrice"`
+	StopPrice        float64               `json:"stopPrice"`
+	TPPrice          float64               `json:"tpPrice"`
 	ExitTime         *int64                `json:"exitTime,omitempty"`
 	ExitPrice        *float64              `json:"exitPrice,omitempty"`
 	RealizedPnl      starbacktest.Optional `json:"realizedPnl"`
 	RealizedR        starbacktest.Optional `json:"realizedR"`
+	Result           string                `json:"result"`
 	ExitReason       string                `json:"exitReason,omitempty"`
 	IncompleteReason string                `json:"incompleteReason,omitempty"`
+}
+
+type ReturnPoint struct {
+	Time       int64   `json:"time"`
+	TradeID    string  `json:"tradeId,omitempty"`
+	ExitFillID string  `json:"exitFillId,omitempty"`
+	Percent    float64 `json:"percent"`
+}
+
+type LensSnapshot struct {
+	Source     string            `json:"source"`
+	Clauses    []starlens.Clause `json:"clauses"`
+	Expression *starlens.Expr    `json:"expression,omitempty"`
 }
 
 type Pack struct {
@@ -76,7 +100,9 @@ type Pack struct {
 	MembersBeforePeriod int                 `json:"membersBeforePeriod"`
 	MembersAfterPeriod  int                 `json:"membersAfterPeriod"`
 	ParentID            string              `json:"parentId,omitempty"`
+	Lens                LensSnapshot        `json:"lens"`
 	Report              starbacktest.Report `json:"report"`
+	EquityReturnPercent []ReturnPoint       `json:"equityReturnPercent"`
 	Trades              []TradeRow          `json:"trades"`
 }
 
@@ -169,6 +195,14 @@ func Execute(req Request, sess *Session, deps Deps) (Pack, error) {
 	if err != nil {
 		return Pack{}, Error{Code: "analytics", Message: err.Error()}
 	}
+	returns, err := packReturnSeries(rep.StartingEquity, rep.Equity)
+	if err != nil {
+		return Pack{}, err
+	}
+	lens, err := snapshotLens(req)
+	if err != nil {
+		return Pack{}, err
+	}
 
 	execFrom, execTo := int64(0), int64(0)
 	if len(k15) > 0 {
@@ -187,7 +221,9 @@ func Execute(req Request, sess *Session, deps Deps) (Pack, error) {
 		MembersBeforePeriod: before,
 		MembersAfterPeriod:  after,
 		ParentID:            parent.ID,
+		Lens:                lens,
 		Report:              rep,
+		EquityReturnPercent: returns,
 		Trades:              projectTradeRows(execLed),
 	}
 	return sess.commit(execLed, pack)
@@ -413,6 +449,7 @@ func projectTradeRows(led starbacktest.Ledger) []TradeRow {
 	for _, tr := range led.Trades {
 		row := TradeRow{
 			TradeID: tr.TradeID, SignalID: tr.SignalID, Side: tr.Side, Status: tr.Status,
+			StopPrice: tr.StopPrice, TPPrice: tr.TPPrice, Result: tradeResult(tr),
 			IncompleteReason: tr.IncompleteReason, ExitReason: tr.ExitReason,
 		}
 		if sig, ok := sigBy[tr.SignalID]; ok {
@@ -439,6 +476,49 @@ func projectTradeRows(led starbacktest.Ledger) []TradeRow {
 		rows = append(rows, row)
 	}
 	return rows
+}
+
+func tradeResult(tr starbacktest.Trade) string {
+	if tr.Status == starbacktest.StatusOpenIncomplete {
+		return ResultIncomplete
+	}
+	switch {
+	case tr.RealizedPnl > 0:
+		return ResultWin
+	case tr.RealizedPnl < 0:
+		return ResultLoss
+	default:
+		return ResultBreakeven
+	}
+}
+
+func packReturnSeries(start float64, eq []starbacktest.EquityPoint) ([]ReturnPoint, error) {
+	if !finitePos(start) {
+		return nil, Error{Code: "missing_starting_equity", Message: "startingEquity"}
+	}
+	out := make([]ReturnPoint, len(eq))
+	for i, p := range eq {
+		out[i] = ReturnPoint{
+			Time: p.Time, TradeID: p.TradeID, ExitFillID: p.ExitFillID,
+			Percent: (p.Equity - start) / start * 100,
+		}
+	}
+	return out, nil
+}
+
+func snapshotLens(req Request) (LensSnapshot, error) {
+	raw, err := json.Marshal(LensSnapshot{Source: req.Source, Clauses: req.Clauses, Expression: req.Expression})
+	if err != nil {
+		return LensSnapshot{}, Error{Code: "invalid_request", Message: "lens snapshot"}
+	}
+	var snap LensSnapshot
+	if err := json.Unmarshal(raw, &snap); err != nil {
+		return LensSnapshot{}, Error{Code: "invalid_request", Message: "lens snapshot"}
+	}
+	if snap.Clauses == nil {
+		snap.Clauses = []starlens.Clause{}
+	}
+	return snap, nil
 }
 
 func finitePos(v float64) bool {

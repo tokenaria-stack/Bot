@@ -40,6 +40,10 @@ func (d *DashboardServer) handleResearchBacktestInspect(w http.ResponseWriter, r
 	backtest.HandleInspectGet(&d.backtests)(w, r)
 }
 
+func (d *DashboardServer) handleResearchBacktestDelete(w http.ResponseWriter, r *http.Request) {
+	backtest.HandleRunDelete(&d.backtests)(w, r)
+}
+
 func (d *DashboardServer) handleResearchBacktestPin(w http.ResponseWriter, r *http.Request) {
 	backtest.HandlePinPost(&d.backtests)(w, r)
 }

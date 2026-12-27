@@ -52,6 +52,9 @@ const ToolDock = (() => {
         StarInspection.applyWidth();
       }
     }
+    if (typeof Backtester !== 'undefined' && typeof Backtester.syncFrame === 'function') {
+      Backtester.syncFrame();
+    }
   }
 
   function setDest(name) {

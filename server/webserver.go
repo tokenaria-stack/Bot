@@ -323,6 +323,7 @@ func (d *DashboardServer) Start(port string) error {
 	mux.HandleFunc("POST /api/research/backtests", withGzip(d.handleResearchBacktests))
 	mux.HandleFunc("GET /api/research/backtests", withGzip(d.handleResearchBacktestsSession))
 	mux.HandleFunc("GET /api/research/backtests/{runId}", withGzip(d.handleResearchBacktestRun))
+	mux.HandleFunc("DELETE /api/research/backtests/{runId}", withGzip(d.handleResearchBacktestDelete))
 	mux.HandleFunc("GET /api/research/backtests/{runId}/trades/{tradeId}", withGzip(d.handleResearchBacktestInspect))
 	mux.HandleFunc("POST /api/research/backtests/{runId}/pin", withGzip(d.handleResearchBacktestPin))
 	mux.HandleFunc("DELETE /api/research/backtests/{runId}/pin", withGzip(d.handleResearchBacktestUnpin))

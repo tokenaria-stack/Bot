@@ -5192,6 +5192,36 @@ const StarLens = (() => {
     groupWith,
     movePath,
     wrapPath,
+    getSource() { return state.source || 'all'; },
+    getDraftPayload() {
+      return {
+        source: state.source || 'all',
+        clauses: Array.isArray(state.draftClauses) ? state.draftClauses.slice() : [],
+        expression: state.draftExpr,
+      };
+    },
+    applyDraftPayload(payload) {
+      const snap = JSON.parse(JSON.stringify(payload || {}));
+      state.source = snap.source || 'all';
+      if (snap.expression) {
+        state.exprCustom = true;
+        state.draftExpr = snap.expression;
+        state.draftClauses = flattenExpr(state.draftExpr);
+        if ((!state.draftClauses || !state.draftClauses.length) && Array.isArray(snap.clauses)) {
+          state.draftClauses = snap.clauses.slice();
+        }
+      } else {
+        state.exprCustom = false;
+        state.draftClauses = Array.isArray(snap.clauses) ? snap.clauses.slice() : [];
+        state.draftExpr = defaultExpr(state.draftClauses);
+      }
+      commitDraftMirror();
+      const root = typeof document !== 'undefined' ? document.getElementById('star-lens') : null;
+      if (root) {
+        refreshDraftViews(root);
+        captureBaseline(root);
+      }
+    },
     getDraftExpr() { return state.draftExpr; },
     groupSelected,
     exprToolbarHtml,

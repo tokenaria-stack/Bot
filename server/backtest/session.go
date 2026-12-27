@@ -163,6 +163,36 @@ func (s *Session) Pin(runID string) (PinReply, error) {
 	return PinReply{RunID: runID, Pinned: true, Session: s.snapshotLocked()}, nil
 }
 
+type DeleteReply struct {
+	RunID   string   `json:"runId"`
+	Deleted bool     `json:"deleted"`
+	Session Snapshot `json:"session"`
+}
+
+func (s *Session) Delete(runID string) (DeleteReply, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.byID[runID]; !ok {
+		return DeleteReply{}, Error{Code: "missing_run", Message: "run not in session"}
+	}
+	delete(s.byID, runID)
+	s.order = removeID(s.order, runID)
+	if i := pinIndex(s.pins, runID); i >= 0 {
+		s.pins = append(s.pins[:i], s.pins[i+1:]...)
+	}
+	return DeleteReply{RunID: runID, Deleted: true, Session: s.snapshotLocked()}, nil
+}
+
+func removeID(ids []string, id string) []string {
+	out := make([]string, 0, len(ids))
+	for _, x := range ids {
+		if x != id {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
 func (s *Session) Unpin(runID string) (PinReply, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

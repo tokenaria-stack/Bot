@@ -231,9 +231,12 @@ func TestPackGetEqualsCommittedJSON(t *testing.T) {
 				DrawdownFraction: starbacktest.Optional{Value: &zero}}},
 			MaxDrawdownCash: 0, MaxDrawdownFraction: starbacktest.Optional{Value: &zero},
 		},
+		Lens: LensSnapshot{Source: "all", Clauses: []starlens.Clause{starlens.Side("up")}},
+		EquityReturnPercent: []ReturnPoint{{Time: 50, TradeID: "T1", ExitFillID: "Fx", Percent: 0.08}},
 		Trades: []TradeRow{{
 			TradeID: "T1", SignalID: "S1", Side: starbacktest.SideLong, Status: starbacktest.StatusClosed,
-			KnownAt: 20, EntryTime: 30, EntryPrice: 100, ExitTime: &exitT, ExitPrice: &exitP,
+			KnownAt: 20, EntryTime: 30, EntryPrice: 100, StopPrice: 90, TPPrice: 110, Result: ResultWin,
+			ExitTime: &exitT, ExitPrice: &exitP,
 			RealizedPnl: starbacktest.Optional{Value: &[]float64{8}[0]},
 			RealizedR:   starbacktest.Optional{Value: &[]float64{0.8}[0]},
 			ExitReason:  starbacktest.ExitTarget,
@@ -272,6 +275,9 @@ func TestPackGetEqualsCommittedJSON(t *testing.T) {
 	if round.PeriodFromMs != posted.PeriodFromMs || round.ParentID != posted.ParentID {
 		t.Fatalf("lost provenance %+v", round)
 	}
+	if round.Lens.Source != "all" || len(round.Lens.Clauses) != 1 || len(round.EquityReturnPercent) != 1 {
+		t.Fatalf("lost snapshot/returns %+v", round)
+	}
 
 	snap := sess.Snapshot()
 	if len(snap.Runs) != 1 {
@@ -303,6 +309,122 @@ func TestPackGetEqualsCommittedJSON(t *testing.T) {
 	wb, _ := json.Marshal(wire.Run)
 	if string(wb) != string(want) {
 		t.Fatalf("HTTP pack != POST pack\n%s\n%s", wb, want)
+	}
+}
+
+func TestDeleteRunFreesCapacity(t *testing.T) {
+	sess := &Session{}
+	mustCommit(t, sess, sampleClosed("a", "T1"))
+	mustCommit(t, sess, sampleClosed("b", "T1"))
+	mustCommit(t, sess, sampleClosed("c", "T1"))
+	if _, err := sess.Pin("b"); err != nil {
+		t.Fatal(err)
+	}
+	rep, err := sess.Delete("b")
+	if err != nil || !rep.Deleted || rep.RunID != "b" {
+		t.Fatalf("%+v %v", rep, err)
+	}
+	if sess.Len() != 2 || rep.Session.RunCount != 2 {
+		t.Fatalf("len %d snap %d", sess.Len(), rep.Session.RunCount)
+	}
+	if _, err := sess.Run("b"); !isCode(err, "missing_run") {
+		t.Fatalf("deleted still present %v", err)
+	}
+	if _, err := sess.Ledger("b"); !isCode(err, "missing_run") {
+		t.Fatal("ledger lingered")
+	}
+	ledA, err := sess.Ledger("a")
+	if err != nil || ledA.RunID != "a" {
+		t.Fatalf("a %v", err)
+	}
+	ledC, err := sess.Ledger("c")
+	if err != nil || ledC.RunID != "c" {
+		t.Fatalf("c %v", err)
+	}
+	if pinIndex(rep.Session.PinnedRunIDs, "b") >= 0 {
+		t.Fatal("deleted pin lingered")
+	}
+	if _, err := sess.commit(sampleClosed("d", "T1"), Pack{RunID: "d"}); err != nil {
+		t.Fatal(err)
+	}
+	if sess.Len() != 3 {
+		t.Fatalf("freed slot unused %d", sess.Len())
+	}
+}
+
+func TestDeleteMissingLeavesSession(t *testing.T) {
+	sess := &Session{}
+	mustCommit(t, sess, sampleClosed("a", "T1"))
+	snap := sess.Snapshot()
+	if _, err := sess.Delete("nope"); !isCode(err, "missing_run") {
+		t.Fatalf("%v", err)
+	}
+	if Status(Error{Code: "missing_run"}) != 404 {
+		t.Fatal("status")
+	}
+	if sess.Len() != 1 {
+		t.Fatal("mutated")
+	}
+	after := sess.Snapshot()
+	if after.RunCount != snap.RunCount || after.Runs[0].RunID != "a" {
+		t.Fatalf("%+v", after)
+	}
+}
+
+func TestDeleteDoesNotAffectOtherPacks(t *testing.T) {
+	sess := &Session{}
+	pa, err := sess.commit(sampleClosed("a", "T1"), Pack{RunID: "a", ParentID: "pa", Trades: []TradeRow{{TradeID: "TA"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sess.commit(sampleClosed("b", "T1"), Pack{RunID: "b", ParentID: "pb"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sess.Delete("b"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := sess.Run("a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wb, _ := json.Marshal(pa)
+	gb, _ := json.Marshal(got.Run)
+	if string(wb) != string(gb) {
+		t.Fatalf("pack mutated\n%s\n%s", wb, gb)
+	}
+}
+
+func TestHTTPDeleteRun(t *testing.T) {
+	sess := &Session{}
+	mustCommit(t, sess, sampleClosed("rA", "T1"))
+	mustCommit(t, sess, sampleClosed("rB", "T1"))
+	mux := http.NewServeMux()
+	mux.HandleFunc("DELETE /api/research/backtests/{runId}", HandleRunDelete(sess))
+	mux.HandleFunc("GET /api/research/backtests/{runId}", HandleRunGet(sess))
+
+	rr := httptest.NewRecorder()
+	mux.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/research/backtests/rA", nil))
+	if rr.Code != 200 {
+		t.Fatalf("%d %s", rr.Code, rr.Body.Bytes())
+	}
+	var del DeleteReply
+	if err := json.Unmarshal(rr.Body.Bytes(), &del); err != nil || !del.Deleted || del.Session.RunCount != 1 {
+		t.Fatalf("%s", rr.Body.Bytes())
+	}
+
+	rr = httptest.NewRecorder()
+	mux.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/research/backtests/rA", nil))
+	if rr.Code != 404 {
+		t.Fatalf("get deleted %d", rr.Code)
+	}
+
+	rr = httptest.NewRecorder()
+	mux.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/research/backtests/nope", nil))
+	if rr.Code != 404 {
+		t.Fatalf("missing %d %s", rr.Code, rr.Body.Bytes())
+	}
+	if sess.Len() != 1 {
+		t.Fatalf("missing delete mutated %d", sess.Len())
 	}
 }
 

@@ -31,6 +31,8 @@ const StarInspection = (() => {
   let painting = false;
   let loadSeq = 0;
   let condInfoPinned = false;
+  let backtestCtx = null;
+  let backtestSeq = 0;
 
   function noteCursor(time) {
     workspace.cursorTime = time == null ? null : time;
@@ -313,8 +315,10 @@ const StarInspection = (() => {
       '<p class="star-path">' + escapeText(body.pathLabel || 'No reading') + '</p>' +
       '<p class="star-path">Favorable ' + escapeText(favorable) + '</p>' +
       '<p class="star-path">Adverse ' + escapeText(adverse) + '</p>';
+    const btx = backtestExecutionSection(body.index);
     card.innerHTML =
       fold('star', starSummary, starBody, true) +
+      (btx ? fold('backtest', 'Backtest Execution', btx, true) : '') +
       fold('path', 'Path', pathBody, true) +
       conditionsHtml(explain) +
       '<section><h3>State</h3>' + groups(body.readings).join('') + '</section>';
@@ -389,8 +393,99 @@ const StarInspection = (() => {
     const state = typeof StarResearch !== 'undefined' && typeof StarResearch.getState === 'function'
       ? StarResearch.getState()
       : null;
+    syncBacktestExecution(state && state.index);
     if (state && state.index != null) load(state.index);
     else paint(null, null);
+  }
+
+  function fmtExec(n, digits) {
+    const x = Number(n);
+    if (!Number.isFinite(x)) return '—';
+    return x.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  }
+
+  function optionalSlot(opt) {
+    if (!opt || opt.unavailable) return { kind: 'na', text: (opt && opt.unavailable) || 'unavailable' };
+    if (opt.value == null) return { kind: 'na', text: 'unavailable' };
+    return { kind: 'num', value: Number(opt.value) };
+  }
+
+  function execTone(n) {
+    if (!Number.isFinite(n) || n === 0) return '';
+    return n > 0 ? ' is-pos' : ' is-neg';
+  }
+
+  function execRow(label, valueHtml) {
+    return '<div class="star-btx-row"><span>' + escapeText(label) + '</span><b>' + valueHtml + '</b></div>';
+  }
+
+  function backtestExecutionHtml(view) {
+    if (!view) return '';
+    const side = String(view.side || '').toUpperCase();
+    const status = view.status === 'open_incomplete' ? 'Incomplete' : (view.status || '');
+    const pnl = optionalSlot(view.realizedPnl);
+    const rr = optionalSlot(view.realizedR);
+    const entryFill = view.entry && view.entry.price != null ? fmtExec(view.entry.price, 2) : '—';
+    const geo = view.geometryEntry != null ? fmtExec(view.geometryEntry, 2) : '—';
+    let html = '<div class="star-btx" data-star-btx="' + escapeText(view.tradeId || '') + '">';
+    html += execRow('Trade', escapeText(view.tradeId || '—'));
+    html += execRow('Side', '<span class="star-btx-side">' + escapeText(side || '—') + '</span>');
+    html += execRow('Status', escapeText(status || '—'));
+    if (view.incompleteReason) {
+      html += execRow('Incomplete', escapeText(view.incompleteReason));
+    }
+    if (pnl.kind === 'na') html += execRow('Net PnL', '<span class="star-na">' + escapeText(pnl.text) + '</span>');
+    else html += execRow('Net PnL', '<span class="' + execTone(pnl.value) + '">' + escapeText(fmtExec(pnl.value, 2)) + '</span>');
+    if (rr.kind === 'na') html += execRow('Realized R', '<span class="star-na">' + escapeText(rr.text) + '</span>');
+    else html += execRow('Realized R', '<span class="' + execTone(rr.value) + '">' + escapeText(fmtExec(rr.value, 2) + 'R') + '</span>');
+    html += execRow('Geometry', escapeText(geo));
+    html += execRow('Entry', escapeText(entryFill));
+    html += execRow('Stop', escapeText(fmtExec(view.stopPrice, 2)));
+    html += execRow('Target', escapeText(fmtExec(view.tpPrice, 2)));
+    if (view.exitUnavailable || !view.exit) {
+      html += execRow('Exit', '<span class="star-na">' + escapeText(view.exitUnavailable || 'not_closed') + '</span>');
+    } else {
+      html += execRow('Exit', escapeText(fmtExec(view.exit.price, 2)));
+      if (view.exitReason) html += execRow('Exit reason', escapeText(view.exitReason));
+    }
+    html += execRow('MAE', escapeText(fmtExec(view.maePrice, 2)));
+    html += execRow('MFE', escapeText(fmtExec(view.mfePrice, 2)));
+    html += '</div>';
+    return html;
+  }
+
+  function backtestExecutionSection(selectedIndex) {
+    if (!backtestCtx || !backtestCtx.view) return '';
+    if (selectedIndex !== backtestCtx.expectedIndex) return '';
+    return backtestExecutionHtml(backtestCtx.view);
+  }
+
+  function armBacktestExecution(view) {
+    const seq = ++backtestSeq;
+    const idx = view && view.starRef != null ? Number(view.starRef.index) : NaN;
+    if (!view || !Number.isFinite(idx) || idx < 0 || Math.round(idx) !== idx) {
+      backtestCtx = null;
+      return seq;
+    }
+    backtestCtx = { view: view, expectedIndex: idx, seq: seq };
+    return seq;
+  }
+
+  function clearBacktestExecution() {
+    backtestSeq += 1;
+    backtestCtx = null;
+  }
+
+  function syncBacktestExecution(selectedIndex) {
+    if (!backtestCtx) return null;
+    if (selectedIndex == null || selectedIndex !== backtestCtx.expectedIndex) {
+      backtestCtx = null;
+    }
+    return backtestCtx;
+  }
+
+  function getBacktestExecution() {
+    return backtestCtx;
   }
 
   function ensureDom() {
@@ -672,14 +767,21 @@ const StarInspection = (() => {
     if (root.hidden) {
       document.body.classList.remove('star-inspection-docked');
       document.body.style.setProperty('--star-inspection-width', '0px');
+      if (typeof Backtester !== 'undefined' && typeof Backtester.syncFrame === 'function') {
+        Backtester.syncFrame();
+      }
       return;
     }
     const dock = (typeof ToolDock !== 'undefined' && ToolDock.WIDTH) ? ToolDock.WIDTH : 40;
-    const narrow = window.innerWidth < 1100 || width > window.innerWidth - 480 - dock;
+    const btOpen = document.body.classList.contains('backtester-open');
+    const narrow = !btOpen && (window.innerWidth < 1100 || width > window.innerWidth - 480 - dock);
     root.classList.toggle('is-overlay', narrow);
     root.style.width = width + 'px';
     document.body.classList.toggle('star-inspection-docked', !narrow);
     document.body.style.setProperty('--star-inspection-width', narrow ? '0px' : width + 'px');
+    if (typeof Backtester !== 'undefined' && typeof Backtester.syncFrame === 'function') {
+      Backtester.syncFrame();
+    }
   }
 
   function init() {
@@ -687,6 +789,7 @@ const StarInspection = (() => {
     if (typeof StarResearch !== 'undefined' && typeof StarResearch.onSelected === 'function') {
       StarResearch.onSelected(() => {
         const state = StarResearch.getState();
+        syncBacktestExecution(state && state.index);
         if (state && state.index != null) load(state.index);
         else paint(null, null);
       });
@@ -696,6 +799,8 @@ const StarInspection = (() => {
   return {
     init, noteCursor, noteViewport, getWorkspace, applyWidth, setDest, refresh, CONDITIONS_TIP,
     Conditions,
+    armBacktestExecution, clearBacktestExecution, syncBacktestExecution,
+    getBacktestExecution, backtestExecutionHtml,
   };
 })();
 

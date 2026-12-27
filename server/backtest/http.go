@@ -52,6 +52,17 @@ func HandleInspectGet(sess *Session) http.HandlerFunc {
 	}
 }
 
+func HandleRunDelete(sess *Session) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		reply, err := sess.Delete(r.PathValue("runId"))
+		if err != nil {
+			WriteErr(w, err)
+			return
+		}
+		WriteJSON(w, reply)
+	}
+}
+
 func HandlePinPost(sess *Session) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		reply, err := sess.Pin(r.PathValue("runId"))
