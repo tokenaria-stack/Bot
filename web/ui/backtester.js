@@ -20,6 +20,10 @@ const Backtester = (() => {
   const JOURNAL_MIN = 72;
   const JOURNAL_MAX = 420;
   const JOURNAL_DEFAULT = 200;
+  const SPLIT_KEY = 'backtester-split-v1';
+  const BT_MIN = 320;
+  const CHART_MIN = 240;
+  const BT_DEFAULT = 520;
   // Spec wrote "0.8 ms"; that would flicker. 800 ms is the intended hover delay.
   const TIP_DELAY_MS = 800;
   const TIPS = {
@@ -122,6 +126,7 @@ const Backtester = (() => {
   let memoryStore = {};
   let inspectSeq = 0;
   let journalDrag = null;
+  let splitDrag = null;
   let helpTimer = null;
   let helpKey = '';
   let helpShown = '';
@@ -154,6 +159,7 @@ const Backtester = (() => {
       chartMode: 'percent',
       journalHeight: loadJournalPrefs().height,
       journalCollapsed: loadJournalPrefs().collapsed,
+      btWidth: loadSplitWidth(),
     };
   }
 
@@ -458,11 +464,51 @@ const Backtester = (() => {
     const panelOpen = !!o.panelOpen;
     const overlay = !!o.panelOverlay;
     const reserved = panelOpen && !overlay ? panelW : 0;
+    const avail = o.availableWidth == null ? 1280 : o.availableWidth;
+    const inner = Math.max(0, avail - drawing - dock - reserved);
+    const btWidth = clampBtWidth(o.btWidth, inner);
     return {
       left: drawing,
       right: dock + reserved,
+      inner: inner,
+      btWidth: btWidth,
+      chartWidth: Math.max(0, inner - btWidth),
       showInspect: !(panelOpen && !overlay),
     };
+  }
+
+  function clampBtWidth(width, inner) {
+    const room = Number(inner);
+    const span = Number.isFinite(room) && room > 0 ? room : BT_MIN + CHART_MIN;
+    const minBt = Math.min(BT_MIN, span);
+    const maxBt = Math.max(minBt, span - CHART_MIN);
+    let n = Number(width);
+    if (!Number.isFinite(n) || n <= 0) n = BT_DEFAULT;
+    if (n < minBt) n = minBt;
+    if (n > maxBt) n = maxBt;
+    return Math.round(n);
+  }
+
+  function loadSplitWidth() {
+    const raw = storageGet(SPLIT_KEY);
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? n : BT_DEFAULT;
+  }
+
+  function saveSplitWidth(w) {
+    storageSet(SPLIT_KEY, String(w));
+  }
+
+  function inspectDockWidth() {
+    if (!lensPanelOpen() || typeof document === 'undefined') return 0;
+    const raw = getComputedStyle(document.documentElement).getPropertyValue('--star-inspection-width');
+    const n = parseFloat(raw);
+    return Number.isFinite(n) ? n : 380;
+  }
+
+  function workspaceAvailable() {
+    if (typeof window === 'undefined') return 1280;
+    return window.innerWidth || 1280;
   }
 
   function lensPanelOpen() {
@@ -475,18 +521,25 @@ const Backtester = (() => {
   }
 
   function syncFrame() {
-    if (!root) return;
-    root.style.left = 'var(--drawing-toolbar-width, 40px)';
-    root.style.right = 'calc(var(--tool-dock-width, 40px) + var(--star-inspection-width, 0px))';
-    root.style.top = '0';
-    root.style.bottom = '0';
     const share = lensPanelOpen();
-    root.classList.toggle('bt-share-dock', share);
-    return layoutFrame({
+    const frame = layoutFrame({
       panelOpen: share,
       panelOverlay: false,
-      panelWidth: share ? 380 : 0,
+      panelWidth: inspectDockWidth() || 380,
+      availableWidth: workspaceAvailable(),
+      btWidth: state.btWidth || loadSplitWidth(),
     });
+    state.btWidth = frame.btWidth;
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.style.setProperty('--bt-width', frame.btWidth + 'px');
+    }
+    if (root) {
+      root.style.width = frame.btWidth + 'px';
+      root.style.right = 'calc(var(--tool-dock-width, 40px) + var(--star-inspection-width, 0px))';
+      root.style.left = 'auto';
+      root.classList.toggle('bt-share-dock', share);
+    }
+    return frame;
   }
 
   function kpiHtml(report) {
@@ -502,7 +555,6 @@ const Backtester = (() => {
       ['Profit factor', pf.kind === 'na' ? pf : { kind: 'num', value: pf.value, digits: 2, cls: 'is-pf' }, 'pf'],
       ['Expectancy', exp.kind === 'na' ? exp : { kind: 'num', value: exp.value, digits: 2, tone: true }, 'exp'],
       ['Max drawdown', dd.kind === 'na' ? dd : { kind: 'num', value: -(Math.abs(dd.value) * 100), digits: 2, suffix: '%', tone: true }, 'mdd'],
-      ['Closed', { kind: 'num', value: report.closed, digits: 0 }, 'closed'],
     ];
     return cells.map((c) => {
       const d = c[1];
@@ -526,7 +578,9 @@ const Backtester = (() => {
     const wrText = wr.kind === 'na' ? '' : fmtNum(wr.value * 100, 1) + '%';
     const w = report.wins || 0;
     const l = report.losses || 0;
-    let html = '<div class="bt-outcome-row">';
+    let html = '<div class="bt-dash-outcomes">';
+    html += '<div class="bt-closed"' + tipAttr('closed') + '><span>Closed</span><b>' + esc(report.closed || 0) + '</b></div>';
+    html += '<div class="bt-outcome-row">';
     html += '<div class="bt-outcome-card">';
     html += '<div class="bt-out"' + tipAttr('w') + '><span>W</span><b class="is-pos">' + esc(w) + '</b></div>';
     html += '<div class="bt-out"' + tipAttr('l') + '><span>L</span><b class="is-neg">' + esc(report.losses || 0) + '</b></div>';
@@ -540,7 +594,7 @@ const Backtester = (() => {
       const join = (100 * w / (w + l));
       html += '<span class="bt-dist-rate" style="left:' + join + '%">' + esc(wrText) + '</span>';
     }
-    html += '</div></div>';
+    html += '</div></div></div>';
     return html;
   }
 
@@ -793,6 +847,97 @@ const Backtester = (() => {
     }
   }
 
+  function unixSec(ms) {
+    const n = Number(ms);
+    if (!Number.isFinite(n) || n <= 0) return null;
+    return n > 1e12 ? Math.floor(n / 1000) : Math.floor(n);
+  }
+
+  function markerId(runId, tradeId) {
+    return 'bt:' + encodeURIComponent(runId || '') + ':' + encodeURIComponent(tradeId || '');
+  }
+
+  function parseMarkerId(id) {
+    if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.parseBacktestMarkerId === 'function') {
+      return ChartAdapter.parseBacktestMarkerId(id);
+    }
+    const s = String(id || '');
+    if (s.indexOf('bt:') !== 0) return null;
+    const parts = s.slice(3).split(':');
+    if (parts.length < 2) return null;
+    try {
+      const runId = decodeURIComponent(parts[0]);
+      const tradeId = decodeURIComponent(parts[1]);
+      if (!runId || !tradeId) return null;
+      return { runId: runId, tradeId: tradeId };
+    } catch {
+      return null;
+    }
+  }
+
+  function overlayPayload(pack, view) {
+    const runId = pack && pack.runId;
+    const selected = view && view.tradeId ? view.tradeId : state.selectedTradeId;
+    const markers = [];
+    ((pack && pack.trades) || []).forEach((t) => {
+      if (!t || !t.tradeId) return;
+      const sel = t.tradeId === selected;
+      const entryT = unixSec(t.entryTime);
+      const id = markerId(runId, t.tradeId);
+      if (entryT != null) {
+        markers.push({
+          time: entryT,
+          position: 'belowBar',
+          color: sel ? '#42a5f5' : 'rgba(66,165,245,0.4)',
+          shape: 'arrowUp',
+          id: id,
+          text: sel ? 'E' : '',
+        });
+      }
+      const closed = t.status === 'closed' && t.exitTime;
+      if (closed) {
+        const exitT = unixSec(t.exitTime);
+        if (exitT != null) {
+          markers.push({
+            time: exitT,
+            position: 'aboveBar',
+            color: sel ? '#ef5350' : 'rgba(239,83,80,0.35)',
+            shape: 'arrowDown',
+            id: id,
+            text: sel ? 'X' : '',
+          });
+        }
+      }
+    });
+    const levels = [];
+    if (view) {
+      if (typeof view.stopPrice === 'number' && isFinite(view.stopPrice)) {
+        levels.push({ price: view.stopPrice, color: '#ef5350', title: 'SL' });
+      }
+      if (typeof view.tpPrice === 'number' && isFinite(view.tpPrice)) {
+        levels.push({ price: view.tpPrice, color: '#26a69a', title: 'TP' });
+      }
+    }
+    return { markers: markers, levels: levels };
+  }
+
+  function applyTradeOverlay(pack, view) {
+    if (typeof ChartAdapter === 'undefined' || typeof ChartAdapter.applyBacktestOverlay !== 'function') return false;
+    return ChartAdapter.applyBacktestOverlay(overlayPayload(pack, view));
+  }
+
+  function clearTradeOverlay() {
+    if (typeof ChartAdapter === 'undefined' || typeof ChartAdapter.applyBacktestOverlay !== 'function') return;
+    ChartAdapter.applyBacktestOverlay({ markers: [], levels: [] });
+  }
+
+  function restoreOrdinaryCharts() {
+    clearTradeOverlay();
+    if (typeof TimeCamera !== 'undefined' && typeof TimeCamera.proposeFreshLive === 'function') {
+      TimeCamera.proposeFreshLive({});
+    }
+  }
+
   function clearMicroscopeBacktest() {
     if (typeof StarInspection !== 'undefined' && typeof StarInspection.clearBacktestExecution === 'function') {
       StarInspection.clearBacktestExecution();
@@ -831,6 +976,7 @@ const Backtester = (() => {
       }
       state.lastError = '';
       armMicroscopeBacktest(view);
+      applyTradeOverlay(activePack(), view);
       paint();
       if (typeof ToolDock !== 'undefined' && typeof ToolDock.setDest === 'function') {
         ToolDock.setDest('inspect');
@@ -1237,8 +1383,7 @@ const Backtester = (() => {
       main += '<div class="bt-empty">No session run. Configure the next-run strip and Run the current Lens draft. Up to eight runs stay in this process until you delete them.</div>';
     } else {
       main += frozenIdentity(pack);
-      main += '<div class="bt-kpis">' + kpiHtml(pack.report) + '</div>';
-      main += distHtml(pack.report);
+      main += '<div class="bt-dash">' + kpiHtml(pack.report) + distHtml(pack.report) + '</div>';
       main += '<div class="bt-charts">' + chartSvg(pack, overlays) + '</div>';
     }
     main += '</div>';
@@ -1250,7 +1395,9 @@ const Backtester = (() => {
         '<div class="bt-ledger-scroll">' + ledgerHtml(pack, state.journalCollapsed) + '</div></div>'
       : '';
 
-    root.innerHTML = strip + chips + '<div class="bt-body">' + main + '</div>' + ledger;
+    const shell = root.querySelector('[data-bt-shell]');
+    if (shell) shell.innerHTML = strip + chips + '<div class="bt-body">' + main + '</div>' + ledger;
+    else root.innerHTML = strip + chips + '<div class="bt-body">' + main + '</div>' + ledger;
     syncFrame();
   }
 
@@ -1305,7 +1452,7 @@ const Backtester = (() => {
     }
     const tr = t.closest('[data-trade-id]');
     if (tr && tr.tagName === 'TR') {
-      selectTrade(tr.getAttribute('data-trade-id'), false);
+      handoffChartPoint(state.activeRunId, tr.getAttribute('data-trade-id'));
       return;
     }
     const dot = t.closest('[data-trade]');
@@ -1359,7 +1506,7 @@ const Backtester = (() => {
     else i -= 1;
     if (i < 0 || i >= rows.length) return;
     ev.preventDefault();
-    selectTrade(rows[i].tradeId, true);
+    handoffChartPoint(state.activeRunId, rows[i].tradeId);
   }
 
   function onChange(ev) {
@@ -1378,6 +1525,14 @@ const Backtester = (() => {
   function onPointerDown(ev) {
     const t = ev.target;
     if (!t || !t.closest) return;
+    const split = t.closest('[data-act="split"]');
+    if (split) {
+      ev.preventDefault();
+      if (split.setPointerCapture) split.setPointerCapture(ev.pointerId);
+      split.classList.add('is-drag');
+      splitDrag = { id: ev.pointerId, x: ev.clientX, w: state.btWidth || loadSplitWidth() };
+      return;
+    }
     const handle = t.closest('[data-act="jdrag"]');
     if (!handle || state.journalCollapsed) return;
     ev.preventDefault();
@@ -1386,6 +1541,20 @@ const Backtester = (() => {
   }
 
   function onPointerMove(ev) {
+    if (splitDrag && ev.pointerId === splitDrag.id) {
+      ev.preventDefault();
+      const share = lensPanelOpen();
+      const frame = layoutFrame({
+        panelOpen: share,
+        panelOverlay: false,
+        panelWidth: inspectDockWidth() || 380,
+        availableWidth: workspaceAvailable(),
+        btWidth: splitDrag.w - (ev.clientX - splitDrag.x),
+      });
+      state.btWidth = frame.btWidth;
+      syncFrame();
+      return;
+    }
     if (!journalDrag || ev.pointerId !== journalDrag.id) return;
     ev.preventDefault();
     state.journalHeight = clampJournalHeight(journalDrag.h + (journalDrag.y - ev.clientY));
@@ -1396,6 +1565,13 @@ const Backtester = (() => {
   }
 
   function onPointerUp(ev) {
+    if (splitDrag && ev.pointerId === splitDrag.id) {
+      const el = root && root.querySelector('[data-act="split"]');
+      if (el) el.classList.remove('is-drag');
+      splitDrag = null;
+      saveSplitWidth(state.btWidth);
+      return;
+    }
     if (!journalDrag || ev.pointerId !== journalDrag.id) return;
     journalDrag = null;
     saveJournalPrefs();
@@ -1506,6 +1682,18 @@ const Backtester = (() => {
       root.hidden = true;
       host.appendChild(root);
     }
+    if (!root.querySelector('[data-act="split"]')) {
+      const split = document.createElement('div');
+      split.className = 'bt-split';
+      split.setAttribute('data-act', 'split');
+      root.appendChild(split);
+    }
+    if (!root.querySelector('[data-bt-shell]')) {
+      const shell = document.createElement('div');
+      shell.className = 'bt-shell';
+      shell.setAttribute('data-bt-shell', '');
+      root.appendChild(shell);
+    }
     root.addEventListener('click', onClick);
     root.addEventListener('change', onChange);
     root.addEventListener('mousemove', onMove);
@@ -1529,7 +1717,14 @@ const Backtester = (() => {
       }
       syncFrame();
       loadSession(state.activeRunId);
-    } else paint();
+    } else {
+      restoreOrdinaryCharts();
+      clearMicroscopeBacktest();
+      if (typeof document !== 'undefined' && document.documentElement) {
+        document.documentElement.style.setProperty('--bt-width', '0px');
+      }
+      paint();
+    }
     return state.open;
   }
 
@@ -1539,11 +1734,21 @@ const Backtester = (() => {
     ensureDom();
     const btn = typeof document !== 'undefined' ? document.getElementById('btn-backtester') : null;
     if (btn) btn.addEventListener('click', () => toggle());
+    if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.onBacktestMarkerClick === 'function') {
+      ChartAdapter.onBacktestMarkerClick((ids) => {
+        if (!state.open || !ids) return;
+        handoffChartPoint(ids.runId, ids.tradeId);
+      });
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', () => { if (state.open) syncFrame(); });
+    }
     paint();
   }
 
-  function _resetForTests() {
+  function     _resetForTests() {
     hideHelpTip();
+    splitDrag = null;
     state = emptyState();
     root = null;
     helpDelayImpl = (fn, ms) => setTimeout(fn, ms);
@@ -1567,7 +1772,7 @@ const Backtester = (() => {
     pickActiveRunId, firstTradeId, equityClickTradeId, peakTradeId, troughTradeId,
     settingsDiff, displayedTrades, stepPath, kpiHtml, distHtml, utcFromInput, formatStamp, seriesFor,
     ddSeriesFor, ddYRange, ddUnderwater, comparisonOrder, starIndexFromView, canOpenMicroscope, clampJournalHeight,
-    chartSvg,
+    clampBtWidth, overlayPayload, parseMarkerId, markerId, chartSvg,
     setSettingsOpen, openMicroscope, handoffChartPoint, ledgerHtml, distHtml,
     runNow, selectRun, selectTrade, pinActive, deleteRun, loadSession, setFetch,
     _resetForTests, _setStateForTests, _setTipTimersForTests,

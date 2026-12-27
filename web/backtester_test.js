@@ -290,6 +290,10 @@ async function main() {
     assert.ok(!dock.includes('data-tool="backtest"'));
     const css = fs.readFileSync(path.join(__dirname, 'style.css'), 'utf8');
     assert.ok(css.includes('left: var(--drawing-toolbar-width'));
+    assert.ok(css.includes('--bt-width'));
+    assert.ok(css.includes('body.backtester-open #workspace-grid { visibility: visible'));
+    assert.ok(!/body\.backtester-open #workspace-grid \{ visibility: hidden/.test(css));
+    assert.ok(css.includes('container-name: bt'));
     assert.ok(css.includes('--star-inspection-width'));
     assert.ok(css.includes('bt-share-dock'));
     const src = fs.readFileSync(path.join(__dirname, 'ui/backtester.js'), 'utf8');
@@ -306,6 +310,8 @@ async function main() {
     assert.ok(!src.includes('Open in Star Microscope'));
     assert.ok(src.includes('handoffChartPoint'));
     assert.ok(src.includes('selectNumber'));
+    assert.ok(src.includes("handoffChartPoint(state.activeRunId, tr.getAttribute('data-trade-id'))"));
+    assert.ok(src.includes('onBacktestMarkerClick'));
   });
 
   await test('settings open state persists across reset via storage key', () => {
@@ -413,6 +419,8 @@ async function main() {
     assert.ok(!html.includes('Win 37'));
     assert.ok(html.includes('bt-outcome-card'));
     assert.ok(html.includes('bt-outcome-row'));
+    assert.ok(html.includes('bt-dash-outcomes'));
+    assert.ok(html.includes('Closed'));
     assert.ok(html.includes('is-pos'));
   });
 
@@ -526,6 +534,47 @@ async function main() {
     Backtester.hideHelpTip();
     assert.strictEqual(Backtester.getHelpTipState().key, '');
     assert.strictEqual(Backtester.getHelpTipState().pending, false);
+  });
+
+  await test('splitter clamp respects chart and backtester minima', () => {
+    const frame = Backtester.layoutFrame({
+      drawingWidth: 40, toolDockWidth: 40, panelOpen: false, availableWidth: 1000, btWidth: 900,
+    });
+    assert.strictEqual(frame.left, 40);
+    assert.strictEqual(frame.right, 40);
+    assert.ok(frame.chartWidth >= 240);
+    assert.ok(frame.btWidth <= 1000 - 80 - 240);
+    const small = Backtester.clampBtWidth(100, 900);
+    assert.ok(small >= 320);
+    const restored = Backtester.clampBtWidth(520, 900);
+    assert.strictEqual(restored, 520);
+  });
+
+  await test('journal and charts share handoffChartPoint; marker ids are unambiguous', () => {
+    const src = fs.readFileSync(path.join(__dirname, 'ui/backtester.js'), 'utf8');
+    const clicks = src.split('handoffChartPoint(').length - 1;
+    assert.ok(clicks >= 4);
+    const id = Backtester.markerId('r1', 'T1');
+    assert.strictEqual(id, 'bt:r1:T1');
+    assert.deepStrictEqual(Backtester.parseMarkerId(id), { runId: 'r1', tradeId: 'T1' });
+    assert.strictEqual(Backtester.parseMarkerId('star:12'), null);
+  });
+
+  await test('overlay uses ledger times and omits incomplete exits', () => {
+    const p = pack('r1');
+    p.trades = [
+      { tradeId: 'T1', status: 'closed', entryTime: 1e12 + 1000, exitTime: 1e12 + 2000, stopPrice: 1, tpPrice: 2 },
+      { tradeId: 'T2', status: 'open_incomplete', entryTime: 1e12 + 3000, incompleteReason: 'data_end' },
+    ];
+    const view = { tradeId: 'T2', stopPrice: 10, tpPrice: 20 };
+    const ov = Backtester.overlayPayload(p, view);
+    const kinds = ov.markers.map((m) => m.shape + ':' + m.id);
+    assert.ok(kinds.some((k) => k.indexOf('arrowUp:bt:r1:T1') >= 0));
+    assert.ok(kinds.some((k) => k.indexOf('arrowDown:bt:r1:T1') >= 0));
+    assert.ok(kinds.some((k) => k.indexOf('arrowUp:bt:r1:T2') >= 0));
+    assert.ok(!kinds.some((k) => k.indexOf('arrowDown:bt:r1:T2') >= 0));
+    assert.strictEqual(ov.levels.length, 2);
+    assert.strictEqual(ov.levels[0].title, 'SL');
   });
 
   await test('collapsed journal keeps column headers only', () => {

@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## BACKTESTER-V1-PRICE-CHARTS-AND-RESPONSIVE-WORKSPACE-1 — charts beside Backtester (Dec 2026)
+
+**Context:** Backtester hid `#workspace-grid`, so trades could not be seen on price. KPI wrap stranded outcomes. Journal did not share the Microscope path.
+
+**Decision:** Keep the existing chart grid. Splitter on Backtester’s left edge. One `handoffChartPoint(runId, tradeId)` for Journal, Equity, Drawdown, and unambiguous `bt:` markers. Overlays merge with Star research markers; incomplete trades have no invented exit.
+
+**Rejected:** A Backtester-owned candle rail / forced 15m-1h-4h stack — **Reason:** duplicate MTF and a second renderer. Viewport media queries for KPIs — **Reason:** Backtester width is independent of the window. Separate Journal vs chart inspect paths — **Reason:** one trade, one destination.
+
+**Consequences:** Live follow is suppressed via existing HISTORY seek; close proposes fresh live. HTF markers only paint when a candle exists at that unix second.
+
+---
+
 ## BACKTESTER-V1-TOOLTIPS-AND-EQUITY-CURVES-LABEL-1 — hover help and Equity Curves (Dec 2026)
 
 **Context:** Controls lacked explanations; the chart heading still said Comparison after multi-run curves existed.

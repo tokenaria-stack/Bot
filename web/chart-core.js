@@ -27,6 +27,58 @@
   /** LWC 5: ISeriesApi.setMarkers is gone. Plugin API is createSeriesMarkers. */
   const _seriesMarkerPlugins = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
 
+  function parseBacktestMarkerId(id) {
+    const s = String(id || '');
+    if (s.indexOf('bt:') !== 0) return null;
+    const parts = s.slice(3).split(':');
+    if (parts.length < 2) return null;
+    try {
+      const runId = decodeURIComponent(parts[0]);
+      const tradeId = decodeURIComponent(parts[1]);
+      if (!runId || !tradeId) return null;
+      return { runId: runId, tradeId: tradeId };
+    } catch {
+      return null;
+    }
+  }
+
+  function flushPriceMarkers(state) {
+    const series = state && state.priceSeries;
+    const sink = seriesMarkerSink(series);
+    if (!sink) return false;
+    const list = [].concat(state._researchMarkers || [], state._backtestMarkers || []);
+    list.sort((a, b) => Number(a.time) - Number(b.time));
+    try {
+      sink.setMarkers(list);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function applyBacktestLevels(state, levels) {
+    const series = state && state.priceSeries;
+    if (!series || typeof series.createPriceLine !== 'function') return;
+    (state._btLines || []).forEach((line) => {
+      try { series.removePriceLine(line); } catch { /* detached */ }
+    });
+    state._btLines = [];
+    (levels || []).forEach((lv) => {
+      if (!lv || !Number.isFinite(Number(lv.price))) return;
+      try {
+        const line = series.createPriceLine({
+          price: Number(lv.price),
+          color: lv.color || '#787b86',
+          lineWidth: 1,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: lv.title || '',
+        });
+        state._btLines.push(line);
+      } catch { /* series may reject */ }
+    });
+  }
+
   function seriesMarkerSink(series) {
     if (!series) return null;
     if (typeof series.setMarkers === 'function') return series;
@@ -4738,17 +4790,50 @@
      * Does not read the camera and does not write a range.
      */
     applyResearchMarkers(markers) {
-      const series = primaryState()?.priceSeries;
-      const sink = seriesMarkerSink(series);
-      if (!sink) return false;
-      const list = Array.isArray(markers) ? markers.slice() : [];
-      list.sort((a, b) => a.time - b.time);
-      try {
-        sink.setMarkers(list);
-        return true;
-      } catch {
-        return false;
-      }
+      const state = primaryState();
+      if (!state) return false;
+      state._researchMarkers = Array.isArray(markers) ? markers.slice() : [];
+      return flushPriceMarkers(state);
+    },
+
+    applyBacktestOverlay(payload) {
+      const data = payload || {};
+      const markers = Array.isArray(data.markers) ? data.markers : [];
+      const levels = Array.isArray(data.levels) ? data.levels : [];
+      let ok = true;
+      Object.keys(_slots).forEach((id) => {
+        const state = _slots[id];
+        if (!state) return;
+        state._backtestMarkers = markers.slice();
+        if (!flushPriceMarkers(state)) ok = false;
+        applyBacktestLevels(state, levels);
+      });
+      return ok;
+    },
+
+    parseBacktestMarkerId(id) {
+      return parseBacktestMarkerId(id);
+    },
+
+    onBacktestMarkerClick(fn) {
+      if (typeof fn !== 'function') return false;
+      let bound = false;
+      Object.keys(_slots).forEach((id) => {
+        const state = _slots[id];
+        const chart = slotChart(state);
+        if (!chart || typeof chart.subscribeClick !== 'function') return;
+        if (state._btClick) return;
+        const handler = (param) => {
+          const hid = param && (param.hoveredObjectId || param.hoveredObjectID);
+          const parsed = parseBacktestMarkerId(hid);
+          if (!parsed) return;
+          fn(parsed);
+        };
+        chart.subscribeClick(handler);
+        state._btClick = handler;
+        bound = true;
+      });
+      return bound;
     },
 
     /**
