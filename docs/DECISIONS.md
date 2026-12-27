@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** 0.8 ms delay — **Reason:** that is 800 microseconds and would flicker; the intended pause is 0.8 s. A second tooltip library — **Reason:** Lens already uses `nav-tip-bubble`. Native `title` for every control — **Reason:** delayed, styled, viewport-clamped tips.
 
-**Consequences:** Presentation only. Frozen Go contracts unchanged.
+**Consequences:** Presentation only. Frozen Go contracts unchanged. Checkpoint `30057e2`.
 
 ---
 

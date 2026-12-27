@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## BACKTESTER-V1-TOOLTIPS-AND-EQUITY-CURVES-LABEL-1
 
-- Operator accepted freeze: Backtester contextual hover help (800 ms) and chart heading Equity Curves. Reuses `nav-tip-bubble`. No Go contract change. Tests: `node web/backtester_test.js`. SHA recorded after commit.
+- Operator accepted freeze: Backtester contextual hover help (800 ms) and chart heading Equity Curves. Reuses `nav-tip-bubble`. No Go contract change. Tests: `node web/backtester_test.js`. Checkpoint `30057e2`.
 
 ## BACKTESTER-V1-INSPECTION-AND-PIN-LIFECYCLE-1
 
