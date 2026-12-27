@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## BACKTESTER-V1-PRICE-CHARTS-AND-RESPONSIVE-WORKSPACE-1
 
-- Operator accepted freeze: existing charts stay visible; resizable Backtester; grouped KPI dash; one Inspect/Microscope pathway from Journal, curves, and chart markers. SHA recorded after commit.
+- Operator accepted freeze: existing charts stay visible; resizable Backtester; grouped KPI dash; one Inspect/Microscope pathway from Journal, curves, and chart markers. Checkpoint `72607d6`.
 
 ## BACKTESTER-V1-TOOLTIPS-AND-EQUITY-CURVES-LABEL-1
 

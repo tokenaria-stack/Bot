@@ -273,7 +273,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **STAR-LENS-CHROME-1** operator accepted 2026-12-20, **not a freeze tag.** Sticky counts; intro `i`; catalog group bars. Status `docs/NOW.md`.
 
-**BACKTESTER-V1-PRICE-CHARTS-AND-RESPONSIVE-WORKSPACE-1 ✅ frozen.** Splitter, existing charts, unified `handoffChartPoint`. Tests: `node web/backtester_test.js`.
+**BACKTESTER-V1-PRICE-CHARTS-AND-RESPONSIVE-WORKSPACE-1 ✅ frozen `72607d6`.** Splitter, existing charts, unified `handoffChartPoint`. Tests: `node web/backtester_test.js`.
 
 **BACKTESTER-V1-TOOLTIPS-AND-EQUITY-CURVES-LABEL-1 ✅ frozen `30057e2`.** Hover help 800 ms + Equity Curves heading. Tests: `node web/backtester_test.js`.
 

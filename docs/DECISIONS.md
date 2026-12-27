@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** A Backtester-owned candle rail / forced 15m-1h-4h stack — **Reason:** duplicate MTF and a second renderer. Viewport media queries for KPIs — **Reason:** Backtester width is independent of the window. Separate Journal vs chart inspect paths — **Reason:** one trade, one destination.
 
-**Consequences:** Live follow is suppressed via existing HISTORY seek; close proposes fresh live. HTF markers only paint when a candle exists at that unix second.
+**Consequences:** Live follow is suppressed via existing HISTORY seek; close proposes fresh live. HTF markers only paint when a candle exists at that unix second. Checkpoint `72607d6`.
 
 ---
 
