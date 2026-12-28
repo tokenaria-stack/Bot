@@ -29,7 +29,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** JS PnL from start capital — **Reason:** frozen analytics. Rebuilding `.bt-main` / full `.bt-charts` on cross-run click — **Reason:** scroll jump and first-click legend dismiss. `grid-column: auto / -1` — **Reason:** parked CLOSED on the last track. Timeouts to keep the legend — **Reason:** mask the destroyed-node click.
 
-**Consequences:** Frozen this commit. `Run` / `Project` / `Inspect` unchanged. Session packs from before `entryNotional`/`hold` need a new Run.
+**Consequences:** Frozen as `BACKTESTER-V1-CHART-AND-JOURNAL-PRESENTATION-1` `507f09e`. `Run` / `Project` / `Inspect` unchanged. Session packs from before `entryNotional`/`hold` need a new Run.
 
 ---
 

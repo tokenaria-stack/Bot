@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## BACKTESTER-V1-CHART-AND-JOURNAL-PRESENTATION-1
 
-- Operator accepted freeze: Backtester presentation (adaptive dates, Drawdown `$`, journal PnL % and column drag, HOLD KPI, snake CLOSED span, Time result, chart selection/crosshair/legend without page jump). Packing `entryNotional` and HOLD. Tests: `node web/backtester_test.js`, `go test ./server/backtest/ -count=1`. Checkpoint this commit.
+- Operator accepted freeze: Backtester presentation (adaptive dates, Drawdown `$`, journal PnL % and column drag, HOLD KPI, snake CLOSED span, Time result, chart selection/crosshair/legend without page jump). Packing `entryNotional` and HOLD. Tests: `node web/backtester_test.js`, `go test ./server/backtest/ -count=1`. Checkpoint `507f09e`.
 
 ## BACKTESTER-V1-CAPITAL-SIZING-AND-TIME-EXIT-IMPLEMENTATION-1
 
