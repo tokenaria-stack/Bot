@@ -2,7 +2,7 @@
 
 Specification amendment. Does not replace frozen `BACKTESTER-V1-CONTRACT.md`.
 
-**Status:** operator accepted / frozen as `BACKTESTER-V1-CAPITAL-SIZING-AND-TIME-EXIT-IMPLEMENTATION-1`. Do not reopen except a real defect. SHA recorded in `docs/NOW.md`.
+**Status:** operator accepted / frozen `5ccef1d` as `BACKTESTER-V1-CAPITAL-SIZING-AND-TIME-EXIT-IMPLEMENTATION-1`. Do not reopen except a real defect.
 
 **Basis:** `docs/strategy-lab/BACKTESTER-V1-CAPITAL-BASED-SIZING-AUDIT-1.md` plus source verification in this chat.
 

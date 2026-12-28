@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** User-facing coin qty — **Reason:** Pin #18. Adapter-computed `fixedQty` — **Reason:** Spec would lie. Silent cap — **Reason:** D3 skip. `data.NextBarOpen` via next **observed** kline — **Reason:** gaps. Leverage/preview/`$` sizing — **Reason:** later. Redesign `Project` — **Reason:** frozen analytics.
 
-**Consequences:** Frozen as `BACKTESTER-V1-CAPITAL-SIZING-AND-TIME-EXIT-IMPLEMENTATION-1`. Independent still stacks notional. Chart dates, drawdown `$`, journal PnL %, column drag are a later chapter. SHA in `docs/NOW.md`.
+**Consequences:** Frozen as `BACKTESTER-V1-CAPITAL-SIZING-AND-TIME-EXIT-IMPLEMENTATION-1` `5ccef1d`. Independent still stacks notional. Chart dates, drawdown `$`, journal PnL %, column drag are a later chapter.
 
 ---
 
