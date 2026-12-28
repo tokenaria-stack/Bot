@@ -305,13 +305,13 @@ func TestTradeRowsResultMatchesProject(t *testing.T) {
 				StopPrice: 88, TPPrice: 112, PlannedR: 10, EntryFillID: "Ei", IncompleteReason: starbacktest.IncompleteDataEnd},
 		},
 		Fills: []starbacktest.Fill{
-			{FillID: "Ew", TradeID: "Tw", Role: starbacktest.FillEntry, Time: 10, Price: 100, Qty: 1},
+			{FillID: "Ew", TradeID: "Tw", Role: starbacktest.FillEntry, Time: 10, Price: 100, Qty: 1, Notional: 100},
 			{FillID: "Xw", TradeID: "Tw", Role: starbacktest.FillExit, Time: 20, Price: 110, Qty: 1},
-			{FillID: "El", TradeID: "Tl", Role: starbacktest.FillEntry, Time: 11, Price: 100, Qty: 1},
+			{FillID: "El", TradeID: "Tl", Role: starbacktest.FillEntry, Time: 11, Price: 100, Qty: 1, Notional: 100},
 			{FillID: "Xl", TradeID: "Tl", Role: starbacktest.FillExit, Time: 21, Price: 90, Qty: 1},
-			{FillID: "Eb", TradeID: "Tb", Role: starbacktest.FillEntry, Time: 12, Price: 100, Qty: 1},
+			{FillID: "Eb", TradeID: "Tb", Role: starbacktest.FillEntry, Time: 12, Price: 100, Qty: 1, Notional: 100},
 			{FillID: "Xb", TradeID: "Tb", Role: starbacktest.FillExit, Time: 22, Price: 100, Qty: 1},
-			{FillID: "Ei", TradeID: "Ti", Role: starbacktest.FillEntry, Time: 13, Price: 100, Qty: 1},
+			{FillID: "Ei", TradeID: "Ti", Role: starbacktest.FillEntry, Time: 13, Price: 100, Qty: 1, Notional: 50},
 		},
 	}
 	rep, err := starbacktest.Project(led)
@@ -350,6 +350,9 @@ func TestTradeRowsResultMatchesProject(t *testing.T) {
 	}
 	if by["Tw"].StopPrice != 90 || by["Tw"].TPPrice != 110 || by["Ti"].StopPrice != 88 || by["Ti"].TPPrice != 112 {
 		t.Fatalf("stop/tp %+v %+v", by["Tw"], by["Ti"])
+	}
+	if by["Tw"].EntryNotional != 100 || by["Ti"].EntryNotional != 50 {
+		t.Fatalf("entry notional %+v %+v", by["Tw"], by["Ti"])
 	}
 }
 
@@ -443,6 +446,9 @@ func TestExecuteBacktest_TradeRowsMatchLedger(t *testing.T) {
 	}
 	if row.ExitPrice == nil || *row.ExitPrice != 110 {
 		t.Fatalf("exit %+v", row)
+	}
+	if row.EntryNotional != 100 {
+		t.Fatalf("entry notional from qty*price got %v", row.EntryNotional)
 	}
 }
 

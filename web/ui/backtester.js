@@ -17,7 +17,19 @@ const Backtester = (() => {
   const JOURNAL_KEY = 'backtester-journal-v1';
   const SETTINGS_KEY = 'backtester-settings-open-v1';
   const RUN_COLORS = ['#26a69a', '#42a5f5', '#ab47bc', '#ffa726', '#ef5350', '#66bb6a', '#26c6da', '#ec407a'];
-  const SORT_KEYS = { entryTime: 1, realizedPnl: 1, realizedR: 1, result: 1 };
+  const JOURNAL_COLS = [
+    { id: 'entryTime', label: 'Date', sort: 'entryTime', tip: 'date' },
+    { id: 'side', label: 'Side', sort: '', tip: 'side' },
+    { id: 'entryPrice', label: 'Entry', sort: '', tip: 'entry' },
+    { id: 'stopPrice', label: 'SL', sort: '', tip: 'sl' },
+    { id: 'tpPrice', label: 'TP', sort: '', tip: 'tp' },
+    { id: 'status', label: 'Status', sort: '', tip: 'status' },
+    { id: 'realizedR', label: 'PnL (R)', sort: 'realizedR', tip: 'r' },
+    { id: 'realizedPnl', label: 'PnL', sort: 'realizedPnl', tip: 'pnl' },
+    { id: 'realizedPnlPct', label: 'PnL %', sort: 'realizedPnlPct', tip: 'pnlPct' },
+    { id: 'result', label: 'Result', sort: 'result', tip: 'result' },
+  ];
+  const SORT_KEYS = { entryTime: 1, realizedPnl: 1, realizedPnlPct: 1, realizedR: 1, result: 1 };
   const JOURNAL_MIN = 72;
   const JOURNAL_MAX = 420;
   const JOURNAL_DEFAULT = 200;
@@ -52,6 +64,7 @@ const Backtester = (() => {
     pf: 'Gross profit divided by gross loss.',
     exp: 'Average net PnL per closed trade.',
     mdd: 'Largest realized-equity decline from a previous peak.',
+    hold: 'Buy-and-hold of start capital over the selected period, same fees and slippage. Price-only; funding is not modeled.',
     closed: 'Closed trades in this run. Incomplete are listed separately.',
     w: 'Closed trades with positive realized PnL.',
     l: 'Closed trades with negative realized PnL.',
@@ -71,7 +84,10 @@ const Backtester = (() => {
     status: 'closed or open_incomplete.',
     r: 'Realized R from the ledger. Click to sort.',
     pnl: 'Realized cash PnL after fees. Click to sort.',
+    pnlPct: 'Net realized PnL as a percentage of actual entry notional, after execution costs.',
     result: 'Win, Loss, Breakeven, or Incomplete from Project. Click to sort.',
+    ddPct: 'Show Go drawdownFraction.',
+    ddCash: 'Show Go drawdownCash (equity minus running peak).',
     resize: 'Drag to resize the journal.',
     fold: 'Collapse or expand the journal.',
     risk: 'Percent of sizing equity planned to lose at the stop. Not position size. If implied notional exceeds 1× equity the Star is skipped (no_qty).',
@@ -131,6 +147,8 @@ const Backtester = (() => {
   let memoryStore = {};
   let inspectSeq = 0;
   let journalDrag = null;
+  let colReorder = null;
+  let skipSortClick = false;
   let splitDrag = null;
   let helpTimer = null;
   let helpKey = '';
@@ -162,8 +180,10 @@ const Backtester = (() => {
       hover: null,
       sheetOpen: loadSettingsOpen(),
       chartMode: 'percent',
+      ddMode: 'percent',
       journalHeight: loadJournalPrefs().height,
       journalCollapsed: loadJournalPrefs().collapsed,
+      columnOrder: loadJournalPrefs().columnOrder,
       btWidth: loadSplitWidth(),
     };
   }
@@ -256,7 +276,7 @@ const Backtester = (() => {
 
   function loadJournalPrefs() {
     const store = storage();
-    const fallback = { height: JOURNAL_DEFAULT, collapsed: false };
+    const fallback = { height: JOURNAL_DEFAULT, collapsed: false, columnOrder: defaultColumnOrder() };
     if (!store) return fallback;
     try {
       const doc = JSON.parse(store.getItem(JOURNAL_KEY) || 'null');
@@ -264,7 +284,11 @@ const Backtester = (() => {
       let h = Number(doc.height);
       if (!Number.isFinite(h)) h = JOURNAL_DEFAULT;
       h = Math.max(JOURNAL_MIN, Math.min(JOURNAL_MAX, h));
-      return { height: h, collapsed: !!doc.collapsed };
+      return {
+        height: h,
+        collapsed: !!doc.collapsed,
+        columnOrder: mergeColumnOrder(doc.columnOrder),
+      };
     } catch (e) {
       return fallback;
     }
@@ -274,8 +298,43 @@ const Backtester = (() => {
     const store = storage();
     if (!store) return;
     try {
-      store.setItem(JOURNAL_KEY, JSON.stringify({ v: 1, height: state.journalHeight, collapsed: !!state.journalCollapsed }));
+      store.setItem(JOURNAL_KEY, JSON.stringify({
+        v: 1,
+        height: state.journalHeight,
+        collapsed: !!state.journalCollapsed,
+        columnOrder: state.columnOrder || defaultColumnOrder(),
+      }));
     } catch (e) { /* */ }
+  }
+
+  function defaultColumnOrder() {
+    return JOURNAL_COLS.map((c) => c.id);
+  }
+
+  function mergeColumnOrder(saved) {
+    const defIds = defaultColumnOrder();
+    const known = {};
+    defIds.forEach((id) => { known[id] = true; });
+    const out = [];
+    (Array.isArray(saved) ? saved : []).forEach((id) => {
+      if (known[id] && out.indexOf(id) < 0) out.push(id);
+    });
+    defIds.forEach((id, idx) => {
+      if (out.indexOf(id) >= 0) return;
+      let insertAt = out.length;
+      for (let i = idx - 1; i >= 0; i--) {
+        const pos = out.indexOf(defIds[i]);
+        if (pos >= 0) { insertAt = pos + 1; break; }
+      }
+      out.splice(insertAt, 0, id);
+    });
+    return out;
+  }
+
+  function orderedJournalCols(order) {
+    const byId = {};
+    JOURNAL_COLS.forEach((c) => { byId[c.id] = c; });
+    return mergeColumnOrder(order).map((id) => byId[id]).filter(Boolean);
   }
 
   function localZone() {
@@ -315,6 +374,24 @@ const Backtester = (() => {
       const p = parts.find((x) => x.type === t);
       return p ? p.value : '';
     };
+    return (get('month') + ' ' + get('day')).trim();
+  }
+
+  function formatChartDay(ms, spanMs) {
+    const n = Number(ms);
+    if (!Number.isFinite(n) || n <= 0) return '';
+    const d = new Date(n);
+    const tz = localZone();
+    const parts = new Intl.DateTimeFormat('en-US', {
+      month: 'short', day: 'numeric', year: '2-digit', timeZone: tz,
+    }).formatToParts(d);
+    const get = (t) => {
+      const p = parts.find((x) => x.type === t);
+      return p ? p.value : '';
+    };
+    const span = Number(spanMs);
+    const multiYear = Number.isFinite(span) && span >= 365 * 24 * 60 * 60 * 1000;
+    if (multiYear) return (get('month') + " '" + get('year')).trim();
     return (get('month') + ' ' + get('day')).trim();
   }
 
@@ -426,8 +503,20 @@ const Backtester = (() => {
     if (key === 'entryTime') return row.entryTime;
     if (key === 'result') return row.result || '';
     if (key === 'realizedPnl') return row.realizedPnl && row.realizedPnl.value;
+    if (key === 'realizedPnlPct') {
+      const pct = realizedPnlPercent(row);
+      return pct.kind === 'num' ? pct.value : undefined;
+    }
     if (key === 'realizedR') return row.realizedR && row.realizedR.value;
     return undefined;
+  }
+
+  function realizedPnlPercent(row) {
+    const pnl = optionalDisplay(row && row.realizedPnl);
+    const notional = Number(row && row.entryNotional);
+    if (pnl.kind === 'na') return pnl;
+    if (!Number.isFinite(notional) || notional <= 0) return { kind: 'na', text: 'missing_entry_notional' };
+    return { kind: 'num', value: (pnl.value / notional) * 100 };
   }
 
   function displayedTrades(pack, sortKey, sortDir) {
@@ -549,34 +638,58 @@ const Backtester = (() => {
     return frame;
   }
 
+  function kpiCell(label, d, tip) {
+    let body = '';
+    let tone = '';
+    let extra = '';
+    if (d.kind === 'na') body = '<span class="bt-na" title="' + esc(d.text) + '">n/a</span>';
+    else if (d.kind === 'text') body = esc(d.text);
+    else {
+      const signed = d.tone && d.value > 0 ? '+' : '';
+      body = esc(signed + fmtNum(d.value, d.digits) + (d.suffix || ''));
+      if (d.tone) tone = toneClass(d.value);
+      if (d.cls) tone = (tone ? tone + ' ' : '') + d.cls;
+      if (d.sub) extra = '<small>' + esc(d.sub) + '</small>';
+    }
+    return '<div class="bt-kpi ' + tone + '"' + tipAttr(tip) + '><span>' + esc(label) + '</span><b>' + body + '</b>' + extra + '</div>';
+  }
+
   function kpiHtml(report) {
     if (!report) return '';
     const wr = optionalDisplay(report.winRate);
     const pf = optionalDisplay(report.profitFactor);
     const exp = optionalDisplay(report.expectancy);
+    return [
+      kpiCell('Net PnL', { kind: 'num', value: report.netRealizedPnl, digits: 2, tone: true }, 'netPnl'),
+      kpiCell('Return', { kind: 'num', value: report.totalReturnPercent, digits: 2, suffix: '%', tone: true }, 'ret'),
+      kpiCell('Win rate', wr.kind === 'na' ? wr : { kind: 'num', value: wr.value * 100, digits: 1, suffix: '%' }, 'wr'),
+      kpiCell('Profit factor', pf.kind === 'na' ? pf : { kind: 'num', value: pf.value, digits: 2, cls: 'is-pf' }, 'pf'),
+      kpiCell('Expectancy', exp.kind === 'na' ? exp : { kind: 'num', value: exp.value, digits: 2, tone: true }, 'exp'),
+    ].join('');
+  }
+
+  function mddHtml(report) {
+    if (!report) return '';
     const dd = optionalDisplay(report.maxDrawdownFraction);
-    const cells = [
-      ['Net PnL', { kind: 'num', value: report.netRealizedPnl, digits: 2, tone: true }, 'netPnl'],
-      ['Return', { kind: 'num', value: report.totalReturnPercent, digits: 2, suffix: '%', tone: true }, 'ret'],
-      ['Win rate', wr.kind === 'na' ? wr : { kind: 'num', value: wr.value * 100, digits: 1, suffix: '%' }, 'wr'],
-      ['Profit factor', pf.kind === 'na' ? pf : { kind: 'num', value: pf.value, digits: 2, cls: 'is-pf' }, 'pf'],
-      ['Expectancy', exp.kind === 'na' ? exp : { kind: 'num', value: exp.value, digits: 2, tone: true }, 'exp'],
-      ['Max drawdown', dd.kind === 'na' ? dd : { kind: 'num', value: -(Math.abs(dd.value) * 100), digits: 2, suffix: '%', tone: true }, 'mdd'],
-    ];
-    return cells.map((c) => {
-      const d = c[1];
-      let body = '';
-      let tone = '';
-      if (d.kind === 'na') body = '<span class="bt-na" title="' + esc(d.text) + '">n/a</span>';
-      else if (d.kind === 'text') body = esc(d.text);
-      else {
-        const signed = d.tone && d.value > 0 ? '+' : '';
-        body = esc(signed + fmtNum(d.value, d.digits) + (d.suffix || ''));
-        if (d.tone) tone = toneClass(d.value);
-        if (d.cls) tone = (tone ? tone + ' ' : '') + d.cls;
-      }
-      return '<div class="bt-kpi ' + tone + '"' + tipAttr(c[2]) + '><span>' + esc(c[0]) + '</span><b>' + body + '</b></div>';
-    }).join('');
+    const d = dd.kind === 'na' ? dd : { kind: 'num', value: -(Math.abs(dd.value) * 100), digits: 2, suffix: '%', tone: true };
+    return kpiCell('Max drawdown', d, 'mdd');
+  }
+
+  function holdHtml(hold) {
+    if (!hold || hold.unavailable) {
+      return kpiCell('Hold', { kind: 'na', text: (hold && hold.unavailable) || 'unavailable' }, 'hold');
+    }
+    const sub = (hold.netPnl > 0 ? '+' : '') + fmtNum(hold.netPnl, 2);
+    return kpiCell('Hold', {
+      kind: 'num', value: hold.netReturnPercent, digits: 2, suffix: '%', tone: true, sub: sub,
+    }, 'hold');
+  }
+
+  function dashHtml(pack) {
+    if (!pack || !pack.report) return '';
+    return '<div class="bt-dash">' +
+      kpiHtml(pack.report) + mddHtml(pack.report) + holdHtml(pack.hold) + distHtml(pack.report) +
+      '</div>';
   }
 
   function distHtml(report) {
@@ -598,8 +711,7 @@ const Backtester = (() => {
     html += '<div class="bt-dist-seg is-pos" style="flex:' + w + '"></div>';
     html += '<div class="bt-dist-seg is-neg" style="flex:' + l + '"></div>';
     if (wrText && w + l > 0) {
-      const join = (100 * w / (w + l));
-      html += '<span class="bt-dist-rate" style="left:' + join + '%">' + esc(wrText) + '</span>';
+      html += '<span class="bt-dist-rate">' + esc(wrText) + '</span>';
     }
     html += '</div></div></div>';
     return html;
@@ -758,6 +870,8 @@ const Backtester = (() => {
         runId: pack.runId,
         ordinal: pack.ordinal,
         field: mode === 'percent' ? 'drawdownFraction' : 'drawdownCash',
+        peak: d.peak,
+        equity: d.equity,
       };
     });
   }
@@ -822,17 +936,25 @@ const Backtester = (() => {
     }
   }
 
-  async function selectRun(runId) {
+  async function ensurePack(runId) {
+    if (!runId) return null;
+    if (state.packs[runId]) return state.packs[runId];
+    const reply = await api('GET', '/api/research/backtests/' + encodeURIComponent(runId));
+    const pack = reply.run || reply;
+    state.packs[pack.runId] = pack;
+    return pack;
+  }
+
+  async function selectRun(runId, opts) {
+    const o = opts || {};
     if (!runId) return;
-    state.packLoading = true;
-    paint();
     try {
-      const reply = await api('GET', '/api/research/backtests/' + encodeURIComponent(runId));
-      const pack = reply.run || reply;
-      state.packs[pack.runId] = pack;
+      const pack = await ensurePack(runId);
       state.activeRunId = pack.runId;
-      state.selectedTradeId = firstTradeId(pack);
-      state.inspect = null;
+      if (!o.keepTrade) {
+        state.selectedTradeId = firstTradeId(pack);
+        state.inspect = null;
+      }
       state.inspectError = '';
       state.lastError = '';
     } catch (e) {
@@ -840,9 +962,56 @@ const Backtester = (() => {
         state.lastError = 'Session run expired. Session storage is not durable.';
         state.activeRunId = '';
       } else state.lastError = e.message || 'pack';
+      if (!o.patch) paint();
+      return;
     }
-    state.packLoading = false;
-    paint();
+    if (o.patch) patchRunView();
+    else paint();
+  }
+
+  function replaceDrawdownPanel(charts, pack) {
+    const wrap = typeof document !== 'undefined' ? document.createElement('div') : null;
+    if (!wrap) {
+      charts.innerHTML = chartSvg(pack, comparisonPacks());
+      return;
+    }
+    wrap.innerHTML = chartSvg(pack, comparisonPacks());
+    const next = wrap.querySelector('.bt-panel-dd');
+    const prev = charts.querySelector('.bt-panel-dd');
+    if (next && prev) prev.replaceWith(next);
+    else charts.innerHTML = wrap.innerHTML;
+  }
+
+  function patchRunView() {
+    if (!root) return;
+    const pack = activePack();
+    const main = root.querySelector('.bt-main');
+    if (!pack || !main) {
+      paint();
+      return;
+    }
+    root.querySelectorAll('.bt-chip').forEach((el) => {
+      const btn = el.querySelector('[data-run]');
+      const id = btn ? btn.getAttribute('data-run') : '';
+      el.classList.toggle('is-on', id === state.activeRunId);
+    });
+    const frozen = pack && !isDraftModified();
+    const ident = root.querySelector('.bt-ident');
+    if (ident) {
+      ident.textContent = frozen ? 'Selected run frozen' : 'Next-run draft differs from last POST';
+      ident.setAttribute('data-tip-key', frozen ? 'frozen' : 'draft');
+      ident.setAttribute('data-tip', TIPS[frozen ? 'frozen' : 'draft'] || '');
+    }
+    const idEl = main.querySelector('.bt-frozen');
+    if (idEl) idEl.outerHTML = frozenIdentity(pack);
+    const dash = main.querySelector('.bt-dash');
+    if (dash) dash.outerHTML = dashHtml(pack);
+    const charts = main.querySelector('.bt-charts');
+    if (charts) replaceDrawdownPanel(charts, pack);
+    const journal = root.querySelector('.bt-ledger-scroll');
+    if (journal) journal.innerHTML = ledgerHtml(pack, state.journalCollapsed);
+    paintSelection();
+    placeTradeLegend();
   }
 
   async function loadInspect() {
@@ -983,7 +1152,121 @@ const Backtester = (() => {
     }
   }
 
-  async function handoffChartPoint(runId, tradeId) {
+  function paintSelection() {
+    if (!root) return;
+    const id = String(state.selectedTradeId || '');
+    const run = String(state.activeRunId || '');
+    root.querySelectorAll('tr[data-trade-id]').forEach((tr) => {
+      tr.classList.toggle('is-sel', tr.getAttribute('data-trade-id') === id);
+    });
+    root.querySelectorAll('circle[data-trade]').forEach((c) => {
+      const on = c.getAttribute('data-run') === run && c.getAttribute('data-trade') === id;
+      c.classList.toggle('is-eq-sel', on);
+      if (!c.getAttribute('data-r0')) c.setAttribute('data-r0', c.getAttribute('r') || '3');
+      const base = Number(c.getAttribute('data-r0'));
+      c.setAttribute('r', String(on ? base + 2.2 : base));
+    });
+    root.querySelectorAll('svg[data-chart="equity"] path[data-run]').forEach((p) => {
+      const on = p.getAttribute('data-run') === run;
+      p.classList.toggle('bt-eq-active', on);
+      p.classList.toggle('bt-eq-cmp', !on);
+    });
+    const err = root.querySelector('.bt-err');
+    if (err && !state.lastError) err.remove();
+  }
+
+  function scrollJournalToSelected() {
+    if (!root) return;
+    const sc = root.querySelector('.bt-ledger-scroll');
+    const row = root.querySelector('tr[data-trade-id="' + String(state.selectedTradeId).replace(/"/g, '') + '"]');
+    if (!sc || !row) return;
+    const head = sc.querySelector('thead');
+    const headH = head ? head.getBoundingClientRect().height : 0;
+    const scRect = sc.getBoundingClientRect();
+    const rowRect = row.getBoundingClientRect();
+    sc.scrollTop += (rowRect.top - scRect.top) - headH;
+  }
+
+  function tradeCardHtml(pack, row) {
+    if (!pack || !row) return '';
+    const spec = pack.spec || {};
+    const market = spec.Market === 'coin-m' ? 'C' : 'M';
+    const pnl = optionalDisplay(row.realizedPnl);
+    const pct = realizedPnlPercent(row);
+    const timeExit = row.exitReason === 'time' && row.status === 'closed';
+    const res = timeExit ? 'Time' : (row.result || '');
+    const resCls = timeExit ? 'is-time' : (res === 'Win' ? 'is-pos' : res === 'Loss' ? 'is-neg' : res === 'Incomplete' ? 'is-inc' : '');
+    const pnlTxt = pnl.kind === 'na' ? '—' : ((pnl.value > 0 ? '+' : '') + fmtNum(pnl.value, 2));
+    const pctTxt = pct.kind === 'na' ? '—' : ((pct.value > 0 ? '+' : '') + fmtNum(pct.value, 2) + '%');
+    const pnlCls = pnl.kind === 'na' ? '' : toneClass(pnl.value);
+    return '<div class="bt-trade-card-h">Trade ' + esc(row.tradeId) + '</div>' +
+      '<div>Symbol: ' + esc((spec.Symbol || '') + '-' + market) + '</div>' +
+      '<div><span class="bt-side bt-side-' + esc(row.side) + '">' + esc(row.side) + '</span> ' +
+      '<span class="' + resCls + '">' + esc(res) + '</span></div>' +
+      '<div>PNL <b class="' + pnlCls + '">' + esc(pnlTxt) + '</b></div>' +
+      '<div>PNL % <b class="' + (pct.kind === 'na' ? '' : toneClass(pct.value)) + '">' + esc(pctTxt) + '</b></div>';
+  }
+
+  function placeTradeLegend(anchor) {
+    if (!root) return;
+    let card = root.querySelector('[data-trade-card]');
+    if (!card) return;
+    const pack = activePack();
+    const row = ((pack && pack.trades) || []).find((t) => t.tradeId === state.selectedTradeId);
+    if (!row) {
+      card.hidden = true;
+      return;
+    }
+    card.innerHTML = tradeCardHtml(pack, row);
+    card.hidden = false;
+    const host = card.parentElement;
+    if (!host) return;
+    const hr = host.getBoundingClientRect();
+    let left = 12, top = 28;
+    if (anchor && anchor.getBoundingClientRect) {
+      const r = anchor.getBoundingClientRect();
+      left = r.right - hr.left + 8;
+      top = r.top - hr.top - 8;
+    }
+    if (left + 180 > hr.width) left = Math.max(8, hr.width - 188);
+    if (top + 110 > hr.height) top = Math.max(8, hr.height - 118);
+    card.style.left = left + 'px';
+    card.style.top = top + 'px';
+  }
+
+  function moveCrosshair(svg, ev) {
+    const line = svg.querySelector('[data-crosshair]');
+    if (!line || !svg.createSVGPoint) return;
+    const pt = svg.createSVGPoint();
+    pt.x = ev.clientX;
+    pt.y = ev.clientY;
+    const loc = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const top = Number(svg.getAttribute('data-plot-top') || 10);
+    const bot = Number(svg.getAttribute('data-plot-bot') || 160);
+    line.setAttribute('x1', loc.x);
+    line.setAttribute('x2', loc.x);
+    line.setAttribute('y1', top);
+    line.setAttribute('y2', bot);
+    line.setAttribute('visibility', 'visible');
+  }
+
+  function hideCrosshairs() {
+    if (!root) return;
+    root.querySelectorAll('[data-crosshair]').forEach((l) => l.setAttribute('visibility', 'hidden'));
+  }
+
+  function clearChartSelection() {
+    if (!state.selectedTradeId) {
+      placeTradeLegend();
+      return;
+    }
+    state.selectedTradeId = '';
+    paintSelection();
+    placeTradeLegend();
+    clearTradeOverlay();
+  }
+
+  async function handoffChartPoint(runId, tradeId, anchor) {
     if (!tradeId) {
       state.lastError = 'This point has no trade';
       clearMicroscopeBacktest();
@@ -991,10 +1274,24 @@ const Backtester = (() => {
       return false;
     }
     const seq = ++inspectSeq;
-    if (runId && runId !== state.activeRunId) {
-      await selectRun(runId);
+    const runChanged = !!(runId && runId !== state.activeRunId);
+    try {
+      if (runChanged) await ensurePack(runId);
+    } catch (e) {
+      state.lastError = e.message || 'pack';
+      paint();
+      return false;
     }
+    if (runId) state.activeRunId = runId;
     state.selectedTradeId = tradeId;
+    if (runChanged) patchRunView();
+    else paintSelection();
+    scrollJournalToSelected();
+    const liveDot = root && root.querySelector(
+      'circle[data-run="' + String(state.activeRunId).replace(/"/g, '') +
+      '"][data-trade="' + String(tradeId).replace(/"/g, '') + '"]'
+    );
+    placeTradeLegend(liveDot || anchor);
     try {
       const reply = await api('GET', '/api/research/backtests/' + encodeURIComponent(state.activeRunId) + '/trades/' + encodeURIComponent(tradeId));
       if (seq !== inspectSeq) return false;
@@ -1010,7 +1307,8 @@ const Backtester = (() => {
       state.lastError = '';
       armMicroscopeBacktest(view);
       applyTradeOverlay(activePack(), view);
-      paint();
+      paintSelection();
+      placeTradeLegend(anchor);
       if (typeof ToolDock !== 'undefined' && typeof ToolDock.setDest === 'function') {
         ToolDock.setDest('inspect');
       }
@@ -1202,16 +1500,18 @@ const Backtester = (() => {
     const x = (t) => padL + (tr.max === tr.min ? 0 : (t - tr.min) / (tr.max - tr.min) * (w - padL - padR));
     const y = (v) => h - padB - (v - yr.min) / (yr.max - yr.min) * (h - padT - padB);
     const unit = mode === 'percent' ? '%' : '$';
-    let svg = '<div class="bt-panel"' + tipAttr('equity') + '><header>Equity Curves <span>' + (mode === 'percent' ? 'Go return %' : 'Go cash equity') + '</span>' +
+    let svg = '<div class="bt-panel"><header>Equity Curves <span>' + (mode === 'percent' ? 'Go return %' : 'Go cash equity') + '</span>' +
       '<div class="bt-mode"><button type="button" data-act="mode" data-mode="percent"' + (mode === 'percent' ? ' class="is-on"' : '') + tipAttr('pct') + '>%</button>' +
       '<button type="button" data-act="mode" data-mode="cash"' + (mode === 'cash' ? ' class="is-on"' : '') + tipAttr('cash') + '>$</button></div></header>';
-    svg += '<svg class="bt-eq" viewBox="0 0 ' + w + ' ' + h + '" data-chart="equity">';
+    svg += '<svg class="bt-eq" viewBox="0 0 ' + w + ' ' + h + '" data-chart="equity" data-plot-top="' + padT +
+      '" data-plot-bot="' + (h - padB) + '">';
     const ticks = 4;
     for (let i = 0; i <= ticks; i++) {
       const t = tr.min + (tr.max - tr.min) * (i / ticks);
       const xv = x(t);
       svg += '<line class="bt-grid" x1="' + xv + '" y1="' + padT + '" x2="' + xv + '" y2="' + (h - padB) + '"/>';
-      svg += '<text class="bt-axis" x="' + xv + '" y="' + (h - 8) + '" text-anchor="middle">' + esc(formatDay(t)) + '</text>';
+      svg += '<text class="bt-axis" x="' + xv + '" y="' + (h - 8) + '" text-anchor="middle">' +
+        esc(formatChartDay(t, tr.max - tr.min)) + '</text>';
     }
     for (let i = 0; i <= 3; i++) {
       const v = yr.min + (yr.max - yr.min) * (i / 3);
@@ -1227,44 +1527,53 @@ const Backtester = (() => {
         '" stroke="' + color + '" d="' + esc(stepPath(mapped, x, y)) + '" fill="none"/>';
       s.pts.forEach((p) => {
         const peak = s.pack.runId === pack.runId && pack.report && p.time === pack.report.peakTime;
+        const r0 = peak ? 5.5 : (active ? 3.6 : 2.6);
+        const sel = s.pack.runId === state.activeRunId && p.tradeId && p.tradeId === state.selectedTradeId;
         svg += '<circle data-trade="' + esc(p.tradeId || '') + '" data-run="' + esc(s.pack.runId) +
           '" data-time="' + esc(p.time) + '" data-val="' + esc(p.value) + '" data-mark="' + (peak ? 'peak' : '') +
-          '" cx="' + x(p.time) + '" cy="' + y(p.value) +
-          '" r="' + (peak ? 5.5 : (active ? 3.6 : 2.6)) + '" fill="' + color + '"' +
-          (peak ? ' class="bt-mark-peak"' : '') + '/>';
+          '" data-r0="' + r0 + '" cx="' + x(p.time) + '" cy="' + y(p.value) +
+          '" r="' + (sel ? r0 + 2.2 : r0) + '" fill="' + color + '"' +
+          (sel ? ' class="is-eq-sel"' : (peak ? ' class="bt-mark-peak"' : '')) + '/>';
       });
     });
+    svg += '<line class="bt-crosshair" data-crosshair x1="0" x2="0" y1="' + padT + '" y2="' + (h - padB) +
+      '" visibility="hidden"/>';
     svg += '</svg><div class="bt-legend">';
     series.forEach((s) => {
       svg += '<span class="bt-leg' + (s.pack.runId === pack.runId ? ' is-on' : '') + '"><i style="background:' +
         runColor(s.pack.ordinal) + '"></i>#' + esc(s.pack.ordinal) + '</span>';
     });
-    svg += '</div><div class="bt-tip" data-bt-tip hidden></div></div>';
+    svg += '</div><div class="bt-trade-card" data-trade-card hidden></div></div>';
 
     const dh = 120;
-    const ddPts = ddSeriesFor(pack, mode);
+    const ddMode = state.ddMode === 'cash' ? 'cash' : 'percent';
+    const ddPts = ddSeriesFor(pack, ddMode);
     const ddVals = ddPts.map((p) => p.value);
     const dyr = ddYRange(ddVals);
     const plotH = dh - padT - padB;
     const yd = (v) => padT + (dyr.max === 0 ? 0 : (v / dyr.max) * plotH);
-    const ddUnit = mode === 'percent' ? '%' : '$';
-    svg += '<div class="bt-panel bt-panel-dd"' + tipAttr('dd') + '><header>Drawdown <span>' +
-      (mode === 'percent' ? 'Go drawdownFraction' : 'Go drawdownCash') + '</span></header>';
+    const ddUnit = ddMode === 'percent' ? '%' : '$';
+    svg += '<div class="bt-panel bt-panel-dd"><header>Drawdown <span>' +
+      (ddMode === 'percent' ? 'Go drawdownFraction' : 'Go drawdownCash') + '</span>' +
+      '<div class="bt-mode"><button type="button" data-act="dd-mode" data-mode="percent"' +
+      (ddMode === 'percent' ? ' class="is-on"' : '') + tipAttr('ddPct') + '>%</button>' +
+      '<button type="button" data-act="dd-mode" data-mode="cash"' +
+      (ddMode === 'cash' ? ' class="is-on"' : '') + tipAttr('ddCash') + '>$</button></div></header>';
     svg += '<svg class="bt-dd" viewBox="0 0 ' + w + ' ' + dh + '" data-chart="drawdown" data-dd-run="' +
-      esc(pack.runId || '') + '">';
+      esc(pack.runId || '') + '" data-plot-top="' + padT + '" data-plot-bot="' + (dh - padB) + '">';
     for (let i = 0; i <= ticks; i++) {
       const t = tr.min + (tr.max - tr.min) * (i / ticks);
       const xv = x(t);
       svg += '<line class="bt-grid" x1="' + xv + '" y1="' + padT + '" x2="' + xv + '" y2="' + (dh - padB) + '"/>';
-      svg += '<text class="bt-axis" x="' + xv + '" y="' + (dh - 8) + '" text-anchor="middle">' + esc(formatDay(t)) + '</text>';
+      svg += '<text class="bt-axis" x="' + xv + '" y="' + (dh - 8) + '" text-anchor="middle">' +
+        esc(formatChartDay(t, tr.max - tr.min)) + '</text>';
     }
     for (let i = 0; i <= 3; i++) {
       const v = dyr.max * (i / 3);
       svg += '<text class="bt-axis" x="' + (padL - 6) + '" y="' + (yd(v) + 3) + '" text-anchor="end">' +
-        esc((v === 0 ? '0' : ('-' + fmtNum(v, mode === 'percent' ? 1 : 0))) + ddUnit) + '</text>';
+        esc((v === 0 ? '0' : ('-' + fmtNum(v, ddMode === 'percent' ? 1 : 0))) + ddUnit) + '</text>';
     }
-    svg += '<line class="bt-zero" x1="' + padL + '" y1="' + yd(0) + '" x2="' + (w - padR) + '" y2="' + yd(0) + '"' +
-      tipAttr('ddZero') + '/>';
+    svg += '<line class="bt-zero" x1="' + padL + '" y1="' + yd(0) + '" x2="' + (w - padR) + '" y2="' + yd(0) + '"/>';
     ddUnderwater(ddPts, x, yd(0), yd).forEach((seg) => {
       svg += '<path class="bt-dd-fill" d="' + esc(seg.fill) + '"/>';
       svg += '<path class="bt-dd-line" data-run="' + esc(pack.runId) + '" d="' + esc(seg.line) + '" fill="none"/>';
@@ -1272,14 +1581,19 @@ const Backtester = (() => {
     ddPts.forEach((p) => {
       if (!ddDefined(p.value)) return;
       const trough = pack.report && p.time === pack.report.troughTime;
+      const r0 = trough ? 5 : 3;
+      const sel = pack.runId === state.activeRunId && p.tradeId && p.tradeId === state.selectedTradeId;
       svg += '<circle data-trade="' + esc(p.tradeId || '') + '" data-run="' + esc(pack.runId) +
         '" data-time="' + esc(p.time) + '" data-val="' + esc(p.value) + '" data-kind="dd"' +
         (ddDefined(p.cash) ? ' data-dd-cash="' + esc(p.cash) + '"' : '') +
         (ddDefined(p.fracPct) ? ' data-dd-frac="' + esc(p.fracPct) + '"' : '') +
-        (trough ? ' data-mark="maxdd" class="bt-mark-dd"' : '') +
-        ' cx="' + x(p.time) + '" cy="' + yd(p.value) + '" r="' + (trough ? 5 : 3) +
+        ' data-r0="' + r0 + '"' +
+        (sel ? ' class="is-eq-sel"' : (trough ? ' class="bt-mark-dd"' : '')) +
+        ' cx="' + x(p.time) + '" cy="' + yd(p.value) + '" r="' + (sel ? r0 + 2.2 : r0) +
         '" fill="#ef5350"/>';
     });
+    svg += '<line class="bt-crosshair" data-crosshair x1="0" x2="0" y1="' + padT + '" y2="' + (dh - padB) +
+      '" visibility="hidden"/>';
     svg += '</svg></div>';
     return svg;
   }
@@ -1289,50 +1603,58 @@ const Backtester = (() => {
     return state.sortDir > 0 ? ' ▲' : ' ▼';
   }
 
+  function ledgerCell(col, r) {
+    const st = r.status === 'open_incomplete' ? 'incomplete' : r.status;
+    if (col.id === 'entryTime') return td(formatStamp(r.entryTime));
+    if (col.id === 'side') return '<td><span class="bt-side bt-side-' + esc(r.side) + '">' + esc(r.side) + '</span></td>';
+    if (col.id === 'entryPrice') return td(fmtNum(r.entryPrice, 2));
+    if (col.id === 'stopPrice') return td(r.stopPrice == null ? '—' : fmtNum(r.stopPrice, 2));
+    if (col.id === 'tpPrice') return td(r.tpPrice == null ? '—' : fmtNum(r.tpPrice, 2));
+    if (col.id === 'status') return '<td><span class="bt-st bt-st-' + esc(st) + '">' + esc(st) + '</span></td>';
+    if (col.id === 'realizedR') {
+      const rr = optionalDisplay(r.realizedR);
+      return '<td' + (rr.kind === 'na' ? ' class="bt-na"' : '') + '>' + esc(rr.kind === 'na' ? '—' : fmtNum(rr.value, 2)) + '</td>';
+    }
+    if (col.id === 'realizedPnl') {
+      const pnl = optionalDisplay(r.realizedPnl);
+      const pnlCls = pnl.kind === 'na' ? 'bt-na' : toneClass(pnl.value);
+      return '<td class="' + pnlCls + '">' + esc(pnl.kind === 'na' ? '—' : ((pnl.value > 0 ? '+' : '') + fmtNum(pnl.value, 2))) + '</td>';
+    }
+    if (col.id === 'realizedPnlPct') {
+      const pct = realizedPnlPercent(r);
+      const cls = pct.kind === 'na' ? 'bt-na' : toneClass(pct.value);
+      return '<td class="' + cls + '">' + esc(pct.kind === 'na' ? '—' : ((pct.value > 0 ? '+' : '') + fmtNum(pct.value, 2) + '%')) + '</td>';
+    }
+    if (col.id === 'result') {
+      if (r.exitReason === 'time' && r.status === 'closed') {
+        return '<td class="is-time">Time</td>';
+      }
+      const res = r.result || (st === 'incomplete' ? 'Incomplete' : '');
+      const resCls = res === 'Win' ? 'is-pos' : res === 'Loss' ? 'is-neg' : res === 'Incomplete' ? 'is-inc' : '';
+      return '<td class="' + resCls + '">' + esc(res || '—') + '</td>';
+    }
+    return td('—');
+  }
+
   function ledgerHtml(pack, collapsed) {
     const rows = displayedTrades(pack, state.sortKey, state.sortDir);
-    const cols = [
-      { key: 'entryTime', label: 'Date', sort: true, tip: 'date' },
-      { key: 'side', label: 'Side', sort: false, tip: 'side' },
-      { key: 'entryPrice', label: 'Entry', sort: false, tip: 'entry' },
-      { key: 'stopPrice', label: 'SL', sort: false, tip: 'sl' },
-      { key: 'tpPrice', label: 'TP', sort: false, tip: 'tp' },
-      { key: 'status', label: 'Status', sort: false, tip: 'status' },
-      { key: 'realizedR', label: 'PnL (R)', sort: true, tip: 'r' },
-      { key: 'realizedPnl', label: 'PnL', sort: true, tip: 'pnl' },
-      { key: 'result', label: 'Result', sort: true, tip: 'result' },
-    ];
+    const cols = orderedJournalCols(state.columnOrder);
     let h = '<table class="bt-ledger"><thead><tr>';
     h += '<th class="bt-fold-th"><button type="button" class="bt-collapse" data-act="jfold"' + tipAttr('fold') + '>' +
       (collapsed ? '▸' : '▾') + '</button></th>';
     cols.forEach((c) => {
-      h += c.sort
-        ? '<th data-sort="' + c.key + '"' + tipAttr(c.tip) + '>' + c.label + sortMark(c.key) + '</th>'
-        : '<th' + tipAttr(c.tip) + '>' + c.label + '</th>';
+      const sort = c.sort ? ' data-sort="' + c.sort + '"' : '';
+      h += '<th data-col="' + c.id + '"' + sort + tipAttr(c.tip) + '>' + esc(c.label) +
+        (c.sort ? sortMark(c.sort) : '') + '</th>';
     });
     h += '</tr></thead>';
     if (collapsed) return h + '</table>';
     h += '<tbody>';
     rows.forEach((r) => {
       const sel = r.tradeId === state.selectedTradeId ? ' class="is-sel"' : '';
-      // extra empty cell aligns with fold control
-      const pnl = optionalDisplay(r.realizedPnl);
-      const rr = optionalDisplay(r.realizedR);
-      const pnlCls = pnl.kind === 'na' ? 'bt-na' : toneClass(pnl.value);
-      const st = r.status === 'open_incomplete' ? 'incomplete' : r.status;
-      const res = r.result || (st === 'incomplete' ? 'Incomplete' : '');
-      const resCls = res === 'Win' ? 'is-pos' : res === 'Loss' ? 'is-neg' : res === 'Incomplete' ? 'is-inc' : '';
-      h += '<tr data-trade-id="' + esc(r.tradeId) + '"' + sel + '><td></td>' +
-        td(formatStamp(r.entryTime)) +
-        '<td><span class="bt-side bt-side-' + esc(r.side) + '">' + esc(r.side) + '</span></td>' +
-        td(fmtNum(r.entryPrice, 2)) +
-        td(r.stopPrice == null ? '—' : fmtNum(r.stopPrice, 2)) +
-        td(r.tpPrice == null ? '—' : fmtNum(r.tpPrice, 2)) +
-        '<td><span class="bt-st bt-st-' + esc(st) + '">' + esc(st) + '</span></td>' +
-        '<td' + (rr.kind === 'na' ? ' class="bt-na"' : '') + '>' + esc(rr.kind === 'na' ? '—' : fmtNum(rr.value, 2)) + '</td>' +
-        '<td class="' + pnlCls + '">' + esc(pnl.kind === 'na' ? '—' : ((pnl.value > 0 ? '+' : '') + fmtNum(pnl.value, 2))) + '</td>' +
-        '<td class="' + resCls + '">' + esc(res || '—') + '</td>' +
-        '</tr>';
+      h += '<tr data-trade-id="' + esc(r.tradeId) + '"' + sel + '><td></td>';
+      cols.forEach((c) => { h += ledgerCell(c, r); });
+      h += '</tr>';
     });
     return h + '</tbody></table>';
   }
@@ -1355,7 +1677,7 @@ const Backtester = (() => {
 
   function paint() {
     if (!root) return;
-    if (journalDrag) return;
+    if (journalDrag || (colReorder && colReorder.dragging)) return;
     hideHelpTip();
     const pack = activePack();
     const cfg = state.cfg;
@@ -1431,7 +1753,7 @@ const Backtester = (() => {
       main += '<div class="bt-empty">No session run. Configure the next-run strip and Run the current Lens draft. Up to eight runs stay in this process until you delete them.</div>';
     } else {
       main += frozenIdentity(pack);
-      main += '<div class="bt-dash">' + kpiHtml(pack.report) + distHtml(pack.report) + '</div>';
+      main += dashHtml(pack);
       main += '<div class="bt-charts">' + chartSvg(pack, overlays) + '</div>';
     }
     main += '</div>';
@@ -1478,6 +1800,11 @@ const Backtester = (() => {
         paint();
         return;
       }
+      if (name === 'dd-mode') {
+        state.ddMode = act.getAttribute('data-mode') === 'cash' ? 'cash' : 'percent';
+        paint();
+        return;
+      }
       if (name === 'jfold') {
         state.journalCollapsed = !state.journalCollapsed;
         saveJournalPrefs();
@@ -1487,6 +1814,7 @@ const Backtester = (() => {
     }
     const th = t.closest('[data-sort]');
     if (th) {
+      if (skipSortClick) { skipSortClick = false; return; }
       const key = th.getAttribute('data-sort');
       if (!SORT_KEYS[key]) return;
       if (state.sortKey === key) state.sortDir *= -1;
@@ -1503,44 +1831,41 @@ const Backtester = (() => {
       handoffChartPoint(state.activeRunId, tr.getAttribute('data-trade-id'));
       return;
     }
-    const dot = t.closest('[data-trade]');
-    if (dot) {
+    const dot = tradePointFromEvent(ev);
+    if (dot && dot.getAttribute('data-trade')) {
       const run = dot.getAttribute('data-run');
       const trade = dot.getAttribute('data-trade');
-      handoffChartPoint(run, trade);
+      handoffChartPoint(run, trade, dot);
+      return;
     }
+    if (t.closest('[data-act]') || t.closest('header') || t.closest('.bt-mode') || t.closest('.bt-axis') || (t.tagName === 'text')) return;
+    const plot = t.closest('svg[data-chart]');
+    if (plot) clearChartSelection();
+  }
+
+  function tradePointFromEvent(ev) {
+    const path = ev && typeof ev.composedPath === 'function' ? ev.composedPath() : [];
+    for (let i = 0; i < path.length; i++) {
+      const n = path[i];
+      if (n && n.nodeName === 'circle' && n.getAttribute && n.getAttribute('data-trade')) return n;
+    }
+    const t = ev && ev.target;
+    return t && t.closest ? t.closest('circle[data-trade]') : null;
   }
 
   function onMove(ev) {
     if (!root) return;
     const svg = ev.target && ev.target.closest && ev.target.closest('svg[data-chart]');
-    const tip = root.querySelector('[data-bt-tip]');
-    if (!svg || !tip) {
-      if (tip) tip.hidden = true;
-      return;
+    if (!svg) hideCrosshairs();
+    else {
+      root.querySelectorAll('svg[data-chart]').forEach((el) => {
+        if (el !== svg) {
+          const line = el.querySelector('[data-crosshair]');
+          if (line) line.setAttribute('visibility', 'hidden');
+        }
+      });
+      moveCrosshair(svg, ev);
     }
-    const dot = ev.target.closest('circle[data-run]');
-    if (!dot) { tip.hidden = true; return; }
-    const runId = dot.getAttribute('data-run');
-    const pack = state.packs[runId];
-    const mode = state.chartMode === 'cash' ? 'cash' : 'percent';
-    const val = dot.getAttribute('data-val');
-    const time = Number(dot.getAttribute('data-time'));
-    const trade = dot.getAttribute('data-trade');
-    const kind = dot.getAttribute('data-kind');
-    tip.hidden = false;
-    if (kind === 'dd') {
-      const frac = dot.getAttribute('data-dd-frac');
-      const cash = dot.getAttribute('data-dd-cash');
-      const fracTxt = frac == null || frac === '' ? 'n/a' : ('-' + fmtNum(Number(frac), 2) + '%');
-      const cashTxt = cash == null || cash === '' ? 'n/a' : ('-' + fmtNum(Number(cash), 2));
-      tip.innerHTML = esc(formatStamp(time)) +
-        '<div>DD ' + esc(fracTxt) + ' · ' + esc(cashTxt) + '</div>' +
-        (trade ? '<div>' + esc(trade) + '</div>' : '');
-      return;
-    }
-    tip.innerHTML = '<b>#' + esc(pack && pack.ordinal) + '</b> ' + esc(formatStamp(time)) +
-      '<div>' + esc(mode === 'percent' ? val + '%' : val) + (trade ? ' · ' + esc(trade) : '') + '</div>';
   }
 
   function onKey(ev) {
@@ -1582,10 +1907,23 @@ const Backtester = (() => {
       return;
     }
     const handle = t.closest('[data-act="jdrag"]');
-    if (!handle || state.journalCollapsed) return;
-    ev.preventDefault();
-    if (handle.setPointerCapture) handle.setPointerCapture(ev.pointerId);
-    journalDrag = { id: ev.pointerId, y: ev.clientY, h: state.journalHeight };
+    if (handle && !state.journalCollapsed) {
+      ev.preventDefault();
+      if (handle.setPointerCapture) handle.setPointerCapture(ev.pointerId);
+      journalDrag = { id: ev.pointerId, y: ev.clientY, h: state.journalHeight };
+      return;
+    }
+    const th = t.closest('th[data-col]');
+    if (th && !t.closest('.bt-collapse')) {
+      if (th.setPointerCapture) th.setPointerCapture(ev.pointerId);
+      colReorder = {
+        id: ev.pointerId,
+        x: ev.clientX,
+        from: th.getAttribute('data-col'),
+        dragging: false,
+        th: th,
+      };
+    }
   }
 
   function onPointerMove(ev) {
@@ -1601,6 +1939,18 @@ const Backtester = (() => {
       });
       state.btWidth = frame.btWidth;
       syncFrame();
+      return;
+    }
+    if (colReorder && ev.pointerId === colReorder.id) {
+      if (!colReorder.dragging && Math.abs(ev.clientX - colReorder.x) > 6) {
+        colReorder.dragging = true;
+        skipSortClick = true;
+        if (colReorder.th) colReorder.th.classList.add('is-col-drag');
+      }
+      if (colReorder.dragging) {
+        ev.preventDefault();
+        markColumnDrop(ev.clientX, ev.clientY);
+      }
       return;
     }
     if (!journalDrag || ev.pointerId !== journalDrag.id) return;
@@ -1620,9 +1970,66 @@ const Backtester = (() => {
       saveSplitWidth(state.btWidth);
       return;
     }
+    if (colReorder && ev.pointerId === colReorder.id) {
+      const from = colReorder.from;
+      const dragging = colReorder.dragging;
+      const to = colReorder.to;
+      const before = colReorder.before;
+      clearColumnDrop();
+      colReorder = null;
+      if (dragging && to && to !== from) {
+        state.columnOrder = moveColumn(state.columnOrder, from, to, before);
+        saveJournalPrefs();
+        paint();
+      }
+      return;
+    }
     if (!journalDrag || ev.pointerId !== journalDrag.id) return;
     journalDrag = null;
     saveJournalPrefs();
+  }
+
+  function moveColumn(order, from, to, before) {
+    const ids = mergeColumnOrder(order).slice();
+    const fromI = ids.indexOf(from);
+    const toI = ids.indexOf(to);
+    if (fromI < 0 || toI < 0) return ids;
+    ids.splice(fromI, 1);
+    let insert = ids.indexOf(to);
+    if (insert < 0) insert = ids.length;
+    if (!before) insert += 1;
+    ids.splice(insert, 0, from);
+    return ids;
+  }
+
+  function markColumnDrop(x, y) {
+    if (!root) return;
+    clearColumnDropMarks();
+    const el = typeof document !== 'undefined' && document.elementFromPoint
+      ? document.elementFromPoint(x, y)
+      : null;
+    const th = el && el.closest ? el.closest('th[data-col]') : null;
+    if (!th || !root.contains(th)) return;
+    const to = th.getAttribute('data-col');
+    if (!to || to === colReorder.from) return;
+    const rect = th.getBoundingClientRect();
+    const before = x < rect.left + rect.width / 2;
+    colReorder.to = to;
+    colReorder.before = before;
+    th.classList.add(before ? 'is-drop-before' : 'is-drop-after');
+  }
+
+  function clearColumnDropMarks() {
+    if (!root) return;
+    root.querySelectorAll('th.is-drop-before, th.is-drop-after, th.is-col-drag').forEach((el) => {
+      el.classList.remove('is-drop-before', 'is-drop-after');
+    });
+    if (colReorder && colReorder.th && colReorder.dragging) colReorder.th.classList.add('is-col-drag');
+  }
+
+  function clearColumnDrop() {
+    if (colReorder && colReorder.th) colReorder.th.classList.remove('is-col-drag');
+    clearColumnDropMarks();
   }
 
   function hideHelpTip() {
@@ -1694,6 +2101,7 @@ const Backtester = (() => {
     const t = ev.target;
     if (!t || !t.closest || !root) return null;
     if (!root.contains(t) && t !== root) return null;
+    if (t.closest('svg[data-chart]') || t.closest('.bt-charts')) return null;
     const host = t.closest('[data-tip]');
     if (!host || (root.contains && !root.contains(host) && host !== root)) return null;
     return {
@@ -1797,6 +2205,8 @@ const Backtester = (() => {
   function     _resetForTests() {
     hideHelpTip();
     splitDrag = null;
+    colReorder = null;
+    skipSortClick = false;
     state = emptyState();
     root = null;
     helpDelayImpl = (fn, ms) => setTimeout(fn, ms);
@@ -1818,11 +2228,14 @@ const Backtester = (() => {
     buildPostBody, draftFromLens, fingerprint, optionalDisplay,
     layoutFrame, syncFrame,
     pickActiveRunId, firstTradeId, equityClickTradeId, peakTradeId, troughTradeId,
-    settingsDiff, displayedTrades, stepPath, kpiHtml, distHtml, utcFromInput, formatStamp, seriesFor,
+    settingsDiff, displayedTrades, stepPath, kpiHtml, distHtml, utcFromInput, formatStamp, formatChartDay, seriesFor,
     ddSeriesFor, ddYRange, ddUnderwater, comparisonOrder, starIndexFromView, canOpenMicroscope, clampJournalHeight,
     clampBtWidth, overlayPayload, parseMarkerId, markerId, chartSvg,
-    setSettingsOpen, openMicroscope, handoffChartPoint, ledgerHtml, distHtml,
-    parseMoney, formatMoney,
+    setSettingsOpen, openMicroscope, handoffChartPoint, paintSelection, patchRunView, replaceDrawdownPanel,
+    scrollJournalToSelected, tradePointFromEvent,
+    clearChartSelection, tradeCardHtml, dashHtml, holdHtml, mddHtml, ledgerHtml, distHtml,
+    parseMoney, formatMoney, realizedPnlPercent, mergeColumnOrder, moveColumn, orderedJournalCols,
+    JOURNAL_COLS,
     runNow, selectRun, selectTrade, pinActive, deleteRun, loadSession, setFetch,
     _resetForTests, _setStateForTests, _setTipTimersForTests,
     getState() { return state; },

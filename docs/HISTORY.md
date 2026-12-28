@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## BACKTESTER-V1-CHART-AND-JOURNAL-PRESENTATION-1
+
+- Operator accepted freeze: Backtester presentation (adaptive dates, Drawdown `$`, journal PnL % and column drag, HOLD KPI, snake CLOSED span, Time result, chart selection/crosshair/legend without page jump). Packing `entryNotional` and HOLD. Tests: `node web/backtester_test.js`, `go test ./server/backtest/ -count=1`. Checkpoint this commit.
+
 ## BACKTESTER-V1-CAPITAL-SIZING-AND-TIME-EXIT-IMPLEMENTATION-1
 
 - Operator accepted freeze: capital allocation / risk-percent sizing, optional `holdBars` time exit, causal release at T+15m, compact Position/Capital strip. Legacy Pins keep `fixedQty`/`riskFraction`. `Project` unchanged. Tests: `go test ./starbacktest/ -count=1`, `go test ./server/backtest/ -count=1`, `node web/backtester_test.js`. Checkpoint `5ccef1d`.

@@ -64,6 +64,8 @@ type TradeRow struct {
 	KnownAt          int64                 `json:"knownAt"`
 	EntryTime        int64                 `json:"entryTime"`
 	EntryPrice       float64               `json:"entryPrice"`
+	EntryNotional    float64               `json:"entryNotional"`
+	Qty              float64               `json:"qty"`
 	StopPrice        float64               `json:"stopPrice"`
 	TPPrice          float64               `json:"tpPrice"`
 	ExitTime         *int64                `json:"exitTime,omitempty"`
@@ -106,6 +108,7 @@ type Pack struct {
 	Report              starbacktest.Report `json:"report"`
 	EquityReturnPercent []ReturnPoint       `json:"equityReturnPercent"`
 	Trades              []TradeRow          `json:"trades"`
+	Hold                HoldBenchmark       `json:"hold"`
 }
 
 type Deps struct {
@@ -227,6 +230,7 @@ func Execute(req Request, sess *Session, deps Deps) (Pack, error) {
 		Report:              rep,
 		EquityReturnPercent: returns,
 		Trades:              projectTradeRows(execLed),
+		Hold:                packHold(k15, periodFrom, periodTo, req),
 	}
 	return sess.commit(execLed, pack)
 }
@@ -471,9 +475,14 @@ func projectTradeRows(led starbacktest.Ledger) []TradeRow {
 		if sig, ok := sigBy[tr.SignalID]; ok {
 			row.KnownAt = sig.Trigger.KnownAt
 		}
+		row.Qty = tr.Qty
 		if en, ok := fillBy[tr.EntryFillID]; ok {
 			row.EntryTime = en.Time
 			row.EntryPrice = en.Price
+			row.EntryNotional = en.Notional
+			if row.EntryNotional <= 0 && en.Qty > 0 && en.Price > 0 {
+				row.EntryNotional = en.Qty * en.Price
+			}
 		}
 		if tr.Status == starbacktest.StatusClosed {
 			pnl := tr.RealizedPnl

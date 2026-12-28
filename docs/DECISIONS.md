@@ -17,7 +17,19 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** User-facing coin qty — **Reason:** Pin #18. Adapter-computed `fixedQty` — **Reason:** Spec would lie. Silent cap — **Reason:** D3 skip. `data.NextBarOpen` via next **observed** kline — **Reason:** gaps. Leverage/preview/`$` sizing — **Reason:** later. Redesign `Project` — **Reason:** frozen analytics.
 
-**Consequences:** Frozen as `BACKTESTER-V1-CAPITAL-SIZING-AND-TIME-EXIT-IMPLEMENTATION-1` `5ccef1d`. Independent still stacks notional. Chart dates, drawdown `$`, journal PnL %, column drag are a later chapter.
+**Consequences:** Frozen as `BACKTESTER-V1-CAPITAL-SIZING-AND-TIME-EXIT-IMPLEMENTATION-1` `5ccef1d`. Independent still stacks notional. Presentation is `BACKTESTER-V1-CHART-AND-JOURNAL-PRESENTATION-1`.
+
+---
+
+## BACKTESTER-V1-CHART-AND-JOURNAL-PRESENTATION-1 — charts, journal, KPI (Dec 2026)
+
+**Context:** Multi-year axes lacked years; Drawdown had no `$`; journal had no PnL % or column order; KPI wrap left a hole; pin #18-style coin qty was already gone. Operator then required HOLD, Time results, and chart selection that does not jump.
+
+**Decision:** Presentation-only. Adaptive `formatChartDay`; Drawdown `%|$` from Go `drawdownCash` vs running peak; Pack copies `entryNotional`; HOLD is packing-only period Open→Close with fees/slip, no funding; one snake KPI grid; CLOSED span from dash track count (2 / 3 / full row); Result `Time` from `exitReason`; `patchRunView` keeps Equity SVG; empty-plot clears selection; no chart hover help on the plot.
+
+**Rejected:** JS PnL from start capital — **Reason:** frozen analytics. Rebuilding `.bt-main` / full `.bt-charts` on cross-run click — **Reason:** scroll jump and first-click legend dismiss. `grid-column: auto / -1` — **Reason:** parked CLOSED on the last track. Timeouts to keep the legend — **Reason:** mask the destroyed-node click.
+
+**Consequences:** Frozen this commit. `Run` / `Project` / `Inspect` unchanged. Session packs from before `entryNotional`/`hold` need a new Run.
 
 ---
 

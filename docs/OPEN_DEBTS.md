@@ -273,7 +273,9 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **STAR-LENS-CHROME-1** operator accepted 2026-12-20, **not a freeze tag.** Sticky counts; intro `i`; catalog group bars. Status `docs/NOW.md`.
 
-**BACKTESTER-V1-CAPITAL-SIZING-AND-TIME-EXIT-IMPLEMENTATION-1 ✅ frozen `5ccef1d`.** Capital allocation / risk-percent, `holdBars` time exit, T+15m causal release, Position/Capital strip. Spec `docs/strategy-lab/BACKTESTER-V1-CAPITAL-SIZING-AND-TIME-EXIT-SPEC.md`. Do not reopen except a real defect. Chart/journal presentation is a later chapter.
+**BACKTESTER-V1-CHART-AND-JOURNAL-PRESENTATION-1 ✅ frozen this commit.** Adaptive dates, Drawdown `%|$`, journal PnL % / column drag, HOLD packing benchmark, snake KPI CLOSED span, chart selection/crosshair/legend. Tests: `node web/backtester_test.js`, `go test ./server/backtest/ -count=1`. Do not reopen except a real defect.
+
+**BACKTESTER-V1-CAPITAL-SIZING-AND-TIME-EXIT-IMPLEMENTATION-1 ✅ frozen `5ccef1d`.** Capital allocation / risk-percent, `holdBars` time exit, T+15m causal release, Position/Capital strip. Spec `docs/strategy-lab/BACKTESTER-V1-CAPITAL-SIZING-AND-TIME-EXIT-SPEC.md`. Do not reopen except a real defect.
 
 **BACKTESTER-V1-PRICE-CHARTS-AND-RESPONSIVE-WORKSPACE-1 ✅ frozen `72607d6`.** Splitter, existing charts, unified `handoffChartPoint`. Tests: `node web/backtester_test.js`.
 

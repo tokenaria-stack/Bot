@@ -43,7 +43,7 @@ function pack(id, extra) {
     },
     trades: [{
       tradeId: 'T1', signalId: 'S1', side: 'long', status: 'closed',
-      knownAt: 20, entryTime: 30, entryPrice: 100, exitTime: 50, exitPrice: 110,
+      knownAt: 20, entryTime: 30, entryPrice: 100, entryNotional: 10000, exitTime: 50, exitPrice: 110,
       realizedPnl: { value: 8 }, realizedR: { value: 0.8 }, exitReason: 'target',
     }],
   };
@@ -522,14 +522,15 @@ async function main() {
     const html = Backtester.chartSvg(pack('r1'), [pack('r1')]);
     assert.ok(html.includes('Equity Curves'));
     assert.ok(!html.includes('Comparison'));
-    assert.ok(html.includes(Backtester.TIPS.equity));
-    assert.ok(html.includes(Backtester.TIPS.dd));
+    assert.ok(!html.includes(Backtester.TIPS.equity));
+    assert.ok(!html.includes(Backtester.TIPS.dd));
+    assert.ok(!html.includes('data-bt-tip'));
   });
 
   await test('KPI and journal columns carry frozen-contract tooltips', () => {
     const k = Backtester.kpiHtml(pack('r1').report);
     assert.ok(k.includes(Backtester.TIPS.netPnl));
-    assert.ok(k.includes(Backtester.TIPS.mdd));
+    assert.ok(Backtester.mddHtml(pack('r1').report).includes(Backtester.TIPS.mdd));
     const d = Backtester.distHtml(pack('r1').report);
     assert.ok(d.includes(Backtester.TIPS.w));
     assert.ok(d.includes(Backtester.TIPS.dist));
@@ -601,6 +602,168 @@ async function main() {
     assert.ok(!kinds.some((k) => k.indexOf('arrowDown:bt:r1:T2') >= 0));
     assert.strictEqual(ov.levels.length, 2);
     assert.strictEqual(ov.levels[0].title, 'SL');
+  });
+
+  await test('chart dates include year on multi-year span', () => {
+    const short = Backtester.formatChartDay(Date.UTC(2021, 11, 28), 10 * 24 * 3600 * 1000);
+    assert.ok(short.indexOf('Dec') >= 0);
+    assert.ok(short.indexOf("'") < 0);
+    const long = Backtester.formatChartDay(Date.UTC(2021, 11, 28), 5 * 365 * 24 * 3600 * 1000);
+    assert.ok(long.indexOf('Dec') >= 0);
+    assert.ok(long.indexOf("'") >= 0);
+    const p = pack('r1');
+    p.equityReturnPercent = [
+      { time: Date.UTC(2021, 0, 1), percent: 0 },
+      { time: Date.UTC(2025, 11, 1), percent: 1, tradeId: 'T1' },
+    ];
+    p.report.equity = p.equityReturnPercent.map((x) => ({ time: x.time, equity: 10000, tradeId: x.tradeId }));
+    p.report.drawdown = p.report.equity.map((x) => ({ time: x.time, drawdownCash: 0, drawdownFraction: { value: 0 } }));
+    const html = Backtester.chartSvg(p, [p]);
+    assert.ok(html.indexOf("'") >= 0);
+  });
+
+  await test('drawdown dollar uses Go cash vs running peak, default percent', () => {
+    Backtester._resetForTests();
+    const p = pack('r1');
+    p.report.drawdown = [
+      { time: 0, drawdownCash: 0, drawdownFraction: { value: 0 }, peak: 10000, equity: 10000 },
+      { time: 50, drawdownCash: 250, drawdownFraction: { value: 0.02 }, peak: 12500, equity: 12250 },
+    ];
+    const pct = Backtester.ddSeriesFor(p, 'percent');
+    const cash = Backtester.ddSeriesFor(p, 'cash');
+    assert.strictEqual(pct[1].value, 2);
+    assert.strictEqual(cash[1].value, 250);
+    assert.strictEqual(cash[1].value, cash[1].peak - cash[1].equity);
+    assert.notStrictEqual(cash[1].value, 0.02 * 10000);
+    const html = Backtester.chartSvg(p, [p]);
+    const dd = html.split('data-act="dd-mode"');
+    assert.ok(dd.length >= 3);
+    assert.ok(html.includes('Go drawdownFraction'));
+    Backtester._setStateForTests({ ddMode: 'cash', chartMode: 'percent' });
+    const cashHtml = Backtester.chartSvg(p, [p]);
+    assert.ok(cashHtml.includes('Go drawdownCash'));
+    assert.ok(cashHtml.includes('Go return %'));
+  });
+
+  await test('PnL percent uses entry notional and Go net PnL', () => {
+    const ok = Backtester.realizedPnlPercent({ realizedPnl: { value: 8 }, entryNotional: 10000 });
+    assert.strictEqual(ok.kind, 'num');
+    assert.ok(Math.abs(ok.value - 0.08) < 1e-12);
+    const missing = Backtester.realizedPnlPercent({ realizedPnl: { value: 8 }, entryNotional: 0 });
+    assert.strictEqual(missing.kind, 'na');
+    const none = Backtester.realizedPnlPercent({ realizedPnl: { unavailable: 'not_closed' } });
+    assert.strictEqual(none.kind, 'na');
+    const html = Backtester.ledgerHtml(pack('r1'), false);
+    assert.ok(html.includes('PnL %'));
+    assert.ok(html.includes('0.08%'));
+    assert.ok(html.includes(Backtester.TIPS.pnlPct));
+  });
+
+  await test('journal column order merge and move keep alignment', () => {
+    const saved = ['result', 'ghost', 'entryTime'];
+    const merged = Backtester.mergeColumnOrder(saved);
+    assert.strictEqual(merged[0], 'result');
+    assert.ok(merged.indexOf('ghost') < 0);
+    assert.ok(merged.indexOf('realizedPnlPct') > merged.indexOf('realizedPnl'));
+    assert.ok(merged.indexOf('entryTime') >= 0);
+    const moved = Backtester.moveColumn(Backtester.mergeColumnOrder([]), 'result', 'entryTime', true);
+    assert.strictEqual(moved[0], 'result');
+    Backtester._resetForTests();
+    Backtester._setStateForTests({ columnOrder: moved });
+    const html = Backtester.ledgerHtml(pack('r1'), false);
+    const th = html.match(/<th data-col="[^"]+"/g).map((s) => s.replace(/.*data-col="/, '').replace('"', ''));
+    const tds = html.split('<tr data-trade-id="T1"')[1].split('</tr>')[0].match(/<td[\s>]/g);
+    assert.deepStrictEqual(th, moved);
+    assert.strictEqual(tds.length, moved.length + 1);
+    const p = pack('r1');
+    p.trades = [
+      { tradeId: 'A', entryTime: 10, realizedPnl: { value: 1 }, entryNotional: 100, result: 'Win' },
+      { tradeId: 'B', entryTime: 20, realizedPnl: { value: 3 }, entryNotional: 100, result: 'Win' },
+    ];
+    const rows = Backtester.displayedTrades(p, 'realizedPnlPct', 1);
+    assert.strictEqual(rows[0].tradeId, 'A');
+    assert.strictEqual(rows[1].tradeId, 'B');
+  });
+
+  await test('KPI snake is one grid: expectancy then MDD HOLD CLOSED span', () => {
+    const css = fs.readFileSync(path.join(__dirname, 'style.css'), 'utf8');
+    assert.ok(!css.includes('.bt-dash-bench'));
+    assert.ok(!css.includes('.bt-dash-primary'));
+    assert.ok(css.includes('grid-column: span 2'));
+    assert.ok(css.includes('container-name: btdash'));
+    assert.ok(css.includes('@container btdash (min-width: 276px)'));
+    assert.ok(css.includes('@container btdash (max-width: 181px)'));
+    assert.ok(css.includes('grid-column: span 3'));
+    assert.ok(!css.includes('min-width: 72px'));
+    assert.ok(!css.includes('min-width: 464px'));
+    const p = pack('r1');
+    p.hold = { netReturnPercent: 18.4, netPnl: 1840 };
+    const html = Backtester.dashHtml(p);
+    assert.ok(!html.includes('bt-dash-bench'));
+    const iExp = html.indexOf('Expectancy');
+    const iMdd = html.indexOf('Max drawdown');
+    const iHold = html.indexOf('Hold');
+    const iClosed = html.indexOf('Closed');
+    assert.ok(iExp < iMdd && iMdd < iHold && iHold < iClosed);
+    assert.ok(html.includes('+18.40%'));
+    const missing = Backtester.holdHtml({ unavailable: 'missing_period_bar' });
+    assert.ok(missing.includes('n/a'));
+  });
+
+  await test('time exit Result is Time; PnL color stays signed', () => {
+    const p = pack('r1');
+    p.trades[0].exitReason = 'time';
+    p.trades[0].result = 'Win';
+    p.trades[0].realizedPnl = { value: 24.98 };
+    const html = Backtester.ledgerHtml(p, false);
+    assert.ok(html.includes('class="is-time">Time'));
+    assert.ok(!html.includes('>Win<'));
+    assert.ok(html.includes('is-pos') && html.includes('+24.98'));
+  });
+
+  await test('chart selection updates rows without replacing the shell', () => {
+    const src = fs.readFileSync(path.join(__dirname, 'ui/backtester.js'), 'utf8');
+    assert.ok(src.includes('function paintSelection'));
+    assert.ok(src.includes('function patchRunView'));
+    assert.ok(src.includes('function replaceDrawdownPanel'));
+    assert.ok(src.includes('function tradePointFromEvent'));
+    const patch = src.slice(src.indexOf('function patchRunView'), src.indexOf('async function loadInspect'));
+    assert.ok(patch.includes('replaceDrawdownPanel(charts'));
+    assert.ok(!patch.includes('charts.innerHTML'));
+    const fn = src.slice(src.indexOf('async function handoffChartPoint'), src.indexOf('async function runNow'));
+    assert.ok(fn.includes('patchRunView()'));
+    assert.ok(fn.includes('scrollJournalToSelected()'));
+    assert.ok(!fn.includes('selectRun(runId)'));
+    const okPath = fn.slice(fn.indexOf("state.lastError = '';"), fn.indexOf('ToolDock.setDest'));
+    assert.ok(okPath.includes('paintSelection()'));
+    assert.ok(!okPath.includes('paint();'));
+  });
+
+  await test('empty plot click clears shared selection; point click keeps it', () => {
+    const src = fs.readFileSync(path.join(__dirname, 'ui/backtester.js'), 'utf8');
+    assert.ok(src.includes('function clearChartSelection'));
+    assert.ok(src.includes("t.closest('svg[data-chart]')"));
+    const onClick = src.slice(src.indexOf('function onClick'), src.indexOf('function onMove'));
+    assert.ok(onClick.includes('clearChartSelection()'));
+    assert.ok(onClick.includes('tradePointFromEvent(ev)'));
+    assert.ok(src.includes('composedPath'));
+    const onMove = src.slice(src.indexOf('function onMove'), src.indexOf('function onKey'));
+    assert.ok(!onMove.includes('data-bt-tip'));
+    assert.ok(onMove.includes('moveCrosshair'));
+  });
+
+  await test('trade card uses packed PnL and Time result', () => {
+    const p = pack('r1');
+    p.spec.Market = 'usd-m';
+    const html = Backtester.tradeCardHtml(p, p.trades[0]);
+    assert.ok(html.includes('Trade T1'));
+    assert.ok(html.includes('BTCUSDT-M'));
+    assert.ok(html.includes('+8.00'));
+    assert.ok(html.includes('0.08%'));
+    p.trades[0].exitReason = 'time';
+    const time = Backtester.tradeCardHtml(p, p.trades[0]);
+    assert.ok(time.includes('Time'));
+    assert.ok(time.includes('is-time'));
   });
 
   await test('collapsed journal keeps column headers only', () => {
