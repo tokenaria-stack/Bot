@@ -3219,6 +3219,70 @@ body.backtester-open #tab-live {
   font-size: 11px;
   padding: 2px 4px;
 }
+.bt-acct {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 5px 10px 6px;
+  background: linear-gradient(180deg, #1d2330 0%, #151a24 100%);
+  border: 1px solid #3a4152;
+  border-radius: 9px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.bt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  min-width: 0;
+}
+.bt-field-lab {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8b91a1;
+  line-height: 1;
+}
+.bt-field-box {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 0 8px;
+  background: #0d1118;
+  border: 1px solid #3d4456;
+  border-radius: 6px;
+}
+.bt-field-box:focus-within {
+  border-color: #5b8def;
+  box-shadow: 0 0 0 1px rgba(41, 98, 255, 0.28);
+}
+.bt-strip .bt-field-box input {
+  border: 0;
+  background: transparent;
+  padding: 3px 0;
+  width: 4.4em;
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: #e8eaed;
+}
+.bt-strip .bt-field-box.is-money input { width: 6.4em; }
+.bt-affix {
+  color: #7a8193;
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.bt-acct-mode {
+  height: 26px;
+  border-radius: 6px;
+  padding: 0 8px !important;
+  font-weight: 650;
+  background: #0d1118 !important;
+  border-color: #3d4456 !important;
+}
 .bt-run { background: #2962ff; color: #fff; border: 0; border-radius: 4px; padding: 5px 14px; font-weight: 600; cursor: pointer; }
 .bt-run:disabled { opacity: 0.5; }
 .bt-chip { display: inline-flex; align-items: stretch; background: #1e222d; color: #adb0b8; border: 1px solid #2a2e39; border-radius: 12px; overflow: hidden; }

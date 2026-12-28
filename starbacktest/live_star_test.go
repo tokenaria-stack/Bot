@@ -33,7 +33,7 @@ func TestRun_OneRealStarStopRow(t *testing.T) {
 		if len(got.Fills) != 2 || got.Fills[1].FeeCash != got.Fills[1].Notional*spec.TakerRate {
 			t.Fatalf("closed fills %+v", got.Fills)
 		}
-		if tr.ExitReason != ExitStop && tr.ExitReason != ExitTarget && tr.ExitReason != ExitUnavailable {
+		if tr.ExitReason != ExitStop && tr.ExitReason != ExitTarget && tr.ExitReason != ExitUnavailable && tr.ExitReason != ExitTime {
 			t.Fatalf("reason %s", tr.ExitReason)
 		}
 		t.Logf("closed reason=%s pnl=%g R=%g qty=%g", tr.ExitReason, tr.RealizedPnl, tr.RealizedR, tr.Qty)

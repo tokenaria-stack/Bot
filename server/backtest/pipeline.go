@@ -35,9 +35,11 @@ type Request struct {
 	ExecutionInterval string            `json:"executionInterval"`
 	TargetR           int               `json:"targetR"`
 	SizingMode        string            `json:"sizingMode"`
-	Qty               float64           `json:"qty"`
-	RiskFraction      float64           `json:"riskFraction"`
-	StartingEquity    float64           `json:"startingEquity"`
+	Qty                float64           `json:"qty"`
+	RiskFraction       float64           `json:"riskFraction"`
+	AllocationFraction float64           `json:"allocationFraction"`
+	StartingEquity     float64           `json:"startingEquity"`
+	HoldBars           int               `json:"holdBars"`
 	ConcurrentMode    string            `json:"concurrentMode"`
 	TakerRate         float64           `json:"takerRate"`
 	EntrySlippageBps  float64           `json:"entrySlippageBps"`
@@ -251,8 +253,19 @@ func validateBacktestRequest(req Request) error {
 		if !finitePos(req.RiskFraction) {
 			return Error{Code: "invalid_request", Message: "riskFraction"}
 		}
+	case starbacktest.SizingCapitalAllocation:
+		if !unitFrac(req.AllocationFraction) {
+			return Error{Code: "invalid_request", Message: "allocationFraction"}
+		}
+	case starbacktest.SizingRiskPercent:
+		if !unitFrac(req.RiskFraction) {
+			return Error{Code: "invalid_request", Message: "riskFraction"}
+		}
 	default:
 		return Error{Code: "invalid_request", Message: "sizingMode"}
+	}
+	if req.HoldBars < 0 {
+		return Error{Code: "invalid_request", Message: "holdBars"}
 	}
 	if !finitePos(req.StartingEquity) {
 		return Error{Code: "missing_starting_equity", Message: "startingEquity"}
@@ -409,10 +422,12 @@ func executionSpec(req Request, parent starlens.Population, periodFrom, tip int6
 		MembershipID:      parent.ID,
 		ParentID:          parent.ParentID,
 		TargetR:           req.TargetR,
-		SizingMode:        req.SizingMode,
-		Qty:               req.Qty,
-		RiskFraction:      req.RiskFraction,
-		ConcurrentMode:    req.ConcurrentMode,
+		SizingMode:         req.SizingMode,
+		Qty:                req.Qty,
+		RiskFraction:       req.RiskFraction,
+		AllocationFraction: req.AllocationFraction,
+		HoldBars:           req.HoldBars,
+		ConcurrentMode:     req.ConcurrentMode,
 		TakerRate:         req.TakerRate,
 		EntrySlippageBps:  req.EntrySlippageBps,
 		ExitSlippageBps:   req.ExitSlippageBps,
@@ -422,7 +437,8 @@ func executionSpec(req Request, parent starlens.Population, periodFrom, tip int6
 	if req.Market != "" {
 		s.Market = req.Market
 	}
-	if req.SizingMode == starbacktest.SizingRiskFraction {
+	switch req.SizingMode {
+	case starbacktest.SizingRiskFraction, starbacktest.SizingCapitalAllocation, starbacktest.SizingRiskPercent:
 		s.StartingEquity = req.StartingEquity
 	}
 	return s
@@ -523,6 +539,10 @@ func snapshotLens(req Request) (LensSnapshot, error) {
 
 func finitePos(v float64) bool {
 	return !math.IsNaN(v) && !math.IsInf(v, 0) && v > 0
+}
+
+func unitFrac(v float64) bool {
+	return finitePos(v) && v <= 1
 }
 
 func finiteNonNeg(v float64) bool {

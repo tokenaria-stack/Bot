@@ -163,6 +163,31 @@ func TestExecuteBacktest_ProjectFailNoCommit(t *testing.T) {
 	}
 }
 
+func TestExecuteBacktest_CapitalAllocationPutsStartOnEngine(t *testing.T) {
+	req, k15, tip := coveredRequest(t)
+	req.SizingMode = starbacktest.SizingCapitalAllocation
+	req.Qty = 0
+	req.AllocationFraction = 1
+	req.HoldBars = 4
+	req.StartingEquity = 12_500
+	var engineSpec starbacktest.Spec
+	sess := &Session{}
+	deps := pipeDeps(k15, tip, nil, func(spec starbacktest.Spec, _ []starlens.StarRef, _ []exchange.Kline, _ starbacktest.Minutes) (starbacktest.Ledger, error) {
+		engineSpec = spec
+		return starbacktest.Ledger{RunID: "r", Spec: spec}, nil
+	})
+	pack, err := Execute(req, sess, deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if engineSpec.StartingEquity != 12_500 || engineSpec.AllocationFraction != 1 || engineSpec.HoldBars != 4 {
+		t.Fatalf("engine %+v", engineSpec)
+	}
+	if pack.Spec.StartingEquity != 12_500 {
+		t.Fatalf("pack spec %v", pack.Spec.StartingEquity)
+	}
+}
+
 func TestExecuteBacktest_StampEquityOnCopy(t *testing.T) {
 	req, k15, tip := coveredRequest(t)
 	req.StartingEquity = 12_500

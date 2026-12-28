@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## BACKTESTER-V1-CAPITAL-SIZING-AND-TIME-EXIT-IMPLEMENTATION-1
+
+- Operator accepted freeze: capital allocation / risk-percent sizing, optional `holdBars` time exit, causal release at T+15m, compact Position/Capital strip. Legacy Pins keep `fixedQty`/`riskFraction`. `Project` unchanged. Tests: `go test ./starbacktest/ -count=1`, `go test ./server/backtest/ -count=1`, `node web/backtester_test.js`. SHA in `docs/NOW.md`.
+
 ## BACKTESTER-V1-PRICE-CHARTS-AND-RESPONSIVE-WORKSPACE-1
 
 - Operator accepted freeze: existing charts stay visible; resizable Backtester; grouped KPI dash; one Inspect/Microscope pathway from Journal, curves, and chart markers. Checkpoint `72607d6`.

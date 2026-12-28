@@ -56,8 +56,8 @@ async function main() {
       { source: 'all', clauses: [{ kind: 'r', level: 1, state: 'reached' }], expression: { op: 'all_of', children: [] } },
       {
         symbol: 'BTCUSDT', market: 'usd-m', executionInterval: '15m', targetR: 2,
-        sizingMode: 'fixedQty', qty: 1, riskFraction: 0.01, startingEquity: 10000,
-        concurrentMode: 'ignore', takerRate: 0.0004, entrySlippageBps: 0, exitSlippageBps: 0,
+        sizingMode: 'capitalAllocation', allocationFraction: 1, startingEquity: 10000,
+        holdBars: 0, concurrentMode: 'ignore', takerRate: 0.0005, entrySlippageBps: 0, exitSlippageBps: 0,
         periodPreset: '3month',
       }
     );
@@ -67,18 +67,44 @@ async function main() {
     assert.strictEqual(body.viewFrom, undefined);
     assert.strictEqual(body.viewTo, undefined);
     assert.strictEqual(body.startingEquity, 10000);
+    assert.strictEqual(body.sizingMode, 'capitalAllocation');
+    assert.strictEqual(body.allocationFraction, 1);
+    assert.strictEqual(body.holdBars, 0);
+    assert.strictEqual(body.takerRate, 0.0005);
+    assert.strictEqual(body.qty, undefined);
+    assert.strictEqual(body.riskFraction, undefined);
   });
 
   await test('custom period sends from/to, not preset', () => {
     const body = Backtester.buildPostBody({ source: 'all', clauses: [] }, {
       symbol: 'BTCUSDT', market: 'usd-m', executionInterval: '15m', targetR: 1,
-      sizingMode: 'fixedQty', qty: 1, riskFraction: 0.01, startingEquity: 1,
-      concurrentMode: 'ignore', takerRate: 0, entrySlippageBps: 0, exitSlippageBps: 0,
+      sizingMode: 'capitalAllocation', allocationFraction: 1, startingEquity: 1,
+      holdBars: 0, concurrentMode: 'ignore', takerRate: 0, entrySlippageBps: 0, exitSlippageBps: 0,
       periodPreset: '', periodFromMs: 10, periodToMs: 20,
     });
     assert.strictEqual(body.periodPreset, undefined);
     assert.strictEqual(body.periodFromMs, 10);
     assert.strictEqual(body.periodToMs, 20);
+  });
+
+  await test('POST riskPercent sends riskFraction not qty', () => {
+    const body = Backtester.buildPostBody({ source: 'all', clauses: [] }, {
+      symbol: 'BTCUSDT', market: 'usd-m', executionInterval: '15m', targetR: 2,
+      sizingMode: 'riskPercent', riskFraction: 0.01, startingEquity: 10000,
+      holdBars: 3, concurrentMode: 'ignore', takerRate: 0.0005, entrySlippageBps: 0, exitSlippageBps: 0,
+      periodPreset: '1year',
+    });
+    assert.strictEqual(body.sizingMode, 'riskPercent');
+    assert.strictEqual(body.riskFraction, 0.01);
+    assert.strictEqual(body.holdBars, 3);
+    assert.strictEqual(body.allocationFraction, undefined);
+    assert.strictEqual(body.qty, undefined);
+  });
+
+  await test('money field formats thousands and parses $10,000', () => {
+    assert.strictEqual(Backtester.formatMoney(10000), '10,000');
+    assert.strictEqual(Backtester.parseMoney('$10,000'), 10000);
+    assert.strictEqual(Backtester.parseMoney('10000'), 10000);
   });
 
   await test('StarLens getDraftPayload is source+clauses+expression', () => {

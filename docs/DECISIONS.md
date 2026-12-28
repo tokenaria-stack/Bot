@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## BACKTESTER-V1-CAPITAL-SIZING-AND-TIME-EXIT-SPEC — capital sizing and holdBars (Dec 2026)
+
+**Context:** `fixedQty` defaulted to 1 BTC, so a $10,000 start did not size the position. Coin qty was user-facing. Time exit did not exist. Spec: `docs/strategy-lab/BACKTESTER-V1-CAPITAL-SIZING-AND-TIME-EXIT-SPEC.md`.
+
+**Decision:** New modes `capitalAllocation` (default 100%) and `riskPercent` (1% when selected). Skip `no_qty` if risk notional exceeds 1× equity. Optional `holdBars`; time exit at 15m **close**, `Fill.Time` = open (Q5); `ignore`/sizing release at **T+15m**. New-run commission 0.05%/fill. Legacy `fixedQty`/`riskFraction` unchanged. `Project` may backdate time-exit equity to bar open.
+
+**Rejected:** User-facing coin qty — **Reason:** Pin #18. Adapter-computed `fixedQty` — **Reason:** Spec would lie. Silent cap — **Reason:** D3 skip. `data.NextBarOpen` via next **observed** kline — **Reason:** gaps. Leverage/preview/`$` sizing — **Reason:** later. Redesign `Project` — **Reason:** frozen analytics.
+
+**Consequences:** Frozen as `BACKTESTER-V1-CAPITAL-SIZING-AND-TIME-EXIT-IMPLEMENTATION-1`. Independent still stacks notional. Chart dates, drawdown `$`, journal PnL %, column drag are a later chapter. SHA in `docs/NOW.md`.
+
+---
+
 ## BACKTESTER-V1-PRICE-CHARTS-AND-RESPONSIVE-WORKSPACE-1 — charts beside Backtester (Dec 2026)
 
 **Context:** Backtester hid `#workspace-grid`, so trades could not be seen on price. KPI wrap stranded outcomes. Journal did not share the Microscope path.

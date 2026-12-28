@@ -25,6 +25,7 @@ const (
 	ExitStop        = "stop"
 	ExitTarget      = "target"
 	ExitUnavailable = "unavailable"
+	ExitTime        = "time"
 
 	IncompleteDataEnd    = "data_end"
 	IncompletePrimaryGap = "primary_gap"

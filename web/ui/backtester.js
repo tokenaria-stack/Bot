@@ -13,6 +13,7 @@ const Backtester = (() => {
     { id: '', label: 'Custom' },
   ];
   const CFG_KEY = 'backtester-next-run-v1';
+  const CFG_VER = 2;
   const JOURNAL_KEY = 'backtester-journal-v1';
   const SETTINGS_KEY = 'backtester-settings-open-v1';
   const RUN_COLORS = ['#26a69a', '#42a5f5', '#ab47bc', '#ffa726', '#ef5350', '#66bb6a', '#26c6da', '#ec407a'];
@@ -31,9 +32,11 @@ const Backtester = (() => {
     symbol: 'Instrument for this next run.',
     interval: 'Execution interval. Engine fills on 15m.',
     targetR: 'Take-profit distance in R versus the stop.',
-    sizing: 'fixedQty uses quantity. riskFraction sizes from risk.',
-    qty: 'Contracts or coins for the next run.',
-    startEq: 'Starting account equity for analytics.',
+    sizing: 'Capital allocation sets position notional. Risk per trade sets planned stop-loss cash.',
+    startEq: 'Start capital. Initial account equity for sizing and analytics.',
+    alloc: 'Percent of sizing equity used as position notional. 100% means notional equals equity.',
+    hold: 'Max 15m bars including the entry bar. 0 disables time exit (hold until SL/TP or data end).',
+    commission: 'Percent of fill notional charged on entry and on exit. New-run default 0.05%.',
     run: 'Evaluate the current Lens draft. Up to 8 runs stay in this session.',
     settings: 'Fees, slippage, concurrency, and market.',
     lens: 'Open Star Lens. Does not change a stored run.',
@@ -71,11 +74,11 @@ const Backtester = (() => {
     result: 'Win, Loss, Breakeven, or Incomplete from Project. Click to sort.',
     resize: 'Drag to resize the journal.',
     fold: 'Collapse or expand the journal.',
-    risk: 'Risk fraction when sizing mode is risk.',
-    taker: 'Taker fee rate applied to fills.',
+    risk: 'Percent of sizing equity planned to lose at the stop. Not position size. If implied notional exceeds 1× equity the Star is skipped (no_qty).',
+    taker: 'Commission per fill as a percent of notional.',
     eslip: 'Entry slippage in basis points.',
     xslip: 'Exit slippage in basis points.',
-    conc: 'ignore skips overlap. independent allows concurrent trades.',
+    conc: 'Ignore: one open trade. Independent: overlapping research trades, each up to 100% of sizing equity (combined notional can exceed the account).',
     market: 'usd-m or coin-m routing for the next run.',
   };
 
@@ -94,10 +97,11 @@ const Backtester = (() => {
     ['ExecutionInterval', 'Interval'],
     ['TargetR', 'Target R'],
     ['SizingMode', 'Sizing'],
-    ['Qty', 'Qty'],
-    ['RiskFraction', 'Risk fraction'],
+    ['AllocationFraction', 'Allocation'],
+    ['RiskFraction', 'Risk'],
+    ['HoldBars', 'Hold bars'],
     ['StartingEquity', 'Starting equity'],
-    ['TakerRate', 'Taker'],
+    ['TakerRate', 'Commission'],
     ['EntrySlippageBps', 'Entry slip bps'],
     ['ExitSlippageBps', 'Exit slip bps'],
     ['ConcurrentMode', 'Concurrency'],
@@ -109,12 +113,13 @@ const Backtester = (() => {
       market: 'usd-m',
       executionInterval: '15m',
       targetR: 2,
-      sizingMode: 'fixedQty',
-      qty: 1,
+      sizingMode: 'capitalAllocation',
+      allocationFraction: 1,
       riskFraction: 0.01,
       startingEquity: 10000,
+      holdBars: 0,
       concurrentMode: 'ignore',
-      takerRate: 0.0004,
+      takerRate: 0.0005,
       entrySlippageBps: 0,
       exitSlippageBps: 0,
       periodPreset: '3month',
@@ -223,19 +228,20 @@ const Backtester = (() => {
       const raw = store.getItem(CFG_KEY);
       if (!raw) return base;
       const doc = JSON.parse(raw);
-      if (!doc || doc.v !== 1 || !doc.cfg || typeof doc.cfg !== 'object') return base;
+      if (!doc || doc.v !== CFG_VER || !doc.cfg || typeof doc.cfg !== 'object') return base;
       const out = Object.assign({}, base, doc.cfg);
       if (out.targetR !== 1 && out.targetR !== 2 && out.targetR !== 3) out.targetR = base.targetR;
-      if (out.sizingMode !== 'fixedQty' && out.sizingMode !== 'riskFraction') out.sizingMode = base.sizingMode;
+      if (out.sizingMode !== 'capitalAllocation' && out.sizingMode !== 'riskPercent') out.sizingMode = base.sizingMode;
       if (out.concurrentMode !== 'ignore' && out.concurrentMode !== 'independent') out.concurrentMode = base.concurrentMode;
       if (!out.symbol) out.symbol = base.symbol;
       if (out.executionInterval !== '15m') out.executionInterval = '15m';
       const presets = PRESETS.map((p) => p.id);
       if (presets.indexOf(out.periodPreset) < 0) out.periodPreset = base.periodPreset;
-      ['qty', 'riskFraction', 'startingEquity', 'takerRate', 'entrySlippageBps', 'exitSlippageBps', 'periodFromMs', 'periodToMs'].forEach((k) => {
+      ['allocationFraction', 'riskFraction', 'startingEquity', 'takerRate', 'entrySlippageBps', 'exitSlippageBps', 'periodFromMs', 'periodToMs', 'holdBars'].forEach((k) => {
         const n = Number(out[k]);
         out[k] = Number.isFinite(n) ? n : base[k];
       });
+      if (out.holdBars < 0) out.holdBars = 0;
       return out;
     } catch (e) {
       return base;
@@ -245,7 +251,7 @@ const Backtester = (() => {
   function saveNextRunCfg() {
     const store = storage();
     if (!store) return;
-    try { store.setItem(CFG_KEY, JSON.stringify({ v: 1, cfg: state.cfg })); } catch (e) { /* */ }
+    try { store.setItem(CFG_KEY, JSON.stringify({ v: CFG_VER, cfg: state.cfg })); } catch (e) { /* */ }
   }
 
   function loadJournalPrefs() {
@@ -333,14 +339,15 @@ const Backtester = (() => {
       executionInterval: cfg.executionInterval,
       targetR: Number(cfg.targetR),
       sizingMode: cfg.sizingMode,
-      qty: Number(cfg.qty),
-      riskFraction: Number(cfg.riskFraction),
       startingEquity: Number(cfg.startingEquity),
+      holdBars: Number(cfg.holdBars) || 0,
       concurrentMode: cfg.concurrentMode,
       takerRate: Number(cfg.takerRate),
       entrySlippageBps: Number(cfg.entrySlippageBps),
       exitSlippageBps: Number(cfg.exitSlippageBps),
     };
+    if (cfg.sizingMode === 'riskPercent') body.riskFraction = Number(cfg.riskFraction);
+    else body.allocationFraction = Number(cfg.allocationFraction);
     if (cfg.periodPreset) body.periodPreset = cfg.periodPreset;
     else {
       body.periodFromMs = Number(cfg.periodFromMs);
@@ -601,6 +608,32 @@ const Backtester = (() => {
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function pctView(frac) {
+    const n = Number(frac) * 100;
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function parseMoney(v) {
+    if (typeof v === 'number' && Number.isFinite(v)) return v;
+    const n = Number(String(v == null ? '' : v).replace(/[$,\s]/g, ''));
+    return n;
+  }
+
+  function formatMoney(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return '';
+    return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  }
+
+  function btUnitField(labName, tip, prefix, inputHtml, suffix) {
+    return '<label class="bt-field"' + tipAttr(tip) + '><span class="bt-field-lab">' + esc(labName) + '</span>' +
+      '<span class="bt-field-box' + (prefix ? ' is-money' : '') + '">' +
+      (prefix ? '<span class="bt-affix">' + esc(prefix) + '</span>' : '') +
+      inputHtml +
+      (suffix ? '<span class="bt-affix">' + esc(suffix) + '</span>' : '') +
+      '</span></label>';
   }
 
   function stepPath(points, x, y, field) {
@@ -1078,11 +1111,16 @@ const Backtester = (() => {
     state.cfg.market = g('market');
     state.cfg.targetR = Number(g('targetR'));
     state.cfg.sizingMode = g('sizingMode');
-    state.cfg.qty = Number(g('qty'));
-    state.cfg.riskFraction = Number(g('riskFraction'));
-    state.cfg.startingEquity = Number(g('startingEquity'));
+    const allocPct = Number(g('allocationPct'));
+    if (Number.isFinite(allocPct)) state.cfg.allocationFraction = allocPct / 100;
+    const riskPct = Number(g('riskPct'));
+    if (Number.isFinite(riskPct)) state.cfg.riskFraction = riskPct / 100;
+    const eq = parseMoney(g('startingEquity'));
+    if (Number.isFinite(eq) && eq > 0) state.cfg.startingEquity = eq;
+    state.cfg.holdBars = Number(g('holdBars')) || 0;
     state.cfg.concurrentMode = g('concurrentMode');
-    state.cfg.takerRate = Number(g('takerRate'));
+    const commPct = Number(g('commissionPct'));
+    if (Number.isFinite(commPct)) state.cfg.takerRate = commPct / 100;
     state.cfg.entrySlippageBps = Number(g('entrySlippageBps'));
     state.cfg.exitSlippageBps = Number(g('exitSlippageBps'));
     state.cfg.periodPreset = g('periodPreset');
@@ -1345,10 +1383,20 @@ const Backtester = (() => {
     strip += '<select data-bt="targetR"' + tipAttr('targetR') + '><option value="1"' + (cfg.targetR === 1 ? ' selected' : '') + '>1R</option>' +
       '<option value="2"' + (cfg.targetR === 2 ? ' selected' : '') + '>2R</option>' +
       '<option value="3"' + (cfg.targetR === 3 ? ' selected' : '') + '>3R</option></select>';
-    strip += '<select data-bt="sizingMode"' + tipAttr('sizing') + '><option value="fixedQty"' + (cfg.sizingMode === 'fixedQty' ? ' selected' : '') + '>qty</option>' +
-      '<option value="riskFraction"' + (cfg.sizingMode === 'riskFraction' ? ' selected' : '') + '>risk</option></select>';
-    strip += '<input data-bt="qty" type="number" step="any" value="' + esc(cfg.qty) + '" style="width:4em"' + tipAttr('qty') + '/>';
-    strip += '<input data-bt="startingEquity" type="number" step="any" value="' + esc(cfg.startingEquity) + '" style="width:6em"' + tipAttr('startEq') + '/>';
+    strip += '<div class="bt-acct">';
+    strip += '<label class="bt-field bt-field-mode"' + tipAttr('sizing') + '><span class="bt-field-lab">Method</span>' +
+      '<select class="bt-acct-mode" data-bt="sizingMode"><option value="capitalAllocation"' + (cfg.sizingMode === 'capitalAllocation' ? ' selected' : '') + '>Allocation</option>' +
+      '<option value="riskPercent"' + (cfg.sizingMode === 'riskPercent' ? ' selected' : '') + '>Risk</option></select></label>';
+    if (cfg.sizingMode === 'riskPercent') {
+      strip += btUnitField('Risk', 'risk', '',
+        '<input data-bt="riskPct" type="number" step="any" min="0" value="' + esc(pctView(cfg.riskFraction)) + '"/>', '%');
+    } else {
+      strip += btUnitField('Position', 'alloc', '',
+        '<input data-bt="allocationPct" type="number" step="any" min="0" value="' + esc(pctView(cfg.allocationFraction)) + '"/>', '%');
+    }
+    strip += btUnitField('Capital', 'startEq', '$',
+      '<input data-bt="startingEquity" type="text" inputmode="decimal" value="' + esc(formatMoney(cfg.startingEquity)) + '"/>', '');
+    strip += '</div>';
     strip += '<button type="button" class="bt-run" data-act="run"' + (state.running || full ? ' disabled' : '') + tipAttr('run') + '>' +
       (state.running ? 'Running…' : (full ? 'Session full' : 'Run')) + '</button>';
     strip += '<button type="button" data-act="sheet"' + tipAttr('settings') + '>Settings</button>';
@@ -1357,11 +1405,11 @@ const Backtester = (() => {
 
     if (state.sheetOpen) {
       strip += '<div class="bt-sheet">';
-      strip += lab('Risk fraction', '<input data-bt="riskFraction" type="number" step="any" value="' + esc(cfg.riskFraction) + '"' + tipAttr('risk') + '/>');
-      strip += lab('Taker', '<input data-bt="takerRate" type="number" step="any" value="' + esc(cfg.takerRate) + '"' + tipAttr('taker') + '/>');
+      strip += lab('Holding period (bars)', '<input data-bt="holdBars" type="number" min="0" step="1" value="' + esc(cfg.holdBars) + '"' + tipAttr('hold') + '/>');
+      strip += lab('Commission per fill %', '<input data-bt="commissionPct" type="number" step="any" value="' + esc(pctView(cfg.takerRate)) + '"' + tipAttr('commission') + '/>');
       strip += lab('Entry slip bps', '<input data-bt="entrySlippageBps" type="number" step="any" value="' + esc(cfg.entrySlippageBps) + '"' + tipAttr('eslip') + '/>');
       strip += lab('Exit slip bps', '<input data-bt="exitSlippageBps" type="number" step="any" value="' + esc(cfg.exitSlippageBps) + '"' + tipAttr('xslip') + '/>');
-      strip += lab('Concurrency', '<select data-bt="concurrentMode"' + tipAttr('conc') + '><option value="ignore"' + (cfg.concurrentMode === 'ignore' ? ' selected' : '') + '>ignore</option><option value="independent"' + (cfg.concurrentMode === 'independent' ? ' selected' : '') + '>independent</option></select>');
+      strip += lab('Concurrency', '<select data-bt="concurrentMode"' + tipAttr('conc') + '><option value="ignore"' + (cfg.concurrentMode === 'ignore' ? ' selected' : '') + '>Ignore</option><option value="independent"' + (cfg.concurrentMode === 'independent' ? ' selected' : '') + '>Independent</option></select>');
       strip += lab('Market', '<input data-bt="market" value="' + esc(cfg.market) + '"' + tipAttr('market') + '/>');
       strip += '</div>';
     }
@@ -1774,6 +1822,7 @@ const Backtester = (() => {
     ddSeriesFor, ddYRange, ddUnderwater, comparisonOrder, starIndexFromView, canOpenMicroscope, clampJournalHeight,
     clampBtWidth, overlayPayload, parseMarkerId, markerId, chartSvg,
     setSettingsOpen, openMicroscope, handoffChartPoint, ledgerHtml, distHtml,
+    parseMoney, formatMoney,
     runNow, selectRun, selectTrade, pinActive, deleteRun, loadSession, setFetch,
     _resetForTests, _setStateForTests, _setTipTimersForTests,
     getState() { return state; },

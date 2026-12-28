@@ -2,6 +2,7 @@ package starbacktest
 
 import (
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 
@@ -90,11 +91,7 @@ func Run(spec Spec, members []starlens.StarRef, k15 []exchange.Kline, minutes Mi
 			out.Signals = append(out.Signals, sig)
 			continue
 		}
-		qty := spec.Qty
-		if spec.SizingMode == SizingRiskFraction {
-			eq := spec.StartingEquity + realizedBefore(out.Trades, accepted, c.entryTime)
-			qty = eq * spec.RiskFraction / c.plannedR
-		}
+		qty := sizeQty(spec, c, equityAtEntry(spec, out.Trades, accepted, c.entryTime))
 		if !finitePositive(qty) {
 			sig.SkipCode = SkipNoQty
 			out.Signals = append(out.Signals, sig)
@@ -155,7 +152,7 @@ func occupied(accepted []candidate, entryTime int64) bool {
 		if !a.closed {
 			return true
 		}
-		if a.exitTime > entryTime {
+		if releaseAt(a) > entryTime {
 			return true
 		}
 	}
@@ -173,6 +170,73 @@ func realizedBefore(trades []Trade, accepted []candidate, entryTime int64) float
 		}
 	}
 	return sum
+}
+
+func realizedBeforeCausal(trades []Trade, accepted []candidate, entryTime int64) float64 {
+	var sum float64
+	for i, t := range trades {
+		if t.Status != StatusClosed || i >= len(accepted) {
+			continue
+		}
+		if accepted[i].closed && releaseAt(accepted[i]) <= entryTime {
+			sum += t.RealizedPnl
+		}
+	}
+	return sum
+}
+
+func equityAtEntry(spec Spec, trades []Trade, accepted []candidate, entryTime int64) float64 {
+	switch spec.SizingMode {
+	case SizingCapitalAllocation, SizingRiskPercent:
+		return spec.StartingEquity + realizedBeforeCausal(trades, accepted, entryTime)
+	case SizingRiskFraction:
+		return spec.StartingEquity + realizedBefore(trades, accepted, entryTime)
+	default:
+		return spec.StartingEquity
+	}
+}
+
+func sizeQty(spec Spec, c candidate, eq float64) float64 {
+	switch spec.SizingMode {
+	case SizingFixedQty:
+		return spec.Qty
+	case SizingRiskFraction:
+		if !finitePositive(c.plannedR) {
+			return 0
+		}
+		return eq * spec.RiskFraction / c.plannedR
+	case SizingCapitalAllocation:
+		if !finitePositive(c.entryPx) {
+			return 0
+		}
+		return eq * spec.AllocationFraction / c.entryPx
+	case SizingRiskPercent:
+		d := math.Abs(c.entryPx - c.stop)
+		if !finitePositive(d) || !finitePositive(c.entryPx) {
+			return 0
+		}
+		qty := eq * spec.RiskFraction / d
+		if qty*c.entryPx > eq {
+			return 0
+		}
+		return qty
+	default:
+		return 0
+	}
+}
+
+func releaseAt(c candidate) int64 {
+	if !c.closed {
+		return math.MaxInt64
+	}
+	if c.exitReason == ExitTime {
+		return timeExitAvailableAt(c.exitTime)
+	}
+	return c.exitTime
+}
+
+func timeExitAvailableAt(expiryOpen int64) int64 {
+	return expiryOpen + interval15mMs
 }
 
 func makeFill(id, tradeID, role string, t int64, ref, bps, px, qty, rate float64) Fill {
@@ -271,6 +335,22 @@ func simulatePath(spec Spec, ref starlens.StarRef, k15 []exchange.Kline, minutes
 			return candidate{}, err
 		}
 		if !exited {
+			if spec.HoldBars >= 1 && i == spec.HoldBars-1 {
+				cl, err := klineClose(k15, bar.OpenTime)
+				if err != nil {
+					return candidate{}, err
+				}
+				c.closed = true
+				c.exitTime = bar.OpenTime
+				c.exitReason = ExitTime
+				c.exitRef = cl
+				c.exitSlipBps = spec.ExitSlippageBps
+				c.exitPx = slip(c.long, false, cl, spec.ExitSlippageBps)
+				if !finitePositive(c.exitPx) {
+					return candidate{}, fmt.Errorf("starbacktest: exit price")
+				}
+				return c, nil
+			}
 			continue
 		}
 		c.closed = true
@@ -282,7 +362,6 @@ func simulatePath(spec Spec, ref starlens.StarRef, k15 []exchange.Kline, minutes
 		if !finitePositive(c.exitPx) {
 			return candidate{}, fmt.Errorf("starbacktest: exit price")
 		}
-		_ = i
 		return c, nil
 	}
 	c.incomplete = IncompleteDataEnd
@@ -430,4 +509,12 @@ func klineIndex(k15 []exchange.Kline, open int64) int {
 		}
 	}
 	return -1
+}
+
+func klineClose(k15 []exchange.Kline, open int64) (float64, error) {
+	i := klineIndex(k15, open)
+	if i < 0 || !finitePositive(k15[i].Close) {
+		return 0, fmt.Errorf("starbacktest: expiry close")
+	}
+	return k15[i].Close, nil
 }
