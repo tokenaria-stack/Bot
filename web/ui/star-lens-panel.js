@@ -926,7 +926,11 @@ const StarLens = (() => {
   }
 
   function leafKey(c) {
-    return JSON.stringify(stripEventDirection(c || {}));
+    const x = stripEventDirection(c || {});
+    if (x.kind === 'rsx_extreme_fast' || x.kind === 'rsx_extreme_steps') {
+      return x.kind + ':' + String(x.interval || '');
+    }
+    return JSON.stringify(x);
   }
 
   function flattenExpr(expr) {
@@ -5246,6 +5250,7 @@ const StarLens = (() => {
     removeById,
     refreshDraftViews,
     toggleEventRow,
+    applyEventControl,
     selectedIds,
     stripEventDirection,
     sectionInterval,

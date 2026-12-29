@@ -141,6 +141,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## LENS-EVENT-CLAUSE-GROUP-PRESERVATION-FIX-1 — Fast/Steps stay in custom groups (Dec 2026)
+
+**Context:** Editing Extreme Fast or Extreme Steps settings inside a custom ANY OF (or ALL OF) group dropped the leaf from the group and appended it under All conditions (root ALL OF). Stage 1 audit: `reconcileExpr` keyed leaves by full clause JSON, so a parameter change looked like a new condition.
+
+**Decision:** For `rsx_extreme_fast` and `rsx_extreme_steps`, `leafKey` is `kind` + `interval`. Parameter edits update the existing leaf in place (id, parent, siblings, operator preserved). Other clause kinds still use JSON identity. Fast/Steps math, Go Evaluate/Explain, and `defaultExpr` auto-pair are unchanged. Test: `node web/star_lens_panel_test.js`.
+
+**Rejected:** Matching every clause kind by a generic slot registry — **Reason:** continuous bound edits share the same `reconcileExpr` defect class but were out of this freeze. Redesigning the expression tree — **Reason:** the catalog write path was already slot-stable; only custom-tree reconcile was wrong. Treating Timer/Cross50 as part of this freeze — **Reason:** grouping defect first.
+
+**Consequences:** Frozen after origin match. Do not reopen except a real grouping defect. Continuous grouped-leaf bound edits remain a known limitation, not this freeze. Condition expansion (`STAR-LENS-CONDITION-ONBOARDING-AND-RSX-EXPANSION-1`) stays unstarted.
+
+---
+
 ## LENS-GROUP-SELECTION-OPERATOR-FIX-1 — Group-as operator retention (Dec 2026)
 
 **Context:** After selecting two All Conditions rows, choosing Any of in the selection toolbar immediately reverted to All of. Changing an already created group's operator worked.

@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## LENS-EVENT-CLAUSE-GROUP-PRESERVATION-FIX-1
+
+- Operator accepted: custom ANY OF / ALL OF membership is preserved when Fast/Steps settings change. `leafKey` for those kinds is `kind` + `interval`, not full JSON. Tests: `node web/star_lens_panel_test.js`. Continuous grouped-leaf edits remain out of freeze.
+
 ## CHART-DEFAULT-VISIBLE-BARS-300-1
 
 - Operator accepted freeze: default visible bars 150 → 300 (`HEALTHY_VISIBLE_BARS`). Fresh LIVE and invalid-seed fallback only. Saved VIEW and TF-switch preserve unchanged. Tests: `node web/time_camera_test.js`, `node web/viewport_history_tf_switch_test.js`, `node web/viewport_preserve_prepend_test.js`, `node web/chart_v5_ch2_test.js`, `node web/extra_slot_microscope_test.js`. Checkpoint `f5cdd7a`.

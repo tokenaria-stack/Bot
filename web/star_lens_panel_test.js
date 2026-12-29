@@ -3182,6 +3182,135 @@ async function main() {
     }
   });
 
+  await test('custom ANY OF keeps Fast/Steps after event settings edit', async () => {
+    function dummyRoot() {
+      const map = {
+        '[data-draft-list]': { innerHTML: '', textContent: '' },
+        '[data-draft-count]': { textContent: '' },
+        '[data-coord-list]': { innerHTML: '' },
+        '[data-coord-search]': { value: '' },
+        '[data-coord-panel]': { hidden: true },
+        '[data-show]': { checked: false },
+        '[data-save-name]': { value: '' },
+      };
+      return {
+        querySelector(sel) {
+          return map[sel] || { value: '', checked: false, textContent: '', innerHTML: '', hidden: false, disabled: false };
+        },
+        querySelectorAll() { return []; },
+      };
+    }
+    function eventEl(attrs) {
+      return {
+        value: attrs.value != null ? String(attrs.value) : '',
+        checked: !!attrs.checked,
+        parentNode: null,
+        getAttribute(name) {
+          if (Object.prototype.hasOwnProperty.call(attrs, name)) return attrs[name];
+          return null;
+        },
+      };
+    }
+    function leaves(node, out) {
+      out = out || [];
+      if (!node) return out;
+      if (node.clause) out.push(node);
+      (node.children || []).forEach((ch) => leaves(ch, out));
+      return out;
+    }
+    const root = dummyRoot();
+    StarLens._resetForTests();
+    StarLens.setPersistEnabled(false);
+    global.document = { getElementById(id) { return id === 'star-lens' ? root : null; } };
+    StarLens.init({
+      fetchEval: async () => ({
+        population: 1, lensPass: 1, chartView: 0, discovery: 0, holdout: 0, pass: [], numbers: [], events: [],
+      }),
+    });
+    try {
+      const r1 = { kind: 'r', level: 1, state: 'reached' };
+      StarLens.setDraftClauses([StarLens.defaultFastClause('15m'), r1]);
+      let ids = leaves(StarLens.getDraftExpr()).map((n) => n.id);
+      assert.strictEqual(StarLens.groupSelected(ids, 'any_of'), true);
+      let expr = StarLens.getDraftExpr();
+      assert.strictEqual(expr.children[0].op, 'any_of');
+      const fastId = leaves(expr).find((n) => n.clause.kind === 'rsx_extreme_fast').id;
+      const rId = leaves(expr).find((n) => n.clause.kind === 'r').id;
+      await StarLens.applyEventControl(root, eventEl({
+        'data-rsx-kind': 'rsx_extreme_fast',
+        'data-rsx-tf': '15m',
+        'data-rsx-n': '12',
+        value: 12,
+      }));
+      expr = StarLens.getDraftExpr();
+      assert.strictEqual(expr.children.length, 1);
+      assert.strictEqual(expr.children[0].op, 'any_of');
+      assert.strictEqual(expr.children[0].children.length, 2);
+      assert.strictEqual(leaves(expr).find((n) => n.clause.kind === 'rsx_extreme_fast').id, fastId);
+      assert.strictEqual(leaves(expr).find((n) => n.clause.kind === 'r').id, rId);
+      assert.strictEqual(leaves(expr).find((n) => n.clause.kind === 'rsx_extreme_fast').clause.n, 12);
+
+      StarLens._resetForTests();
+      StarLens.setPersistEnabled(false);
+      StarLens.setDraftClauses([StarLens.defaultStepsClause('15m'), r1]);
+      ids = leaves(StarLens.getDraftExpr()).map((n) => n.id);
+      assert.strictEqual(StarLens.groupSelected(ids, 'any_of'), true);
+      expr = StarLens.getDraftExpr();
+      const stepsId = leaves(expr).find((n) => n.clause.kind === 'rsx_extreme_steps').id;
+      const rId2 = leaves(expr).find((n) => n.clause.kind === 'r').id;
+      await StarLens.applyEventControl(root, eventEl({
+        'data-rsx-kind': 'rsx_extreme_steps',
+        'data-rsx-tf': '15m',
+        'data-rsx-min-bars': '9',
+        value: 9,
+      }));
+      expr = StarLens.getDraftExpr();
+      assert.strictEqual(expr.children[0].op, 'any_of');
+      assert.strictEqual(expr.children[0].children.length, 2);
+      assert.strictEqual(leaves(expr).find((n) => n.clause.kind === 'rsx_extreme_steps').id, stepsId);
+      assert.strictEqual(leaves(expr).find((n) => n.clause.kind === 'r').id, rId2);
+      assert.strictEqual(leaves(expr).find((n) => n.clause.kind === 'rsx_extreme_steps').clause.minBarsToExit, 9);
+
+      StarLens._resetForTests();
+      StarLens.setPersistEnabled(false);
+      StarLens.setDraftClauses([StarLens.defaultFastClause('15m'), StarLens.defaultStepsClause('15m')]);
+      expr = StarLens.getDraftExpr();
+      assert.strictEqual(expr.children[0].op, 'any_of');
+      await StarLens.applyEventControl(root, eventEl({
+        'data-rsx-kind': 'rsx_extreme_fast',
+        'data-rsx-tf': '15m',
+        'data-rsx-n': '11',
+        value: 11,
+      }));
+      expr = StarLens.getDraftExpr();
+      assert.strictEqual(expr.op, 'all_of');
+      assert.strictEqual(expr.children.length, 1);
+      assert.strictEqual(expr.children[0].op, 'any_of');
+      assert.strictEqual(expr.children[0].children.length, 2);
+      assert.strictEqual(leaves(expr).find((n) => n.clause.kind === 'rsx_extreme_fast').clause.n, 11);
+
+      StarLens._resetForTests();
+      StarLens.setPersistEnabled(false);
+      StarLens.setDraftClauses([StarLens.defaultFastClause('15m'), r1]);
+      ids = leaves(StarLens.getDraftExpr()).map((n) => n.id);
+      assert.strictEqual(StarLens.groupSelected(ids, 'all_of'), true);
+      expr = StarLens.getDraftExpr();
+      assert.strictEqual(expr.children[0].op, 'all_of');
+      await StarLens.applyEventControl(root, eventEl({
+        'data-rsx-kind': 'rsx_extreme_fast',
+        'data-rsx-tf': '15m',
+        'data-rsx-n': '7',
+        value: 7,
+      }));
+      expr = StarLens.getDraftExpr();
+      assert.strictEqual(expr.children[0].op, 'all_of');
+      assert.strictEqual(expr.children[0].children.length, 2);
+      assert.strictEqual(leaves(expr).find((n) => n.clause.kind === 'rsx_extreme_fast').clause.n, 7);
+    } finally {
+      delete global.document;
+    }
+  });
+
   console.log('ALL PASS');
 }
 
