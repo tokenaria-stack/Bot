@@ -231,7 +231,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **POPULATION-LENS-DISPLAY-V2 ✅ frozen.** Report `research/cleanup/POPULATION-LENS-DISPLAY-V2.txt`. Population Stars sit on the 15m candle, green up / red down. The rail scrolls. Show is not Save.
 
-**STAR-LENS-RSX-CROSS50-1 ✅ frozen (SHA-record follows).** `rsx_cross50`; latest 50-line crossing; N lifespan; ClosedRSXSource. Timer/Div parked.
+**STAR-LENS-RSX-CROSS50-1 ✅ frozen `f5dc38a`.** `rsx_cross50`; latest 50-line crossing; N lifespan; ClosedRSXSource. Timer/Div parked.
 
 **STAR-LENS-RSX-EXTREME-MEDIUM-SEMANTICS-AND-INPUT-FIX-1 ✅ frozen `b31176a`.** Fast+Medium max Dwell; Search Window clamp; Steps floor `N+2` unchanged.
 

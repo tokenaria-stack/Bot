@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Connecting Lens to FeatureRuntime2 — **Reason:** different event-age and TF semantics. Qualifying while RSX sits above/below 50 — **Reason:** this is an event, not a state. Falling back to an older crossing when the latest is age 0 — **Reason:** a newer event exists.
 
-**Consequences:** Operator accepted; freeze SHA on the freeze commit. Timer / Div remain parked. Strategy Builder sequential composition is not this freeze.
+**Consequences:** Frozen `f5dc38a`. Timer / Div remain parked. Strategy Builder sequential composition is not this freeze.
 
 ---
 

@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## STAR-LENS-RSX-CROSS50-1
 
-- Operator accepted freeze: `rsx_cross50` on ClosedRSXSource; LONG/SHORT 50-line crossing; N lifespan `1 ≤ T−E ≤ N`; latest matching crossing wins. No Search Window. Fast/Medium/Steps unchanged. Tests: `go test ./forecast/starlens/ -count=1`, `node web/star_lens_panel_test.js`, `node web/star_inspection_conditions_test.js`. Checkpoint SHA-record follows.
+- Operator accepted freeze: `rsx_cross50` on ClosedRSXSource; LONG/SHORT 50-line crossing; N lifespan `1 ≤ T−E ≤ N`; latest matching crossing wins. No Search Window. Fast/Medium/Steps unchanged. Tests: `go test ./forecast/starlens/ -count=1`, `node web/star_lens_panel_test.js`, `node web/star_inspection_conditions_test.js`. Checkpoint `f5dc38a`.
 
 ## STAR-LENS-RSX-EXTREME-MEDIUM-SEMANTICS-AND-INPUT-FIX-1
 
