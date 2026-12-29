@@ -108,15 +108,18 @@ const StarLens = (() => {
     popPicker: 'Opens the population tree: BASED built-ins and saved snapshots. Left-click loads a saved definition; built-ins set the parent.',
     showStars: 'When on, paints the current lens Stars on the 15m chart. Off leaves the chart empty of Stars.',
     aligned4: 'Replaces the whole draft with four same-direction VWEMA-slope conditions (15m, 1h, 4h, 1d). Save stores one child.',
-    rsxFast: 'Detects a short RSX critical-zone episode with an exact configured dwell before the first exit from the critical zone. Polarity follows the Star: up uses the 30 zone, down uses the 70 zone.',
+    rsxFast: 'Detects a short RSX critical-zone episode whose visit is no longer than the configured Dwell (1–3 closed bars). Shorter visits also qualify. Polarity follows the Star: up uses the 30 zone, down uses the 70 zone.',
+    rsxMed: 'Detects an RSX critical-zone episode whose visit is no longer than the configured Dwell (any positive length the Search Window can reconstruct). Shorter visits also qualify. Polarity follows the Star: up uses the 30 zone, down uses the 70 zone.',
     rsxSteps: 'Detects an RSX critical-zone recovery episode and characterizes the path from the episode extreme to its exit. Polarity follows the Star color.',
-    rsxDwell: 'Exact number of closed RSX bars inside the critical zone. Allowed values: 1, 2 or 3. The exit bar is not included.',
-    rsxN: 'Event lifespan in closed bars after the exit. The exit bar itself is not valid.',
-    rsxSearch: 'Maximum historical range used to reconstruct the episode body. This is not the event\'s validity lifespan.',
+    rsxDwell: 'Maximum number of consecutive closed RSX bars permitted inside the critical zone. Shorter episodes also qualify; longer episodes are rejected. Fast allows 1, 2 or 3.',
+    rsxDwellMed: 'Maximum number of consecutive closed RSX bars permitted inside the critical zone. Shorter episodes also qualify; longer episodes are rejected.',
+    rsxN: 'Event lifespan in subsequent closed bars after the episode exit. The exit bar itself is not valid.',
+    rsxSearch: 'Historical closed RSX bars used to reconstruct the complete critical-zone episode. The window must include the episode entry and a bar before entry. N determines how long after exit the event remains eligible for a Star.',
+    rsxSearchSteps: 'Historical closed RSX bars used to reconstruct the complete Extreme Steps episode, from critical-zone entry through exit. If the window starts inside an existing episode, the entry and peak cannot be established and the result is unavailable. N determines how long after exit the event remains eligible for a Star.',
     rsxBreak: 'Minimum slowing of the recovery, then a bend the other way. 0% allows a smooth recovery. Higher is stricter. Above 100% requires a reversal.',
-    rsxMinBars: 'Minimum closed bars from the final extremum to the zone exit. Independent of N.',
+    rsxMinBars: 'Minimum closed bars from the peak (final extremum) to the zone exit. This is not N and not Search Window.',
     rsxExitAccel: 'When on, the last bar toward the exit must be at least as fast as the bar before it. No tolerance.',
-    rsxGear: 'Advanced settings for this Extreme Fast or Extreme Steps row only.',
+    rsxGear: 'Advanced settings for this Extreme Fast, Extreme Medium, or Extreme Steps row only.',
     conditionsFold: 'All of: every line must pass. Any of: at least one line may pass. Click a row to inspect its parent-population count.',
     catalogHelp: 'Research coordinates. Labels are display only. Save stores the Field ID.',
     catalogSearch: 'Filters the coordinate list by name or Field ID. It does not change the draft.',
@@ -513,6 +516,10 @@ const StarLens = (() => {
     if (c.kind === 'rsx_extreme_fast') {
       const tf = c.interval === '1d' ? '1D' : (c.interval || '');
       return tf + ' Extreme Fast dwell ' + c.dwell + ' N ' + c.n;
+    }
+    if (c.kind === 'rsx_extreme_med') {
+      const tf = c.interval === '1d' ? '1D' : (c.interval || '');
+      return tf + ' Extreme Medium dwell ' + c.dwell + ' N ' + c.n;
     }
     if (c.kind === 'rsx_extreme_steps') {
       const tf = c.interval === '1d' ? '1D' : (c.interval || '');
@@ -927,7 +934,7 @@ const StarLens = (() => {
 
   function leafKey(c) {
     const x = stripEventDirection(c || {});
-    if (x.kind === 'rsx_extreme_fast' || x.kind === 'rsx_extreme_steps') {
+    if (x.kind === 'rsx_extreme_fast' || x.kind === 'rsx_extreme_med' || x.kind === 'rsx_extreme_steps') {
       return x.kind + ':' + String(x.interval || '');
     }
     return JSON.stringify(x);
@@ -1040,6 +1047,14 @@ const StarLens = (() => {
         && (dwell === 1 || dwell === 2 || dwell === 3)
         && n >= 1 && search >= n + dwell + 2;
     }
+    if (c.kind === 'rsx_extreme_med') {
+      const dwell = Number(c.dwell);
+      const n = Number(c.n);
+      const search = Number(c.searchBars);
+      return (c.interval === '15m' || c.interval === '1h' || c.interval === '4h' || c.interval === '1d')
+        && Number.isInteger(dwell) && dwell >= 1
+        && n >= 1 && search >= n + dwell + 2;
+    }
     if (c.kind === 'rsx_extreme_steps') {
       const n = Number(c.n);
       const search = Number(c.searchBars);
@@ -1060,7 +1075,7 @@ const StarLens = (() => {
   }
 
   function isRsxEvent(c) {
-    return !!(c && (c.kind === 'rsx_extreme_fast' || c.kind === 'rsx_extreme_steps'));
+    return !!(c && (c.kind === 'rsx_extreme_fast' || c.kind === 'rsx_extreme_med' || c.kind === 'rsx_extreme_steps'));
   }
 
   function stripEventDirection(c) {
@@ -1080,6 +1095,11 @@ const StarLens = (() => {
     return { kind: 'rsx_extreme_fast', interval: tf, dwell: 2, n: 8, searchBars: 16 };
   }
 
+  function defaultMedClause(interval) {
+    const tf = interval || '15m';
+    return { kind: 'rsx_extreme_med', interval: tf, dwell: 4, n: 8, searchBars: 16 };
+  }
+
   function defaultStepsClause(interval) {
     const tf = interval || '15m';
     return {
@@ -1090,7 +1110,9 @@ const StarLens = (() => {
   }
 
   function defaultEventClause(kind, interval) {
-    return kind === 'rsx_extreme_steps' ? defaultStepsClause(interval) : defaultFastClause(interval);
+    if (kind === 'rsx_extreme_steps') return defaultStepsClause(interval);
+    if (kind === 'rsx_extreme_med') return defaultMedClause(interval);
+    return defaultFastClause(interval);
   }
 
   function workspaceSnapshot(root) {
@@ -1381,6 +1403,7 @@ const StarLens = (() => {
   function clauseTitle(c) {
     if (!c || !c.kind) return 'Condition';
     if (c.kind === 'rsx_extreme_fast') return 'Extreme Fast';
+    if (c.kind === 'rsx_extreme_med') return 'Extreme Medium';
     if (c.kind === 'rsx_extreme_steps') return 'Extreme Steps';
     if (c.kind === 'continuous' && c.field) {
       return fieldLabel(c.field) + ' ' + (c.cmp || '') + ' ' + formatBoundLabel(toDisplayBound(c.field, c.bound));
@@ -1391,6 +1414,10 @@ const StarLens = (() => {
   function clauseMeta(c) {
     if (!c) return '';
     if (c.kind === 'rsx_extreme_fast') {
+      const tf = c.interval === '1d' ? '1D' : (c.interval || '');
+      return tf + ' · Dwell ' + c.dwell + ' · N ' + c.n;
+    }
+    if (c.kind === 'rsx_extreme_med') {
       const tf = c.interval === '1d' ? '1D' : (c.interval || '');
       return tf + ' · Dwell ' + c.dwell + ' · N ' + c.n;
     }
@@ -1415,6 +1442,7 @@ const StarLens = (() => {
     if (!node) return 'item';
     if (node.clause) {
       if (node.clause.kind === 'rsx_extreme_fast') return 'Fast';
+      if (node.clause.kind === 'rsx_extreme_med') return 'Medium';
       if (node.clause.kind === 'rsx_extreme_steps') return 'Steps';
       return clauseLabel(node.clause) || 'item';
     }
@@ -2749,7 +2777,7 @@ const StarLens = (() => {
 
   function bumpSearch(c) {
     const out = Object.assign({}, c);
-    if (out.kind === 'rsx_extreme_fast') {
+    if (out.kind === 'rsx_extreme_fast' || out.kind === 'rsx_extreme_med') {
       const min = Number(out.n) + Number(out.dwell) + 2;
       if (!(Number(out.searchBars) >= min)) out.searchBars = min;
     } else {
@@ -2815,14 +2843,56 @@ const StarLens = (() => {
       refreshStepsPreview(interval);
       return null;
     }
-    if (!writeEventClause(kind, interval, patch)) return null;
+    const next = writeEventClause(kind, interval, patch);
+    if (!next) {
+      if (isRsxTypedNumber(el)) restoreRsxNumber(el, kind, interval);
+      return null;
+    }
     persistSoon(root);
     commitDraftMirror();
+    if (isRsxTypedNumber(el)) {
+      syncRsxRow(el, next);
+      if (root) paintDraftList(root);
+      refreshStepsPreview(interval);
+      return scheduleEvaluate();
+    }
     if (root && !sliding) paintDraftList(root);
     refreshStepsPreview(interval);
     if (sliding) return scheduleEvaluate();
     if (root) renderCatalog(root, state.catalog);
     return evaluate();
+  }
+
+  function isRsxTypedNumber(el) {
+    if (!el || !el.getAttribute || el.getAttribute('data-rsx-kind') == null) return false;
+    if (!el.tagName || el.tagName !== 'INPUT') return false;
+    const typ = String(el.type || '').toLowerCase();
+    if (typ === 'checkbox' || typ === 'range') return false;
+    return el.getAttribute('data-rsx-n') != null
+      || el.getAttribute('data-rsx-search') != null
+      || el.getAttribute('data-rsx-dwell') != null;
+  }
+
+  function restoreRsxNumber(el, kind, interval) {
+    const cur = eventSettings(kind, interval);
+    if (el.getAttribute('data-rsx-n') != null) el.value = String(cur.n);
+    if (el.getAttribute('data-rsx-search') != null) el.value = String(cur.searchBars);
+    if (el.getAttribute('data-rsx-dwell') != null) el.value = String(cur.dwell);
+  }
+
+  function syncRsxRow(el, next) {
+    if (!next) return;
+    if (el.getAttribute('data-rsx-n') != null) el.value = String(next.n);
+    if (el.getAttribute('data-rsx-search') != null) el.value = String(next.searchBars);
+    if (el.getAttribute('data-rsx-dwell') != null) el.value = String(next.dwell);
+    const row = el.closest ? el.closest('.star-rsx-event') : null;
+    if (!row) return;
+    const nEl = row.querySelector('[data-rsx-n]');
+    const sEl = row.querySelector('[data-rsx-search]');
+    const dEl = row.querySelector('[data-rsx-dwell]');
+    if (nEl) nEl.value = String(next.n);
+    if (sEl) sEl.value = String(next.searchBars);
+    if (dEl && dEl.tagName === 'INPUT') dEl.value = String(next.dwell);
   }
 
   function stepsPreviewSvg(sample) {
@@ -2888,7 +2958,7 @@ const StarLens = (() => {
 
   function rsxEventNeedle(q) {
     if (!q) return true;
-    return 'extreme fast steps dwell search break bars'.indexOf(q) >= 0;
+    return 'extreme fast medium med steps dwell search break bars'.indexOf(q) >= 0;
   }
 
   function stepsV2Html(c, interval) {
@@ -2920,8 +2990,13 @@ const StarLens = (() => {
           ' <select data-rsx-dwell data-rsx-kind="' + kind + '" data-rsx-tf="' + interval + '">' +
           [1, 2, 3].map((d) => '<option value="' + d + '"' + (Number(c.dwell) === d ? ' selected' : '') + '>' + d + '</option>').join('') +
           '</select></label>'
-        : '<span class="star-rsx-dwell" aria-hidden="true"></span>';
-      const search = '<label class="star-rsx-mini">' + xh('rsxSearch', 'Search') +
+        : kind === 'rsx_extreme_med'
+          ? '<label class="star-rsx-mini star-rsx-dwell">' + xh('rsxDwellMed', 'Dwell') +
+            ' <input class="star-rsx-num" data-rsx-dwell data-rsx-kind="' + kind + '" data-rsx-tf="' + interval +
+            '" type="number" min="1" step="1" value="' + escapeText(String(c.dwell)) + '"></label>'
+          : '<span class="star-rsx-dwell" aria-hidden="true"></span>';
+      const searchTip = kind === 'rsx_extreme_steps' ? 'rsxSearchSteps' : 'rsxSearch';
+      const search = '<label class="star-rsx-mini">' + xh(searchTip, 'Search Window') +
         ' <input class="star-rsx-num" data-rsx-search data-rsx-kind="' + kind + '" data-rsx-tf="' + interval +
         '" type="number" min="3" step="1" value="' + escapeText(String(c.searchBars)) + '"></label>';
       const stepsOpen = kind === 'rsx_extreme_steps'
@@ -2949,6 +3024,7 @@ const StarLens = (() => {
         '</div>';
     };
     return row('rsx_extreme_fast', 'Extreme Fast', 'rsxFast') +
+      row('rsx_extreme_med', 'Extreme Medium', 'rsxMed') +
       row('rsx_extreme_steps', 'Extreme Steps', 'rsxSteps');
   }
 
@@ -4718,6 +4794,13 @@ const StarLens = (() => {
       replaceFormOwnedInDraft(root);
       evaluate();
     });
+    root.addEventListener('keydown', (ev) => {
+      if (state.mode !== 'build') return;
+      if (ev.key !== 'Enter') return;
+      if (!isRsxTypedNumber(ev.target)) return;
+      ev.preventDefault();
+      applyEventControl(root, ev.target);
+    });
     root.addEventListener('input', (ev) => {
       if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-save-name') != null) {
         state.nameTouched = true;
@@ -5185,6 +5268,7 @@ const StarLens = (() => {
     fieldLabel,
     validClause,
     defaultFastClause,
+    defaultMedClause,
     defaultStepsClause,
     defaultExpr,
     flattenExpr,

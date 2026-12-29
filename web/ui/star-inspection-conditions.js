@@ -44,6 +44,9 @@ const StarInspectionConditions = (() => {
     if (c.kind === 'rsx_extreme_fast') {
       return (formatTf(c.interval) + ' Extreme Fast').trim();
     }
+    if (c.kind === 'rsx_extreme_med') {
+      return (formatTf(c.interval) + ' Extreme Medium').trim();
+    }
     if (c.kind === 'rsx_extreme_steps') {
       return (formatTf(c.interval) + ' Extreme Steps').trim();
     }
@@ -85,7 +88,7 @@ const StarInspectionConditions = (() => {
     const result = item && item.result;
     const kind = c && c.kind;
     if (result === 'unavailable') {
-      if (kind === 'rsx_extreme_fast' || kind === 'rsx_extreme_steps') {
+      if (kind === 'rsx_extreme_fast' || kind === 'rsx_extreme_med' || kind === 'rsx_extreme_steps') {
         return 'Required data or a complete causal event was not available.';
       }
       if (kind === 'continuous' || kind === 'same_direction') return 'Value not observed.';
@@ -95,7 +98,7 @@ const StarInspectionConditions = (() => {
       return 'Required data was not available.';
     }
     if (result === 'fail') {
-      if (kind === 'rsx_extreme_fast' || kind === 'rsx_extreme_steps') {
+      if (kind === 'rsx_extreme_fast' || kind === 'rsx_extreme_med' || kind === 'rsx_extreme_steps') {
         return 'No matching episode in the search window.';
       }
       return 'Condition evaluated and did not hold.';
@@ -113,7 +116,7 @@ const StarInspectionConditions = (() => {
     const lines = [];
     if (!c) return lines;
     lines.push(reasonLine(item));
-    if (c.kind === 'rsx_extreme_fast') {
+    if (c.kind === 'rsx_extreme_fast' || c.kind === 'rsx_extreme_med') {
       const dir = dirLabel(ev && ev.direction);
       if (dir) lines.push(dir);
       const dwellNeed = c.dwell != null ? c.dwell : (ev && ev.dwell);

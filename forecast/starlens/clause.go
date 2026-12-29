@@ -14,6 +14,7 @@ const (
 	KindStop            = "stop"
 	KindSameDirection   = "same_direction"
 	KindRSXExtremeFast  = "rsx_extreme_fast"
+	KindRSXExtremeMed   = "rsx_extreme_med"
 	KindRSXExtremeSteps = "rsx_extreme_steps"
 )
 
@@ -121,7 +122,7 @@ func (c Clause) validate() error {
 		if _, ok := knownField(c.Field); !ok {
 			return fmt.Errorf("starlens: same_direction field %q", c.Field)
 		}
-	case KindRSXExtremeFast, KindRSXExtremeSteps:
+	case KindRSXExtremeFast, KindRSXExtremeMed, KindRSXExtremeSteps:
 		return c.validateExtreme()
 	default:
 		return fmt.Errorf("starlens: clause kind %q", c.Kind)
@@ -172,6 +173,8 @@ func (c Clause) key() string {
 		return "d:" + c.Field
 	case KindRSXExtremeFast:
 		return fmt.Sprintf("fast:%s:%d:%d:%d", c.Interval, c.Dwell, c.N, c.SearchBars)
+	case KindRSXExtremeMed:
+		return fmt.Sprintf("med:%s:%d:%d:%d", c.Interval, c.Dwell, c.N, c.SearchBars)
 	case KindRSXExtremeSteps:
 		ms, ps, mr := 0.0, 0.0, 0.0
 		if c.MinStepDelta != nil {
@@ -276,7 +279,7 @@ func (c Clause) holdsSource(row Row, src ClosedRSXSource) (bool, error) {
 		}
 	case KindSameDirection:
 		return holdSameDirection(row, c.Field)
-	case KindRSXExtremeFast, KindRSXExtremeSteps:
+	case KindRSXExtremeFast, KindRSXExtremeMed, KindRSXExtremeSteps:
 		verdict, _, err := c.extremeVerdict(row, src)
 		if err != nil {
 			return false, err

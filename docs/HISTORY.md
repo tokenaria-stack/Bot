@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## STAR-LENS-RSX-EXTREME-MEDIUM-SEMANTICS-AND-INPUT-FIX-1
+
+- Operator accepted freeze: Fast and Medium Dwell is maximum duration (`1 ≤ actualDwell ≤ configuredDwell`); Fast still 1–3; Medium unrestricted positive integer; Steps Search `N+2` unchanged; numeric Search/N/Dwell commit without catalog rebuild. V1 exact-Dwell superseded. Tests: `go test ./forecast/starlens/ -count=1`, `node web/star_lens_panel_test.js`. Checkpoint SHA-record follows.
+
 ## LENS-EVENT-CLAUSE-GROUP-PRESERVATION-FIX-1
 
 - Operator accepted: custom ANY OF / ALL OF membership is preserved when Fast/Steps settings change. `leafKey` for those kinds is `kind` + `interval`, not full JSON. Tests: `node web/star_lens_panel_test.js`. Continuous grouped-leaf edits remain out of freeze. Checkpoint `7cd286f`.

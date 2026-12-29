@@ -53,6 +53,13 @@ func fastClause(dwell, n, search int) Clause {
 	}
 }
 
+func medClause(dwell, n, search int) Clause {
+	return Clause{
+		Kind: KindRSXExtremeMed, Interval: "15m", Direction: "bull",
+		Dwell: dwell, N: n, SearchBars: search,
+	}
+}
+
 func stepsClause(n, search int) Clause {
 	return Clause{
 		Kind: KindRSXExtremeSteps, Interval: "15m", Direction: "bull",
@@ -74,46 +81,43 @@ func pad50(head []float64, extra int) []float64 {
 	return out
 }
 
-func TestFastDwellExact(t *testing.T) {
-	// 50,20,50 dwell 1; 50,20,20,50 dwell 2; 50,20,20,20,50 dwell 3.
-	rsx := pad50([]float64{
-		50, 20, 50,
-		50, 20, 20, 50,
-		50, 20, 20, 20, 50,
-	}, 20)
-	s := src15(rsx)
-	series := s["15m"]
-	for _, tc := range []struct {
-		dwell  int
-		i      int
-		n      int
-		search int
-	}{
-		{1, 10, 8, 11},
-		{2, 12, 8, 12},
-		{3, 16, 8, 13},
-	} {
-		c := fastClause(tc.dwell, tc.n, tc.search)
-		row := eventRow(series, tc.i)
-		parent, err := OutcomeUniverse([]Row{row})
-		if err != nil {
-			t.Fatal(err)
+func TestFastDwellMax(t *testing.T) {
+	poke := func(inside int) []float64 {
+		rsx := make([]float64, 40)
+		for i := range rsx {
+			rsx[i] = 50
 		}
-		got, err := EvaluateSource(parent, []Row{row}, []Clause{c}, s)
-		if err != nil {
-			t.Fatal(err)
+		for k := 0; k < inside; k++ {
+			rsx[16+k] = 20
 		}
-		if len(got.Pass) != 1 {
-			t.Fatalf("dwell %d pass %d", tc.dwell, len(got.Pass))
+		return rsx
+	}
+	check := func(inside, dwell int, want string) {
+		t.Helper()
+		rsx := poke(inside)
+		s := src15(rsx)
+		exit := 16 + inside
+		row := eventRow(s["15m"], exit+4)
+		c := fastClause(dwell, 8, 16)
+		if err := c.validate(); err != nil {
+			t.Fatal(err)
 		}
 		views, err := ExplainSource(row, []Clause{c}, s)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if views[0].Result != VerdictPass || views[0].Event == nil || views[0].Event.DwellBars != tc.dwell {
-			t.Fatalf("dwell %d explain %+v", tc.dwell, views[0])
+		if views[0].Result != want {
+			t.Fatalf("inside %d dwell %d got %s want %s", inside, dwell, views[0].Result, want)
 		}
 	}
+	check(1, 1, VerdictPass)
+	check(1, 2, VerdictPass)
+	check(1, 3, VerdictPass)
+	check(2, 1, VerdictFail)
+	check(2, 2, VerdictPass)
+	check(2, 3, VerdictPass)
+	check(3, 3, VerdictPass)
+	check(4, 3, VerdictFail)
 }
 
 func TestFastInvalidDwell(t *testing.T) {
@@ -763,6 +767,191 @@ func TestShortSearchUnavailable(t *testing.T) {
 	series := s["15m"]
 	row := eventRow(series, 3)
 	c := fastClause(1, 8, 16)
+	views, err := ExplainSource(row, []Clause{c}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views[0].Result != VerdictUnavailable {
+		t.Fatalf("got %s", views[0].Result)
+	}
+}
+
+func TestMedDwellExactAndRejects(t *testing.T) {
+	if err := medClause(0, 8, 16).validate(); err == nil {
+		t.Fatal("dwell 0")
+	}
+	if err := medClause(-1, 8, 16).validate(); err == nil {
+		t.Fatal("dwell -1")
+	}
+	if err := medClause(4, 8, 13).validate(); err == nil {
+		t.Fatal("searchBars")
+	}
+	if err := medClause(4, 8, 14).validate(); err != nil {
+		t.Fatal(err)
+	}
+	if err := medClause(8, 8, 18).validate(); err != nil {
+		t.Fatal(err)
+	}
+	if err := fastClause(4, 8, 16).validate(); err == nil {
+		t.Fatal("fast dwell 4")
+	}
+
+	rsx := make([]float64, 40)
+	for i := range rsx {
+		rsx[i] = 50
+	}
+	for i := 10; i <= 13; i++ {
+		rsx[i] = 20
+	}
+	for i := 20; i <= 27; i++ {
+		rsx[i] = 20
+	}
+	s := src15(rsx)
+	series := s["15m"]
+	row4 := eventRow(series, 20)
+	parent, err := OutcomeUniverse([]Row{row4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := EvaluateSource(parent, []Row{row4}, []Clause{medClause(4, 8, 16)}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Pass) != 1 {
+		t.Fatalf("dwell 4 pass %d", len(got.Pass))
+	}
+	wrong, err := EvaluateSource(parent, []Row{row4}, []Clause{medClause(3, 8, 16)}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(wrong.Pass) != 0 {
+		t.Fatal("dwell 3 should miss 4-bar poke")
+	}
+	row8 := eventRow(series, 32)
+	parent8, err := OutcomeUniverse([]Row{row8})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got8, err := EvaluateSource(parent8, []Row{row8}, []Clause{medClause(8, 8, 18)}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got8.Pass) != 1 {
+		t.Fatalf("dwell 8 pass %d", len(got8.Pass))
+	}
+	views, err := ExplainSource(row4, []Clause{medClause(4, 8, 16)}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views[0].Result != VerdictPass || views[0].Event == nil || views[0].Event.Version != rsxExtremeMedVersion {
+		t.Fatalf("%+v", views[0])
+	}
+	if views[0].Event.DwellBars != 4 {
+		t.Fatalf("dwellBars %d", views[0].Event.DwellBars)
+	}
+	one := make([]float64, 28)
+	for i := range one {
+		one[i] = 50
+	}
+	one[10] = 20
+	s1 := src15(one)
+	row1 := eventRow(s1["15m"], 16)
+	parent1, err := OutcomeUniverse([]Row{row1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got1, err := EvaluateSource(parent1, []Row{row1}, []Clause{medClause(4, 8, 16)}, s1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got1.Pass) != 1 {
+		t.Fatalf("dwell 4 should accept 1-bar poke")
+	}
+	five := make([]float64, 32)
+	for i := range five {
+		five[i] = 50
+	}
+	for i := 10; i <= 14; i++ {
+		five[i] = 20
+	}
+	s5 := src15(five)
+	row5 := eventRow(s5["15m"], 22)
+	views5, err := ExplainSource(row5, []Clause{medClause(4, 8, 16)}, s5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views5[0].Result != VerdictFail {
+		t.Fatalf("dwell 4 should reject 5-bar poke %s", views5[0].Result)
+	}
+}
+
+func TestMedNBoundaries(t *testing.T) {
+	rsx := make([]float64, 28)
+	for i := range rsx {
+		rsx[i] = 50
+	}
+	rsx[9] = 20
+	rsx[10] = 20
+	rsx[11] = 20
+	rsx[12] = 20
+	s := src15(rsx)
+	series := s["15m"]
+	c := medClause(4, 3, 12)
+	for _, tc := range []struct {
+		i      int
+		result string
+	}{
+		{13, VerdictFail},
+		{14, VerdictPass},
+		{16, VerdictPass},
+		{17, VerdictFail},
+	} {
+		row := eventRow(series, tc.i)
+		views, err := ExplainSource(row, []Clause{c}, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if views[0].Result != tc.result {
+			t.Fatalf("i=%d got %s want %s", tc.i, views[0].Result, tc.result)
+		}
+	}
+}
+
+func TestMedFastOverlapDwell2(t *testing.T) {
+	rsx := pad50([]float64{50, 20, 20, 50}, 16)
+	s := src15(rsx)
+	series := s["15m"]
+	row := eventRow(series, 11)
+	parent, err := OutcomeUniverse([]Row{row})
+	if err != nil {
+		t.Fatal(err)
+	}
+	clauses := []Clause{fastClause(2, 8, 12), medClause(2, 8, 12)}
+	got, err := EvaluateSource(parent, []Row{row}, clauses, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Pass) != 1 {
+		t.Fatalf("and %d", len(got.Pass))
+	}
+	views, err := ExplainSource(row, clauses, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views[0].Result != VerdictPass || views[1].Result != VerdictPass {
+		t.Fatalf("%s %s", views[0].Result, views[1].Result)
+	}
+	if views[0].Event.Version != rsxExtremeFastVersion || views[1].Event.Version != rsxExtremeMedVersion {
+		t.Fatalf("versions %s %s", views[0].Event.Version, views[1].Event.Version)
+	}
+}
+
+func TestMedShortSearchUnavailable(t *testing.T) {
+	rsx := []float64{50, 20, 20, 20, 20, 50, 50}
+	s := src15(rsx)
+	series := s["15m"]
+	row := eventRow(series, 6)
+	c := medClause(4, 8, 16)
 	views, err := ExplainSource(row, []Clause{c}, s)
 	if err != nil {
 		t.Fatal(err)

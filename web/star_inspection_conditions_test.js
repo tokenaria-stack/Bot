@@ -73,6 +73,7 @@ const failFast = {
 test('collapsed titles stay short', () => {
   assert.strictEqual(C.shortTitle(stepsPass.clause), '15m Extreme Steps');
   assert.strictEqual(C.shortTitle(fastUnavail.clause), '15m Extreme Fast');
+  assert.strictEqual(C.shortTitle({ kind: 'rsx_extreme_med', interval: '4h', dwell: 4, n: 8 }), '4h Extreme Medium');
   assert.strictEqual(C.shortTitle(ordinary.clause), 'mfePercent');
 });
 

@@ -2709,6 +2709,14 @@ async function main() {
     assert.ok(StarLens.validClause(steps));
     assert.strictEqual(StarLens.clauseLabel(steps), '1h Extreme Steps N 8 break 60% bars 7');
     assert.ok(!StarLens.validClause({ kind: 'rsx_extreme_fast', interval: '15m', dwell: 4, n: 8, searchBars: 16 }));
+    const med = StarLens.defaultMedClause('15m');
+    assert.strictEqual(med.kind, 'rsx_extreme_med');
+    assert.strictEqual(med.dwell, 4);
+    assert.ok(StarLens.validClause(med));
+    assert.ok(StarLens.validClause({ kind: 'rsx_extreme_med', interval: '15m', dwell: 8, n: 8, searchBars: 18 }));
+    assert.ok(!StarLens.validClause({ kind: 'rsx_extreme_med', interval: '15m', dwell: 0, n: 8, searchBars: 16 }));
+    assert.ok(!StarLens.validClause({ kind: 'rsx_extreme_med', interval: '15m', dwell: 4, n: 8, searchBars: 13 }));
+    assert.strictEqual(StarLens.clauseLabel(med), '15m Extreme Medium dwell 4 N 8');
     StarLens._resetForTests();
     StarLens.setPersistEnabled(false);
     const html = StarLens.eventRowsHtml('15m');
@@ -2717,7 +2725,10 @@ async function main() {
     assert.ok(!html.includes('data-rsx-pause'));
     assert.ok(!html.includes('data-rsx-retrace'));
     assert.ok(html.includes('Extreme Fast'));
+    assert.ok(html.includes('Extreme Medium'));
     assert.ok(html.includes('Extreme Steps'));
+    assert.ok(html.includes('data-rsx-kind="rsx_extreme_med"'));
+    assert.ok(html.includes('type="number" min="1"'));
     assert.ok(html.includes('star-rsx-event-name'));
     assert.ok(html.includes('star-rsx-event-tools'));
     assert.ok(!html.includes('star-metric-row star-rsx-event-row'));
@@ -2732,7 +2743,12 @@ async function main() {
     assert.ok(src.includes('data-rsx-break-pct'));
     assert.ok(src.includes("xh('rsxDwell'"));
     assert.strictEqual(StarLens.resolveExplain('rsxDwell'), StarLens.LABEL_EXPLAIN.rsxDwell);
+    assert.ok(StarLens.LABEL_EXPLAIN.rsxDwell.indexOf('Maximum') >= 0);
     assert.strictEqual(StarLens.resolveExplain('rsxSearch'), StarLens.LABEL_EXPLAIN.rsxSearch);
+    assert.ok(src.includes("xh(searchTip, 'Search Window')"));
+    assert.ok(StarLens.LABEL_EXPLAIN.rsxSearchSteps.indexOf('unavailable') >= 0);
+    assert.ok(src.includes('function isRsxTypedNumber'));
+    assert.ok(src.includes('syncRsxRow(el, next)'));
     const insp = fs.readFileSync(path.join(__dirname, 'ui/star-inspection-panel.js'), 'utf8');
     assert.ok(insp.includes('Conditions.rowHtml'));
   });
@@ -3202,9 +3218,12 @@ async function main() {
     }
     function eventEl(attrs) {
       return {
+        tagName: 'INPUT',
+        type: 'number',
         value: attrs.value != null ? String(attrs.value) : '',
         checked: !!attrs.checked,
         parentNode: null,
+        closest() { return null; },
         getAttribute(name) {
           if (Object.prototype.hasOwnProperty.call(attrs, name)) return attrs[name];
           return null;
@@ -3306,6 +3325,37 @@ async function main() {
       assert.strictEqual(expr.children[0].op, 'all_of');
       assert.strictEqual(expr.children[0].children.length, 2);
       assert.strictEqual(leaves(expr).find((n) => n.clause.kind === 'rsx_extreme_fast').clause.n, 7);
+
+      StarLens._resetForTests();
+      StarLens.setPersistEnabled(false);
+      StarLens.setDraftClauses([StarLens.defaultMedClause('15m'), r1]);
+      ids = leaves(StarLens.getDraftExpr()).map((n) => n.id);
+      assert.strictEqual(StarLens.groupSelected(ids, 'any_of'), true);
+      expr = StarLens.getDraftExpr();
+      const medId = leaves(expr).find((n) => n.clause.kind === 'rsx_extreme_med').id;
+      const rId3 = leaves(expr).find((n) => n.clause.kind === 'r').id;
+      await StarLens.applyEventControl(root, eventEl({
+        'data-rsx-kind': 'rsx_extreme_med',
+        'data-rsx-tf': '15m',
+        'data-rsx-dwell': '8',
+        value: 8,
+      }));
+      expr = StarLens.getDraftExpr();
+      assert.strictEqual(expr.children[0].op, 'any_of');
+      assert.strictEqual(expr.children[0].children.length, 2);
+      assert.strictEqual(leaves(expr).find((n) => n.clause.kind === 'rsx_extreme_med').id, medId);
+      assert.strictEqual(leaves(expr).find((n) => n.clause.kind === 'r').id, rId3);
+      assert.strictEqual(leaves(expr).find((n) => n.clause.kind === 'rsx_extreme_med').clause.dwell, 8);
+      assert.ok(leaves(expr).find((n) => n.clause.kind === 'rsx_extreme_med').clause.searchBars >= 18);
+      const searchEl = eventEl({
+        'data-rsx-kind': 'rsx_extreme_med',
+        'data-rsx-tf': '15m',
+        'data-rsx-search': '10',
+        value: 10,
+      });
+      await StarLens.applyEventControl(root, searchEl);
+      assert.strictEqual(searchEl.value, '18');
+      assert.strictEqual(StarLens.getDraftClauses().find((c) => c.kind === 'rsx_extreme_med').searchBars, 18);
     } finally {
       delete global.document;
     }

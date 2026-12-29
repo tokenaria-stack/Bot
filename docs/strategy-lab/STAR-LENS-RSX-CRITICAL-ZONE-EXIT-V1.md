@@ -1,5 +1,7 @@
 # Star Lens — Extreme Fast / Extreme Steps V1
 
+**Dwell supersession:** Fast (and Medium) Dwell is a **maximum** duration (`1 ≤ actualDwell ≤ configuredDwell`), not an exact bar count. Chapter `STAR-LENS-RSX-EXTREME-MEDIUM-SEMANTICS-AND-INPUT-FIX-1` / `docs/DECISIONS.md`. Exact-Dwell sentences below are historical V1 text.
+
 **Lens feature specification.** Named chapter: **STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1** (filename kept). Specification only. Not implemented.
 
 Two independent temporal events on closed RSX:

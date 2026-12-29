@@ -9,7 +9,8 @@ import (
 )
 
 const (
-	rsxExtremeFastVersion  = "rsx-extreme-fast-v1"
+	rsxExtremeFastVersion    = "rsx-extreme-fast-v1"
+	rsxExtremeMedVersion     = "rsx-extreme-med-v1"
 	rsxExtremeStepsVersion   = "rsx-extreme-steps-v1"
 	rsxExtremeStepsVersionV2 = "rsx-extreme-steps-v2"
 
@@ -18,7 +19,11 @@ const (
 )
 
 func (c Clause) isExtreme() bool {
-	return c.Kind == KindRSXExtremeFast || c.Kind == KindRSXExtremeSteps
+	return c.Kind == KindRSXExtremeFast || c.Kind == KindRSXExtremeMed || c.Kind == KindRSXExtremeSteps
+}
+
+func (c Clause) usesDwellMax() bool {
+	return c.Kind == KindRSXExtremeFast || c.Kind == KindRSXExtremeMed
 }
 
 func validEventInterval(interval string) bool {
@@ -31,7 +36,7 @@ func validEventInterval(interval string) bool {
 }
 
 // polarityFromSide maps Star color onto RSX event polarity.
-// Accepted override of frozen spec §10.6 for Fast/Steps only.
+// Accepted override of frozen spec §10.6 for Fast/Med/Steps.
 func polarityFromSide(side string) (string, bool) {
 	switch side {
 	case "up":
@@ -56,6 +61,13 @@ func (c Clause) validateExtreme() error {
 	switch c.Kind {
 	case KindRSXExtremeFast:
 		if c.Dwell != 1 && c.Dwell != 2 && c.Dwell != 3 {
+			return fmt.Errorf("starlens: dwell %d", c.Dwell)
+		}
+		if c.SearchBars < c.N+c.Dwell+2 {
+			return fmt.Errorf("starlens: searchBars %d", c.SearchBars)
+		}
+	case KindRSXExtremeMed:
+		if c.Dwell < 1 {
 			return fmt.Errorf("starlens: dwell %d", c.Dwell)
 		}
 		if c.SearchBars < c.N+c.Dwell+2 {
@@ -157,7 +169,7 @@ type ExtremeSettings struct {
 
 func (c Clause) extremeSettings() ExtremeSettings {
 	s := ExtremeSettings{N: c.N, SearchBars: c.SearchBars, PostExitBars: c.PostExitBars}
-	if c.Kind == KindRSXExtremeFast {
+	if c.usesDwellMax() {
 		s.Dwell = c.Dwell
 	}
 	if c.Kind == KindRSXExtremeSteps {
@@ -491,7 +503,7 @@ func pickCovering(eps []extremeEpisode, t int, c Clause) (*extremeEpisode, bool)
 		if age < 1 || age > c.N {
 			continue
 		}
-		if c.Kind == KindRSXExtremeFast && eps[i].dwell != c.Dwell {
+		if c.usesDwellMax() && (eps[i].dwell < 1 || eps[i].dwell > c.Dwell) {
 			continue
 		}
 		if c.Kind == KindRSXExtremeSteps {
@@ -542,8 +554,12 @@ func (c Clause) packEvent(series ClosedRSXSeries, ep extremeEpisode, t int) *Ext
 	if ep.exit+c.N < len(series.Opens) {
 		rec.ValidToAt = series.Opens[ep.exit+c.N]
 	}
-	if c.Kind == KindRSXExtremeFast {
-		rec.Version = rsxExtremeFastVersion
+	if c.usesDwellMax() {
+		if c.Kind == KindRSXExtremeMed {
+			rec.Version = rsxExtremeMedVersion
+		} else {
+			rec.Version = rsxExtremeFastVersion
+		}
 		rec.Dwell = c.Dwell
 		return rec
 	}

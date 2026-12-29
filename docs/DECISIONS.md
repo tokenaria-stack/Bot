@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STAR-LENS-RSX-EXTREME-MEDIUM-SEMANTICS-AND-INPUT-FIX-1 — Dwell is a maximum (Dec 2026)
+
+**Context:** Extreme Medium shipped as exact Dwell (same matcher as Fast 1–3). The operator rejected that: Dwell must mean the longest permitted visit. Fast must use the same rule. Search/N numeric fields discarded typed values and re-evaluated on every spinner click.
+
+**Decision:** Fast and Medium membership is `1 ≤ actualDwell ≤ configuredDwell`. Fast still only allows configured Dwell ∈ {1,2,3}. Medium allows any positive integer limited by Search Window. Fast and Medium with the same Dwell 1–3 are mathematically identical and stay separate identities. Steps is unchanged (`SearchWindow ≥ N + 2`; Bars to Exit is not in that floor). Fast/Medium Search Window remains `≥ N + Dwell + 2`. Typed number fields (N, Dwell, Search Window) commit on change/Enter, clamp Search Window to the kind minimum instead of silent reject, do not rebuild the catalog input on commit, and `scheduleEvaluate` once. Visible label is Search Window.
+
+**Rejected:** Keeping Fast as exact Dwell — **Reason:** operator required one Dwell meaning. Merging Fast and Medium — **Reason:** different UI ranges. Changing Steps to `N + BarsToExit + 2` — **Reason:** frozen V1 floor; left-edge unavailable already refuses truncated bodies. Evaluating on every keystroke — **Reason:** typing was unusable.
+
+**Consequences:** Operator accepted and frozen (SHA on the freeze commit; SHA-record follows). V1 spec exact-Dwell wording is superseded here. Cross50 / Timer / Div remain parked.
+
+---
+
 ## CHART-DEFAULT-VISIBLE-BARS-300-1 — new-chart visible width 300 (Dec 2026)
 
 **Context:** New LIVE charts and invalid-viewport fallback opened at 150 bars (`HEALTHY_VISIBLE_BARS`). Operator asked for 300 on screen without changing TimeCamera architecture.
