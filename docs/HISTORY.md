@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## CHART-DEFAULT-VISIBLE-BARS-300-1
 
-- Operator accepted freeze: default visible bars 150 → 300 (`HEALTHY_VISIBLE_BARS`). Fresh LIVE and invalid-seed fallback only. Saved VIEW and TF-switch preserve unchanged. Tests: `node web/time_camera_test.js`, `node web/viewport_history_tf_switch_test.js`, `node web/viewport_preserve_prepend_test.js`, `node web/chart_v5_ch2_test.js`, `node web/extra_slot_microscope_test.js`. Checkpoint after freeze commit.
+- Operator accepted freeze: default visible bars 150 → 300 (`HEALTHY_VISIBLE_BARS`). Fresh LIVE and invalid-seed fallback only. Saved VIEW and TF-switch preserve unchanged. Tests: `node web/time_camera_test.js`, `node web/viewport_history_tf_switch_test.js`, `node web/viewport_preserve_prepend_test.js`, `node web/chart_v5_ch2_test.js`, `node web/extra_slot_microscope_test.js`. Checkpoint `f5cdd7a`.
 
 ## STAR-MICROSCOPE-BACKTESTER-TRADE-NAVIGATION-AND-INSPECTION-POLISH-1
 

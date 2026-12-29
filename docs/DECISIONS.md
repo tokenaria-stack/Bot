@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Reintroducing a 50–400 sanitize wall — **Reason:** D2 already keeps wide/narrow zoom; that clamp was retired. Changing bar spacing, live-edge, or TimeCamera commit math — **Reason:** out of scope. Force-reset VIEW on TF switch — **Reason:** operator required preserve.
 
-**Consequences:** Frozen as `CHART-DEFAULT-VISIBLE-BARS-300-1`. Do not reopen except a real defect.
+**Consequences:** Frozen `f5cdd7a`. Do not reopen except a real defect.
 
 ---
 

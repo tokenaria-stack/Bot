@@ -90,7 +90,7 @@ Do not mix into Navigator freeze commits. No delete without operator approval.
 
 Do **not** change TimeCamera, hydration, RenderScheduler, store/render-window, chunk/prefetch/caps, or tick throttling unless a real regression appears. The 300-bar default is an authorized constant change, not a camera refactor.
 
-**CHART-DEFAULT-VISIBLE-BARS-300-1 ✅ frozen** (SHA after freeze commit). New chart / invalid-seed fallback is 300 bars. Preserve saved VIEW and TF-switch width. Do not restore 150. Do not restore a 50–400 sanitize clamp.
+**CHART-DEFAULT-VISIBLE-BARS-300-1 ✅ frozen `f5cdd7a`.** New chart / invalid-seed fallback is 300 bars. Preserve saved VIEW and TF-switch width. Do not restore 150. Do not restore a 50–400 sanitize clamp.
 
 **HISTORY-IDLE-PUMP-1 ✅ frozen** (`636ff55`). Do not reopen viewport-history demand, cursor-overlap, or last-price-line work from idle-pump / rAF symptoms.
 
