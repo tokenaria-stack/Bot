@@ -289,7 +289,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **BACKTESTER-V1-INSPECTION-1 ✅ frozen `2fe93a6`.** `starbacktest.Inspect`; spec `docs/strategy-lab/BACKTESTER-V1-INSPECTION-CONTRACT.md`. Execution + analytics freeze with that commit. UI not included.
 
-**STAR-MICROSCOPE-BACKTESTER-TRADE-NAVIGATION-AND-INSPECTION-POLISH-1 ✅ frozen (SHA after commit).** Run-scoped Microscope walk; pin chip; Prev/Next syncs Backtester `runId+tradeId`; Clear restores Lens; signed PnL; Indigo–Slate headers on Microscope and Lens. Includes `STAR-MICROSCOPE-VISUAL-HIERARCHY-AND-PNL-POLISH-1` and `STAR-MICROSCOPE-AND-LENS-COLOR-HIERARCHY-1`. Do not reopen except a real defect.
+**STAR-MICROSCOPE-BACKTESTER-TRADE-NAVIGATION-AND-INSPECTION-POLISH-1 ✅ frozen `c6bfa70`.** Run-scoped Microscope walk; pin chip; Prev/Next syncs Backtester `runId+tradeId`; Clear restores Lens; signed PnL; Indigo–Slate headers on Microscope and Lens. Includes `STAR-MICROSCOPE-VISUAL-HIERARCHY-AND-PNL-POLISH-1` and `STAR-MICROSCOPE-AND-LENS-COLOR-HIERARCHY-1`. Do not reopen except a real defect.
 
 **STAR-MICROSCOPE-CONDITION-INSPECTION-POLISH-1 ✅ frozen `533a0a1` (origin `f0fe779`).** Compact All conditions rows; hide unavailable; fold persists across Stars. Explain/membership unchanged.
 

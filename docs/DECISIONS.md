@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Redesigning Microscope or Lens layout — **Reason:** operator kept existing chrome. PASS badges — **Reason:** green side dot is not a PASS. Path accordion — **Reason:** path belongs in Star. Geometry/Entry/Stop/Target/Exit in Execution — **Reason:** operator removed them. Journal sort as walk — **Reason:** visual order is not ledger membership. A second selection store in Microscope — **Reason:** canonical identity is Backtester `runId+tradeId`. Slate–Brown `#334455`/`#4F4437` — **Reason:** superseded by approved Indigo–Slate. Recoloring Lens selected-row brown — **Reason:** existing `rgba(240, 180, 41, 0.12)` stays. JS PnL — **Reason:** packed notional only.
 
-**Consequences:** Includes follow-ons `STAR-MICROSCOPE-VISUAL-HIERARCHY-AND-PNL-POLISH-1` and `STAR-MICROSCOPE-AND-LENS-COLOR-HIERARCHY-1` in the same freeze. Do not reopen except a real defect. Overlay lifecycle stays parked.
+**Consequences:** Frozen `c6bfa70`. Includes follow-ons `STAR-MICROSCOPE-VISUAL-HIERARCHY-AND-PNL-POLISH-1` and `STAR-MICROSCOPE-AND-LENS-COLOR-HIERARCHY-1`. Do not reopen except a real defect. Overlay lifecycle stays parked.
 
 ---
 
