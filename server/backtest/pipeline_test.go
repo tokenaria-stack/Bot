@@ -289,10 +289,11 @@ func TestTradeRowsResultMatchesProject(t *testing.T) {
 		RunID: "mix",
 		Spec:  starbacktest.Spec{StartingEquity: 10_000, DataFromMs: 1},
 		Signals: []starbacktest.Signal{
-			{SignalID: "Sw", TradeID: "Tw", Trigger: starbacktest.Trigger{KnownAt: 1}},
-			{SignalID: "Sl", TradeID: "Tl", Trigger: starbacktest.Trigger{KnownAt: 1}},
-			{SignalID: "Sb", TradeID: "Tb", Trigger: starbacktest.Trigger{KnownAt: 1}},
-			{SignalID: "Si", TradeID: "Ti", Trigger: starbacktest.Trigger{KnownAt: 1}},
+			{SignalID: "Sw", TradeID: "Tw", Trigger: starbacktest.Trigger{KnownAt: 1, Ref: starlens.StarRef{Index: 4}}},
+			{SignalID: "Sl", TradeID: "Tl", Trigger: starbacktest.Trigger{KnownAt: 1, Ref: starlens.StarRef{Index: 8}}},
+			{SignalID: "Sb", TradeID: "Tb", Trigger: starbacktest.Trigger{KnownAt: 1, Ref: starlens.StarRef{Index: 12}}},
+			{SignalID: "Si", TradeID: "Ti", Trigger: starbacktest.Trigger{KnownAt: 1, Ref: starlens.StarRef{Index: 21}}},
+			{SignalID: "Skip", SkipCode: "overlap", Trigger: starbacktest.Trigger{KnownAt: 1, Ref: starlens.StarRef{Index: 99}}},
 		},
 		Trades: []starbacktest.Trade{
 			{TradeID: "Tw", SignalID: "Sw", Side: starbacktest.SideLong, Qty: 1, Status: starbacktest.StatusClosed,
@@ -353,6 +354,15 @@ func TestTradeRowsResultMatchesProject(t *testing.T) {
 	}
 	if by["Tw"].EntryNotional != 100 || by["Ti"].EntryNotional != 50 {
 		t.Fatalf("entry notional %+v %+v", by["Tw"], by["Ti"])
+	}
+	if by["Tw"].StarRef.Index != 4 || by["Ti"].StarRef.Index != 21 {
+		t.Fatalf("starRef %+v %+v", by["Tw"].StarRef, by["Ti"].StarRef)
+	}
+	if _, ok := by["Skip"]; ok {
+		t.Fatalf("skipped signal must not become a trade row")
+	}
+	if len(rows) != 4 {
+		t.Fatalf("walk membership %d", len(rows))
 	}
 }
 

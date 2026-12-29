@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## STAR-MICROSCOPE-BACKTESTER-TRADE-NAVIGATION-AND-INSPECTION-POLISH-1
+
+- Operator accepted freeze: Backtester-run Star walk; pin chip; Inspect sync on scoped Prev/Next; Clear restores Lens walk; Execution presentation (signed PnL, no Geometry/levels); two persistent Star/Execution folds; Indigo–Slate header tokens shared with Lens. Pack copies `starRef`. Tests: `node web/star_inspection_backtest_test.js`, `node web/star_research_nav_test.js`, `node web/star_inspection_conditions_test.js`, `node web/backtester_test.js`, `node web/star_lens_panel_test.js`, `go test ./server/backtest/ -count=1`. Follow-ons in the same freeze: visual hierarchy/PnL signs; Lens+Microscope color hierarchy. Checkpoint recorded after commit.
+
 ## BACKTESTER-V1-CHART-AND-JOURNAL-PRESENTATION-1
 
 - Operator accepted freeze: Backtester presentation (adaptive dates, Drawdown `$`, journal PnL % and column drag, HOLD KPI, snake CLOSED span, Time result, chart selection/crosshair/legend without page jump). Packing `entryNotional` and HOLD. Tests: `node web/backtester_test.js`, `go test ./server/backtest/ -count=1`. Checkpoint `507f09e`.

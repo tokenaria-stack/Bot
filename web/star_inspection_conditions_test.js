@@ -121,7 +121,13 @@ test('ordinary condition is not forced into Steps layout', () => {
 test('fold memory is written on toggle and skipped while painting', () => {
   const src = fs.readFileSync(path.join(__dirname, 'ui/star-inspection-panel.js'), 'utf8');
   assert.ok(src.includes('painting'));
-  assert.ok(src.includes("foldMemory[el.getAttribute('data-fold')]"));
+  assert.ok(src.includes('foldMemory[key] = !!el.open'));
+  const css = fs.readFileSync(path.join(__dirname, 'style.css'), 'utf8');
+  assert.ok(css.includes('.star-cond-fold > .star-lens-draft-sum::before'));
+  assert.ok(css.includes('scrollbar-width: none'));
+  assert.ok(css.includes('.star-inspection-scroll::-webkit-scrollbar'));
+  assert.ok(css.includes('#star-lens::-webkit-scrollbar'));
+  assert.ok(css.includes('circle.is-eq-sel'));
   assert.ok(src.includes('Conditions.foldKey'));
   assert.ok(src.includes('visibleItems'));
   assert.ok(!src.includes('eventRecordHtml'));

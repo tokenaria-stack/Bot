@@ -163,6 +163,42 @@ async function main() {
     assert.strictEqual(StarResearch.getState().index, 10);
   });
 
+  await test('backtester scope walks ledger stars; Clear restores Lens walk', async () => {
+    StarResearch._resetForTests();
+    const seeks = [];
+    const followed = [];
+    global.Backtester = {
+      followMicroscopeStar: (idx) => { followed.push(idx); return Promise.resolve(true); },
+    };
+    StarResearch.init({
+      fetchStar: async (index) => row(index, 8783, 100 + index),
+      seek: (t) => { seeks.push(t); return true; },
+    });
+    StarResearch.setWalk([10, 20, 30]);
+    await StarResearch.setScopeWalk([4, 8, 21], { runId: 'r1', ordinal: 4, color: '#ffa726' });
+    assert.strictEqual(StarResearch.getState().scoped, true);
+    assert.strictEqual(StarResearch.getState().pinOrdinal, 4);
+    assert.strictEqual(await StarResearch.selectOrdinal(2), true);
+    assert.strictEqual(StarResearch.getState().index, 8);
+    assert.strictEqual(StarResearch.getState().ordinal, 2);
+    assert.strictEqual(StarResearch.getState().walkLength, 3);
+    assert.strictEqual(await StarResearch.next(), true);
+    assert.strictEqual(StarResearch.getState().index, 21);
+    assert.deepStrictEqual(followed, [8, 21]);
+    StarResearch.setWalk([10, 20, 30]);
+    assert.strictEqual(StarResearch.getState().walkLength, 3);
+    assert.strictEqual(StarResearch.getState().index, 21);
+    StarResearch.clear();
+    assert.strictEqual(StarResearch.getState().index, null);
+    assert.strictEqual(StarResearch.getState().scoped, false);
+    assert.strictEqual(StarResearch.getState().pinOrdinal, null);
+    assert.strictEqual(StarResearch.getState().walkLength, 3);
+    assert.strictEqual(await StarResearch.next(), true);
+    assert.strictEqual(StarResearch.getState().index, 10);
+    assert.deepStrictEqual(followed, [8, 21]);
+    delete global.Backtester;
+  });
+
   await test('a new walk keeps the star when it still belongs', async () => {
     StarResearch._resetForTests();
     let seeks = 0;

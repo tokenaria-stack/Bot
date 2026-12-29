@@ -1815,6 +1815,18 @@ body.backtester-open #tab-live {
   flex: 0 0 auto;
 }
 
+.star-inspection-bar #star-research-pin[hidden] {
+  display: none !important;
+}
+
+.star-inspection-bar #star-research-pin {
+  pointer-events: none;
+}
+
+.star-inspection-bar #star-research-pin > span {
+  padding: 3px 10px;
+}
+
 .star-inspection-bar #star-research-no {
   width: 4.6em;
   background: #131722;
@@ -1894,6 +1906,14 @@ body.backtester-open #tab-live {
   overflow-x: hidden;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.star-inspection-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .star-inspection-bar button {
@@ -2014,11 +2034,55 @@ body.backtester-open #tab-live {
   color: #b2b5be;
 }
 
+#star-inspection,
+#star-lens {
+  --star-hdr-1: #2A396D;
+  --star-hdr-2: #284257;
+  --star-hdr-3: #2A2E37;
+}
+
 .star-fold > summary {
   cursor: pointer;
   list-style: none;
   display: flex;
   align-items: center;
+  color: #d1d4dc;
+  font-weight: 700;
+}
+
+#star-inspection [data-star-card] .star-fold[data-fold="star"] > summary,
+#star-inspection [data-star-card] h3 {
+  background: var(--star-hdr-1);
+  padding: 5px 8px;
+  margin: 4px 0;
+  border-radius: 4px;
+  color: #d1d4dc;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+#star-inspection [data-star-card] .star-fold[data-fold="backtest"] > summary,
+#star-inspection [data-star-card] .star-cond-fold > .star-lens-draft-sum,
+#star-inspection [data-star-card] .star-group > summary {
+  background: var(--star-hdr-2);
+  padding: 5px 8px;
+  margin: 4px 0;
+  border-radius: 4px;
+  color: #d1d4dc;
+  font-weight: 700;
+}
+
+#star-inspection [data-star-card] .star-band > summary {
+  background: var(--star-hdr-3);
+  padding: 5px 8px;
+  margin: 4px 0 4px 2px;
+  border-radius: 4px;
+  color: #d1d4dc;
+  font-weight: 700;
+}
+
+#star-inspection .star-metric-name {
+  color: #cfd2db;
 }
 
 .star-title {
@@ -2043,17 +2107,35 @@ body.backtester-open #tab-live {
 .star-btx-row b { font-weight: 600; color: #d1d4dc; font-variant-numeric: tabular-nums; }
 .star-btx-row .is-pos { color: #26a69a; }
 .star-btx-row .is-neg { color: #ef5350; }
+.star-btx-row .is-time, .star-btx-row .is-inc { color: #ffb74d; }
 .star-btx-row .star-na { color: #787b86; font-style: italic; font-weight: 500; }
 .star-btx-side { letter-spacing: 0.04em; }
+.star-path.is-pos { color: #26a69a; }
+.star-path.is-neg { color: #ef5350; }
 
 .star-cond-fold {
   margin: 8px 0;
+}
+
+.star-cond-fold > .star-lens-draft-sum {
+  cursor: pointer;
+  user-select: none;
+  color: #d1d4dc;
+  font-weight: 700;
+}
+
+.star-cond-fold > .star-lens-draft-sum::before,
+.star-cond-fold[open] > .star-lens-draft-sum::before {
+  content: none;
+  display: none;
 }
 
 .star-cond-sum {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  cursor: pointer;
+  user-select: none;
 }
 
 .star-cond-parent {
@@ -2678,6 +2760,14 @@ body.backtester-open #tab-live {
   -webkit-overflow-scrolling: touch;
   padding: 0 0 10px;
   font-size: 11px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+#star-lens::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 .star-lens-chrome {
   position: sticky;
@@ -2733,17 +2823,25 @@ body.backtester-open #tab-live {
 }
 .star-lens-tf > summary {
   font-size: 12px;
-  padding: 4px 8px;
+  padding: 5px 8px;
   margin: 0 0 2px;
   border-radius: 4px;
-  background: #252a36;
+  background: var(--star-hdr-2);
   color: #d1d4dc;
 }
 .star-lens-band > summary {
-  padding: 3px 8px;
+  padding: 5px 8px;
   margin: 2px 0 2px 2px;
-  border-radius: 3px;
-  background: #20242e;
+  border-radius: 4px;
+  background: var(--star-hdr-3);
+  color: #d1d4dc;
+}
+#star-lens .star-lens-draft > .star-lens-draft-sum {
+  background: var(--star-hdr-2);
+  padding: 5px 8px;
+  margin: 4px 0;
+  border-radius: 4px;
+  color: #d1d4dc;
 }
 .star-lens-diagram {
   margin: 8px 0;
@@ -2758,7 +2856,7 @@ body.backtester-open #tab-live {
 .star-lens-band > summary,
 .star-band > summary {
   cursor: pointer;
-  color: #868993;
+  color: #d1d4dc;
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -3351,6 +3449,11 @@ body.backtester-open #tab-live {
 .bt-fold-th { width: 22px; padding-left: 4px !important; padding-right: 0 !important; }
 .is-inc, .is-time { color: #ffb74d; }
 .bt-eq-sel { stroke: #fff; stroke-width: 2; }
+.bt-eq circle.is-eq-sel,
+.bt-dd circle.is-eq-sel {
+  stroke: #fff;
+  stroke-width: 2;
+}
 .bt-crosshair {
   stroke: #fff;
   stroke-width: 0.75;

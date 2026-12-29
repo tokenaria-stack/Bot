@@ -960,6 +960,16 @@ async function main() {
     assert.ok(css.includes('position: sticky'));
     assert.ok(css.includes('.star-lens-tf > summary'));
     assert.ok(css.includes('.star-lens-band > summary'));
+    assert.ok(css.includes('--star-hdr-1: #2A396D'));
+    assert.ok(css.includes('--star-hdr-2: #284257'));
+    assert.ok(css.includes('--star-hdr-3: #2A2E37'));
+    assert.ok(css.includes('background: var(--star-hdr-2)'));
+    assert.ok(css.includes('background: var(--star-hdr-3)'));
+    assert.ok(css.includes('.star-lens-cat-item--on { background: rgba(240, 180, 41, 0.12); }'));
+    assert.ok(css.includes('.star-metric-row--on'));
+    assert.ok(css.includes('rgba(240, 180, 41, 0.12)'));
+    assert.ok(!css.includes('background: #252a36'));
+    assert.ok(!css.includes('background: #20242e'));
     assert.ok(css.includes(".star-lens-tf > summary::before"));
     assert.ok(css.includes(".star-lens-band[open] > summary::before"));
     assert.ok(!/star-lens-tf > summary \{[^}]*display: block/.test(css));

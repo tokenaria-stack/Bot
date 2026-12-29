@@ -14,6 +14,8 @@ const StarResearch = (() => {
     seq: 0,
     walk: null,
   };
+  let lensWalk = null;
+  let scope = null;
   const listeners = [];
 
   let fetchStar = defaultFetchStar;
@@ -111,13 +113,39 @@ const StarResearch = (() => {
     el.title = side || '';
   }
 
+  function paintPin() {
+    const el = typeof document !== 'undefined' ? document.getElementById('star-research-pin') : null;
+    if (!el) return;
+    if (!scope || scope.ordinal == null) {
+      el.hidden = true;
+      el.innerHTML = '';
+      return;
+    }
+    el.hidden = false;
+    el.className = 'bt-chip is-on';
+    if (scope.color) el.style.setProperty('--bt-run', scope.color);
+    else el.style.removeProperty('--bt-run');
+    el.innerHTML = '<span>#' + String(scope.ordinal) + '</span>';
+  }
+
   function paintNav(force) {
     paintCount();
     paintNumber(force);
     paintSide();
+    paintPin();
+  }
+
+  function detachScope() {
+    if (!scope) return;
+    scope = null;
+    state.walk = lensWalk ? lensWalk.slice() : null;
   }
 
   function clear() {
+    detachScope();
+    if (typeof StarInspection !== 'undefined' && typeof StarInspection.clearBacktestExecution === 'function') {
+      StarInspection.clearBacktestExecution();
+    }
     state.seq += 1;
     state.index = null;
     state.decisionAt = null;
@@ -147,7 +175,11 @@ const StarResearch = (() => {
     const seq = ++state.seq;
     const body = await fetchStar(index);
     if (seq !== state.seq) return false;
-    return acceptBody(body, true);
+    const ok = acceptBody(body, true);
+    if (ok && scope && typeof Backtester !== 'undefined' && typeof Backtester.followMicroscopeStar === 'function') {
+      await Backtester.followMicroscopeStar(index);
+    }
+    return ok;
   }
 
   async function selectOpenTime(openMs) {
@@ -245,13 +277,23 @@ const StarResearch = (() => {
     return applyIndex(index);
   }
 
+  function normalizeWalk(list) {
+    if (!Array.isArray(list)) return null;
+    return list.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n >= 0);
+  }
+
   function setWalk(list) {
-    if (!Array.isArray(list)) {
+    lensWalk = normalizeWalk(list);
+    if (scope) {
+      paintNav();
+      return Promise.resolve();
+    }
+    if (!lensWalk) {
       state.walk = null;
       paintNav();
       return Promise.resolve();
     }
-    state.walk = list.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n >= 0);
+    state.walk = lensWalk.slice();
     if (state.index == null) {
       paintNav();
       return Promise.resolve();
@@ -265,6 +307,23 @@ const StarResearch = (() => {
       return Promise.resolve();
     }
     return applyIndex(state.walk[0]);
+  }
+
+  function setScopeWalk(list, meta) {
+    const walk = normalizeWalk(list);
+    if (!walk) {
+      detachScope();
+      paintNav();
+      return Promise.resolve();
+    }
+    scope = {
+      runId: meta && meta.runId != null ? String(meta.runId) : '',
+      ordinal: meta && meta.ordinal != null ? Number(meta.ordinal) : null,
+      color: meta && meta.color ? String(meta.color) : '',
+    };
+    state.walk = walk;
+    paintNav();
+    return Promise.resolve();
   }
 
   /** Timeframe changes keep this identity and do not move the camera. */
@@ -281,6 +340,9 @@ const StarResearch = (() => {
       number: state.index == null ? null : state.index + 1,
       ordinal: ordinalOf(state.index),
       walkLength: walkLength(),
+      scoped: !!scope,
+      pinOrdinal: scope && Number.isFinite(Number(scope.ordinal)) ? Number(scope.ordinal) : null,
+      pinColor: scope && scope.color ? scope.color : '',
     };
   }
 
@@ -332,6 +394,8 @@ const StarResearch = (() => {
     state.row = null;
     state.seq = 0;
     state.walk = null;
+    lensWalk = null;
+    scope = null;
     listeners.length = 0;
     fetchStar = defaultFetchStar;
     fetchAt = defaultFetchAt;
@@ -356,6 +420,7 @@ const StarResearch = (() => {
     onSelected,
     getState,
     setWalk,
+    setScopeWalk,
     _resetForTests,
   };
 })();

@@ -21,6 +21,7 @@ const StarInspection = (() => {
     viewport: null,
   };
   const COLOR_KEY = 'star-inspection-dot-colors';
+  const FOLD_KEY = 'star-microscope-folds-v1';
   const CONDITIONS_TIP = 'Population membership requires parent membership AND all conditions. Green: this Star satisfies the clause. Red: it does not. Gray: missing or unavailable observation. Unavailable is not a failed test. A Star outside the parent can still satisfy every clause.';
   let root = null;
   let width = 380;
@@ -216,6 +217,35 @@ const StarInspection = (() => {
       '<summary>' + summary + '</summary>' + body + '</details>';
   }
 
+  function loadPrimaryFolds() {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      const raw = localStorage.getItem(FOLD_KEY);
+      if (!raw) return;
+      const o = JSON.parse(raw);
+      if (!foldMemory) foldMemory = {};
+      if (typeof o.star === 'boolean') foldMemory.star = o.star;
+      if (typeof o.backtest === 'boolean') foldMemory.backtest = o.backtest;
+    } catch { /* preference only */ }
+  }
+
+  function persistPrimaryFolds() {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      localStorage.setItem(FOLD_KEY, JSON.stringify({
+        star: foldOpen('star', true),
+        backtest: foldOpen('backtest', true),
+      }));
+    } catch { /* preference only */ }
+  }
+
+  function pathTone(label) {
+    const s = String(label || '').toLowerCase();
+    if (s.indexOf('stop first') >= 0) return 'is-neg';
+    if (s.indexOf('target first') >= 0) return 'is-pos';
+    return '';
+  }
+
   function navIdentity() {
     if (typeof StarResearch === 'undefined' || typeof StarResearch.getState !== 'function') {
       return { ordinal: null, walkLength: 0 };
@@ -306,20 +336,22 @@ const StarInspection = (() => {
       : '';
     const starSummary = '<span class="star-title"><strong>Star ' + escapeText(primary) + '</strong>' +
       sideMark + '</span>';
+    const pathCls = pathTone(body.pathLabel);
+    const view = backtestExecutionSection(body.index) ? backtestCtx.view : null;
     const starBody =
       '<p class="star-clock">Catalog ' + escapeText(String(catalog)) + '</p>' +
       (body.holdout ? '<p class="star-id"><span class="star-holdout">Holdout</span></p>' : '') +
       '<p class="star-clock">Decision ' + escapeText(clock(body.decisionAt)) + '</p>' +
-      '<p class="star-clock">Inspection ' + escapeText(clock(body.inspectionAt)) + '</p>';
-    const pathBody =
-      '<p class="star-path">' + escapeText(body.pathLabel || 'No reading') + '</p>' +
-      '<p class="star-path">Favorable ' + escapeText(favorable) + '</p>' +
-      '<p class="star-path">Adverse ' + escapeText(adverse) + '</p>';
+      '<p class="star-clock">Inspection ' + escapeText(clock(body.inspectionAt)) + '</p>' +
+      '<p class="star-path' + (pathCls ? ' ' + pathCls : '') + '">' + escapeText(body.pathLabel || 'No reading') + '</p>' +
+      (view && view.mfePrice != null ? '<p class="star-path">MFE ' + escapeText(fmtExec(view.mfePrice, 2)) + '</p>' : '') +
+      (view && view.maePrice != null ? '<p class="star-path">MAE ' + escapeText(fmtExec(view.maePrice, 2)) + '</p>' : '') +
+      '<p class="star-path is-pos">Favorable ' + escapeText(favorable) + '</p>' +
+      '<p class="star-path is-neg">Adverse ' + escapeText(adverse) + '</p>';
     const btx = backtestExecutionSection(body.index);
     card.innerHTML =
       fold('star', starSummary, starBody, true) +
       (btx ? fold('backtest', 'Backtest Execution', btx, true) : '') +
-      fold('path', 'Path', pathBody, true) +
       conditionsHtml(explain) +
       '<section><h3>State</h3>' + groups(body.readings).join('') + '</section>';
     painting = false;
@@ -389,19 +421,38 @@ const StarInspection = (() => {
     paint(body, explain);
   }
 
-  function refresh() {
+  function paintFromResearch() {
     const state = typeof StarResearch !== 'undefined' && typeof StarResearch.getState === 'function'
       ? StarResearch.getState()
       : null;
     syncBacktestExecution(state && state.index);
-    if (state && state.index != null) load(state.index);
-    else paint(null, null);
+    const go = () => {
+      if (state && state.index != null) load(state.index);
+      else paint(null, null);
+    };
+    if (backtestCtx && backtestCtx.scoped) {
+      ensureScopedView(state && state.index).then(go);
+      return;
+    }
+    go();
+  }
+
+  function refresh() {
+    paintFromResearch();
   }
 
   function fmtExec(n, digits) {
     const x = Number(n);
     if (!Number.isFinite(x)) return '—';
     return x.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  }
+
+  function fmtSigned(n, digits, suffix) {
+    const x = Number(n);
+    if (!Number.isFinite(x)) return '—';
+    const mag = Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    const sign = x > 0 ? '+' : (x < 0 ? '-' : '');
+    return sign + mag + (suffix || '');
   }
 
   function optionalSlot(opt) {
@@ -419,37 +470,73 @@ const StarInspection = (() => {
     return '<div class="star-btx-row"><span>' + escapeText(label) + '</span><b>' + valueHtml + '</b></div>';
   }
 
+  function sideClass(side) {
+    const s = String(side || '').toLowerCase();
+    if (s === 'long') return ' is-pos';
+    if (s === 'short') return ' is-neg';
+    return '';
+  }
+
+  function resultFromView(view) {
+    if (!view) return { text: '—', cls: '' };
+    if (view.status === 'open_incomplete') return { text: 'Incomplete', cls: 'is-inc' };
+    if (view.exitReason === 'time' && view.status === 'closed') return { text: 'Time', cls: 'is-time' };
+    const row = currentTradeRow(view);
+    if (row && row.result) {
+      const r = String(row.result);
+      if (r === 'Win') return { text: 'Win', cls: 'is-pos' };
+      if (r === 'Loss') return { text: 'Loss', cls: 'is-neg' };
+      if (r === 'Incomplete') return { text: 'Incomplete', cls: 'is-inc' };
+      return { text: r, cls: '' };
+    }
+    const pnl = optionalSlot(view.realizedPnl);
+    if (pnl.kind === 'na') return { text: '—', cls: '' };
+    if (pnl.value > 0) return { text: 'Win', cls: 'is-pos' };
+    if (pnl.value < 0) return { text: 'Loss', cls: 'is-neg' };
+    return { text: 'Breakeven', cls: '' };
+  }
+
+  function currentTradeRow(view) {
+    if (!backtestCtx || !backtestCtx.byIndex || !view || !view.starRef) return null;
+    const idx = Number(view.starRef.index);
+    const slot = backtestCtx.byIndex[idx];
+    return slot && slot.row ? slot.row : null;
+  }
+
+  function pnlPercentSlot(view) {
+    const pnl = optionalSlot(view && view.realizedPnl);
+    if (pnl.kind === 'na') return pnl;
+    const row = currentTradeRow(view);
+    let notional = Number(row && row.entryNotional);
+    if (!Number.isFinite(notional) || notional <= 0) {
+      notional = Number(view.entry && view.entry.notional);
+    }
+    if (!Number.isFinite(notional) || notional <= 0) return { kind: 'na', text: 'missing_entry_notional' };
+    return { kind: 'num', value: (pnl.value / notional) * 100 };
+  }
+
   function backtestExecutionHtml(view) {
     if (!view) return '';
     const side = String(view.side || '').toUpperCase();
     const status = view.status === 'open_incomplete' ? 'Incomplete' : (view.status || '');
     const pnl = optionalSlot(view.realizedPnl);
     const rr = optionalSlot(view.realizedR);
-    const entryFill = view.entry && view.entry.price != null ? fmtExec(view.entry.price, 2) : '—';
-    const geo = view.geometryEntry != null ? fmtExec(view.geometryEntry, 2) : '—';
+    const pct = pnlPercentSlot(view);
+    const res = resultFromView(view);
     let html = '<div class="star-btx" data-star-btx="' + escapeText(view.tradeId || '') + '">';
     html += execRow('Trade', escapeText(view.tradeId || '—'));
-    html += execRow('Side', '<span class="star-btx-side">' + escapeText(side || '—') + '</span>');
+    html += execRow('Side', '<span class="star-btx-side' + sideClass(view.side) + '">' + escapeText(side || '—') + '</span>');
+    html += execRow('Result', '<span class="' + res.cls + '">' + escapeText(res.text) + '</span>');
+    if (pnl.kind === 'na') html += execRow('PnL $', '<span class="star-na">' + escapeText(pnl.text) + '</span>');
+    else html += execRow('PnL $', '<span class="' + execTone(pnl.value) + '">' + escapeText(fmtSigned(pnl.value, 2)) + '</span>');
+    if (rr.kind === 'na') html += execRow('PnL R', '<span class="star-na">' + escapeText(rr.text) + '</span>');
+    else html += execRow('PnL R', '<span class="' + execTone(rr.value) + '">' + escapeText(fmtSigned(rr.value, 2, 'R')) + '</span>');
+    if (pct.kind === 'na') html += execRow('PnL %', '<span class="star-na">' + escapeText(pct.text) + '</span>');
+    else html += execRow('PnL %', '<span class="' + execTone(pct.value) + '">' + escapeText(fmtSigned(pct.value, 2, '%')) + '</span>');
     html += execRow('Status', escapeText(status || '—'));
     if (view.incompleteReason) {
       html += execRow('Incomplete', escapeText(view.incompleteReason));
     }
-    if (pnl.kind === 'na') html += execRow('Net PnL', '<span class="star-na">' + escapeText(pnl.text) + '</span>');
-    else html += execRow('Net PnL', '<span class="' + execTone(pnl.value) + '">' + escapeText(fmtExec(pnl.value, 2)) + '</span>');
-    if (rr.kind === 'na') html += execRow('Realized R', '<span class="star-na">' + escapeText(rr.text) + '</span>');
-    else html += execRow('Realized R', '<span class="' + execTone(rr.value) + '">' + escapeText(fmtExec(rr.value, 2) + 'R') + '</span>');
-    html += execRow('Geometry', escapeText(geo));
-    html += execRow('Entry', escapeText(entryFill));
-    html += execRow('Stop', escapeText(fmtExec(view.stopPrice, 2)));
-    html += execRow('Target', escapeText(fmtExec(view.tpPrice, 2)));
-    if (view.exitUnavailable || !view.exit) {
-      html += execRow('Exit', '<span class="star-na">' + escapeText(view.exitUnavailable || 'not_closed') + '</span>');
-    } else {
-      html += execRow('Exit', escapeText(fmtExec(view.exit.price, 2)));
-      if (view.exitReason) html += execRow('Exit reason', escapeText(view.exitReason));
-    }
-    html += execRow('MAE', escapeText(fmtExec(view.maePrice, 2)));
-    html += execRow('MFE', escapeText(fmtExec(view.mfePrice, 2)));
     html += '</div>';
     return html;
   }
@@ -460,14 +547,38 @@ const StarInspection = (() => {
     return backtestExecutionHtml(backtestCtx.view);
   }
 
-  function armBacktestExecution(view) {
+  function slotsFromPack(pack, view) {
+    const byIndex = {};
+    ((pack && pack.trades) || []).forEach((t) => {
+      const n = t && t.starRef != null ? Number(t.starRef.index) : NaN;
+      if (!Number.isFinite(n) || n < 0 || Math.round(n) !== n) return;
+      byIndex[n] = { tradeId: t.tradeId, row: t, view: null };
+    });
+    const idx = view && view.starRef != null ? Number(view.starRef.index) : NaN;
+    if (Number.isFinite(idx) && byIndex[idx]) byIndex[idx].view = view;
+    else if (Number.isFinite(idx)) byIndex[idx] = { tradeId: view.tradeId, row: null, view: view };
+    return byIndex;
+  }
+
+  function armBacktestExecution(view, meta) {
     const seq = ++backtestSeq;
     const idx = view && view.starRef != null ? Number(view.starRef.index) : NaN;
     if (!view || !Number.isFinite(idx) || idx < 0 || Math.round(idx) !== idx) {
       backtestCtx = null;
       return seq;
     }
-    backtestCtx = { view: view, expectedIndex: idx, seq: seq };
+    const pack = meta && meta.pack;
+    const byIndex = pack ? slotsFromPack(pack, view) : { [idx]: { tradeId: view.tradeId, row: null, view: view } };
+    backtestCtx = {
+      view: view,
+      expectedIndex: idx,
+      seq: seq,
+      scoped: !!pack,
+      runId: meta && meta.runId != null ? String(meta.runId) : '',
+      ordinal: meta && meta.ordinal != null ? Number(meta.ordinal) : null,
+      color: meta && meta.color ? String(meta.color) : '',
+      byIndex: byIndex,
+    };
     return seq;
   }
 
@@ -478,9 +589,45 @@ const StarInspection = (() => {
 
   function syncBacktestExecution(selectedIndex) {
     if (!backtestCtx) return null;
+    if (backtestCtx.scoped) {
+      const slot = backtestCtx.byIndex && backtestCtx.byIndex[selectedIndex];
+      if (!slot) {
+        backtestCtx.expectedIndex = null;
+        return backtestCtx;
+      }
+      backtestCtx.expectedIndex = selectedIndex;
+      if (slot.view) backtestCtx.view = slot.view;
+      return backtestCtx;
+    }
     if (selectedIndex == null || selectedIndex !== backtestCtx.expectedIndex) {
       backtestCtx = null;
     }
+    return backtestCtx;
+  }
+
+  async function ensureScopedView(selectedIndex) {
+    if (!backtestCtx || !backtestCtx.scoped) return backtestCtx;
+    const slot = backtestCtx.byIndex && backtestCtx.byIndex[selectedIndex];
+    if (!slot) return backtestCtx;
+    if (slot.view) {
+      backtestCtx.view = slot.view;
+      backtestCtx.expectedIndex = selectedIndex;
+      return backtestCtx;
+    }
+    if (!backtestCtx.runId || !slot.tradeId) return backtestCtx;
+    const seq = ++backtestSeq;
+    try {
+      const res = await fetch('/api/research/backtests/' + encodeURIComponent(backtestCtx.runId) +
+        '/trades/' + encodeURIComponent(slot.tradeId));
+      if (seq !== backtestSeq) return backtestCtx;
+      if (!res.ok) return backtestCtx;
+      const body = await res.json();
+      if (seq !== backtestSeq) return backtestCtx;
+      const view = body.view || body;
+      slot.view = view;
+      backtestCtx.view = view;
+      backtestCtx.expectedIndex = selectedIndex;
+    } catch { /* keep last view */ }
     return backtestCtx;
   }
 
@@ -499,6 +646,7 @@ const StarInspection = (() => {
       '<div class="star-inspection-resize" data-star-resize></div>' +
       '<div class="star-inspection-bar">' +
         '<div class="star-inspection-bar-row">' +
+        '<span id="star-research-pin" class="bt-chip is-on" hidden></span>' +
         '<span>Star</span>' +
         '<i id="star-research-side" class="star-side" aria-hidden="true"></i>' +
         '<input id="star-research-no" type="number" min="1" step="1" inputmode="numeric" aria-label="Star ordinal">' +
@@ -552,7 +700,9 @@ const StarInspection = (() => {
       if (!el || !el.matches || !el.matches('details')) return;
       if (!painting && el.getAttribute && el.getAttribute('data-fold')) {
         if (!foldMemory) foldMemory = {};
-        foldMemory[el.getAttribute('data-fold')] = !!el.open;
+        const key = el.getAttribute('data-fold');
+        foldMemory[key] = !!el.open;
+        if (key === 'star' || key === 'backtest') persistPrimaryFolds();
       }
       fitValueColumns(card);
     }, true);
@@ -568,6 +718,12 @@ const StarInspection = (() => {
       if (!foldMemory) foldMemory = {};
       foldMemory['metric:' + key] = wrap.getAttribute('data-open') !== '1';
       paint(lastBody, lastExplain);
+    });
+    card.addEventListener('pointerdown', (ev) => {
+      const info = ev.target && ev.target.closest ? ev.target.closest('[data-star-cond-info]') : null;
+      if (!info) return;
+      ev.preventDefault();
+      ev.stopPropagation();
     });
     card.addEventListener('click', (ev) => {
       const info = ev.target && ev.target.closest ? ev.target.closest('[data-star-cond-info]') : null;
@@ -596,6 +752,7 @@ const StarInspection = (() => {
         hideCondInfo();
       });
     }
+    loadPrimaryFolds();
     applyWidth();
     bindColors();
     bindChartStyle();
@@ -787,12 +944,7 @@ const StarInspection = (() => {
   function init() {
     ensureDom();
     if (typeof StarResearch !== 'undefined' && typeof StarResearch.onSelected === 'function') {
-      StarResearch.onSelected(() => {
-        const state = StarResearch.getState();
-        syncBacktestExecution(state && state.index);
-        if (state && state.index != null) load(state.index);
-        else paint(null, null);
-      });
+      StarResearch.onSelected(() => { paintFromResearch(); });
     }
   }
 
@@ -800,7 +952,15 @@ const StarInspection = (() => {
     init, noteCursor, noteViewport, getWorkspace, applyWidth, setDest, refresh, CONDITIONS_TIP,
     Conditions,
     armBacktestExecution, clearBacktestExecution, syncBacktestExecution,
-    getBacktestExecution, backtestExecutionHtml,
+    getBacktestExecution, backtestExecutionHtml, pathTone, fmtSigned, FOLD_KEY,
+    _resetForTests() {
+      foldMemory = null;
+      lastBody = null;
+      lastExplain = null;
+      backtestCtx = null;
+      backtestSeq = 0;
+      loadSeq = 0;
+    },
   };
 })();
 

@@ -59,6 +59,7 @@ const (
 type TradeRow struct {
 	TradeID          string                `json:"tradeId"`
 	SignalID         string                `json:"signalId"`
+	StarRef          starlens.StarRef      `json:"starRef"`
 	Side             string                `json:"side"`
 	Status           string                `json:"status"`
 	KnownAt          int64                 `json:"knownAt"`
@@ -474,6 +475,7 @@ func projectTradeRows(led starbacktest.Ledger) []TradeRow {
 		}
 		if sig, ok := sigBy[tr.SignalID]; ok {
 			row.KnownAt = sig.Trigger.KnownAt
+			row.StarRef = sig.Trigger.Ref
 		}
 		row.Qty = tr.Qty
 		if en, ok := fillBy[tr.EntryFillID]; ok {

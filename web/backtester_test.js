@@ -45,6 +45,7 @@ function pack(id, extra) {
       tradeId: 'T1', signalId: 'S1', side: 'long', status: 'closed',
       knownAt: 20, entryTime: 30, entryPrice: 100, entryNotional: 10000, exitTime: 50, exitPrice: 110,
       realizedPnl: { value: 8 }, realizedR: { value: 0.8 }, exitReason: 'target',
+      starRef: { index: 12 },
     }],
   };
   return Object.assign(p, extra || {});
@@ -373,7 +374,10 @@ async function main() {
     const slow = new Promise((r) => { resolveSlow = r; });
     const calls = [];
     Backtester._setStateForTests({ packs: { r1: p }, activeRunId: 'r1' });
-    global.StarResearch = { selectNumber: (n) => { calls.push('n' + n); return Promise.resolve(true); } };
+    global.StarResearch = {
+      selectNumber: (n) => { calls.push('n' + n); return Promise.resolve(true); },
+      setScopeWalk: () => Promise.resolve(),
+    };
     global.ToolDock = { setDest: (d) => { calls.push(d); } };
     global.StarInspection = {
       armBacktestExecution: (v) => { calls.push('arm:' + v.tradeId); },
@@ -407,7 +411,10 @@ async function main() {
     assert.strictEqual(Backtester.starIndexFromView({ starRef: { index: 12 } }), 12);
     assert.strictEqual(Backtester.canOpenMicroscope({ starRef: {} }), false);
     const calls = [];
-    global.StarResearch = { selectNumber: (n) => { calls.push(n); return Promise.resolve(true); } };
+    global.StarResearch = {
+      selectNumber: (n) => { calls.push(n); return Promise.resolve(true); },
+      setScopeWalk: (w, m) => { calls.push('scope:' + (m && m.ordinal) + ':' + (w && w.join(','))); return Promise.resolve(); },
+    };
     global.ToolDock = { setDest: (d) => { calls.push(d); } };
     global.StarInspection = {
       armBacktestExecution: (v) => { calls.push('arm:' + v.tradeId); },
@@ -417,7 +424,7 @@ async function main() {
     Backtester._setStateForTests({ packs: { r1: pack('r1') }, activeRunId: 'r1' });
     Backtester.setFetch(async () => ({ view: { tradeId: 'T1', starRef: { index: 12 } } }));
     await Backtester.handoffChartPoint('r1', 'T1');
-    assert.deepStrictEqual(calls, ['arm:T1', 'inspect', 13]);
+    assert.deepStrictEqual(calls, ['arm:T1', 'inspect', 'scope:1:12', 13]);
     calls.length = 0;
     Backtester.setFetch(async () => ({ view: { tradeId: 'T1', starRef: {} } }));
     await Backtester.handoffChartPoint('r1', 'T1');
@@ -425,9 +432,50 @@ async function main() {
     calls.length = 0;
     await Backtester.handoffChartPoint('r1', '');
     assert.deepStrictEqual(calls, ['clear']);
+    calls.length = 0;
+    Backtester._resetForTests();
+    Backtester._setStateForTests({ packs: { r1: pack('r1') }, activeRunId: 'r1', selectedTradeId: 'T1' });
+    Backtester.setFetch(async () => ({ view: { tradeId: 'T2', starRef: { index: 8 } } }));
+    global.StarResearch = {
+      selectNumber: (n) => { calls.push(n); return Promise.resolve(true); },
+      setScopeWalk: () => Promise.resolve(),
+    };
+    global.ToolDock = { setDest: (d) => { calls.push(d); } };
+    global.StarInspection = {
+      armBacktestExecution: (v) => { calls.push('arm:' + v.tradeId); },
+      clearBacktestExecution: () => { calls.push('clear'); },
+    };
+    const p2 = pack('r1', {
+      trades: [
+        { tradeId: 'T1', starRef: { index: 12 } },
+        { tradeId: 'T2', starRef: { index: 8 } },
+      ],
+    });
+    Backtester._setStateForTests({ packs: { r1: p2 }, activeRunId: 'r1', selectedTradeId: 'T1' });
+    await Backtester.followMicroscopeStar(8);
+    assert.strictEqual(Backtester.getState().selectedTradeId, 'T2');
+    assert.ok(calls.indexOf('arm:T2') >= 0);
+    assert.ok(calls.indexOf(9) < 0);
+    assert.ok(calls.indexOf('inspect') < 0);
     delete global.StarResearch;
     delete global.ToolDock;
     delete global.StarInspection;
+  });
+
+  await test('star walk follows ledger trades, not journal sort', () => {
+    const p = pack('r1', {
+      trades: [
+        { tradeId: 'T1', starRef: { index: 4 }, status: 'closed' },
+        { tradeId: 'T2', starRef: { index: 8 }, status: 'open_incomplete' },
+        { tradeId: 'T3', status: 'closed' },
+      ],
+    });
+    assert.deepStrictEqual(Backtester.starWalkFromPack(p), [4, 8]);
+    assert.strictEqual(Backtester.tradeIdForStarIndex(p, 8), 'T2');
+    assert.strictEqual(Backtester.tradeIdForStarIndex(p, 99), '');
+    const sorted = Backtester.displayedTrades(p, 'result', 1);
+    assert.ok(sorted.length >= 2);
+    assert.notStrictEqual(Backtester.starWalkFromPack(p).join(','), sorted.map((t) => t.tradeId).join(','));
   });
 
   await test('extrema without tradeId does not invent a selection', () => {

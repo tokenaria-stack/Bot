@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STAR-MICROSCOPE-BACKTESTER-TRADE-NAVIGATION-AND-INSPECTION-POLISH-1 — scoped Stars, Inspect sync, Indigo–Slate headers (Dec 2026)
+
+**Context:** Microscope listed Backtest Execution as a long field dump; Path was a third accordion; Prev/Next walked the full Lens population while a Backtester run was selected. Operator required Journal-like PnL colors, two persistent folds, run-scoped navigation, pin chip `#N`, then bidirectional trade sync, then signed PnL and a shared Indigo–Slate header palette with Lens.
+
+**Decision:** Identity is `runId + tradeId`. Walk comes from packed `TradeRow.starRef` in ledger order (`open_incomplete` in, skipped signals out). Pin `#N` is run ordinal. Scoped Prev/Next calls `followMicroscopeStar` via existing `handoffChartPoint(..., { fromMicroscope: true })`. Clear restores last Evaluate walk and does not clear Backtester selection. Header tokens `--star-hdr-1 #2A396D` / `--star-hdr-2 #284257` / `--star-hdr-3 #2A2E37` on Microscope and Lens structural rows only. Signed PnL `+`/`-`/`0.00`. Copy-only Pack `starRef`. `Run` / `Project` / `Inspect` math unchanged.
+
+**Rejected:** Redesigning Microscope or Lens layout — **Reason:** operator kept existing chrome. PASS badges — **Reason:** green side dot is not a PASS. Path accordion — **Reason:** path belongs in Star. Geometry/Entry/Stop/Target/Exit in Execution — **Reason:** operator removed them. Journal sort as walk — **Reason:** visual order is not ledger membership. A second selection store in Microscope — **Reason:** canonical identity is Backtester `runId+tradeId`. Slate–Brown `#334455`/`#4F4437` — **Reason:** superseded by approved Indigo–Slate. Recoloring Lens selected-row brown — **Reason:** existing `rgba(240, 180, 41, 0.12)` stays. JS PnL — **Reason:** packed notional only.
+
+**Consequences:** Includes follow-ons `STAR-MICROSCOPE-VISUAL-HIERARCHY-AND-PNL-POLISH-1` and `STAR-MICROSCOPE-AND-LENS-COLOR-HIERARCHY-1` in the same freeze. Do not reopen except a real defect. Overlay lifecycle stays parked.
+
+---
+
 ## BACKTESTER-V1-CAPITAL-SIZING-AND-TIME-EXIT-SPEC — capital sizing and holdBars (Dec 2026)
 
 **Context:** `fixedQty` defaulted to 1 BTC, so a $10,000 start did not size the position. Coin qty was user-facing. Time exit did not exist. Spec: `docs/strategy-lab/BACKTESTER-V1-CAPITAL-SIZING-AND-TIME-EXIT-SPEC.md`.

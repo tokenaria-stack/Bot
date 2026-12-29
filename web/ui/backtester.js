@@ -892,6 +892,30 @@ const Backtester = (() => {
     return n;
   }
 
+  function starIndexFromTrade(row) {
+    return starIndexFromView(row);
+  }
+
+  function starWalkFromPack(pack) {
+    const out = [];
+    ((pack && pack.trades) || []).forEach((t) => {
+      const n = starIndexFromTrade(t);
+      if (n == null) return;
+      out.push(n);
+    });
+    return out;
+  }
+
+  function tradeIdForStarIndex(pack, index) {
+    const want = Number(index);
+    if (!Number.isFinite(want) || want < 0) return '';
+    const rows = (pack && pack.trades) || [];
+    for (let i = 0; i < rows.length; i++) {
+      if (starIndexFromTrade(rows[i]) === want) return rows[i].tradeId || '';
+    }
+    return '';
+  }
+
   function canOpenMicroscope(view) {
     return starIndexFromView(view) != null;
   }
@@ -1147,9 +1171,14 @@ const Backtester = (() => {
   }
 
   function armMicroscopeBacktest(view) {
-    if (typeof StarInspection !== 'undefined' && typeof StarInspection.armBacktestExecution === 'function') {
-      StarInspection.armBacktestExecution(view);
-    }
+    if (typeof StarInspection === 'undefined' || typeof StarInspection.armBacktestExecution !== 'function') return;
+    const pack = activePack();
+    StarInspection.armBacktestExecution(view, {
+      pack: pack,
+      runId: state.activeRunId,
+      ordinal: pack && pack.ordinal,
+      color: runColor(pack && pack.ordinal),
+    });
   }
 
   function paintSelection() {
@@ -1266,7 +1295,14 @@ const Backtester = (() => {
     clearTradeOverlay();
   }
 
-  async function handoffChartPoint(runId, tradeId, anchor) {
+  function followMicroscopeStar(starIndex) {
+    const tradeId = tradeIdForStarIndex(activePack(), starIndex);
+    if (!tradeId || !state.activeRunId) return Promise.resolve(false);
+    if (String(state.selectedTradeId) === String(tradeId)) return Promise.resolve(true);
+    return handoffChartPoint(state.activeRunId, tradeId, null, { fromMicroscope: true });
+  }
+
+  async function handoffChartPoint(runId, tradeId, anchor, opts) {
     if (!tradeId) {
       state.lastError = 'This point has no trade';
       clearMicroscopeBacktest();
@@ -1308,9 +1344,17 @@ const Backtester = (() => {
       armMicroscopeBacktest(view);
       applyTradeOverlay(activePack(), view);
       paintSelection();
-      placeTradeLegend(anchor);
+      placeTradeLegend(liveDot || anchor);
+      if (opts && opts.fromMicroscope) return true;
       if (typeof ToolDock !== 'undefined' && typeof ToolDock.setDest === 'function') {
         ToolDock.setDest('inspect');
+      }
+      if (typeof StarResearch !== 'undefined' && typeof StarResearch.setScopeWalk === 'function') {
+        StarResearch.setScopeWalk(starWalkFromPack(activePack()), {
+          runId: state.activeRunId,
+          ordinal: (activePack() || {}).ordinal,
+          color: runColor((activePack() || {}).ordinal),
+        });
       }
       if (typeof StarResearch !== 'undefined' && typeof StarResearch.selectNumber === 'function') {
         return StarResearch.selectNumber(idx + 1);
@@ -2229,7 +2273,7 @@ const Backtester = (() => {
     layoutFrame, syncFrame,
     pickActiveRunId, firstTradeId, equityClickTradeId, peakTradeId, troughTradeId,
     settingsDiff, displayedTrades, stepPath, kpiHtml, distHtml, utcFromInput, formatStamp, formatChartDay, seriesFor,
-    ddSeriesFor, ddYRange, ddUnderwater, comparisonOrder, starIndexFromView, canOpenMicroscope, clampJournalHeight,
+    ddSeriesFor, ddYRange, ddUnderwater, comparisonOrder, starIndexFromView, starIndexFromTrade, starWalkFromPack, tradeIdForStarIndex, followMicroscopeStar, canOpenMicroscope, clampJournalHeight,
     clampBtWidth, overlayPayload, parseMarkerId, markerId, chartSvg,
     setSettingsOpen, openMicroscope, handoffChartPoint, paintSelection, patchRunView, replaceDrawdownPanel,
     scrollJournalToSelected, tradePointFromEvent,
