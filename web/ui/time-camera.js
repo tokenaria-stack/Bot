@@ -15,7 +15,7 @@
   const LIVE_EDGE_GUARD_BARS = 1;
   const GESTURE_MUTE_MS = 100;
   const HEALTHY_BAR_SPACING = 6;
-  const HEALTHY_VISIBLE_BARS = 150;
+  const HEALTHY_VISIBLE_BARS = 300;
   /** Fallback seed only (first microscope / invalid restore). Not a TF-switch clamp. */
   const MAX_HEALTHY_VISIBLE_BARS = 400;
   const MIN_HEALTHY_BAR_SPACING = 1;

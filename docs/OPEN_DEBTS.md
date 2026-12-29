@@ -86,9 +86,11 @@ Do not mix into Navigator freeze commits. No delete without operator approval.
 
 ## Chart freeze
 
-**Status:** Frozen (tag `CHART_FROZEN`). Caps: store **9000** / visible **5000** / chunk **3000** / prefetch **25%**. Fix C–G kept. Patch 2 not active.
+**Status:** Frozen (tag `CHART_FROZEN`). Caps: store **9000** / visible **5000** / chunk **3000** / prefetch **25%**. Fix C–G kept. Patch 2 not active. Default healthy width: **CHART-DEFAULT-VISIBLE-BARS-300-1** (`HEALTHY_VISIBLE_BARS` = 300).
 
-Do **not** change TimeCamera, hydration, RenderScheduler, store/render-window, chunk/prefetch/caps, or tick throttling unless a real regression appears.
+Do **not** change TimeCamera, hydration, RenderScheduler, store/render-window, chunk/prefetch/caps, or tick throttling unless a real regression appears. The 300-bar default is an authorized constant change, not a camera refactor.
+
+**CHART-DEFAULT-VISIBLE-BARS-300-1 ✅ frozen** (SHA after freeze commit). New chart / invalid-seed fallback is 300 bars. Preserve saved VIEW and TF-switch width. Do not restore 150. Do not restore a 50–400 sanitize clamp.
 
 **HISTORY-IDLE-PUMP-1 ✅ frozen** (`636ff55`). Do not reopen viewport-history demand, cursor-overlap, or last-price-line work from idle-pump / rAF symptoms.
 

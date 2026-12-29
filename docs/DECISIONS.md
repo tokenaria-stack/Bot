@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## CHART-DEFAULT-VISIBLE-BARS-300-1 — new-chart visible width 300 (Dec 2026)
+
+**Context:** New LIVE charts and invalid-viewport fallback opened at 150 bars (`HEALTHY_VISIBLE_BARS`). Operator asked for 300 on screen without changing TimeCamera architecture.
+
+**Decision:** Set `HEALTHY_VISIBLE_BARS` to 300 in `TimeCamera` (SSOT) and the ViewportManager mirror. `proposeFreshLive` and invalid-seed fallback use it. Valid saved VIEW and TF-switch preserve keep captured `visibleBars`. Compositor Extra last-resort numeric fallback matches 300. `HEALTHY_BAR_SPACING` stays 6. `sanitizeVisibleBars` stays invalid→healthy then `MAX_VISIBLE_LOGICAL_BARS` (5000), not a 50–400 clamp. `MAX_HEALTHY_VISIBLE_BARS` (400) remains exported and unused in sanitize.
+
+**Rejected:** Reintroducing a 50–400 sanitize wall — **Reason:** D2 already keeps wide/narrow zoom; that clamp was retired. Changing bar spacing, live-edge, or TimeCamera commit math — **Reason:** out of scope. Force-reset VIEW on TF switch — **Reason:** operator required preserve.
+
+**Consequences:** Frozen as `CHART-DEFAULT-VISIBLE-BARS-300-1`. Do not reopen except a real defect.
+
+---
+
 ## STAR-MICROSCOPE-BACKTESTER-TRADE-NAVIGATION-AND-INSPECTION-POLISH-1 — scoped Stars, Inspect sync, Indigo–Slate headers (Dec 2026)
 
 **Context:** Microscope listed Backtest Execution as a long field dump; Path was a third accordion; Prev/Next walked the full Lens population while a Backtester run was selected. Operator required Journal-like PnL colors, two persistent folds, run-scoped navigation, pin chip `#N`, then bidirectional trade sync, then signed PnL and a shared Indigo–Slate header palette with Lens.

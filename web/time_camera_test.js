@@ -593,4 +593,24 @@ test('LIVE-EDGE-1 G: compositor delta path has no dense/sparse TF gate', () => {
   assert.ok(!body.includes('isSparseLiveChart'));
 });
 
+test('CHART-DEFAULT-VISIBLE-BARS-300-1: fresh LIVE uses 300 bars; invalid seed falls back; valid width kept', () => {
+  assert.strictEqual(TimeCamera.HEALTHY_VISIBLE_BARS, 300);
+  assert.strictEqual(TimeCamera.HEALTHY_BAR_SPACING, 6);
+  assert.strictEqual(TimeCamera.MAX_HEALTHY_VISIBLE_BARS, 400);
+  assert.strictEqual(TimeCamera.MAX_VISIBLE_LOGICAL_BARS, 5000);
+  assert.strictEqual(TimeCamera._helpers.sanitizeVisibleBars(NaN), 300);
+  assert.strictEqual(TimeCamera._helpers.sanitizeVisibleBars(0), 300);
+  assert.strictEqual(TimeCamera._helpers.sanitizeVisibleBars(220), 220);
+  assert.strictEqual(TimeCamera._helpers.sanitizeVisibleBars(8000), 5000);
+
+  TimeCamera._resetForTests();
+  let seen = null;
+  TimeCamera.bind({ applyCommitted: (s) => { seen = s; } });
+  TimeCamera.proposeFreshLive({ tipLogical: 2000 });
+  assert.ok(seen && seen.visibleRange);
+  assert.strictEqual(seen.visibleRange.to - seen.visibleRange.from, 300);
+  assert.strictEqual(seen.barSpacing, 6);
+  assert.strictEqual(seen.visibleRange.to, 2000);
+});
+
 console.log('time_camera_test: ALL PASS');

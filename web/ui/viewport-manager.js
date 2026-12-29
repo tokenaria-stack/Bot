@@ -9,7 +9,7 @@
 (function initViewportManager(global) {
   const HEALTHY_BAR_SPACING = 6;
   const MIN_HEALTHY_BAR_SPACING = 1;
-  const HEALTHY_VISIBLE_BARS = 150;
+  const HEALTHY_VISIBLE_BARS = 300;
   /** Wide zoom is legitimate up to MAX_VISIBLE_BARS — not "poison". */
   const MAX_CAPTURE_VISIBLE_BARS = (typeof MAX_VISIBLE_BARS !== 'undefined'
     && Number.isFinite(MAX_VISIBLE_BARS) && MAX_VISIBLE_BARS > 0)
@@ -121,7 +121,7 @@
   /**
    * Build TF handoff seed from capture. No TF-density branching (ADR-028).
    * Valid prior VIEW: preserve visibleBars + barSpacing (LIVE tip / HISTORY focus).
-   * Invalid bars/spacing → 150/6 fallback. Cap width at MAX_CAPTURE_VISIBLE_BARS.
+   * Invalid bars/spacing → HEALTHY_VISIBLE_BARS / HEALTHY_BAR_SPACING fallback. Cap width at MAX_CAPTURE_VISIBLE_BARS.
    * @param {object|null} captured
    */
   function cameraIntentForTfSwitch(captured) {

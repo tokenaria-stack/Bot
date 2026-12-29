@@ -314,7 +314,7 @@ class ChartCompositor {
     if (!Number.isFinite(width) || width < 2) {
       width = (typeof TimeCamera !== 'undefined' && Number.isFinite(TimeCamera.HEALTHY_VISIBLE_BARS))
         ? TimeCamera.HEALTHY_VISIBLE_BARS
-        : 150;
+        : 300;
     }
     const maxW = (typeof TimeCamera !== 'undefined' && Number.isFinite(TimeCamera.MAX_VISIBLE_LOGICAL_BARS))
       ? TimeCamera.MAX_VISIBLE_LOGICAL_BARS
@@ -392,7 +392,7 @@ class ChartCompositor {
     if (!Number.isFinite(width) || width < 2) {
       width = (typeof TimeCamera !== 'undefined' && Number.isFinite(TimeCamera.HEALTHY_VISIBLE_BARS))
         ? TimeCamera.HEALTHY_VISIBLE_BARS
-        : 150;
+        : 300;
     }
     const maxW = (typeof TimeCamera !== 'undefined' && Number.isFinite(TimeCamera.MAX_VISIBLE_LOGICAL_BARS))
       ? TimeCamera.MAX_VISIBLE_LOGICAL_BARS

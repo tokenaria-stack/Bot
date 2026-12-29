@@ -92,7 +92,7 @@ test('cameraIntentForTfSwitch HISTORY: preserve VIEW + sacred center', () => {
   assert.strictEqual(seed.barSpacing, 2);
 });
 
-test('cameraIntentForTfSwitch HISTORY: invalid VIEW → 150/6 fallback', () => {
+test('cameraIntentForTfSwitch HISTORY: invalid VIEW → healthy bars/spacing fallback', () => {
   const seed = ViewportManager.cameraIntentForTfSwitch({
     centerTimeMs: CENTER_MS,
     visibleBars: NaN,
@@ -295,7 +295,7 @@ test('proposeAfterData HISTORY: 8000 VIEW caps at MAX_VISIBLE (5000), not 400', 
   assert.ok(Math.abs(width - TimeCamera.MAX_VISIBLE_LOGICAL_BARS) < 1e-6, `expected 5000, got ${width}`);
 });
 
-test('proposeAfterData HISTORY: invalid seed → 150/6 fallback', () => {
+test('proposeAfterData HISTORY: invalid seed → healthy bars/spacing fallback', () => {
   TimeCamera._resetForTests();
   let seen = null;
   TimeCamera.bind({ applyCommitted: (s) => { seen = s; } });
