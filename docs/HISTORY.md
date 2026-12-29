@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## LENS-EVENT-CLAUSE-GROUP-PRESERVATION-FIX-1
 
-- Operator accepted: custom ANY OF / ALL OF membership is preserved when Fast/Steps settings change. `leafKey` for those kinds is `kind` + `interval`, not full JSON. Tests: `node web/star_lens_panel_test.js`. Continuous grouped-leaf edits remain out of freeze.
+- Operator accepted: custom ANY OF / ALL OF membership is preserved when Fast/Steps settings change. `leafKey` for those kinds is `kind` + `interval`, not full JSON. Tests: `node web/star_lens_panel_test.js`. Continuous grouped-leaf edits remain out of freeze. Checkpoint `7cd286f`.
 
 ## CHART-DEFAULT-VISIBLE-BARS-300-1
 

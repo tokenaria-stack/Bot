@@ -149,7 +149,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Matching every clause kind by a generic slot registry — **Reason:** continuous bound edits share the same `reconcileExpr` defect class but were out of this freeze. Redesigning the expression tree — **Reason:** the catalog write path was already slot-stable; only custom-tree reconcile was wrong. Treating Timer/Cross50 as part of this freeze — **Reason:** grouping defect first.
 
-**Consequences:** Frozen after origin match. Do not reopen except a real grouping defect. Continuous grouped-leaf bound edits remain a known limitation, not this freeze. Condition expansion (`STAR-LENS-CONDITION-ONBOARDING-AND-RSX-EXPANSION-1`) stays unstarted.
+**Consequences:** Frozen `7cd286f`, origin match. Do not reopen except a real grouping defect. Continuous grouped-leaf bound edits remain a known limitation, not this freeze. Condition expansion (`STAR-LENS-CONDITION-ONBOARDING-AND-RSX-EXPANSION-1`) stays unstarted.
 
 ---
 
