@@ -16,6 +16,7 @@ const (
 	KindRSXExtremeFast  = "rsx_extreme_fast"
 	KindRSXExtremeMed   = "rsx_extreme_med"
 	KindRSXExtremeSteps = "rsx_extreme_steps"
+	KindRSXCross50      = "rsx_cross50"
 )
 
 // Comparisons for a continuous threshold.
@@ -38,11 +39,11 @@ type Clause struct {
 	Status string  `json:"status,omitempty"`
 	Side   string  `json:"side,omitempty"`
 
-	Interval        string   `json:"interval,omitempty"`
-	Direction       string   `json:"direction,omitempty"`
-	Dwell           int      `json:"dwell,omitempty"`
-	N               int      `json:"n,omitempty"`
-	SearchBars      int      `json:"searchBars,omitempty"`
+	Interval         string   `json:"interval,omitempty"`
+	Direction        string   `json:"direction,omitempty"`
+	Dwell            int      `json:"dwell,omitempty"`
+	N                int      `json:"n,omitempty"`
+	SearchBars       int      `json:"searchBars,omitempty"`
 	MinStepDelta     *float64 `json:"minStepDelta,omitempty"`
 	PauseSlope       *float64 `json:"pauseSlope,omitempty"`
 	MinRetraceDelta  *float64 `json:"minRetraceDelta,omitempty"`
@@ -124,6 +125,8 @@ func (c Clause) validate() error {
 		}
 	case KindRSXExtremeFast, KindRSXExtremeMed, KindRSXExtremeSteps:
 		return c.validateExtreme()
+	case KindRSXCross50:
+		return c.validateCross50()
 	default:
 		return fmt.Errorf("starlens: clause kind %q", c.Kind)
 	}
@@ -175,6 +178,8 @@ func (c Clause) key() string {
 		return fmt.Sprintf("fast:%s:%d:%d:%d", c.Interval, c.Dwell, c.N, c.SearchBars)
 	case KindRSXExtremeMed:
 		return fmt.Sprintf("med:%s:%d:%d:%d", c.Interval, c.Dwell, c.N, c.SearchBars)
+	case KindRSXCross50:
+		return fmt.Sprintf("cross50:%s:%d", c.Interval, c.N)
 	case KindRSXExtremeSteps:
 		ms, ps, mr := 0.0, 0.0, 0.0
 		if c.MinStepDelta != nil {
@@ -281,6 +286,12 @@ func (c Clause) holdsSource(row Row, src ClosedRSXSource) (bool, error) {
 		return holdSameDirection(row, c.Field)
 	case KindRSXExtremeFast, KindRSXExtremeMed, KindRSXExtremeSteps:
 		verdict, _, err := c.extremeVerdict(row, src)
+		if err != nil {
+			return false, err
+		}
+		return verdict == VerdictPass, nil
+	case KindRSXCross50:
+		verdict, _, err := c.cross50Verdict(row, src)
 		if err != nil {
 			return false, err
 		}

@@ -16,7 +16,7 @@ type ClosedRSXSource interface {
 
 func ClausesNeedClosedRSX(clauses []Clause) bool {
 	for i := range clauses {
-		if clauses[i].isExtreme() {
+		if clauses[i].isExtreme() || clauses[i].Kind == KindRSXCross50 {
 			return true
 		}
 	}

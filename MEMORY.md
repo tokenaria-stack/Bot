@@ -47,6 +47,7 @@ Study V4 (conditional parent spec): [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-S
 Study V3 (pair-valid + interaction kinds + orange-midline reviews): [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-STUDY-V3`.
 Compare retired-list sync: [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-COMPARE-RETIRED-LIST-1`.
 Compare BASED-parent eligibility: [`docs/NOW.md`](docs/NOW.md) `STRATEGY-LAB-COMPARE-BASED-PARENT-1`.
+Star Lens Cross50: [`docs/NOW.md`](docs/NOW.md) `STAR-LENS-RSX-CROSS50-1`.
 Star Lens Fast/Medium max Dwell: [`docs/NOW.md`](docs/NOW.md) `STAR-LENS-RSX-EXTREME-MEDIUM-SEMANTICS-AND-INPUT-FIX-1`.
 Star Lens Fast/Steps stay in custom groups: [`docs/NOW.md`](docs/NOW.md) `LENS-EVENT-CLAUSE-GROUP-PRESERVATION-FIX-1`.
 Star Lens chrome (sticky header + group bars): [`docs/NOW.md`](docs/NOW.md) `STAR-LENS-CHROME-1` (accepted, not frozen).

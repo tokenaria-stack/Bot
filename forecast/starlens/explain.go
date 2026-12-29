@@ -64,6 +64,9 @@ func (c Clause) explainSource(row Row, src ClosedRSXSource) (string, *ExtremeEve
 	if c.isExtreme() {
 		return c.extremeVerdict(row, src)
 	}
+	if c.Kind == KindRSXCross50 {
+		return c.cross50Verdict(row, src)
+	}
 	result, err := c.explainPlain(row)
 	return result, nil, err
 }

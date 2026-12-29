@@ -50,6 +50,9 @@ const StarInspectionConditions = (() => {
     if (c.kind === 'rsx_extreme_steps') {
       return (formatTf(c.interval) + ' Extreme Steps').trim();
     }
+    if (c.kind === 'rsx_cross50') {
+      return (formatTf(c.interval) + ' Cross50').trim();
+    }
     if (c.kind === 'continuous' && c.field) return fieldLabel(c.field);
     if (c.kind === 'r' && c.level >= 1) return c.level + 'R';
     if (c.kind === 'status') return 'Status';
@@ -88,7 +91,7 @@ const StarInspectionConditions = (() => {
     const result = item && item.result;
     const kind = c && c.kind;
     if (result === 'unavailable') {
-      if (kind === 'rsx_extreme_fast' || kind === 'rsx_extreme_med' || kind === 'rsx_extreme_steps') {
+      if (kind === 'rsx_extreme_fast' || kind === 'rsx_extreme_med' || kind === 'rsx_extreme_steps' || kind === 'rsx_cross50') {
         return 'Required data or a complete causal event was not available.';
       }
       if (kind === 'continuous' || kind === 'same_direction') return 'Value not observed.';
@@ -100,6 +103,9 @@ const StarInspectionConditions = (() => {
     if (result === 'fail') {
       if (kind === 'rsx_extreme_fast' || kind === 'rsx_extreme_med' || kind === 'rsx_extreme_steps') {
         return 'No matching episode in the search window.';
+      }
+      if (kind === 'rsx_cross50') {
+        return 'No matching 50-line crossing within N.';
       }
       return 'Condition evaluated and did not hold.';
     }
@@ -129,6 +135,15 @@ const StarInspectionConditions = (() => {
       const n = c.n != null ? c.n : (ev && ev.n);
       if (n != null) lines.push('N: ' + n);
       if (c.searchBars) lines.push('Search: ' + c.searchBars + ' bars');
+      return lines;
+    }
+    if (c.kind === 'rsx_cross50') {
+      const dir = dirLabel(ev && ev.direction);
+      if (dir) lines.push(dir);
+      const n = c.n != null ? c.n : (ev && ev.n);
+      if (n != null) lines.push('N: ' + n);
+      if (ev && ev.age != null) lines.push('Age: ' + ev.age);
+      if (ev && ev.extremeAt) lines.push('Crossing bar open: ' + ev.extremeAt);
       return lines;
     }
     if (c.kind === 'rsx_extreme_steps') {

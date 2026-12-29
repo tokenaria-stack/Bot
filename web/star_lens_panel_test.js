@@ -2727,6 +2727,19 @@ async function main() {
     assert.ok(html.includes('Extreme Fast'));
     assert.ok(html.includes('Extreme Medium'));
     assert.ok(html.includes('Extreme Steps'));
+    assert.ok(html.includes('Cross50'));
+    assert.ok(html.includes('data-rsx-kind="rsx_cross50"'));
+    const crossHtml = html.slice(html.lastIndexOf('Cross50'));
+    assert.ok(!crossHtml.includes('Search Window'));
+    assert.ok(!crossHtml.includes('data-rsx-search'));
+    const cross = StarLens.defaultCross50Clause('1h');
+    assert.strictEqual(cross.kind, 'rsx_cross50');
+    assert.strictEqual(cross.n, 8);
+    assert.ok(!Object.prototype.hasOwnProperty.call(cross, 'searchBars'));
+    assert.ok(StarLens.validClause(cross));
+    assert.ok(!StarLens.validClause({ kind: 'rsx_cross50', interval: '15m', n: 0 }));
+    assert.strictEqual(StarLens.clauseLabel(cross), '1h Cross50 N 8');
+    assert.ok(StarLens.LABEL_EXPLAIN.rsxCross50.indexOf('50') >= 0);
     assert.ok(html.includes('data-rsx-kind="rsx_extreme_med"'));
     assert.ok(html.includes('type="number" min="1"'));
     assert.ok(html.includes('star-rsx-event-name'));
@@ -3356,6 +3369,26 @@ async function main() {
       await StarLens.applyEventControl(root, searchEl);
       assert.strictEqual(searchEl.value, '18');
       assert.strictEqual(StarLens.getDraftClauses().find((c) => c.kind === 'rsx_extreme_med').searchBars, 18);
+
+      StarLens._resetForTests();
+      StarLens.setPersistEnabled(false);
+      StarLens.setDraftClauses([StarLens.defaultCross50Clause('15m'), r1]);
+      ids = leaves(StarLens.getDraftExpr()).map((n) => n.id);
+      assert.strictEqual(StarLens.groupSelected(ids, 'any_of'), true);
+      expr = StarLens.getDraftExpr();
+      const crossId = leaves(expr).find((n) => n.clause.kind === 'rsx_cross50').id;
+      const rId4 = leaves(expr).find((n) => n.clause.kind === 'r').id;
+      await StarLens.applyEventControl(root, eventEl({
+        'data-rsx-kind': 'rsx_cross50',
+        'data-rsx-tf': '15m',
+        'data-rsx-n': '5',
+        value: 5,
+      }));
+      expr = StarLens.getDraftExpr();
+      assert.strictEqual(expr.children[0].op, 'any_of');
+      assert.strictEqual(leaves(expr).find((n) => n.clause.kind === 'rsx_cross50').id, crossId);
+      assert.strictEqual(leaves(expr).find((n) => n.clause.kind === 'r').id, rId4);
+      assert.strictEqual(leaves(expr).find((n) => n.clause.kind === 'rsx_cross50').clause.n, 5);
     } finally {
       delete global.document;
     }

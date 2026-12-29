@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STAR-LENS-RSX-CROSS50-1 — directional RSX 50 crossing (Dec 2026)
+
+**Context:** Next Lens event after max-Dwell Fast/Medium. Operator required a true crossing through 50, Star-side polarity, N lifespan, ClosedRSXSource only — not FeatureRuntime2.
+
+**Decision:** Kind `rsx_cross50`. LONG: `prev ≤ 50 && now > 50`. SHORT: `prev ≥ 50 && now < 50`. Eligibility `1 ≤ T−E ≤ N` on the latest closed event-TF bar at the Star consumer close. Latest polarity-matching crossing at or before T wins; older crossings are ignored even if still inside N. No Search Window. Predicates copied from `Midline50CrossUp`/`Down` inside starlens so Lens does not import the tape pipeline.
+
+**Rejected:** Connecting Lens to FeatureRuntime2 — **Reason:** different event-age and TF semantics. Qualifying while RSX sits above/below 50 — **Reason:** this is an event, not a state. Falling back to an older crossing when the latest is age 0 — **Reason:** a newer event exists.
+
+**Consequences:** Operator accepted; freeze SHA on the freeze commit. Timer / Div remain parked. Strategy Builder sequential composition is not this freeze.
+
+---
+
 ## STAR-LENS-RSX-EXTREME-MEDIUM-SEMANTICS-AND-INPUT-FIX-1 — Dwell is a maximum (Dec 2026)
 
 **Context:** Extreme Medium shipped as exact Dwell (same matcher as Fast 1–3). The operator rejected that: Dwell must mean the longest permitted visit. Fast must use the same rule. Search/N numeric fields discarded typed values and re-evaluated on every spinner click.
