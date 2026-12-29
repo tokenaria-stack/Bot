@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Keeping Fast as exact Dwell — **Reason:** operator required one Dwell meaning. Merging Fast and Medium — **Reason:** different UI ranges. Changing Steps to `N + BarsToExit + 2` — **Reason:** frozen V1 floor; left-edge unavailable already refuses truncated bodies. Evaluating on every keystroke — **Reason:** typing was unusable.
 
-**Consequences:** Operator accepted and frozen (SHA on the freeze commit; SHA-record follows). V1 spec exact-Dwell wording is superseded here. Cross50 / Timer / Div remain parked.
+**Consequences:** Frozen `b31176a`. V1 spec exact-Dwell wording is superseded here. Cross50 / Timer / Div remain parked.
 
 ---
 

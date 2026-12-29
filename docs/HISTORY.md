@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## STAR-LENS-RSX-EXTREME-MEDIUM-SEMANTICS-AND-INPUT-FIX-1
 
-- Operator accepted freeze: Fast and Medium Dwell is maximum duration (`1 ≤ actualDwell ≤ configuredDwell`); Fast still 1–3; Medium unrestricted positive integer; Steps Search `N+2` unchanged; numeric Search/N/Dwell commit without catalog rebuild. V1 exact-Dwell superseded. Tests: `go test ./forecast/starlens/ -count=1`, `node web/star_lens_panel_test.js`. Checkpoint SHA-record follows.
+- Operator accepted freeze: Fast and Medium Dwell is maximum duration (`1 ≤ actualDwell ≤ configuredDwell`); Fast still 1–3; Medium unrestricted positive integer; Steps Search `N+2` unchanged; numeric Search/N/Dwell commit without catalog rebuild. V1 exact-Dwell superseded. Tests: `go test ./forecast/starlens/ -count=1`, `node web/star_lens_panel_test.js`. Checkpoint `b31176a`.
 
 ## LENS-EVENT-CLAUSE-GROUP-PRESERVATION-FIX-1
 
