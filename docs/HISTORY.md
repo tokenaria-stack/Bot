@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## RSX-CHART-ABC-AND-SETTINGS-1
 
-- Operator accepted freeze: live chart Fractal Div A/B/C markers and independent visibility; RSX numeric commit (zeros, debounce); visibility paint without WS; `applyProjection` preserves `windowMode`; POST `impact`; AnnotationOnly merges annotations only. **Not accepted:** Lens Div Fractal A/B/C (lookup cost). Checkpoint SHA in NOW after this freeze.
+- Operator accepted freeze: live chart Fractal Div A/B/C markers and independent visibility; RSX numeric commit (zeros, debounce); visibility paint without WS; `applyProjection` preserves `windowMode`; POST `impact`; AnnotationOnly merges annotations only. **Not accepted:** Lens Div Fractal A/B/C (lookup cost). Checkpoint `e93107e`.
 
 ## LENS-EVENT-AGE-CONTRACT-1
 

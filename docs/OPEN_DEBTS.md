@@ -231,7 +231,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **POPULATION-LENS-DISPLAY-V2 ✅ frozen.** Report `research/cleanup/POPULATION-LENS-DISPLAY-V2.txt`. Population Stars sit on the 15m candle, green up / red down. The rail scrolls. Show is not Save.
 
-**RSX-CHART-ABC-AND-SETTINGS-1 ✅ frozen** (SHA on NOW after push). Live Fractal Div A/B/C markers + independent vis; RSX numeric/vis; window identity; AnnotationOnly. Do not reopen except a real chart/settings regression.
+**RSX-CHART-ABC-AND-SETTINGS-1 ✅ frozen `e93107e`.** Live Fractal Div A/B/C markers + independent vis; RSX numeric/vis; window identity; AnnotationOnly. Do not reopen except a real chart/settings regression.
 
 **LENS-DIV-FRACTAL-LOOKUP-1 (open, not accepted).** Lens Div Fractal A/B/C exists in the dirty tree / later commits but is **not** frozen. Per-Star `indexOfOpen` is \(O(S \times F \times B)\). Next named chapter: confirmation-index lookup + research cache identity. Do not change detector math. Do not implement Div TV until this lookup exists.
 
