@@ -9,15 +9,27 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## LENS-EVENT-AGE-CONTRACT-1 — confirmation bar is eligible (Dec 2026)
+
+**Context:** Frozen Fast/Medium/Steps/Cross50 used `1 ≤ T−E ≤ N`, so an event confirmed on the same closed bar as the Star could not participate in that Star’s entry. Operator required same-bar confirmation to qualify. Div TV / Fractal A/B/C are not this chapter.
+
+**Decision:** Global Lens event-age law is `0 ≤ T−E ≤ N`. `E` is `ConfirmedAt` (crossing bar / zone exit), never `AnchorAt`. `T` is the latest closed event-TF bar with close ≤ Star consumer close (`consumerCloseMs`). `N` counts bars **after** confirmation; age 0 is additionally eligible; window length is **N+1**. Missing, conflicting, or incomplete required data is unavailable, not age 0. Future conditions inherit this default; excluding the confirmation bar requires a documented exception. Cross50, Extreme Fast, Extreme Medium, and Extreme Steps share `eventAgeEligible`. Latest-event selection is unchanged except that an age-0 latest event now **wins** instead of being skipped.
+
+**Rejected:** Keeping `1 ≤ T−E ≤ N` — **Reason:** blocks same-bar entry. Subtracting 1 from N to keep the old window length — **Reason:** operator required an extra eligible bar, not a relabel. Measuring age from visual `AnchorAt` — **Reason:** lookahead. Encoding missing facts as age 0 — **Reason:** Schema 3 TV already distinguishes those.
+
+**Consequences:** Frozen this commit. Supersedes eligibility wording in STAR-LENS-RSX-CROSS50-1 and STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1 (`1 ≤ T−E ≤ N`). Detectors, polarity, Dwell, Search Window, and N input meaning are unchanged. Explain `Age` JSON is not `omitempty` so age 0 is visible. Div / Timer / Strategy Builder not started.
+
+---
+
 ## STAR-LENS-RSX-CROSS50-1 — directional RSX 50 crossing (Dec 2026)
 
 **Context:** Next Lens event after max-Dwell Fast/Medium. Operator required a true crossing through 50, Star-side polarity, N lifespan, ClosedRSXSource only — not FeatureRuntime2.
 
-**Decision:** Kind `rsx_cross50`. LONG: `prev ≤ 50 && now > 50`. SHORT: `prev ≥ 50 && now < 50`. Eligibility `1 ≤ T−E ≤ N` on the latest closed event-TF bar at the Star consumer close. Latest polarity-matching crossing at or before T wins; older crossings are ignored even if still inside N. No Search Window. Predicates copied from `Midline50CrossUp`/`Down` inside starlens so Lens does not import the tape pipeline.
+**Decision:** Kind `rsx_cross50`. LONG: `prev ≤ 50 && now > 50`. SHORT: `prev ≥ 50 && now < 50`. Eligibility originally `1 ≤ T−E ≤ N`; **superseded** by LENS-EVENT-AGE-CONTRACT-1 (`0 ≤ T−E ≤ N`). Latest polarity-matching crossing at or before T wins; older crossings are ignored even if still inside N. No Search Window. Predicates copied from `Midline50CrossUp`/`Down` inside starlens so Lens does not import the tape pipeline.
 
-**Rejected:** Connecting Lens to FeatureRuntime2 — **Reason:** different event-age and TF semantics. Qualifying while RSX sits above/below 50 — **Reason:** this is an event, not a state. Falling back to an older crossing when the latest is age 0 — **Reason:** a newer event exists.
+**Rejected:** Connecting Lens to FeatureRuntime2 — **Reason:** different event-age and TF semantics. Qualifying while RSX sits above/below 50 — **Reason:** this is an event, not a state. Falling back to an older crossing when the latest is outside the eligible window — **Reason:** a newer event exists.
 
-**Consequences:** Frozen `f5dc38a`. Timer / Div remain parked. Strategy Builder sequential composition is not this freeze.
+**Consequences:** Frozen `f5dc38a`. Event-age law updated in LENS-EVENT-AGE-CONTRACT-1. Timer / Div remain parked. Strategy Builder sequential composition is not this freeze.
 
 ---
 
@@ -193,7 +205,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Context:** The operator wanted Lens temporal conditions for the first test strategy (RSX critical-zone exit, stairs/deceleration, adjustable clocks) without another Discovery/geometry research chapter. A single `rsx_zone_exit` with min/max dwell and 6–10 exit-age ranges mixed two episode shapes and tied validity to a Star lookback.
 
-**Decision:** Freeze `docs/strategy-lab/STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1.md` as two independent Lens event types: `rsx_extreme_fast` (exact dwell ∈ {1,2,3}) and `rsx_extreme_steps` (min-run path measurements, no dwell filter). Shared post-exit lifespan `1 ≤ T−E ≤ N` on the **event** timeframe; exit bar invalid; covering-first then latest `E` (do not fail an expired later exit while an earlier covering episode remains). Star is a consumer via `M15.CloseTime` / `latestCloseIndex`, not event identity. `searchBars` is a search bound. Evaluate needs `ClosedRSXSource` over `SlotJurikRSX` / `ResearchRSXSettings`. Spec only.
+**Decision:** Freeze `docs/strategy-lab/STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1.md` as two independent Lens event types: `rsx_extreme_fast` (exact dwell ∈ {1,2,3}) and `rsx_extreme_steps` (min-run path measurements, no dwell filter). Shared post-exit lifespan originally `1 ≤ T−E ≤ N` (exit bar invalid); **superseded** by LENS-EVENT-AGE-CONTRACT-1 (`0 ≤ T−E ≤ N`). Covering-first then latest `E` (do not fail an expired later exit while an earlier covering episode remains). Star is a consumer via `M15.CloseTime` / `latestCloseIndex`, not event identity. `searchBars` is a search bound. Evaluate needs `ClosedRSXSource` over `SlotJurikRSX` / `ResearchRSXSettings`. Spec only.
 
 **Rejected:** One `rsx_zone_exit` clause — **Reason:** Fast and Steps are different properties and may both hold. `exitAgeMin`/`exitAgeMax` and dwell min–max ranges — **Reason:** one exact Fast dwell and one `N`. Pick-latest-then-test-N — **Reason:** overlapping lifespans false-fail. Artificial Fast/Steps disjointness — **Reason:** a short poke may satisfy both. Fractal pivots for Steps legs — **Reason:** confirm delay vs short paths; min-run. Baking into Schema 3 / `Row` / `candidate_geometry` / `FeatureRuntime2` — **Reason:** existing RSX replay; no second engine. Implementation, strategy, backtester, optimization in this freeze — **Reason:** spec-only.
 

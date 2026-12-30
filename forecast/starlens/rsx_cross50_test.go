@@ -78,10 +78,14 @@ func TestCross50StayAboveIsNotANewEvent(t *testing.T) {
 	}
 }
 
-func TestCross50NExcludesCrossingBar(t *testing.T) {
+func TestCross50NIncludesCrossingBar(t *testing.T) {
 	rsx := pad50([]float64{40, 60}, 16)
-	if explainCross(t, rsx, 1, "up", 8).Result != VerdictFail {
+	v0 := explainCross(t, rsx, 1, "up", 8)
+	if v0.Result != VerdictPass {
 		t.Fatal("age 0")
+	}
+	if v0.Event == nil || v0.Event.Age != 0 {
+		t.Fatalf("age 0 record %+v", v0.Event)
 	}
 	if explainCross(t, rsx, 2, "up", 8).Result != VerdictPass {
 		t.Fatal("age 1")
@@ -104,8 +108,8 @@ func TestCross50LatestCrossingWins(t *testing.T) {
 	if v.Event.ExtremeAt != s["15m"].Opens[3] {
 		t.Fatalf("want later cross %d got %d", s["15m"].Opens[3], v.Event.ExtremeAt)
 	}
-	if explainCross(t, rsx, 3, "up", 8).Result != VerdictFail {
-		t.Fatal("newer crossing on T is not eligible; do not fall back")
+	if explainCross(t, rsx, 3, "up", 8).Result != VerdictPass {
+		t.Fatal("newer crossing on T is eligible")
 	}
 }
 
@@ -126,7 +130,7 @@ func TestCross50CausalHTF(t *testing.T) {
 	m15 := packSeries("15m", testStart15, make([]float64, 40))
 	src := memRSX{"15m": m15, "1h": h1}
 	c := Clause{Kind: KindRSXCross50, Interval: "1h", N: 8}
-	hitFail, hitPass := false, false
+	hitZero, hitPass := false, false
 	for i := range m15.Opens {
 		closeMs, err := data.BarCloseTimeMs(m15.Opens[i], "15m")
 		if err != nil {
@@ -146,11 +150,11 @@ func TestCross50CausalHTF(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if t1h == 1 && views[0].Result != VerdictFail {
-			t.Fatalf("1h t=1 age 0 got %s", views[0].Result)
-		}
 		if t1h == 1 {
-			hitFail = true
+			if views[0].Result != VerdictPass {
+				t.Fatalf("1h t=1 age 0 got %s", views[0].Result)
+			}
+			hitZero = true
 		}
 		if t1h == 2 {
 			if views[0].Result != VerdictPass {
@@ -160,8 +164,8 @@ func TestCross50CausalHTF(t *testing.T) {
 			break
 		}
 	}
-	if !hitFail || !hitPass {
-		t.Fatalf("fail=%v pass=%v", hitFail, hitPass)
+	if !hitZero || !hitPass {
+		t.Fatalf("zero=%v pass=%v", hitZero, hitPass)
 	}
 }
 
@@ -172,6 +176,24 @@ func TestCross50JSONOmitsDirection(t *testing.T) {
 		t.Fatal(err)
 	}
 	if containsJSON(string(body), "direction") {
+		t.Fatalf("%s", body)
+	}
+}
+
+func TestEventAgeEligibleWindow(t *testing.T) {
+	if eventAgeEligible(-1, 8) || !eventAgeEligible(0, 8) || !eventAgeEligible(8, 8) || eventAgeEligible(9, 8) {
+		t.Fatal("0 <= age <= N")
+	}
+}
+
+func TestCross50AgeZeroJSON(t *testing.T) {
+	rsx := pad50([]float64{40, 60}, 4)
+	v := explainCross(t, rsx, 1, "up", 8)
+	body, err := json.Marshal(v.Event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !containsJSON(string(body), `"age":0`) {
 		t.Fatalf("%s", body)
 	}
 }

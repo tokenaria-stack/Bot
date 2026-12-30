@@ -187,8 +187,8 @@ func TestOneEpisodeCanPassBoth(t *testing.T) {
 	}
 }
 
-func TestCoveringFirstIgnoresAgeZeroLatest(t *testing.T) {
-	// Exit at 3 then later exit at 12. Consumer on bar 12: latest age 0.
+func TestCoveringSelectsAgeZeroLatest(t *testing.T) {
+	// Exit near bar 4, later exit on bar 12. Consumer on bar 12: latest age 0.
 	rsx := pad50([]float64{50, 50, 50, 20, 50, 50, 50, 50, 50, 50, 50, 20, 50}, 8)
 	s := src15(rsx)
 	series := s["15m"]
@@ -201,8 +201,11 @@ func TestCoveringFirstIgnoresAgeZeroLatest(t *testing.T) {
 	if views[0].Result != VerdictPass {
 		t.Fatalf("got %s", views[0].Result)
 	}
-	if views[0].Event.ExitAt != series.Opens[4] {
-		t.Fatalf("selected %d want %d", views[0].Event.ExitAt, series.Opens[4])
+	if views[0].Event.ExitAt != series.Opens[12] {
+		t.Fatalf("selected %d want %d", views[0].Event.ExitAt, series.Opens[12])
+	}
+	if views[0].Event.Age != 0 {
+		t.Fatalf("age %d", views[0].Event.Age)
 	}
 }
 
@@ -214,23 +217,30 @@ func TestNBoundaries(t *testing.T) {
 	rsx[9] = 20
 	s := src15(rsx)
 	series := s["15m"]
-	c := fastClause(1, 3, 8)
-	for _, tc := range []struct {
-		i      int
-		result string
-	}{
-		{10, VerdictFail},
-		{11, VerdictPass},
-		{13, VerdictPass},
-		{14, VerdictFail},
-	} {
-		row := eventRow(series, tc.i)
-		views, err := ExplainSource(row, []Clause{c}, s)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if views[0].Result != tc.result {
-			t.Fatalf("i=%d got %s want %s", tc.i, views[0].Result, tc.result)
+	clauses := []Clause{fastClause(1, 3, 8), medClause(1, 3, 8), stepsClause(3, 8)}
+	for _, c := range clauses {
+		for _, tc := range []struct {
+			i      int
+			result string
+		}{
+			{10, VerdictPass},
+			{11, VerdictPass},
+			{13, VerdictPass},
+			{14, VerdictFail},
+		} {
+			row := eventRow(series, tc.i)
+			views, err := ExplainSource(row, []Clause{c}, s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if views[0].Result != tc.result {
+				t.Fatalf("%s i=%d got %s want %s", c.Kind, tc.i, views[0].Result, tc.result)
+			}
+			if tc.i == 10 {
+				if views[0].Event == nil || views[0].Event.Age != 0 {
+					t.Fatalf("%s age 0 record %+v", c.Kind, views[0].Event)
+				}
+			}
 		}
 	}
 }
@@ -901,7 +911,7 @@ func TestMedNBoundaries(t *testing.T) {
 		i      int
 		result string
 	}{
-		{13, VerdictFail},
+		{13, VerdictPass},
 		{14, VerdictPass},
 		{16, VerdictPass},
 		{17, VerdictFail},

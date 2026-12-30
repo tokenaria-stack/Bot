@@ -32,3 +32,11 @@ func requireClosedRSX(clauses []Clause, src ClosedRSXSource) error {
 	}
 	return nil
 }
+
+// eventAgeEligible is the Lens event-age contract: 0 <= T-E <= N.
+// E is ConfirmedAt. Age 0 is the confirmation bar. N counts subsequent bars.
+// The eligible window is N+1 bars (E through E+N). Age is never a stand-in
+// for missing data.
+func eventAgeEligible(age, n int) bool {
+	return age >= 0 && age <= n
+}

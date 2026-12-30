@@ -149,7 +149,7 @@ type ExtremeEvent struct {
 	MinBarsToExit    int      `json:"minBarsToExit,omitempty"`
 	ValidFromAt   int64           `json:"validFromAt,omitempty"`
 	ValidToAt     int64           `json:"validToAt,omitempty"`
-	Age           int             `json:"age,omitempty"`
+	Age           int             `json:"age"`
 	Settings      ExtremeSettings `json:"settings"`
 }
 
@@ -500,7 +500,7 @@ func pickCovering(eps []extremeEpisode, t int, c Clause) (*extremeEpisode, bool)
 	var hits []int
 	for i := range eps {
 		age := t - eps[i].exit
-		if age < 1 || age > c.N {
+		if !eventAgeEligible(age, c.N) {
 			continue
 		}
 		if c.usesDwellMax() && (eps[i].dwell < 1 || eps[i].dwell > c.Dwell) {
@@ -548,8 +548,8 @@ func (c Clause) packEvent(series ClosedRSXSeries, ep extremeEpisode, t int) *Ext
 		Age:         t - ep.exit,
 		Settings:    c.extremeSettings(),
 	}
-	if ep.exit+1 < len(series.Opens) {
-		rec.ValidFromAt = series.Opens[ep.exit+1]
+	if ep.exit < len(series.Opens) {
+		rec.ValidFromAt = series.Opens[ep.exit]
 	}
 	if ep.exit+c.N < len(series.Opens) {
 		rec.ValidToAt = series.Opens[ep.exit+c.N]

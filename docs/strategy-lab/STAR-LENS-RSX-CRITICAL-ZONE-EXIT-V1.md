@@ -2,6 +2,8 @@
 
 **Dwell supersession:** Fast (and Medium) Dwell is a **maximum** duration (`1 ≤ actualDwell ≤ configuredDwell`), not an exact bar count. Chapter `STAR-LENS-RSX-EXTREME-MEDIUM-SEMANTICS-AND-INPUT-FIX-1` / `docs/DECISIONS.md`. Exact-Dwell sentences below are historical V1 text.
 
+**Event-age supersession:** Lens event eligibility is `0 ≤ T−E ≤ N`. The confirmation/exit bar (age 0) is eligible. N counts subsequent bars; the window is N+1 bars (E through E+N). Chapter `LENS-EVENT-AGE-CONTRACT-1` / `docs/DECISIONS.md`. Sentences below that exclude age 0 (`1 ≤ T−E ≤ N`, `E+1…E+N`, `T = E` fails) are historical V1 text.
+
 **Lens feature specification.** Named chapter: **STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1** (filename kept). Specification only. Not implemented.
 
 Two independent temporal events on closed RSX:
@@ -36,7 +38,7 @@ These override the prompt where it conflicted with audited code or with event ma
 11. **Extreme Steps does not exclude short pokes in V1.** Fast uses exact dwell; Steps does not filter dwell. The same short episode **may** be selected by both clauses independently. Disjointness (min duration / min steps) is **not** a V1 membership rule. Do not invent it.
 12. **Bar-index `N` is on the event’s own timeframe.** Never subtract a 15m index from a 1h index. Map the consumer to the event series with timestamps (`latestCloseIndex` on that series).
 13. **Post-exit slope remains an optional Steps measurement, not a filter, not Fast.**
-14. **Selection is covering-first, then latest exit.** Do not take the latest complete episode and then fail it if `T` is outside `[E+1, E+N]` while an earlier episode still covers `T`. That is a false fail under overlapping lifespans. Fast and Steps each apply this rule on their own candidate set.
+14. **Selection is covering-first, then latest exit.** Do not take the latest complete episode and then fail it if `T` is outside `[E, E+N]` while an earlier episode still covers `T`. That is a false fail under overlapping lifespans. Fast and Steps each apply this rule on their own candidate set. Age 0 (`T = E`) is inside the covering window (`LENS-EVENT-AGE-CONTRACT-1`).
 
 ---
 
@@ -51,7 +53,7 @@ Each event:
 - Is **not** identified by a Star or by a 20-bar pre-Star window.
 - Carries its own clause JSON (interval, direction, type-specific knobs, `N`, detector version).
 
-A Star is one consumer: its last eligible bar on the **event** timeframe either lies in `[E+1, E+N]` or it does not.
+A Star is one consumer: its last eligible bar on the **event** timeframe either lies in `[E, E+N]` or it does not.
 
 Both clauses may appear in one Lens definition (AND). Each detector selects its own qualifying event.
 
@@ -189,13 +191,13 @@ No Steps path filters. No `MinStepDelta` on this kind.
 
 Each clause has its own integer `N >= 1`.
 
-Exit on bar index `E` of the **event** series:
+Exit on bar index `E` of the **event** series (`ConfirmedAt` / zone exit):
 
-- `E` is **not** valid (`age 0`).
-- Valid indices: `E+1, E+2, …, E+N` inclusive.
+- `E` **is** valid (`age 0` — confirmation bar).
+- Valid indices: `E, E+1, …, E+N` inclusive (N+1 bars).
 - Consumer last-eligible index `T` on **that same series**:
 
-`1 <= T - E <= N`
+`0 <= T - E <= N`
 
 `N` is not dwell, not extreme-to-exit duration, not `searchBars`.
 
@@ -210,7 +212,7 @@ If the clause `interval` is `1h` and the consumer is a 15m Star, **do not** use 
 1. Event lives on the 1h series.
 2. `T` = last 1h bar with `CloseTime <= M15.CloseTime`.
 3. `E` = 1h exit index.
-4. Test `1 <= T - E <= N` in **1h** bars.
+4. Test `0 <= T - E <= N` in **1h** bars.
 
 If that 1h bar is missing → unavailable.
 
@@ -287,7 +289,7 @@ Apply **independently** for Fast and for Steps.
 Let `C` be the set of complete episodes on the event series that:
 
 1. Match the clause type filters (Fast: `DwellBars == dwell`; Steps: complete exit of `direction`; no Fast dwell filter).
-2. Have exit index `E` with **`1 <= T - E <= N`** (`T` is the consumer’s mapped index on **this** series).
+2. Have exit index `E` with **`0 <= T - E <= N`** (`T` is the consumer’s mapped index on **this** series).
 
 **Select** the member of `C` with the **greatest `E`** (most recent exit among those still valid at `T`).
 
@@ -296,7 +298,7 @@ Let `C` be the set of complete episodes on the event series that:
 If `C` is empty and the search window is complete → **fail**.  
 If two members of `C` share the same `E` → treat as a detector bug (one exit, one episode); fail closed (Evaluate error) if it occurs.
 
-Every covering exit satisfies `T - N <= E <= T - 1`. Older exits cannot be in `C`. `searchBars` exists so the **body** of those covering episodes (entry / extreme / path) is visible. If a covering exit is in range but its entry lies before the window (left edge inside) → **unavailable**, not a truncated Fast/Steps match.
+Every covering exit satisfies `T - N <= E <= T`. Older exits cannot be in `C`. `searchBars` exists so the **body** of those covering episodes (entry / extreme / path) is visible. If a covering exit is in range but its entry lies before the window (left edge inside) → **unavailable**, not a truncated Fast/Steps match.
 
 Explain / chart use the selected episode’s record. Fast and Steps may select different `episodeId`, or the same by chance.
 
@@ -373,7 +375,7 @@ Pictures/histograms for these kinds are **not** required in V1.
 | `episodeId`, `zoneEntryAt`, `extremeAt`, `exitAt` | yes | yes |
 | `dwellBars` | yes (equals `dwell` on pass) | recorded, not filtered |
 | `durationBars` + path fields | optional/omit | yes |
-| `validFromAt`, `validToAt` | open times of `E+1` and `E+N` | same |
+| `validFromAt`, `validToAt` | open times of `E` and `E+N` | same |
 | `settings` | echo | echo |
 
 Timestamps = bar **open** times. Chart uses that interval’s containing candle.
@@ -425,7 +427,7 @@ This revision does **not** authorize running that comparison, optimizing `N`, st
 
 1. Fast `dwell` 1, 2, 3: only exact match passes; other V1 dwells fail validate.
 2. Fast and Steps in one clause list: independent covering-first selection; AND membership; may select different `episodeId`.
-3. Each has its own `N`; exit bar excluded; `E+1` included; `E+N` included; `T = E` fails.
+3. Each has its own `N`; confirmation/exit bar included; `E` through `E+N` included; `T = E` passes; `T = E+N+1` fails.
 4. Overlapping lifespans: later exit expired, earlier exit still in `C` → pass on the earlier event. Must not fail because the later exit is outside `N`.
 5. Consumer on another TF: timestamps / `latestCloseIndex` on the **event** series; no mixed bar indices.
 6. Left-edge inside → unavailable; complete empty covering set → fail.
