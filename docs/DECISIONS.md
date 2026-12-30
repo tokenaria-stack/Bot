@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Keeping `1 ≤ T−E ≤ N` — **Reason:** blocks same-bar entry. Subtracting 1 from N to keep the old window length — **Reason:** operator required an extra eligible bar, not a relabel. Measuring age from visual `AnchorAt` — **Reason:** lookahead. Encoding missing facts as age 0 — **Reason:** Schema 3 TV already distinguishes those.
 
-**Consequences:** Frozen this commit. Supersedes eligibility wording in STAR-LENS-RSX-CROSS50-1 and STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1 (`1 ≤ T−E ≤ N`). Detectors, polarity, Dwell, Search Window, and N input meaning are unchanged. Explain `Age` JSON is not `omitempty` so age 0 is visible. Div / Timer / Strategy Builder not started.
+**Consequences:** Frozen `cc412ab`. Supersedes eligibility wording in STAR-LENS-RSX-CROSS50-1 and STAR-LENS-RSX-CRITICAL-ZONE-EXIT-V1 (`1 ≤ T−E ≤ N`). Detectors, polarity, Dwell, Search Window, and N input meaning are unchanged. Explain `Age` JSON is not `omitempty` so age 0 is visible. Div / Timer / Strategy Builder not started.
 
 ---
 

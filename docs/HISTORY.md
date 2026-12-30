@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## LENS-EVENT-AGE-CONTRACT-1
+
+- Operator accepted freeze: Lens event eligibility `0 ≤ T−E ≤ N` for Cross50, Fast, Medium, and Steps. Confirmation/exit bar eligible; N unchanged; window N+1. Shared `eventAgeEligible`. Tests: `go test ./forecast/starlens/ -count=1`, `node web/star_lens_panel_test.js`, `node web/star_inspection_conditions_test.js`. Checkpoint `cc412ab`.
+
 ## STAR-LENS-RSX-CROSS50-1
 
 - Operator accepted freeze: `rsx_cross50` on ClosedRSXSource; LONG/SHORT 50-line crossing; N lifespan `1 ≤ T−E ≤ N`; latest matching crossing wins. No Search Window. Fast/Medium/Steps unchanged. Tests: `go test ./forecast/starlens/ -count=1`, `node web/star_lens_panel_test.js`, `node web/star_inspection_conditions_test.js`. Checkpoint `f5dc38a`.
