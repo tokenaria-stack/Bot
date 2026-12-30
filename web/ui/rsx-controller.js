@@ -67,6 +67,9 @@ const RsxController = (() => {
       show_tv_div: settings && settings.show_tv_div !== false,
       show_tv_pivot: settings && settings.show_tv_pivot !== false,
       show_zz_div: settings && settings.show_zz_div !== false,
+      show_fractal_div_a: settings && settings.show_fractal_div_a !== false,
+      show_fractal_div_b: settings && settings.show_fractal_div_b !== false,
+      show_fractal_div_c: settings && settings.show_fractal_div_c !== false,
       show_fractal_div: settings && settings.show_fractal_div !== false,
       show_fractal_pivot: settings && settings.show_fractal_pivot !== false,
     };
@@ -87,9 +90,7 @@ const RsxController = (() => {
     if (typeof wsSubscribeTf === 'function' && typeof window !== 'undefined') {
       wsSubscribeTf(window.currentTf);
     }
-    if (typeof liveRenderScheduler !== 'undefined' && liveRenderScheduler) {
-      liveRenderScheduler.markDirty({ mode: 'indicators' });
-    }
+    paintLiveRsxVisibility();
     return applied;
   }
 
@@ -126,8 +127,13 @@ const RsxController = (() => {
 
   function readFloatDeltaInput(el, fallback = 0) {
     if (!el) return fallback;
-    const n = Number(el.value);
-    return Number.isFinite(n) ? n : fallback;
+    const parse = typeof parseRsxDecimal === 'function' ? parseRsxDecimal : (v, fb) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : fb;
+    };
+    const n = parse(el.value, fallback);
+    if (!Number.isFinite(n)) return fallback;
+    return n < 0 ? 0 : n;
   }
 
   function readSettingsFromMenu(contextOrWrap, context = 'live') {
@@ -145,12 +151,17 @@ const RsxController = (() => {
       const key = el.getAttribute('data-vis-key');
       if (key) vis[key] = el.checked;
     });
+    const readInt = (sel, clampFn, fallback) => {
+      const raw = wrap.querySelector(sel)?.value;
+      if (raw == null || String(raw).trim() === '') return fallback;
+      return clampFn(raw);
+    };
     return coerceRsxSettingsForAPI({
-      length: clampRsxLength(Number(wrap.querySelector('.rsx-length-input')?.value)),
-      div_lookback: clampRsxDivLookback(Number(wrap.querySelector('.rsx-div-lookback-input')?.value)),
-      signal_length: clampRsxSignalLength(Number(wrap.querySelector('.rsx-signal-length-input')?.value)),
+      length: readInt('.rsx-length-input', clampRsxLength, defaults.length),
+      div_lookback: readInt('.rsx-div-lookback-input', clampRsxDivLookback, defaults.div_lookback),
+      signal_length: readInt('.rsx-signal-length-input', clampRsxSignalLength, defaults.signal_length),
       source: source === 'close' ? 'close' : 'hlc3',
-      pivot_radius: clampRsxPivotRadius(Number(wrap.querySelector('.rsx-pivot-radius-input')?.value)),
+      pivot_radius: readInt('.rsx-pivot-radius-input', clampRsxPivotRadius, defaults.pivot_radius),
       min_price_delta_ratio: readFloatDeltaInput(
         wrap.querySelector('.rsx-min-price-delta-input'),
         defaults.min_price_delta_ratio ?? 0,
@@ -158,6 +169,14 @@ const RsxController = (() => {
       min_osc_delta: readFloatDeltaInput(
         wrap.querySelector('.rsx-min-osc-delta-input'),
         defaults.min_osc_delta ?? 0,
+      ),
+      price_equal_tolerance: readFloatDeltaInput(
+        wrap.querySelector('.rsx-price-equal-input'),
+        defaults.price_equal_tolerance ?? 0.001,
+      ),
+      osc_equal_tolerance: readFloatDeltaInput(
+        wrap.querySelector('.rsx-osc-equal-input'),
+        defaults.osc_equal_tolerance ?? 0.001,
       ),
       ...rsxVisibilityFlagsFrom(vis, defaults),
     }, defaults);
@@ -174,17 +193,23 @@ const RsxController = (() => {
     const pivotEl = wrap.querySelector('.rsx-pivot-radius-input');
     const minPriceDeltaEl = wrap.querySelector('.rsx-min-price-delta-input');
     const minOscDeltaEl = wrap.querySelector('.rsx-min-osc-delta-input');
-    if (lengthEl && Number.isFinite(s.length)) lengthEl.value = String(s.length);
-    if (lookbackEl && Number.isFinite(s.div_lookback)) lookbackEl.value = String(s.div_lookback);
-    if (signalEl && Number.isFinite(s.signal_length)) signalEl.value = String(s.signal_length);
-    if (sourceEl && s.source) sourceEl.value = s.source;
-    if (pivotEl && Number.isFinite(s.pivot_radius)) pivotEl.value = String(s.pivot_radius);
-    if (minPriceDeltaEl && Number.isFinite(s.min_price_delta_ratio)) {
-      minPriceDeltaEl.value = String(s.min_price_delta_ratio);
-    }
-    if (minOscDeltaEl && Number.isFinite(s.min_osc_delta)) {
-      minOscDeltaEl.value = String(s.min_osc_delta);
-    }
+    const priceEqEl = wrap.querySelector('.rsx-price-equal-input');
+    const oscEqEl = wrap.querySelector('.rsx-osc-equal-input');
+    const focused = typeof document !== 'undefined' ? document.activeElement : null;
+    const write = (el, value) => {
+      if (!el || !Number.isFinite(value)) return;
+      if (focused && el === focused) return;
+      el.value = String(value);
+    };
+    write(lengthEl, s.length);
+    write(lookbackEl, s.div_lookback);
+    write(signalEl, s.signal_length);
+    if (sourceEl && s.source && sourceEl !== focused) sourceEl.value = s.source;
+    write(pivotEl, s.pivot_radius);
+    write(minPriceDeltaEl, s.min_price_delta_ratio);
+    write(minOscDeltaEl, s.min_osc_delta);
+    write(priceEqEl, s.price_equal_tolerance);
+    write(oscEqEl, s.osc_equal_tolerance);
     wrap.querySelectorAll('.rsx-vis-chk').forEach((el) => {
       const key = el.getAttribute('data-vis-key');
       if (key && typeof s[key] === 'boolean') el.checked = s[key];
@@ -224,16 +249,17 @@ const RsxController = (() => {
     });
   }
 
+  function paintLiveRsxVisibility() {
+    if (typeof Workspace !== 'undefined' && typeof Workspace.paintSlotRsx === 'function') {
+      Workspace.paintSlotRsx('primary');
+    }
+  }
+
   function refreshPivotsOnChart(context) {
     const settings = readSettingsFromMenu(context);
     const applied = setSettings(context, settings);
     persist(context, applied);
-    if (context === 'live' && typeof wsSubscribeTf === 'function') {
-      wsSubscribeTf(window.currentTf);
-    }
-    if (typeof liveRenderScheduler !== 'undefined' && liveRenderScheduler) {
-      liveRenderScheduler.markDirty({ mode: 'indicators' });
-    }
+    paintLiveRsxVisibility();
   }
 
   async function saveSettingsFromMenu(menu, context) {
@@ -260,7 +286,12 @@ const RsxController = (() => {
     loadFromStorage('live');
     applyToMenu('live', liveSettings);
 
-    const rsxFieldSelector = '.rsx-length-input, .rsx-div-lookback-input, .rsx-signal-length-input, .rsx-source-select, .rsx-pivot-radius-input, .rsx-min-price-delta-input, .rsx-min-osc-delta-input, .rsx-vis-chk';
+    const rsxNumericSelector = [
+      '.rsx-length-input', '.rsx-div-lookback-input', '.rsx-signal-length-input',
+      '.rsx-pivot-radius-input', '.rsx-min-price-delta-input', '.rsx-min-osc-delta-input',
+      '.rsx-price-equal-input', '.rsx-osc-equal-input',
+    ].join(', ');
+    const rsxFieldSelector = rsxNumericSelector + ', .rsx-source-select, .rsx-vis-chk';
     document.querySelectorAll('.rsx-wrap').forEach((wrap) => {
       const toggle = wrap.querySelector('.rsx-settings-toggle');
       const menu = getSettingsMenu(wrap);
@@ -287,11 +318,34 @@ const RsxController = (() => {
 
       menu.querySelectorAll(rsxFieldSelector).forEach((el) => {
         if (el.classList.contains('rsx-vis-chk')) {
-          el.addEventListener('change', () => refreshPivotsOnChart(context));
+          el.addEventListener('change', () => {
+            const settings = readSettingsFromMenu(context);
+            setSettings(context, settings);
+            persist(context, settings);
+            paintLiveRsxVisibility();
+          });
           return;
         }
-          el.addEventListener('input', () => notifySettingsChanged(context));
+        if (el.classList.contains('rsx-source-select')) {
           el.addEventListener('change', () => notifySettingsChanged(context));
+          return;
+        }
+        el.addEventListener('change', () => notifySettingsChanged(context));
+        el.addEventListener('keydown', (e) => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          el.blur();
+        });
+        el.addEventListener('input', (e) => {
+          const t = e.inputType || '';
+          if (t === 'insertText' || t === 'insertFromPaste' || t === 'insertFromDrop'
+            || t === 'deleteContentBackward' || t === 'deleteContentForward'
+            || t === 'deleteByCut' || t === 'insertCompositionText') {
+            return;
+          }
+          if (t === '' && document.activeElement === el) return;
+          notifySettingsChanged(context);
+        });
       });
 
       menu.addEventListener('mousedown', (e) => e.stopPropagation());

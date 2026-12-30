@@ -97,6 +97,8 @@
       div_lookback: s.div_lookback,
       min_price_delta_ratio: s.min_price_delta_ratio,
       min_osc_delta: s.min_osc_delta,
+      price_equal_tolerance: s.price_equal_tolerance,
+      osc_equal_tolerance: s.osc_equal_tolerance,
     });
   }
 
@@ -211,6 +213,8 @@
       div_lookback: 90,
       min_price_delta_ratio: 0,
       min_osc_delta: 0,
+      price_equal_tolerance: 0.001,
+      osc_equal_tolerance: 0.001,
     };
   }
 
@@ -314,9 +318,9 @@
         RsxController.persist('live', applied);
         RsxController.applyToMenu('live', applied);
         rsxLastAppliedFingerprint = rsxSettingsFingerprint(applied);
-        // Soft indicator reload only when engine actually changed (ADR-014: no camera).
+        // Engine owns ChangeImpact (ADR-013). Browser only packs/paints.
         if (result.changed !== false) {
-          await reloadLiveForRsxSettings(seq);
+          await applyRsxSettingsImpact(seq, result.impact);
         }
       });
     await rsxSettingsSyncTail;
@@ -444,10 +448,101 @@
     });
   }
 
+  function preserveStoreWindowMode(store) {
+    return store && store.windowMode === 'history' ? 'history' : 'live';
+  }
+
+  function visitRsxChartStores(visitor) {
+    const seen = new Set();
+    const visit = (slotId, store, tf) => {
+      if (!store || seen.has(store)) return;
+      seen.add(store);
+      visitor(slotId, store, tf);
+    };
+    visit('primary', liveColumnarStore, window.currentTf);
+    if (typeof Workspace === 'undefined' || typeof Workspace.slotIds !== 'function') return;
+    Workspace.slotIds().forEach((id) => {
+      if (id === 'primary' || id === 'live') return;
+      const c = Workspace.compositorFor(id);
+      const store = c && typeof c.store === 'function' ? c.store() : null;
+      const tf = (typeof ChartSlot !== 'undefined' && typeof ChartSlot.timeframe === 'function')
+        ? ChartSlot.timeframe(id)
+        : '';
+      visit(id, store, tf);
+    });
+  }
+
+  function plotIdsForRsxFetch(tf) {
+    const slotsByTf = (typeof ChartAdapter !== 'undefined'
+      && typeof ChartAdapter.requestedPlotIdsByTimeframe === 'function')
+      ? ChartAdapter.requestedPlotIdsByTimeframe()
+      : null;
+    if (slotsByTf && tf && Array.isArray(slotsByTf[tf]) && slotsByTf[tf].length) {
+      return slotsByTf[tf];
+    }
+    return resolveLiveSlotIds();
+  }
+
+  async function fetchRsxWindowColumnar(store, tf, signal) {
+    const symbol = document.getElementById('symbol')?.textContent?.trim() || '';
+    const endTimeSec = store.lastTimeSec() ?? Math.floor(Date.now() / 1000);
+    const limit = Math.max(store.barCount() || 0, 3000);
+    return API.fetchColumnarHistory({
+      tf,
+      endTimeSec,
+      limit,
+      slots: plotIdsForRsxFetch(tf),
+      rsxSettings: resolveLiveRsxSettings(),
+      symbol,
+      signal,
+    });
+  }
+
+  function paintRsxIndicators(slotId) {
+    if (typeof Workspace !== 'undefined' && typeof Workspace.paintSlotRsx === 'function') {
+      Workspace.paintSlotRsx(slotId);
+    }
+  }
+
+  async function applyRsxSettingsImpact(seq, impactRaw) {
+    const impact = String(impactRaw || '');
+    if (impact === 'ProjectionOnly') return;
+    if (impact === 'AnnotationOnly') {
+      await reloadRsxAnnotations(seq);
+      return;
+    }
+    await reloadLiveForRsxSettings(seq);
+  }
+
+  async function reloadRsxAnnotations(seq) {
+    if (seq !== rsxSettingsSyncSeq) return;
+    if (rsxHistoryAbort) rsxHistoryAbort.abort();
+    rsxHistoryAbort = new AbortController();
+    const signal = rsxHistoryAbort.signal;
+    const jobs = [];
+    visitRsxChartStores((slotId, store, tf) => {
+      if (!tf || typeof store.mergeAnnotations !== 'function') return;
+      jobs.push((async () => {
+        const columnar = await fetchRsxWindowColumnar(store, tf, signal);
+        if (seq !== rsxSettingsSyncSeq) return;
+        if (!columnar || columnar.noData === true) return;
+        store.mergeAnnotations(Array.isArray(columnar.annotations) ? columnar.annotations : []);
+        paintRsxIndicators(slotId);
+      })());
+    });
+    try {
+      await Promise.all(jobs);
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      console.error('[Renaissance] RSX annotation sync failed:', err);
+    }
+  }
+
   /**
    * Soft indicator reload (ADR-014 + ADR-015 / B2.1).
    * Atomic applyProjection(snapshot) — never plots-only updatePlots (lost forming tip).
    * Camera preserved via ViewportManager capture/restore — never viewport:fresh.
+   * windowMode is preserved: settings apply is not a LIVE/HISTORY transition.
    */
   async function reloadLiveForRsxSettings(seq) {
     if (seq !== rsxSettingsSyncSeq) return;
@@ -509,15 +604,18 @@
       beginDataUpdate();
       try {
         // B2.1: atomic ProjectionSnapshot (times + OHLC + plots). Server owns length.
+        const windowMode = preserveStoreWindowMode(liveColumnarStore);
         if (typeof liveColumnarStore.applyProjection === 'function') {
           liveColumnarStore.applyProjection(columnar, {
             viewFromSec: viewTimes?.viewFromSec,
             viewToSec: viewTimes?.viewToSec,
+            windowMode,
           });
         } else {
           liveColumnarStore.replaceMonolith(columnar, {
             viewFromSec: viewTimes?.viewFromSec,
             viewToSec: viewTimes?.viewToSec,
+            windowMode,
           });
         }
         if (!liveColumnarStore.invariantOk()) {
@@ -556,6 +654,7 @@
       } finally {
         endDataUpdate();
       }
+      await reloadExtraRsxProjections(seq, rsxHistoryAbort.signal);
     } catch (err) {
       if (err?.name === 'AbortError') return;
       console.error('[Renaissance] syncRsxIndicatorSettings failed:', err);
@@ -565,6 +664,29 @@
       }
       void completed;
     }
+  }
+
+  async function reloadExtraRsxProjections(seq, signal) {
+    const jobs = [];
+    visitRsxChartStores((slotId, store, tf) => {
+      if (slotId === 'primary' || store === liveColumnarStore || !tf) return;
+      jobs.push((async () => {
+        const columnar = await fetchRsxWindowColumnar(store, tf, signal);
+        if (seq !== rsxSettingsSyncSeq) return;
+        if (!columnar?.times?.length) return;
+        const windowMode = preserveStoreWindowMode(store);
+        if (typeof store.applyProjection === 'function') {
+          store.applyProjection(columnar, { windowMode });
+        }
+        const sched = (typeof Workspace !== 'undefined' && typeof Workspace.schedulerFor === 'function')
+          ? Workspace.schedulerFor(slotId)
+          : null;
+        if (sched && typeof sched.markDirty === 'function') {
+          sched.markDirty({ mode: 'full', viewport: 'preserve' });
+        }
+      })());
+    });
+    if (jobs.length) await Promise.all(jobs);
   }
 
   /**
@@ -998,9 +1120,15 @@
 
   const navigatorPostedIsland = {};
   const navigatorPublishedCoverage = {};
+  const navigatorIslandIncomplete = {};
 
   const extraNavigatorResult = {};
   const extraNavigatorPackedKey = {};
+  const extraNavigatorStamp = {};
+  const extraNavigatorRecoveryIdent = {};
+  const extraNavPackPending = {};
+  const extraNavPackInFlight = {};
+  let liveNavigatorStamp = null;
 
   function resolveNavSlotId(slotId) {
     if (typeof ChartSlot !== 'undefined' && typeof ChartSlot.resolveId === 'function') {
@@ -1029,33 +1157,125 @@
       ? ChartSlot.timeframe(id)
       : '';
     if (!tf) return null;
+    const generation = store && typeof store.navWindowGeneration === 'function'
+      ? store.navWindowGeneration()
+      : 0;
     return {
       fromMs: bounds.fromMs,
       toMs: bounds.toMs,
       tf: String(tf),
       symbol: activeNavigatorSymbol(),
       epoch: Number(window.projectionEpoch) || 0,
+      generation,
     };
+  }
+
+  function navigatorCoverageCompatible(a, b) {
+    const fn = (typeof window !== 'undefined' && window.Mappers && window.Mappers.navigatorOverlayCoverageCompatible)
+      || (typeof navigatorOverlayCoverageCompatible === 'function' ? navigatorOverlayCoverageCompatible : null);
+    return !!(fn && fn(a, b));
+  }
+
+  function navigatorStampFromRequest(request, slotId) {
+    if (!request) return null;
+    return {
+      slot: resolveNavSlotId(slotId),
+      symbol: request.symbol,
+      tf: request.tf,
+      fromMs: request.fromMs,
+      toMs: request.toMs,
+      settings: navigatorSettingsQuery(slotId),
+      generation: request.generation,
+    };
+  }
+
+  function extraOwnResultIfCurrent(id) {
+    const result = extraNavigatorResult[id];
+    if (!result) return null;
+    const stamp = extraNavigatorStamp[id];
+    const current = navigatorStampFromRequest(navigatorIslandParamsForSlot(id), id);
+    if (!stamp || !current) return result;
+    const presentFn = (typeof window !== 'undefined' && window.Mappers
+      && window.Mappers.navigatorStampPresentationCompatible)
+      || (typeof navigatorStampPresentationCompatible === 'function'
+        ? navigatorStampPresentationCompatible : null);
+    if (presentFn) {
+      if (!presentFn(stamp, current)) return null;
+    } else if (String(stamp.symbol) !== String(current.symbol)
+      || String(stamp.tf) !== String(current.tf)
+      || String(stamp.settings == null ? '' : stamp.settings)
+        !== String(current.settings == null ? '' : current.settings)) {
+      return null;
+    }
+    return result;
   }
 
   function navigatorResultForSlot(slotId) {
     const id = resolveNavSlotId(slotId);
     if (id === 'primary') return liveNavigatorResult;
-    if (Object.prototype.hasOwnProperty.call(extraNavigatorResult, id)) return extraNavigatorResult[id];
+    const own = extraOwnResultIfCurrent(id);
+    if (own) return own;
     const store = extraSlotStore(id);
     if (store && store.windowMode === 'history') return null;
-    const tf = (typeof ChartSlot !== 'undefined' && typeof ChartSlot.timeframe === 'function')
-      ? ChartSlot.timeframe(id)
-      : '';
-    if (tf && String(tf) === String(window.currentTf || '')) return liveNavigatorResult;
+    const current = navigatorStampFromRequest(navigatorIslandParamsForSlot(id), id);
+    if (liveNavigatorResult && liveNavigatorStamp && current
+      && navigatorCoverageCompatible(liveNavigatorStamp, current)) {
+      return liveNavigatorResult;
+    }
     return null;
   }
   window.navigatorResultForSlot = navigatorResultForSlot;
 
-  function releaseNavigatorSlot(slotId) {
+  function invalidateNavigatorSlot(slotId) {
     const id = resolveNavSlotId(slotId);
+    extraNavPackPending[id] = null;
+    if (id === 'primary') {
+      clearLiveNavigatorOverlay();
+      liveNavigatorStamp = null;
+      return;
+    }
     delete extraNavigatorResult[id];
     delete extraNavigatorPackedKey[id];
+    delete extraNavigatorStamp[id];
+    delete extraNavigatorRecoveryIdent[id];
+    if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.setNavigatorOverlay === 'function') {
+      ChartAdapter.setNavigatorOverlay(id, null);
+    }
+  }
+  window.invalidateNavigatorSlot = invalidateNavigatorSlot;
+
+  function scheduleNavigatorPackForSlot(slotId, options = {}) {
+    const id = resolveNavSlotId(slotId);
+    extraNavPackPending[id] = { force: true, ...options };
+    pumpExtraNavigatorPack(id);
+  }
+  window.scheduleNavigatorPackForSlot = scheduleNavigatorPackForSlot;
+
+  async function pumpExtraNavigatorPack(id) {
+    if (extraNavPackInFlight[id]) return;
+    const job = extraNavPackPending[id];
+    if (!job) return;
+    extraNavPackPending[id] = null;
+    extraNavPackInFlight[id] = true;
+    try {
+      if (typeof syncWorkspaceNavigatorDemand === 'function') {
+        await syncWorkspaceNavigatorDemand();
+      }
+      if (id === 'primary') await packLiveNavigatorsForIsland(job);
+      else await packNavigatorsForSlot(id, job);
+    } finally {
+      extraNavPackInFlight[id] = false;
+    }
+    if (extraNavPackPending[id]) pumpExtraNavigatorPack(id);
+  }
+
+  function releaseNavigatorSlot(slotId) {
+    const id = resolveNavSlotId(slotId);
+    extraNavPackPending[id] = null;
+    delete extraNavigatorResult[id];
+    delete extraNavigatorPackedKey[id];
+    delete extraNavigatorStamp[id];
+    delete extraNavigatorRecoveryIdent[id];
     if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.setNavigatorOverlay === 'function') {
       ChartAdapter.setNavigatorOverlay(id, null);
     }
@@ -1122,11 +1342,17 @@
   }
 
   function navigatorShouldPostIsland(tf, cov) {
+    const demandFn = (typeof window !== 'undefined' && window.Mappers
+      && window.Mappers.navigatorShouldPostIslandDemand)
+      || (typeof navigatorShouldPostIslandDemand === 'function'
+        ? navigatorShouldPostIslandDemand : null);
+    const incomplete = !!(navigatorIslandIncomplete[tf]
+      || (String(tf) === String(window.currentTf || '') && navigatorLastPackNeedsRecovery));
+    if (demandFn) {
+      return demandFn(cov, navigatorPublishedCoverage[tf], navigatorPostedIsland[tf], incomplete);
+    }
     if (!cov) return null;
-    if (navigatorPublishedCovers(tf, cov)) return null;
-    const published = navigatorPublishedCoverage[tf];
-    const prev = navigatorPostedIsland[tf];
-    if (published && prev && prev.fromMs === cov.fromMs && prev.toMs === cov.toMs) return null;
+    if (navigatorPublishedCovers(tf, cov) && !incomplete) return null;
     return cov;
   }
 
@@ -2114,12 +2340,16 @@
       || (typeof navigatorIslandPackBounds === 'function' ? navigatorIslandPackBounds : null);
     const bounds = boundsFn ? boundsFn(times) : null;
     if (!bounds) return null;
+    const generation = store && typeof store.navWindowGeneration === 'function'
+      ? store.navWindowGeneration()
+      : 0;
     return {
       fromMs: bounds.fromMs,
       toMs: bounds.toMs,
       tf: String(window.currentTf || ''),
       symbol: activeNavigatorSymbol(),
       epoch: Number(window.projectionEpoch) || 0,
+      generation,
     };
   }
 
@@ -2132,6 +2362,7 @@
 
   function clearLiveNavigatorOverlay() {
     liveNavigatorResult = null;
+    liveNavigatorStamp = null;
     if (typeof window !== 'undefined') window.liveNavigatorResult = null;
     navigatorPackedIslandKey = null;
     if (typeof window !== 'undefined') window.navigatorPackedFromMs = null;
@@ -2172,15 +2403,18 @@
     const payload = navigatorReadyPackPayload(result);
     if (!payload) {
       navigatorLastPackNeedsRecovery = true;
+      if (request && request.tf) navigatorIslandIncomplete[request.tf] = true;
       return false;
     }
     navigatorLastPackNeedsRecovery = false;
+    if (request && request.tf) navigatorIslandIncomplete[request.tf] = false;
     navigatorRecoveryIdent = '';
     const mergeFn = (typeof window !== 'undefined' && window.Mappers && window.Mappers.mergeNavigatorCommittedPack)
       || (typeof mergeNavigatorCommittedPack === 'function' ? mergeNavigatorCommittedPack : null);
     liveNavigatorResult = (mergeFn && navigatorPackSettingsMatch(navigatorPackedIslandKey, ident))
       ? mergeFn(liveNavigatorResult, payload, request.fromMs, request.toMs, request.tf)
       : payload;
+    liveNavigatorStamp = navigatorStampFromRequest(request, 'primary');
     if (typeof window !== 'undefined') window.liveNavigatorResult = liveNavigatorResult;
     navigatorPackedIslandKey = navigatorIslandIdentity(request);
     if (typeof window !== 'undefined') window.navigatorPackedFromMs = request.fromMs;
@@ -2225,7 +2459,7 @@
     if (!request) return false;
     if (typeof API === 'undefined' || typeof API.fetchLiveState !== 'function') return false;
     const settings = navigatorSettingsQuery(id);
-    const ident = navigatorIslandIdentity(request) + '|' + settings;
+    const ident = navigatorIslandIdentity(request) + '#' + String(request.generation || 0) + '|' + settings;
     if (!options.force && ident && ident === extraNavigatorPackedKey[id] && extraNavigatorResult[id]) {
       return true;
     }
@@ -2242,13 +2476,18 @@
       const current = navigatorIslandParamsForSlot(id);
       if (!matchFn || !matchFn(request, current)) return false;
       const payload = navigatorReadyPackPayload(result);
-      if (!payload) return false;
+      if (!payload) {
+        navigatorIslandIncomplete[request.tf] = true;
+        return false;
+      }
+      navigatorIslandIncomplete[request.tf] = false;
       const mergeFn = (typeof window !== 'undefined' && window.Mappers && window.Mappers.mergeNavigatorCommittedPack)
         || (typeof mergeNavigatorCommittedPack === 'function' ? mergeNavigatorCommittedPack : null);
       extraNavigatorResult[id] = (mergeFn && navigatorPackSettingsMatch(extraNavigatorPackedKey[id], ident))
         ? mergeFn(extraNavigatorResult[id], payload, request.fromMs, request.toMs, request.tf)
         : payload;
       extraNavigatorPackedKey[id] = ident;
+      extraNavigatorStamp[id] = navigatorStampFromRequest(request, id);
       if (typeof ChartAdapter !== 'undefined' && typeof ChartAdapter.setNavigatorOverlay === 'function') {
         ChartAdapter.setNavigatorOverlay(id, extraNavigatorResult[id]);
       }
@@ -2287,7 +2526,7 @@
       return false;
     }
     const settings = navigatorSettingsQuery('primary');
-    const ident = navigatorIslandIdentity(request) + '|' + settings;
+    const ident = navigatorIslandIdentity(request) + '#' + String(request.generation || 0) + '|' + settings;
     if (!options.force && ident && ident === navigatorPackedIslandKey && liveNavigatorResult) {
       return true;
     }
@@ -2311,30 +2550,53 @@
     }
   }
 
+  async function recoverBlankExtraNavigatorSlots() {
+    if (typeof ChartSlot === 'undefined' || typeof ChartSlot.ids !== 'function') return false;
+    const ids = ChartSlot.ids();
+    let recovered = false;
+    for (let i = 0; i < ids.length; i++) {
+      const id = resolveNavSlotId(ids[i]);
+      if (id === 'primary') continue;
+      if (typeof NavigatorPrefs !== 'undefined' && typeof NavigatorPrefs.isEnabled === 'function'
+        && !NavigatorPrefs.isEnabled(id)) continue;
+      if (extraNavigatorResult[id]) continue;
+      const params = navigatorIslandParamsForSlot(id);
+      if (!params) continue;
+      const ident = navigatorIslandIdentity(params) + '#' + String(params.generation || 0);
+      if (!ident || ident === extraNavigatorRecoveryIdent[id]) continue;
+      extraNavigatorRecoveryIdent[id] = ident;
+      const ok = await packNavigatorsForSlot(id, { force: true });
+      if (ok) recovered = true;
+    }
+    return recovered;
+  }
+
   async function recoverNavigatorOverlayIfBlank() {
     if (navigatorRecoveryInFlight || navigatorDemandInFlight) return false;
     if (window.isLoadingHistory) return false;
     const demanded = workspaceNavigatorTimeframes();
     if (!demanded || demanded.size === 0) return false;
-    if (liveNavigatorResult) return false;
-    if (!navigatorLastPackNeedsRecovery) return false;
-    const params = navigatorLoadedIslandParams();
-    if (!params) return false;
-    const ident = navigatorIslandIdentity(params);
-    if (!ident || ident === navigatorRecoveryIdent) return false;
     navigatorRecoveryInFlight = true;
-    navigatorRecoveryIdent = ident;
     try {
+      const extraOk = await recoverBlankExtraNavigatorSlots();
+      if (liveNavigatorResult) return extraOk;
+      if (!navigatorLastPackNeedsRecovery) return extraOk;
+      const params = navigatorLoadedIslandParams();
+      if (!params) return extraOk;
+      const ident = navigatorIslandIdentity(params);
+      if (!ident || ident === navigatorRecoveryIdent) return extraOk;
+      navigatorRecoveryIdent = ident;
       await syncWorkspaceNavigatorDemand();
       const current = navigatorLoadedIslandParams();
-      if (!current) return false;
+      if (!current) return extraOk;
       if (String(current.tf) !== String(params.tf) || String(current.symbol) !== String(params.symbol)) {
-        return false;
+        return extraOk;
       }
       const curIdent = navigatorIslandIdentity(current);
-      if (curIdent !== ident) return false;
-      if (!workspaceNavigatorTimeframes().size) return false;
-      return await packLiveNavigatorsForIsland({ force: true });
+      if (curIdent !== ident) return extraOk;
+      if (!workspaceNavigatorTimeframes().size) return extraOk;
+      const liveOk = await packLiveNavigatorsForIsland({ force: true });
+      return liveOk || extraOk;
     } finally {
       navigatorRecoveryInFlight = false;
     }

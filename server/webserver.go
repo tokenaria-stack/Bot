@@ -725,6 +725,7 @@ func hasRSXQueryOverrides(q url.Values) bool {
 	keys := []string{
 		"rsx_length", "rsx_signal_length", "rsx_source", "rsx_pivot_radius",
 		"min_price_delta_ratio", "min_osc_delta", "rsx_div_lookback",
+		"price_equal_tolerance", "osc_equal_tolerance",
 	}
 	for _, k := range keys {
 		if v := q.Get(k); v != "" {
@@ -773,6 +774,19 @@ func parseRSXSettingsFromRequest(r *http.Request) market.RSXSettings {
 	if v := q.Get("min_osc_delta"); v != "" {
 		if f, err := strconv.ParseFloat(v, 64); err == nil {
 			out.MinOscDelta = f
+		}
+	}
+	if v := q.Get("price_equal_tolerance"); v != "" {
+		if f, err := strconv.ParseFloat(v, 64); err == nil {
+			out.PriceEqualTolerance = f
+		}
+	}
+	if v := q.Get("osc_equal_tolerance"); v != "" {
+		if f, err := strconv.ParseFloat(v, 64); err == nil {
+			if f < 0 {
+				f = 0
+			}
+			out.OscEqualTolerance = f
 		}
 	}
 	return out
@@ -916,11 +930,13 @@ func (d *DashboardServer) handleIndicatorSettings(w http.ResponseWriter, r *http
 		if result.Changed {
 			replayed = d.applyRSXSettingsToFrames(prev, result.Settings)
 		}
+		impact := market.RSXImpactOfChange(prev, result.Settings)
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"settings":       result.Settings,
 			"generation":     result.Generation,
 			"changed":        result.Changed,
+			"impact":         impact.String(),
 			"replayedFrames": replayed,
 		})
 		return

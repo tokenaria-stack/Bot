@@ -10,5 +10,7 @@ func RSXSettingsEqual(a, b RSXSettings) bool {
 		na.DivLookback == nb.DivLookback &&
 		na.PivotRadius == nb.PivotRadius &&
 		na.MinPriceDeltaRatio == nb.MinPriceDeltaRatio &&
-		na.MinOscDelta == nb.MinOscDelta
+		na.MinOscDelta == nb.MinOscDelta &&
+		na.PriceEqualTolerance == nb.PriceEqualTolerance &&
+		na.OscEqualTolerance == nb.OscEqualTolerance
 }

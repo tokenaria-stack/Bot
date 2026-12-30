@@ -17,13 +17,15 @@ const (
 
 // RSXScanConfig holds parameters for stateless RSX divergence scans.
 type RSXScanConfig struct {
-	Mode               RSXScanMode
-	Lookback           int
-	PivotRadius        int
-	MacroPivotRadius   int
-	PeakIndexTolerance int
-	MinPriceDeltaRatio float64
-	MinOscDelta        float64
+	Mode                RSXScanMode
+	Lookback            int
+	PivotRadius         int
+	MacroPivotRadius    int
+	PeakIndexTolerance  int
+	MinPriceDeltaRatio  float64
+	MinOscDelta         float64
+	PriceEqualTolerance float64
+	OscEqualTolerance   float64
 }
 
 // RSXMarkerHit is one RSX detector hit before fact/chart placement.
@@ -58,6 +60,12 @@ func NormalizeRSXScanConfig(cfg RSXScanConfig) RSXScanConfig {
 	}
 	if cfg.PeakIndexTolerance <= 0 {
 		cfg.PeakIndexTolerance = DefaultRSXPeakIndexTolerance
+	}
+	if cfg.PriceEqualTolerance < 0 {
+		cfg.PriceEqualTolerance = priceEqualTolerance
+	}
+	if cfg.OscEqualTolerance < 0 {
+		cfg.OscEqualTolerance = priceEqualTolerance
 	}
 	return cfg
 }
@@ -157,9 +165,10 @@ func checkRSXPivotDivergence(prices, rsx []float64, idx1, idx2 int, peakType Pea
 		{Index: idx1, Value: rsx[idx1], Type: peakType},
 		{Index: idx2, Value: rsx[idx2], Type: peakType},
 	}
-	return CheckClassicDivergence(
+	return checkClassicDivergence(
 		pricePeaks, oscPeaks, cfg.PeakIndexTolerance,
 		cfg.MinPriceDeltaRatio, cfg.MinOscDelta,
+		cfg.PriceEqualTolerance, cfg.OscEqualTolerance,
 	)
 }
 
@@ -203,8 +212,12 @@ func rsxFractalConfirmBar(pivotBar int, isPivot bool, cfg RSXScanConfig) int {
 	return pivotBar + cfg.PivotRadius
 }
 
-// previousRSXFractalPivot returns the nearest earlier same-type fractal pivot
+// PreviousRSXFractalPivot returns the nearest earlier same-type fractal pivot
 // within lookback, or -1. Used by FractalFactsAt so live work stays O(lookback).
+func PreviousRSXFractalPivot(rsx []float64, pivot, radius, lookback int, high bool) int {
+	return previousRSXFractalPivot(rsx, pivot, radius, lookback, high)
+}
+
 func previousRSXFractalPivot(rsx []float64, pivot, radius, lookback int, high bool) int {
 	if pivot <= radius {
 		return -1

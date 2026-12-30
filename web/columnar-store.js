@@ -52,6 +52,8 @@ class ColumnarStore {
      * @type {'live'|'history'}
      */
     this.windowMode = 'live';
+    /** Overlay/window identity for Navigator packs. Not projection recovery generation. */
+    this._navWindowGeneration = 0;
     /**
      * Retained Neighborhood (Track B Step 2–3) — logical time interval [from, to] sec.
      * Eagerly expanded by absorbing Mutation Sets from exploration growth.
@@ -410,7 +412,9 @@ class ColumnarStore {
    *   viewFromSec?: number|null,
    *   viewToSec?: number|null,
    *   commitPaired?: boolean,
+   *   windowMode?: 'live'|'history',
    * }} [options]
+   * Omitted windowMode leaves the current island identity unchanged.
    */
   applyProjection(snapshot, options = {}) {
     const data = snapshot && typeof snapshot === 'object' ? snapshot : {};
@@ -449,13 +453,10 @@ class ColumnarStore {
       projectedForming: proj ? proj.projectedForming === true : undefined,
       generation: data.generation != null ? Number(data.generation) : undefined,
     };
-    // Debt #69A: Microscope / HISTORY island must not stay 'live' or WS gap-heal fires.
-    // Default remains 'live' (FreshLive / tip hydrate). Callers pass windowMode:'history'
-    // for intentional behind-live islands (TF-switch center hydrate).
+    // Debt #69A: HISTORY island must stay HISTORY unless the caller names LIVE.
+    // Omitted windowMode preserves identity (settings apply is not navigation).
     if (options.windowMode === 'history' || options.windowMode === 'live') {
       this.windowMode = options.windowMode;
-    } else {
-      this.windowMode = 'live';
     }
     const budgetOpts = {
       viewFromSec: options.viewFromSec,
@@ -487,7 +488,16 @@ class ColumnarStore {
    * S6: commit-paired accepts the full monolith (no TARGET amputate). Soft/preserve omit the flag.
    */
   replaceMonolith(columnarJson, options = {}) {
+    this._bumpNavWindowGeneration();
     this.applyProjection(columnarJson, options);
+  }
+
+  navWindowGeneration() {
+    return this._navWindowGeneration || 0;
+  }
+
+  _bumpNavWindowGeneration() {
+    this._navWindowGeneration = (this._navWindowGeneration || 0) + 1;
   }
 
   /**
@@ -1398,6 +1408,7 @@ class ColumnarStore {
         headBefore, headAfter, added,
       });
     }
+    if (added > 0) this._bumpNavWindowGeneration();
 
     return {
       added,
@@ -1542,6 +1553,8 @@ class ColumnarStore {
         tipBefore, tipAfter, added,
       });
     }
+
+    if (added > 0) this._bumpNavWindowGeneration();
 
     return {
       added,

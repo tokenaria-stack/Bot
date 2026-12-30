@@ -96,7 +96,7 @@ func TestAnnotationFromFact_FractalClassCaptions(t *testing.T) {
 		AnchorAt:    1_700_000_000_000,
 	}
 	ann, ok := AnnotationFromFact(base, "rsx")
-	if !ok || ann.Label != "" || ann.Shape != "arrowUp" || ann.Color != rsxDivBullColor || ann.Pane != "rsx" {
+	if !ok || ann.Label != "B Bull" || ann.Shape != "arrowUp" || ann.Color != rsxDivBullColor || ann.Pane != "rsx" || ann.Pattern != indicators.FactPatternClassB {
 		t.Fatalf("class B bull=%+v ok=%v", ann, ok)
 	}
 	base.Pattern = indicators.FactPatternClassA
@@ -114,6 +114,11 @@ func TestAnnotationFromFact_FractalClassCaptions(t *testing.T) {
 	ann, ok = AnnotationFromFact(base, "rsx")
 	if !ok || ann.Label != "A Bear" || ann.Shape != "arrowDown" {
 		t.Fatalf("class A bear=%+v ok=%v", ann, ok)
+	}
+	base.Pattern = indicators.FactPatternClassB
+	ann, ok = AnnotationFromFact(base, "rsx")
+	if !ok || ann.Label != "B Bear" {
+		t.Fatalf("class B bear=%+v ok=%v", ann, ok)
 	}
 	base.Pattern = indicators.FactPatternClassC
 	ann, ok = AnnotationFromFact(base, "rsx")

@@ -77,8 +77,10 @@ function deltaIntent(time) {
     if (s?.show_tv_div !== false) m |= 1;
     if (s?.show_tv_pivot !== false) m |= 2;
     if (s?.show_zz_div !== false) m |= 4;
-    if (s?.show_fractal_div !== false) m |= 8;
+    if (s?.show_fractal_div_a !== false && s?.show_fractal_div !== false) m |= 8;
     if (s?.show_fractal_pivot !== false) m |= 16;
+    if (s?.show_fractal_div_b !== false && s?.show_fractal_div !== false) m |= 32;
+    if (s?.show_fractal_div_c !== false && s?.show_fractal_div !== false) m |= 64;
     return m;
   };
   global.RsxController = { getSettings: () => ({}) };

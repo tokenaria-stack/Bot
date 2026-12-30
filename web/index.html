@@ -1461,38 +1461,48 @@
             <input type="number" class="rsx-length-input" min="3" max="100" step="1" value="14" />
           </div>
           <div class="setting-row">
-            <label>Div Lookback (bars):</label>
-            <input type="number" class="rsx-div-lookback-input" min="10" max="200" step="1" value="90" />
+            <label title="Maximum bars between the two RSX fractal pivots compared for regular A/B/C divergence. Larger lookback allows older pairs and usually more signals. Range 10–200. Does not change pivot confirmation delay.">Div Lookback (bars):</label>
+            <input type="number" class="rsx-div-lookback-input" min="10" max="200" step="1" value="90" title="Peak matching lookback in bars. Does not change Pivot Radius confirmation." />
           </div>
           <div class="setting-row">
             <label>Signal Line Length:</label>
             <input type="number" class="rsx-signal-length-input" min="2" max="50" step="1" value="9" />
           </div>
           <div class="setting-row">
-            <label>Source:</label>
-            <select class="rsx-source-select">
+            <label title="Price input for Jurik RSX and for fractal price peaks at the same bars. hlc3 is (high+low+close)/3. Changing source recomputes RSX.">Source:</label>
+            <select class="rsx-source-select" title="Price source for RSX math and fractal price values.">
               <option value="hlc3" selected>hlc3</option>
               <option value="close">close</option>
             </select>
           </div>
           <div class="setting-row">
-            <label>Pivot Radius:</label>
-            <input type="number" class="rsx-pivot-radius-input" min="1" max="10" step="1" value="2" />
+            <label title="Bars on each side required to confirm an RSX fractal pivot. Confirmation is pivot bar + this radius. Larger radius delays ConfirmedAt and usually reduces pivots. Range 1–10. This is not peak-index matching tolerance.">Pivot Radius:</label>
+            <input type="number" class="rsx-pivot-radius-input" min="1" max="10" step="1" value="2" title="Fractal pivot confirmation radius (price and RSX use the same RSX-pivot bars)." />
           </div>
           <div class="setting-row">
-            <label>Min Price Delta Ratio:</label>
-            <input type="number" class="rsx-min-price-delta-input" min="0" step="0.0001" value="0.0" />
+            <label title="Minimum relative price change |P2−P1|/|P1| between the two fractal pivots. 0 disables the filter. Larger values require a bigger price move and reduce A/B/C counts. Classification filter, not pivot generation.">Min Price Delta Ratio:</label>
+            <input type="number" class="rsx-min-price-delta-input" min="0" step="0.0001" value="0.0" title="Classification filter. 0 = off." />
           </div>
           <div class="setting-row">
-            <label>Min Osc Delta:</label>
-            <input type="number" class="rsx-min-osc-delta-input" min="0" step="0.1" value="0.0" />
+            <label title="Minimum absolute RSX change between the two pivots. 0 disables. Applies to Class A and B. Class C bypasses this filter because its oscillator peaks are approximately equal.">Min Osc Delta:</label>
+            <input type="number" class="rsx-min-osc-delta-input" min="0" step="0.1" value="0.0" title="Classification filter for A/B. Class C ignores it. 0 = off." />
+          </div>
+          <div class="setting-row">
+            <label title="Relative equality |a−b|/max(|a|,|b|) for Class B price peaks. Default 0.001 (0.1%). Larger tolerance classifies more nearly equal prices as B instead of requiring a new extreme.">Price Equal Tolerance:</label>
+            <input type="number" class="rsx-price-equal-input" min="0" step="0.0001" value="0.001" title="Class B price equality. Default 0.001. Classification only." />
+          </div>
+          <div class="setting-row">
+            <label title="Relative equality for Class C RSX peaks. Default 0.001 (0.1%). Independent of price equality because RSX and price are different units. Larger tolerance produces more Class C.">RSX Equal Tolerance:</label>
+            <input type="number" class="rsx-osc-equal-input" min="0" step="0.0001" value="0.001" title="Class C RSX equality. Default 0.001. Classification only." />
           </div>
           <div class="setting-row setting-row--stack">
             <label>RSX Signals</label>
             <label class="menu-row"><input type="checkbox" class="rsx-vis-chk" data-vis-key="show_tv_div" checked /> TV Divergence</label>
             <label class="menu-row"><input type="checkbox" class="rsx-vis-chk" data-vis-key="show_tv_pivot" checked /> TV Pivots</label>
             <label class="menu-row"><input type="checkbox" class="rsx-vis-chk" data-vis-key="show_zz_div" checked /> ZigZag Divergence</label>
-            <label class="menu-row"><input type="checkbox" class="rsx-vis-chk" data-vis-key="show_fractal_div" checked /> Fractal Divergence</label>
+            <label class="menu-row"><input type="checkbox" class="rsx-vis-chk" data-vis-key="show_fractal_div_a" checked /> Fractal Div A</label>
+            <label class="menu-row"><input type="checkbox" class="rsx-vis-chk" data-vis-key="show_fractal_div_b" checked /> Fractal Div B</label>
+            <label class="menu-row"><input type="checkbox" class="rsx-vis-chk" data-vis-key="show_fractal_div_c" checked /> Fractal Div C</label>
             <label class="menu-row"><input type="checkbox" class="rsx-vis-chk" data-vis-key="show_fractal_pivot" checked /> Fractal Pivots</label>
           </div>
           <div class="wozduh-defaults-foot">

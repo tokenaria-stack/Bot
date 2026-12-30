@@ -398,10 +398,15 @@ function defaultRsxSettings() {
     pivot_radius: 2,
     min_price_delta_ratio: 0,
     min_osc_delta: 0,
+    price_equal_tolerance: 0.001,
+    osc_equal_tolerance: 0.001,
     show_tv_div: true,
     show_tv_pivot: true,
     show_zz_div: true,
     show_fractal_div: true,
+    show_fractal_div_a: true,
+    show_fractal_div_b: true,
+    show_fractal_div_c: true,
     show_fractal_pivot: true,
   };
 }

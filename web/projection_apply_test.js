@@ -142,4 +142,23 @@ function tipRSX(store) {
   console.log('CASE D: replaceMonolith aliases applyProjection — OK');
 }
 
+// ── Case E: omitted windowMode preserves island identity ───────────────────
+{
+  const hist = new ColumnarStore();
+  hist.setTfInterval(intervalSec);
+  hist.replaceMonolith(closedSnapshot(), { windowMode: 'history' });
+  hist.applyProjection(projectedSnapshot());
+  assert(hist.windowMode === 'history', 'omitted windowMode keeps HISTORY');
+  const live = new ColumnarStore();
+  live.setTfInterval(intervalSec);
+  live.replaceMonolith(closedSnapshot(), { windowMode: 'live' });
+  live.applyProjection(projectedSnapshot());
+  assert(live.windowMode === 'live', 'omitted windowMode keeps LIVE');
+  live.applyProjection(projectedSnapshot(), { windowMode: 'history' });
+  assert(live.windowMode === 'history', 'explicit HISTORY still applies');
+  live.applyProjection(projectedSnapshot(), { windowMode: 'live' });
+  assert(live.windowMode === 'live', 'explicit LIVE still applies');
+  console.log('CASE E: applyProjection preserves omitted windowMode — OK');
+}
+
 console.log('B2.1 projection_apply_test: ALL PASS');

@@ -15,16 +15,27 @@ function test(name, fn) {
 
 test('extra RSX Signals uses indicators, not full candle paint', () => {
   const src = read('ui/workspace.js');
-  const fn = src.slice(src.indexOf('function bindSlotRsxVis'), src.indexOf('function mountSlotPaneChrome'));
-  assert.ok(fn.includes("mode: 'indicators'"));
-  assert.ok(!fn.includes("mode: 'full'"));
+  const paint = src.slice(src.indexOf('function paintSlotRsx'), src.indexOf('function applyExtraOverlayChrome'));
+  assert.ok(paint.includes("mode: 'indicators'"));
+  assert.ok(!paint.includes("mode: 'full'"));
+  const bind = src.slice(src.indexOf('function bindSlotRsxVis'), src.indexOf('function mountSlotPaneChrome'));
+  assert.ok(bind.includes('paintSlotRsx(slotId)'));
+  assert.ok(!bind.includes("mode: 'full'"));
 });
 
 test('primary RSX vis checkboxes use indicators, not unspecified full', () => {
   const src = read('ui/rsx-controller.js');
-  const fn = src.slice(src.indexOf('function refreshPivotsOnChart'), src.indexOf('async function saveSettingsFromMenu'));
-  assert.ok(fn.includes("mode: 'indicators'"));
-  assert.ok(!fn.includes("mode: 'full'"));
+  const vis = src.slice(
+    src.indexOf("if (el.classList.contains('rsx-vis-chk'))"),
+    src.indexOf("if (el.classList.contains('rsx-source-select'))"),
+  );
+  assert.ok(vis.includes('paintLiveRsxVisibility'));
+  assert.ok(!vis.includes("mode: 'full'"));
+  assert.ok(!vis.includes('wsSubscribeTf'));
+  const ws = read('ui/workspace.js');
+  const paint = ws.slice(ws.indexOf('function paintSlotRsx'), ws.indexOf('function applyExtraOverlayChrome'));
+  assert.ok(paint.includes("mode: 'indicators'"));
+  assert.ok(!paint.includes("mode: 'full'"));
 });
 
 test('TF hydrate still requests full + fresh', () => {

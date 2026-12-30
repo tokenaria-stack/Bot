@@ -48,7 +48,9 @@ Examples, not copies. Math/paint: `MA-LINES-1`, `SVP-PHASE-2-UI-1`. **MTF slot (
 - A disabled output is not calculated and not drawn.
 - Number each request. A later request, a disable, or a timeframe change invalidates the older response. The older response must not recreate a label or a series.
 
-Where a menu edits continuously, wait 200 ms after the last edit, then apply once. A new edit restarts the wait.
+Do not rebuild indicator math on every keystroke. Numeric fields keep a local draft while typing. Apply once after a commit (Enter or blur; spinner/select/checkbox commit immediately). A short debounce (200 ms) may coalesce rapid committed changes. It must not delay the input itself. Number each apply; a later apply invalidates an older response.
+
+The server owns `ChangeImpact` (ADR-013). The browser routes on the POST `impact` string; it does not re-classify fields. AnnotationOnly refreshes annotations on the loaded window. IndicatorReplay uses full projection (ADR-015). Neither path may change `windowMode` or the camera.
 
 ## E. Rendering
 
@@ -78,9 +80,18 @@ One label per active indicator per chart. The gear on that label and the gear in
 
 ## H. Menu interaction
 
+Numeric settings (all indicator menus):
+
+- Zero is a real value when the setting allows it (for example a disabled minimum filter). Never treat `0` as missing (`value || default`, `if x > 0` merge, JSON omit). Empty draft while typing is not a committed zero until Enter/blur.
+- Parse decimals from the typed string. Accept `,` and `.` as decimal separators. Do not reformat the field on each keypress.
+- Enter and blur commit. Enter then blur must not apply twice. Invalid or incomplete input restores the last committed value (or the documented empty→zero rule). Out-of-range values clamp using that setting’s existing bounds; the input then shows the clamped value.
+- After a valid commit, apply once, then rebuild only what that setting owns (math vs markers vs visibility). Do not write the committed value back into a focused draft field.
+- Visibility checkboxes apply immediately and must not replay unrelated math.
+- Persistence must round-trip zero and the last committed document. Do not overwrite a saved user file just to restore code defaults.
+
 - **OK** saves a valid draft and closes.
 - **Cancel** restores the last saved settings and closes. It is the only discard.
-- A click on the empty chart is OK: flush the pending 200 ms edit, save the valid draft, close.
+- A click on the empty chart is OK: flush the pending committed debounce, save the valid draft, close.
 - The close icon and Escape are the same save path as OK.
 - The corner **gear** toggles the menu. The first click opens it. Clicking the same gear again closes it through Cancel: drop pending debounce, restore the last confirmed settings, close. That does not change OK, Cancel, Escape, or empty-chart click.
 - Invalid values stay on screen with the error. Nothing invalid is saved, and the menu stays open.

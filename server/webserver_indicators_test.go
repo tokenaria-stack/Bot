@@ -61,6 +61,31 @@ func TestHandleIndicatorSettings(t *testing.T) {
 	if s.Length != 21 || s.DivLookback != 120 || s.SignalLength != 14 {
 		t.Fatalf("applied = %+v", s)
 	}
+	if applied["impact"] != "IndicatorReplay" {
+		t.Fatalf("length POST impact = %v, want IndicatorReplay", applied["impact"])
+	}
+
+	annBody, _ := json.Marshal(market.RSXSettings{
+		Length:              21,
+		DivLookback:         120,
+		SignalLength:        14,
+		Source:              "hlc3",
+		PivotRadius:         2,
+		OscEqualTolerance:   0.02,
+		PriceEqualTolerance: 0.001,
+	})
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/settings/indicators", bytes.NewReader(annBody))
+	d.handleIndicatorSettings(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("annotation POST status = %d", rec.Code)
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &applied); err != nil {
+		t.Fatal(err)
+	}
+	if applied["impact"] != "AnnotationOnly" {
+		t.Fatalf("equal-tol POST impact = %v, want AnnotationOnly", applied["impact"])
+	}
 	cur := market.GetRSXSettings()
 	if cur.Length != 21 || cur.DivLookback != 120 || cur.SignalLength != 14 {
 		t.Fatalf("globals not updated: %+v", cur)

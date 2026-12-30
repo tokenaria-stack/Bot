@@ -2,7 +2,7 @@ package indicators
 
 import "math"
 
-const priceEqualTolerance = 0.001 // 0.1% relative tolerance for Class B double top/bottom
+const priceEqualTolerance = 0.001 // 0.1% relative tolerance for Class B/C equality (default)
 
 // DefaultMinPriceDeltaRatio is the minimum relative price change between pivots (0 = disabled).
 const DefaultMinPriceDeltaRatio = 0.0
@@ -40,8 +40,19 @@ type DivergenceResult struct {
 }
 
 // CheckClassicDivergence compares the last two aligned price/oscillator peaks for classic divergence.
+// Classification order is A, then C, then B. That is production law, not a taxonomy rank.
 func CheckClassicDivergence(pricePeaks, oscPeaks []Peak, indexTolerance int, minPriceDeltaRatio, minOscDelta float64) DivergenceResult {
+	return checkClassicDivergence(pricePeaks, oscPeaks, indexTolerance, minPriceDeltaRatio, minOscDelta, priceEqualTolerance, priceEqualTolerance)
+}
+
+func checkClassicDivergence(pricePeaks, oscPeaks []Peak, indexTolerance int, minPriceDeltaRatio, minOscDelta, priceEq, oscEq float64) DivergenceResult {
 	empty := DivergenceResult{Direction: NoDiv, Class: None}
+	if priceEq < 0 {
+		priceEq = priceEqualTolerance
+	}
+	if oscEq < 0 {
+		oscEq = priceEqualTolerance
+	}
 
 	if len(pricePeaks) < 2 || len(oscPeaks) < 2 {
 		return empty
@@ -78,12 +89,12 @@ func CheckClassicDivergence(pricePeaks, oscPeaks []Peak, indexTolerance int, min
 			result.Direction = Bearish
 			result.Class = ClassA
 			return result
-		case priceP2.Value > priceP1.Value && pricesApproximatelyEqual(oscP2.Value, oscP1.Value) &&
+		case priceP2.Value > priceP1.Value && valuesApproximatelyEqual(oscP2.Value, oscP1.Value, oscEq) &&
 			classicDivergenceMeetsDeltas(priceP1, priceP2, oscP1, oscP2, minPriceDeltaRatio, 0):
 			result.Direction = Bearish
 			result.Class = ClassC
 			return result
-		case pricesApproximatelyEqual(priceP2.Value, priceP1.Value) && oscP2.Value < oscP1.Value &&
+		case valuesApproximatelyEqual(priceP2.Value, priceP1.Value, priceEq) && oscP2.Value < oscP1.Value &&
 			classicDivergenceMeetsDeltas(priceP1, priceP2, oscP1, oscP2, minPriceDeltaRatio, minOscDelta):
 			result.Direction = Bearish
 			result.Class = ClassB
@@ -96,12 +107,12 @@ func CheckClassicDivergence(pricePeaks, oscPeaks []Peak, indexTolerance int, min
 			result.Direction = Bullish
 			result.Class = ClassA
 			return result
-		case priceP2.Value < priceP1.Value && pricesApproximatelyEqual(oscP2.Value, oscP1.Value) &&
+		case priceP2.Value < priceP1.Value && valuesApproximatelyEqual(oscP2.Value, oscP1.Value, oscEq) &&
 			classicDivergenceMeetsDeltas(priceP1, priceP2, oscP1, oscP2, minPriceDeltaRatio, 0):
 			result.Direction = Bullish
 			result.Class = ClassC
 			return result
-		case pricesApproximatelyEqual(priceP2.Value, priceP1.Value) && oscP2.Value > oscP1.Value &&
+		case valuesApproximatelyEqual(priceP2.Value, priceP1.Value, priceEq) && oscP2.Value > oscP1.Value &&
 			classicDivergenceMeetsDeltas(priceP1, priceP2, oscP1, oscP2, minPriceDeltaRatio, minOscDelta):
 			result.Direction = Bullish
 			result.Class = ClassB
@@ -210,12 +221,21 @@ func findMatchingPeak(pricePeak Peak, oscPeaks []Peak, indexTolerance int) (Peak
 }
 
 func pricesApproximatelyEqual(a, b float64) bool {
+	return valuesApproximatelyEqual(a, b, priceEqualTolerance)
+}
+
+func valuesApproximatelyEqual(a, b, tol float64) bool {
 	if a == 0 && b == 0 {
 		return true
 	}
-
+	if tol < 0 {
+		tol = priceEqualTolerance
+	}
+	if tol == 0 {
+		return a == b
+	}
 	base := math.Max(math.Abs(a), math.Abs(b))
-	return math.Abs(a-b) <= base*priceEqualTolerance
+	return math.Abs(a-b) <= base*tol
 }
 
 func classicDivergenceMeetsDeltas(priceP1, priceP2, oscP1, oscP2 Peak, minPriceDeltaRatio, minOscDelta float64) bool {

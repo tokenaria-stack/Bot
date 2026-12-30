@@ -167,6 +167,12 @@ class DDRFactory {
       params.set('rsx_div_lookback', String(rsx.div_lookback ?? 90));
       params.set('min_price_delta_ratio', String(rsx.min_price_delta_ratio ?? 0));
       params.set('min_osc_delta', String(rsx.min_osc_delta ?? 0));
+      if (rsx.price_equal_tolerance != null) {
+        params.set('price_equal_tolerance', String(rsx.price_equal_tolerance));
+      }
+      if (rsx.osc_equal_tolerance != null) {
+        params.set('osc_equal_tolerance', String(rsx.osc_equal_tolerance));
+      }
     }
 
     const res = await fetch(`/api/history?${params.toString()}`, { cache: 'no-store' });

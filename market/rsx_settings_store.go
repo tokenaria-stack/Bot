@@ -59,7 +59,11 @@ func saveRSXSettingsToDisk(settings RSXSettings) error {
 			return fmt.Errorf("mkdir RSX settings: %w", err)
 		}
 	}
-	raw, err := json.MarshalIndent(NormalizeRSXSettings(settings), "", "  ")
+	persist := settings
+	if persist.PivotRadius <= 0 {
+		persist.PivotRadius = DefaultRSXPivotRadius
+	}
+	raw, err := json.MarshalIndent(persist, "", "  ")
 	if err != nil {
 		return err
 	}

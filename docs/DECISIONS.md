@@ -2724,7 +2724,17 @@ B1: only RSX implements `RSXImpactOfChange`. Wozduh/ATR later implement the same
 
 **Rejected:** Always-replay on any settings change — **Reason:** wasteful; AnnotationOnly must not touch Falcon. Building IndicatorRegistry — **Reason:** power plant (Rule 6).
 
-**Consequences:** DivMethod flips preserve bit-identical RSX tip. Length/Source still cold-replay. Annotation rebuild may remain a stub (Phase F); that is acceptable — do not fake Jurik replay.
+**Consequences:** DivMethod flips preserve bit-identical RSX tip. Length/Source still cold-replay. POST `/api/settings/indicators` returns `impact` (`ChangeImpact.String()`). The browser packs/paints from that field; it does not classify replay. AnnotationOnly merges new annotations onto the existing times/OHLC island. IndicatorReplay keeps ADR-015 `applyProjection`. **Settings apply never changes `windowMode`:** HISTORY stays HISTORY, LIVE stays LIVE.
+
+---
+
+## RSX-CHART-ABC-AND-SETTINGS-1
+
+**Context:** Operator accepted live Fractal A/B/C chart layers and RSX settings interaction, and refused Lens Div Fractal sign-off because population eval was too slow.
+
+**Decision:** Freeze the chart + settings path. Do not freeze Lens Div Fractal A/B/C. Detector A→C→B and live facts stay. Lens lookup (`latestMatchingFractal` × `indexOfOpen`) is a later named chapter.
+
+**Rejected:** Approving Lens Div Fractal with the current per-Star nested time scan — **Reason:** \(O(S \times F \times B)\); N does not bound that work. Replaying the detector per Star as the primary fix — **Reason:** HTTP cache already runs `FractalFacts` once. Shrinking the population or adding worker pools — **Reason:** wrong layer.
 
 ---
 

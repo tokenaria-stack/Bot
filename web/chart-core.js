@@ -3220,6 +3220,8 @@
       div_lookback: 90,
       min_price_delta_ratio: 0,
       min_osc_delta: 0,
+      price_equal_tolerance: 0.001,
+      osc_equal_tolerance: 0.001,
     };
   }
 
@@ -4719,7 +4721,7 @@
       const series = factory.getSeries('line_rsx');
       const sink = seriesMarkerSink(series);
       if (!sink) return;
-      const mask = Number.isFinite(opts?.visibilityMask) ? opts.visibilityMask : 31;
+      const mask = Number.isFinite(opts?.visibilityMask) ? opts.visibilityMask : 127;
       const sourceVisible = (typeof window !== 'undefined' && window.Mappers && typeof window.Mappers.rsxAnnotationSourceVisible === 'function')
         ? window.Mappers.rsxAnnotationSourceVisible
         : (typeof rsxAnnotationSourceVisible === 'function' ? rsxAnnotationSourceVisible : () => true);
@@ -4735,7 +4737,8 @@
         const ann = anns[i];
         if (paneOf(ann?.pane || ann?.Pane) !== 'rsx') continue;
         const src = ann?.source || ann?.Source || '';
-        if (!sourceVisible(src, mask)) continue;
+        const pattern = ann?.pattern || ann?.Pattern || '';
+        if (!sourceVisible(src, mask, pattern)) continue;
         const m = toMarker ? toMarker(ann) : null;
         if (!m) continue;
         const marker = {

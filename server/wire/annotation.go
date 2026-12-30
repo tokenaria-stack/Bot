@@ -14,7 +14,8 @@ type Annotation struct {
 	Color    string `json:"color"`
 	Position string `json:"position"` // "aboveBar", "belowBar", "inBar"
 	Shape    string `json:"shape"`    // "arrowUp", "arrowDown", "circle"
-	Source   string `json:"source,omitempty"`
+	Source  string `json:"source,omitempty"`
+	Pattern string `json:"pattern,omitempty"`
 }
 
 const (
@@ -43,7 +44,8 @@ func AnnotationFromFact(ev indicators.IndicatorFactEvent, pane string) (Annotati
 		Color:    color,
 		Position: position,
 		Shape:    shape,
-		Source:   ev.Source,
+		Source:  ev.Source,
+		Pattern: ev.Pattern,
 	}, true
 }
 
@@ -103,6 +105,11 @@ func fractalClassCaption(pattern string, bullish bool) string {
 			return "A Bull"
 		}
 		return "A Bear"
+	case indicators.FactPatternClassB:
+		if bullish {
+			return "B Bull"
+		}
+		return "B Bear"
 	case indicators.FactPatternClassC:
 		if bullish {
 			return "C Bull"

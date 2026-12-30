@@ -95,13 +95,13 @@ test('visibility mask hides only the matching source', () => {
   const anns = [
     { time: 1, pane: 'rsx', label: '', source: 'rsx_tv_div' },
     { time: 2, pane: 'rsx', label: '', source: 'rsx_tv_pivot' },
-    { time: 3, pane: 'rsx', label: 'A Bull', source: 'rsx_fractal_div' },
+    { time: 3, pane: 'rsx', label: 'A Bull', source: 'rsx_fractal_div', pattern: 'class_a' },
     { time: 4, pane: 'rsx', label: '', source: 'rsx_fractal_pivot' },
     { time: 5, pane: 'rsx', label: 'H Bull', source: 'rsx_zz_div' },
   ];
   const paint = (settings) => anns.filter((ann) => {
     const mask = Mappers.rsxVisibilityMask(settings);
-    return Mappers.rsxAnnotationSourceVisible(ann.source, mask)
+    return Mappers.rsxAnnotationSourceVisible(ann.source, mask, ann.pattern)
       && Mappers.annotationToNativeMarker(ann) != null;
   });
   const allOn = paint({});
@@ -126,7 +126,7 @@ test('visibility mask hides only the matching source', () => {
   assert.strictEqual(allOff.length, 0);
   assert.strictEqual(anns.length, 5, 'facts in the store stay unchanged');
   assert.strictEqual(paint({}).length, 5, 're-enable paints stored markers without new facts');
-  assert.strictEqual(Mappers.rsxVisibilityMask({ show_pivots: false }), 31, 'old show_pivots is ignored');
+  assert.strictEqual(Mappers.rsxVisibilityMask({ show_pivots: false }), 127, 'old show_pivots is ignored');
   assert.strictEqual(Mappers.rsxAnnotationSourceVisible('future_src', 0), true);
   assert.strictEqual(
     Mappers.rsxVisibleFactSources({

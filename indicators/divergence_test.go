@@ -134,6 +134,44 @@ func TestCheckClassicDivergence_noMatch(t *testing.T) {
 	}
 }
 
+func TestCheckClassicDivergence_ABeforeBOnStrictHigher(t *testing.T) {
+	t.Parallel()
+	result := indicators.CheckClassicDivergence(
+		[]indicators.Peak{
+			{Index: 10, Value: 100, Type: indicators.PeakHigh},
+			{Index: 30, Value: 100.05, Type: indicators.PeakHigh},
+		},
+		[]indicators.Peak{
+			{Index: 10, Value: 5, Type: indicators.PeakHigh},
+			{Index: 30, Value: 3, Type: indicators.PeakHigh},
+		},
+		2, 0, 0,
+	)
+	if result.Class != indicators.ClassA {
+		t.Fatalf("strict higher high inside 0.1%% must stay A, got %+v", result)
+	}
+}
+
+func TestCheckClassicDivergence_PeakIndexTolerance(t *testing.T) {
+	t.Parallel()
+	price := []indicators.Peak{
+		{Index: 10, Value: 100, Type: indicators.PeakHigh},
+		{Index: 30, Value: 110, Type: indicators.PeakHigh},
+	}
+	osc := []indicators.Peak{
+		{Index: 13, Value: 5, Type: indicators.PeakHigh},
+		{Index: 33, Value: 3, Type: indicators.PeakHigh},
+	}
+	miss := indicators.CheckClassicDivergence(price, osc, 2, 0, 0)
+	if miss.Class != indicators.None {
+		t.Fatalf("tolerance 2 must miss offset 3, got %+v", miss)
+	}
+	hit := indicators.CheckClassicDivergence(price, osc, 3, 0, 0)
+	if hit.Class != indicators.ClassA {
+		t.Fatalf("tolerance 3 must match offset 3, got %+v", hit)
+	}
+}
+
 func TestCheckTripleDivergence_bearish(t *testing.T) {
 	t.Parallel()
 

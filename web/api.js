@@ -263,6 +263,8 @@ const API = {
       rsx_div_lookback: String(rsxSettings.div_lookback),
       min_price_delta_ratio: String(rsxSettings.min_price_delta_ratio),
       min_osc_delta: String(rsxSettings.min_osc_delta),
+      price_equal_tolerance: String(rsxSettings.price_equal_tolerance ?? 0.001),
+      osc_equal_tolerance: String(rsxSettings.osc_equal_tolerance ?? 0.001),
     });
     if (hasStart) params.set('startTime', String(startTimeSec));
     else params.set('endTime', String(endTimeSec));

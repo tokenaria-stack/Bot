@@ -20,17 +20,25 @@ const (
 	MinRSXPivotRadius      = 1
 	MaxRSXPivotRadius      = 10
 	DefaultRSXPivotRadius  = 2
+	DefaultRSXEqualTol     = 0.001
 )
 
 // RSXSettings is engine-owned RSX / divergence configuration (ADR-012).
 type RSXSettings struct {
-	Length             int     `json:"length"`
-	DivLookback        int     `json:"div_lookback"`
-	SignalLength       int     `json:"signal_length"`
-	Source             string  `json:"source"`       // "close" or "hlc3" (default hlc3)
-	PivotRadius        int     `json:"pivot_radius"` // fractal divergence
-	MinPriceDeltaRatio float64 `json:"min_price_delta_ratio"`
-	MinOscDelta        float64 `json:"min_osc_delta"`
+	Length              int     `json:"length"`
+	DivLookback         int     `json:"div_lookback"`
+	SignalLength        int     `json:"signal_length"`
+	Source              string  `json:"source"`       // "close" or "hlc3" (default hlc3)
+	PivotRadius         int     `json:"pivot_radius"` // fractal divergence
+	MinPriceDeltaRatio  float64 `json:"min_price_delta_ratio"`
+	MinOscDelta         float64 `json:"min_osc_delta"`
+	PriceEqualTolerance float64 `json:"price_equal_tolerance"`
+	OscEqualTolerance   float64 `json:"osc_equal_tolerance"`
+
+	minPriceDeltaSet bool `json:"-"`
+	minOscDeltaSet   bool `json:"-"`
+	priceEqualSet    bool `json:"-"`
+	oscEqualSet      bool `json:"-"`
 }
 
 // RSXApplyResult is the engine response after a settings apply (menu / API).
@@ -71,11 +79,13 @@ func initRSXSettingsDefaults() {
 
 func defaultRSXSettings() RSXSettings {
 	return RSXSettings{
-		Length:       DefaultRSXLength,
-		DivLookback:  RSXLookbackDefault,
-		SignalLength: DefaultRSXSignalLength,
-		Source:       "hlc3",
-		PivotRadius:  DefaultRSXPivotRadius,
+		Length:              DefaultRSXLength,
+		DivLookback:         RSXLookbackDefault,
+		SignalLength:        DefaultRSXSignalLength,
+		Source:              "hlc3",
+		PivotRadius:         DefaultRSXPivotRadius,
+		PriceEqualTolerance: DefaultRSXEqualTol,
+		OscEqualTolerance:   DefaultRSXEqualTol,
 	}
 }
 
@@ -102,7 +112,13 @@ func mergeRSXSettings(base, update RSXSettings) RSXSettings {
 	if update.MinOscDelta > 0 {
 		out.MinOscDelta = update.MinOscDelta
 	}
-	return out
+	if update.PriceEqualTolerance > 0 {
+		out.PriceEqualTolerance = update.PriceEqualTolerance
+	}
+	if update.OscEqualTolerance > 0 {
+		out.OscEqualTolerance = update.OscEqualTolerance
+	}
+	return overlayExplicitZeroFloats(out, update)
 }
 
 // NormalizeRSXSettings clamps indicator settings without mutating the global singleton.
@@ -111,7 +127,30 @@ func NormalizeRSXSettings(update RSXSettings) RSXSettings {
 	if normalized.PivotRadius <= 0 {
 		normalized.PivotRadius = DefaultRSXPivotRadius
 	}
-	return normalized
+	return overlayExplicitZeroFloats(normalized, update)
+}
+
+func overlayExplicitZeroFloats(out, update RSXSettings) RSXSettings {
+	if update.minPriceDeltaSet {
+		out.MinPriceDeltaRatio = nonNegFloat(update.MinPriceDeltaRatio)
+	}
+	if update.minOscDeltaSet {
+		out.MinOscDelta = nonNegFloat(update.MinOscDelta)
+	}
+	if update.priceEqualSet {
+		out.PriceEqualTolerance = nonNegFloat(update.PriceEqualTolerance)
+	}
+	if update.oscEqualSet {
+		out.OscEqualTolerance = nonNegFloat(update.OscEqualTolerance)
+	}
+	return out
+}
+
+func nonNegFloat(v float64) float64 {
+	if v < 0 {
+		return 0
+	}
+	return v
 }
 
 // UnmarshalJSON accepts pivot_radius and pivotRadius keys from dashboard payloads.
@@ -128,6 +167,26 @@ func (s *RSXSettings) UnmarshalJSON(data []byte) error {
 	if s.PivotRadius <= 0 && aux.PivotRadiusCamel > 0 {
 		s.PivotRadius = aux.PivotRadiusCamel
 	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil
+	}
+	_, s.minPriceDeltaSet = raw["min_price_delta_ratio"]
+	if _, ok := raw["minPriceDeltaRatio"]; ok {
+		s.minPriceDeltaSet = true
+	}
+	_, s.minOscDeltaSet = raw["min_osc_delta"]
+	if _, ok := raw["minOscDelta"]; ok {
+		s.minOscDeltaSet = true
+	}
+	_, s.priceEqualSet = raw["price_equal_tolerance"]
+	if _, ok := raw["priceEqualTolerance"]; ok {
+		s.priceEqualSet = true
+	}
+	_, s.oscEqualSet = raw["osc_equal_tolerance"]
+	if _, ok := raw["oscEqualTolerance"]; ok {
+		s.oscEqualSet = true
+	}
 	return nil
 }
 
@@ -137,7 +196,10 @@ func ApplyRSXSettings(update RSXSettings) RSXApplyResult {
 	rsxSettingsOnce.Do(initRSXSettingsDefaults)
 	rsxSettingsMutex.Lock()
 	old := *rsxSettingsInstance
-	normalized := NormalizeRSXSettings(mergeRSXSettings(old, update))
+	normalized := mergeRSXSettings(old, update)
+	if normalized.PivotRadius <= 0 {
+		normalized.PivotRadius = DefaultRSXPivotRadius
+	}
 	if RSXSettingsEqual(old, normalized) {
 		gen := rsxSettingsGen
 		rsxSettingsMutex.Unlock()
@@ -189,7 +251,9 @@ func RSXImpactOfChange(old, new RSXSettings) ChangeImpact {
 	if a.PivotRadius != b.PivotRadius ||
 		a.DivLookback != b.DivLookback ||
 		a.MinPriceDeltaRatio != b.MinPriceDeltaRatio ||
-		a.MinOscDelta != b.MinOscDelta {
+		a.MinOscDelta != b.MinOscDelta ||
+		a.PriceEqualTolerance != b.PriceEqualTolerance ||
+		a.OscEqualTolerance != b.OscEqualTolerance {
 		return ChangeImpactAnnotationOnly
 	}
 	return ChangeImpactProjectionOnly

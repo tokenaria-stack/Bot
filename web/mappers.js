@@ -52,17 +52,38 @@ function rsxVisOn(settings, key) {
   return true;
 }
 
+function rsxFractalClassOn(settings, cls) {
+  const key = 'show_fractal_div_' + cls;
+  if (typeof settings?.[key] === 'boolean') return settings[key];
+  if (typeof settings?.show_fractal_div === 'boolean') return settings.show_fractal_div;
+  return true;
+}
+
 function rsxVisibilityFlagsFrom(settings, defaults) {
   const pick = (key) => {
     if (typeof settings?.[key] === 'boolean') return settings[key];
     if (typeof defaults?.[key] === 'boolean') return defaults[key];
     return true;
   };
+  const pickClass = (cls) => {
+    const key = 'show_fractal_div_' + cls;
+    if (typeof settings?.[key] === 'boolean') return settings[key];
+    if (typeof settings?.show_fractal_div === 'boolean') return settings.show_fractal_div;
+    if (typeof defaults?.[key] === 'boolean') return defaults[key];
+    if (typeof defaults?.show_fractal_div === 'boolean') return defaults.show_fractal_div;
+    return true;
+  };
+  const a = pickClass('a');
+  const b = pickClass('b');
+  const c = pickClass('c');
   return {
     show_tv_div: pick('show_tv_div'),
     show_tv_pivot: pick('show_tv_pivot'),
     show_zz_div: pick('show_zz_div'),
-    show_fractal_div: pick('show_fractal_div'),
+    show_fractal_div_a: a,
+    show_fractal_div_b: b,
+    show_fractal_div_c: c,
+    show_fractal_div: a && b && c,
     show_fractal_pivot: pick('show_fractal_pivot'),
   };
 }
@@ -71,13 +92,15 @@ function overlayRsxVisibility(engine, visSource, defaults) {
   return { ...engine, ...rsxVisibilityFlagsFrom(visSource, defaults) };
 }
 
-/** bit0 TV div, bit1 TV pivot, bit2 ZZ div, bit3 fractal div, bit4 fractal pivot */
+/** bit0 TV div, bit1 TV pivot, bit2 ZZ, bit3 fractal A, bit4 fractal pivot, bit5 fractal B, bit6 fractal C */
 function rsxVisibleFactSources(settings) {
   const ids = [];
   if (rsxVisOn(settings, 'show_tv_div')) ids.push('rsx_tv_div');
   if (rsxVisOn(settings, 'show_tv_pivot')) ids.push('rsx_tv_pivot');
   if (rsxVisOn(settings, 'show_zz_div')) ids.push('rsx_zz_div');
-  if (rsxVisOn(settings, 'show_fractal_div')) ids.push('rsx_fractal_div');
+  if (rsxFractalClassOn(settings, 'a') || rsxFractalClassOn(settings, 'b') || rsxFractalClassOn(settings, 'c')) {
+    ids.push('rsx_fractal_div');
+  }
   if (rsxVisOn(settings, 'show_fractal_pivot')) ids.push('rsx_fractal_pivot');
   return ids;
 }
@@ -87,18 +110,28 @@ function rsxVisibilityMask(settings) {
   if (rsxVisOn(settings, 'show_tv_div')) mask |= 1;
   if (rsxVisOn(settings, 'show_tv_pivot')) mask |= 2;
   if (rsxVisOn(settings, 'show_zz_div')) mask |= 4;
-  if (rsxVisOn(settings, 'show_fractal_div')) mask |= 8;
+  if (rsxFractalClassOn(settings, 'a')) mask |= 8;
   if (rsxVisOn(settings, 'show_fractal_pivot')) mask |= 16;
+  if (rsxFractalClassOn(settings, 'b')) mask |= 32;
+  if (rsxFractalClassOn(settings, 'c')) mask |= 64;
   return mask;
 }
 
-function rsxAnnotationSourceVisible(source, mask) {
-  const bits = Number.isFinite(mask) ? mask : 31;
+const RSX_VIS_MASK_ALL = 1 | 2 | 4 | 8 | 16 | 32 | 64;
+
+function rsxAnnotationSourceVisible(source, mask, pattern) {
+  const bits = Number.isFinite(mask) ? mask : RSX_VIS_MASK_ALL;
   switch (String(source || '')) {
     case 'rsx_tv_div': return (bits & 1) !== 0;
     case 'rsx_tv_pivot': return (bits & 2) !== 0;
     case 'rsx_zz_div': return (bits & 4) !== 0;
-    case 'rsx_fractal_div': return (bits & 8) !== 0;
+    case 'rsx_fractal_div': {
+      const p = String(pattern || '');
+      if (p === 'class_a') return (bits & 8) !== 0;
+      if (p === 'class_b') return (bits & 32) !== 0;
+      if (p === 'class_c') return (bits & 64) !== 0;
+      return (bits & (8 | 32 | 64)) !== 0;
+    }
     case 'rsx_fractal_pivot': return (bits & 16) !== 0;
     default: return true;
   }
@@ -128,10 +161,45 @@ function clampRsxPivotRadius(val) {
   return Math.min(10, Math.max(1, n));
 }
 
+function parseRsxDecimal(raw, fallback) {
+  if (raw == null) return fallback;
+  let s = String(raw).trim();
+  if (s === '') return fallback;
+  s = s.replace(/\s/g, '');
+  if (s.indexOf(',') >= 0 && s.indexOf('.') >= 0) {
+    if (s.lastIndexOf(',') > s.lastIndexOf('.')) s = s.replace(/\./g, '').replace(',', '.');
+    else s = s.replace(/,/g, '');
+  } else if (s.indexOf(',') >= 0) {
+    s = s.replace(',', '.');
+  }
+  const n = Number(s);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function coerceRsxNonNegFloat(raw, fallback) {
+  const n = parseRsxDecimal(raw, fallback);
+  if (!Number.isFinite(n)) return fallback;
+  return n < 0 ? 0 : n;
+}
+
 function coerceRsxSettingsForAPI(settings, defaults = defaultRsxSettings()) {
   const pivotRadius = Number(clampRsxPivotRadius(Number(settings?.pivot_radius ?? settings?.pivotRadius)));
-  const minPriceDelta = Number(settings?.min_price_delta_ratio ?? settings?.minPriceDeltaRatio ?? 0);
-  const minOscDelta = Number(settings?.min_osc_delta ?? settings?.minOscDelta ?? 0);
+  const minPriceDelta = coerceRsxNonNegFloat(
+    settings?.min_price_delta_ratio ?? settings?.minPriceDeltaRatio,
+    defaults.min_price_delta_ratio ?? 0,
+  );
+  const minOscDelta = coerceRsxNonNegFloat(
+    settings?.min_osc_delta ?? settings?.minOscDelta,
+    defaults.min_osc_delta ?? 0,
+  );
+  const priceEq = coerceRsxNonNegFloat(
+    settings?.price_equal_tolerance ?? settings?.priceEqualTolerance,
+    defaults.price_equal_tolerance ?? 0.001,
+  );
+  const oscEq = coerceRsxNonNegFloat(
+    settings?.osc_equal_tolerance ?? settings?.oscEqualTolerance,
+    defaults.osc_equal_tolerance ?? 0.001,
+  );
   return {
     length: Number(clampRsxLength(Number(settings?.length))),
     div_lookback: Number(clampRsxDivLookback(Number(settings?.div_lookback))),
@@ -139,10 +207,12 @@ function coerceRsxSettingsForAPI(settings, defaults = defaultRsxSettings()) {
     source: settings?.source === 'close' ? 'close' : 'hlc3',
     pivot_radius: pivotRadius,
     pivotRadius,
-    min_price_delta_ratio: Number.isFinite(minPriceDelta) ? minPriceDelta : 0,
-    min_osc_delta: Number.isFinite(minOscDelta) ? minOscDelta : 0,
-    minPriceDeltaRatio: Number.isFinite(minPriceDelta) ? minPriceDelta : 0,
-    minOscDelta: Number.isFinite(minOscDelta) ? minOscDelta : 0,
+    min_price_delta_ratio: minPriceDelta,
+    min_osc_delta: minOscDelta,
+    minPriceDeltaRatio: minPriceDelta,
+    minOscDelta: minOscDelta,
+    price_equal_tolerance: priceEq,
+    osc_equal_tolerance: oscEq,
     ...rsxVisibilityFlagsFrom(settings, defaults),
   };
 }
@@ -162,6 +232,8 @@ function normalizeRsxSettingsFromAPI(raw, defaults = defaultRsxSettings()) {
     pivot_radius: num(raw.pivot_radius ?? raw.pivotRadius, defaults.pivot_radius),
     min_price_delta_ratio: num(raw.min_price_delta_ratio ?? raw.minPriceDeltaRatio, defaults.min_price_delta_ratio),
     min_osc_delta: num(raw.min_osc_delta ?? raw.minOscDelta, defaults.min_osc_delta),
+    price_equal_tolerance: num(raw.price_equal_tolerance ?? raw.priceEqualTolerance, defaults.price_equal_tolerance ?? 0.001),
+    osc_equal_tolerance: num(raw.osc_equal_tolerance ?? raw.oscEqualTolerance, defaults.osc_equal_tolerance ?? 0.001),
     ...vis,
   }, defaults);
 }
@@ -195,6 +267,29 @@ function navigatorIslandPackBounds(timesSec) {
   const toMs = ChartDataStore.secToMs(toSec);
   if (!(fromMs > 0) || !(toMs > 0) || toMs < fromMs) return null;
   return { fromMs, toMs };
+}
+
+/** Duplicate island POST is allowed when published left is short or last pack was incomplete. */
+function navigatorShouldPostIslandDemand(cov, published, prevPosted, packIncomplete) {
+  if (!cov) return null;
+  const covFrom = Number(cov.fromMs);
+  const covTo = Number(cov.toMs);
+  if (!Number.isFinite(covFrom) || !Number.isFinite(covTo)) return null;
+  const pubFrom = published ? Number(published.fromMs) : NaN;
+  const pubTo = published ? Number(published.toMs) : NaN;
+  const covers = Number.isFinite(pubFrom) && Number.isFinite(pubTo)
+    && covFrom >= pubFrom && covTo <= pubTo;
+  if (covers && !packIncomplete) return null;
+  if (covers && packIncomplete) return cov;
+  const prevFrom = prevPosted ? Number(prevPosted.fromMs) : NaN;
+  const prevTo = prevPosted ? Number(prevPosted.toMs) : NaN;
+  if (!packIncomplete
+    && Number.isFinite(prevFrom) && Number.isFinite(prevTo)
+    && prevFrom === covFrom && prevTo === covTo
+    && covers) {
+    return null;
+  }
+  return cov;
 }
 
 function navigatorPackRequestKey(parts = {}) {
@@ -329,8 +424,27 @@ function mergeNavigatorCommittedPack(prevPayload, nextPayload, fromMs, toMs, tf)
   };
 }
 
+function navigatorOverlayCoverageCompatible(a, b) {
+  if (!a || !b) return false;
+  if (!navigatorStampPresentationCompatible(a, b)) return false;
+  if (Number(a.fromMs) !== Number(b.fromMs)) return false;
+  if (Number(a.toMs) !== Number(b.toMs)) return false;
+  return true;
+}
+
+/** Symbol / tf / settings only. Not generation and not pack window bounds. */
+function navigatorStampPresentationCompatible(a, b) {
+  if (!a || !b) return false;
+  if (String(a.symbol || '') !== String(b.symbol || '')) return false;
+  if (String(a.tf || '') !== String(b.tf || '')) return false;
+  if (String(a.settings == null ? '' : a.settings) !== String(b.settings == null ? '' : b.settings)) return false;
+  return true;
+}
+
 function navigatorPackCommitMatches(request, current) {
   if (!request || !current) return false;
+  if (request.generation != null && current.generation != null
+    && Number(request.generation) !== Number(current.generation)) return false;
   if (Number(request.epoch) !== Number(current.epoch)) return false;
   if (String(request.tf) !== String(current.tf)) return false;
   if (String(request.symbol || '') !== String(current.symbol || '')) return false;
@@ -577,6 +691,7 @@ function annotationToNativeMarker(ann) {
     shape: ann?.shape || 'circle',
     text,
     source: ann?.source || ann?.Source || '',
+    pattern: ann?.pattern || ann?.Pattern || '',
     _rawTime: rawTime,
   };
 }
@@ -754,9 +869,12 @@ if (typeof window !== 'undefined') {
     navigatorBarIndexToTime,
     navigatorMsToChartSec,
     navigatorIslandPackBounds,
+    navigatorShouldPostIslandDemand,
     navigatorPackRequestKey,
     navigatorPackRequestMatches,
     navigatorPackCommitMatches,
+    navigatorOverlayCoverageCompatible,
+    navigatorStampPresentationCompatible,
     mergeNavigatorCommittedPack,
     navigatorLineOutsideMsRange,
     navigatorLineEndpointRange,
@@ -765,11 +883,14 @@ if (typeof window !== 'undefined') {
     normalizeStrategyThresholds,
     normalizeRsxSettingsFromAPI,
     coerceRsxSettingsForAPI,
+    parseRsxDecimal,
+    coerceRsxNonNegFloat,
     overlayRsxVisibility,
     rsxVisibilityFlagsFrom,
     rsxVisibleFactSources,
     rsxVisibilityMask,
     rsxAnnotationSourceVisible,
+    rsxFractalClassOn,
     normalizeTf,
     resolveTf,
     normalizeTradeRow,
@@ -781,13 +902,20 @@ if (typeof module !== 'undefined' && module.exports) {
     chartTime,
     navigatorMsToChartSec,
     navigatorIslandPackBounds,
+    navigatorShouldPostIslandDemand,
     navigatorPackRequestKey,
     navigatorPackRequestMatches,
     navigatorPackCommitMatches,
+    navigatorOverlayCoverageCompatible,
+    navigatorStampPresentationCompatible,
     mergeNavigatorCommittedPack,
     navigatorLineOutsideMsRange,
     navigatorLineEndpointRange,
     measureNavigatorCoverage,
+    parseRsxDecimal,
+    coerceRsxNonNegFloat,
+    coerceRsxSettingsForAPI,
+    normalizeRsxSettingsFromAPI,
     mapNavigatorLinesForChart,
     mapNavigatorMarkersForChart,
     mapNavigatorBackgroundZones,

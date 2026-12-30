@@ -17,12 +17,19 @@ func fractalScanConfigFromSettings(s RSXSettings) indicators.RSXScanConfig {
 		pivotRadius = DefaultRSXPivotRadius
 	}
 	return indicators.NormalizeRSXScanConfig(indicators.RSXScanConfig{
-		Mode:               indicators.RSXScanFractal,
-		Lookback:           lookback,
-		PivotRadius:        pivotRadius,
-		MinPriceDeltaRatio: s.MinPriceDeltaRatio,
-		MinOscDelta:        s.MinOscDelta,
+		Mode:                indicators.RSXScanFractal,
+		Lookback:            lookback,
+		PivotRadius:         pivotRadius,
+		MinPriceDeltaRatio:  s.MinPriceDeltaRatio,
+		MinOscDelta:         s.MinOscDelta,
+		PriceEqualTolerance: s.PriceEqualTolerance,
+		OscEqualTolerance:   s.OscEqualTolerance,
 	})
+}
+
+// FractalScanConfigFromSettings is the production fractal scan config for live and Lens replay.
+func FractalScanConfigFromSettings(s RSXSettings) indicators.RSXScanConfig {
+	return fractalScanConfigFromSettings(s)
 }
 
 func fractalPricesFromKlines(klines []exchange.Kline, source string) []float64 {

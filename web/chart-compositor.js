@@ -960,7 +960,7 @@ class ChartCompositor {
     if (typeof rsxVisibilityMask === 'function' && typeof RsxController !== 'undefined') {
       return rsxVisibilityMask(RsxController.getSettings('live'));
     }
-    return 31;
+    return 127;
   }
 
   _markerSeries() {

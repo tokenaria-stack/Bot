@@ -190,6 +190,52 @@ func TestFractalFacts_PivotLow(t *testing.T) {
 	}
 }
 
+func TestFractalFacts_ClassCIgnoresMinOscDelta(t *testing.T) {
+	t.Parallel()
+	cfg := fractalTestCfg()
+	cfg.MinOscDelta = 5
+	prices, rsx, opens := twoOscPeaks(100, 110, 80, 80, false)
+	ev := findFractalDiv(t, indicators.FractalFacts(prices, rsx, opens, cfg), indicators.FactDirBearish, indicators.FactPatternClassC)
+	if ev.Pattern != indicators.FactPatternClassC {
+		t.Fatalf("%+v", ev)
+	}
+	aPrices, aRSX, aOpens := twoOscPeaks(100, 110, 80, 76, false)
+	facts := indicators.FractalFacts(aPrices, aRSX, aOpens, cfg)
+	for _, ev := range facts {
+		if ev.Source == indicators.FactSourceRSXFractalDiv {
+			t.Fatalf("Class A must respect MinOscDelta, got %+v", ev)
+		}
+	}
+}
+
+func TestFractalFacts_ConfiguredPivotRadius(t *testing.T) {
+	t.Parallel()
+	cfg := indicators.NormalizeRSXScanConfig(indicators.RSXScanConfig{
+		Mode: indicators.RSXScanFractal, Lookback: 90, PivotRadius: 6,
+	})
+	n := 40
+	prices := make([]float64, n)
+	rsx := make([]float64, n)
+	opens := make([]int64, n)
+	base := int64(1_700_000_000_000)
+	for i := 0; i < n; i++ {
+		prices[i] = 100
+		rsx[i] = 40
+		opens[i] = base + int64(i)*60_000
+	}
+	i1, i2 := 10, 24
+	rsx[i1], rsx[i2] = 80, 70
+	prices[i1], prices[i2] = 100, 110
+	facts := indicators.FractalFacts(prices, rsx, opens, cfg)
+	ev := findFractalDiv(t, facts, indicators.FactDirBearish, indicators.FactPatternClassA)
+	if ev.AnchorAt != opens[i2] {
+		t.Fatalf("anchor %d want %d", ev.AnchorAt, opens[i2])
+	}
+	if ev.ConfirmedAt != opens[i2+6] {
+		t.Fatalf("confirm follows PivotRadius, got %d want %d", ev.ConfirmedAt, opens[i2+6])
+	}
+}
+
 func TestFractalFacts_EventOnceAndNoLookahead(t *testing.T) {
 	t.Parallel()
 	cfg := fractalTestCfg()

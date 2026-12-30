@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## RSX-CHART-ABC-AND-SETTINGS-1
+
+- Operator accepted freeze: live chart Fractal Div A/B/C markers and independent visibility; RSX numeric commit (zeros, debounce); visibility paint without WS; `applyProjection` preserves `windowMode`; POST `impact`; AnnotationOnly merges annotations only. **Not accepted:** Lens Div Fractal A/B/C (lookup cost). Checkpoint SHA in NOW after this freeze.
+
 ## LENS-EVENT-AGE-CONTRACT-1
 
 - Operator accepted freeze: Lens event eligibility `0 ≤ T−E ≤ N` for Cross50, Fast, Medium, and Steps. Confirmation/exit bar eligible; N unchanged; window N+1. Shared `eventAgeEligible`. Tests: `go test ./forecast/starlens/ -count=1`, `node web/star_lens_panel_test.js`, `node web/star_inspection_conditions_test.js`. Checkpoint `cc412ab`.

@@ -163,6 +163,9 @@ const Workspace = (() => {
     if (!rt) return;
     rt.store = store;
     if (rt.compositor) rt.compositor._store = store;
+    if (typeof window !== 'undefined' && typeof window.invalidateNavigatorSlot === 'function') {
+      window.invalidateNavigatorSlot(slotId);
+    }
   }
 
   function onOrderChange(fn) {
@@ -711,7 +714,9 @@ const Workspace = (() => {
             <label class="menu-row"><input type="checkbox" class="slot-rsx-vis-chk" data-vis-key="show_tv_div" checked /> TV Divergence</label>
             <label class="menu-row"><input type="checkbox" class="slot-rsx-vis-chk" data-vis-key="show_tv_pivot" checked /> TV Pivots</label>
             <label class="menu-row"><input type="checkbox" class="slot-rsx-vis-chk" data-vis-key="show_zz_div" checked /> ZigZag Divergence</label>
-            <label class="menu-row"><input type="checkbox" class="slot-rsx-vis-chk" data-vis-key="show_fractal_div" checked /> Fractal Divergence</label>
+            <label class="menu-row"><input type="checkbox" class="slot-rsx-vis-chk" data-vis-key="show_fractal_div_a" checked /> Fractal Div A</label>
+            <label class="menu-row"><input type="checkbox" class="slot-rsx-vis-chk" data-vis-key="show_fractal_div_b" checked /> Fractal Div B</label>
+            <label class="menu-row"><input type="checkbox" class="slot-rsx-vis-chk" data-vis-key="show_fractal_div_c" checked /> Fractal Div C</label>
             <label class="menu-row"><input type="checkbox" class="slot-rsx-vis-chk" data-vis-key="show_fractal_pivot" checked /> Fractal Pivots</label>
           </div>
           <div class="wozduh-defaults-foot">
@@ -945,8 +950,7 @@ const Workspace = (() => {
       el.addEventListener('change', () => {
         const r = runtime[slotId];
         if (!r) return;
-        r.rsxVisibility = r.rsxVisibility || copyLiveRsxVis();
-        r.rsxVisibility[key] = el.checked;
+        r.rsxVisibility = rsxVisFlags({ ...(r.rsxVisibility || copyLiveRsxVis()), [key]: el.checked });
         paintSlotRsx(slotId);
       });
     });
@@ -1266,6 +1270,9 @@ const Workspace = (() => {
           edge: leftEof ? 'left' : 'right',
         });
         await waitExtraPagingSettled(rt);
+        if (typeof window !== 'undefined' && typeof window.scheduleNavigatorPackForSlot === 'function') {
+          window.scheduleNavigatorPackForSlot(slotId, { force: true });
+        }
       }
       if (!leftEof) {
         const post = extraVisibleLogicalRange(slotId, null);
@@ -1585,9 +1592,37 @@ const Workspace = (() => {
       if (typeof window !== 'undefined' && typeof window.packNavigatorsForSlot === 'function') {
         await window.packNavigatorsForSlot(id, { force: true });
       }
+      await extraAppendOneTowardLive(id, rt);
       return true;
     } catch {
       return false;
+    }
+  }
+
+  async function extraAppendOneTowardLive(slotId, rt) {
+    if (!rt || !rt.store) return;
+    if (rt.navInFlight) return;
+    const mk = typeof ChartSlot !== 'undefined' && typeof ChartSlot.marketKey === 'function'
+      ? ChartSlot.marketKey(slotId)
+      : null;
+    rt.navInFlight = true;
+    try {
+      await waitExtraPagingSettled(rt);
+      if (rt.historyHasNewer === false) return;
+      const endTimeSec = extraRightFetchEndSec(rt.store, mk && mk.timeframe);
+      if (endTimeSec == null) {
+        rt.historyHasNewer = false;
+        return;
+      }
+      const cam = (typeof TimeCamera !== 'undefined' && typeof TimeCamera.for === 'function')
+        ? TimeCamera.for(slotId)
+        : null;
+      const range = cam && typeof cam.getCanonicalVisibleRange === 'function'
+        ? extraCloneLogicalRange(cam.getCanonicalVisibleRange())
+        : null;
+      await pageExtraHistory(slotId, rt, range, 'right', endTimeSec);
+    } finally {
+      rt.navInFlight = false;
     }
   }
 
@@ -2209,10 +2244,12 @@ const Workspace = (() => {
     enterStarHistory,
     compositorFor,
     schedulerFor,
+    paintSlotRsx,
     paneLayoutFor,
     rsxVisibilityFor,
     routeTick,
     uniqueTfs,
+    slotIds: () => order.slice(),
     lifecycle,
     adoptPrimary,
     bindChrome,
