@@ -1,12 +1,30 @@
 package starlens
 
-import "fmt"
+import (
+	"fmt"
+	"sync"
+
+	"trading_bot/indicators"
+)
 
 // ClosedRSXSeries is one closed Jurik RSX column with bar open/close times.
 type ClosedRSXSeries struct {
-	Opens  []int64
-	Closes []int64
-	RSX    []float64
+	Opens        []int64
+	Closes       []int64
+	RSX          []float64
+	BarHigh      []float64
+	BarLow       []float64
+	BarClose     []float64
+	Prices       []float64
+	FractalFacts []indicators.IndicatorFactEvent
+	// fractalPrep is shared across Series() value copies so the confirmation
+	// index is built once per certified series, not once per Star.
+	fractalPrep *fractalDivPrep
+}
+
+type fractalDivPrep struct {
+	once sync.Once
+	idx  *fractalDivIndex
 }
 
 // ClosedRSXSource supplies certified closed RSX for one event interval.
@@ -16,11 +34,15 @@ type ClosedRSXSource interface {
 
 func ClausesNeedClosedRSX(clauses []Clause) bool {
 	for i := range clauses {
-		if clauses[i].isExtreme() || clauses[i].Kind == KindRSXCross50 {
+		if clauses[i].needsClosedRSX() {
 			return true
 		}
 	}
 	return false
+}
+
+func (c Clause) needsClosedRSX() bool {
+	return c.isExtreme() || c.Kind == KindRSXCross50 || c.isFractalDiv()
 }
 
 func requireClosedRSX(clauses []Clause, src ClosedRSXSource) error {

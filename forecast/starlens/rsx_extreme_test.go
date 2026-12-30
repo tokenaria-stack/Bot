@@ -37,7 +37,17 @@ func packSeries(interval string, start int64, rsx []float64) ClosedRSXSeries {
 		}
 		o = next
 	}
-	return ClosedRSXSeries{Opens: opens, Closes: closes, RSX: rsx}
+	hi := make([]float64, len(rsx))
+	lo := make([]float64, len(rsx))
+	cl := make([]float64, len(rsx))
+	for i := range rsx {
+		hi[i], lo[i], cl[i] = 100, 100, 100
+	}
+	return ClosedRSXSeries{
+		Opens: opens, Closes: closes, RSX: rsx,
+		BarHigh: hi, BarLow: lo, BarClose: cl,
+		fractalPrep: &fractalDivPrep{},
+	}
 }
 
 const testStart15 = int64(1567964700000)

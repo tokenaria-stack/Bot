@@ -17,6 +17,9 @@ const (
 	KindRSXExtremeMed   = "rsx_extreme_med"
 	KindRSXExtremeSteps = "rsx_extreme_steps"
 	KindRSXCross50      = "rsx_cross50"
+	KindRSXDivFractalA  = "rsx_div_fractal_a"
+	KindRSXDivFractalB  = "rsx_div_fractal_b"
+	KindRSXDivFractalC  = "rsx_div_fractal_c"
 )
 
 // Comparisons for a continuous threshold.
@@ -127,6 +130,8 @@ func (c Clause) validate() error {
 		return c.validateExtreme()
 	case KindRSXCross50:
 		return c.validateCross50()
+	case KindRSXDivFractalA, KindRSXDivFractalB, KindRSXDivFractalC:
+		return c.validateFractalDiv()
 	default:
 		return fmt.Errorf("starlens: clause kind %q", c.Kind)
 	}
@@ -180,6 +185,12 @@ func (c Clause) key() string {
 		return fmt.Sprintf("med:%s:%d:%d:%d", c.Interval, c.Dwell, c.N, c.SearchBars)
 	case KindRSXCross50:
 		return fmt.Sprintf("cross50:%s:%d", c.Interval, c.N)
+	case KindRSXDivFractalA:
+		return fmt.Sprintf("fractA:%s:%d", c.Interval, c.N)
+	case KindRSXDivFractalB:
+		return fmt.Sprintf("fractB:%s:%d", c.Interval, c.N)
+	case KindRSXDivFractalC:
+		return fmt.Sprintf("fractC:%s:%d", c.Interval, c.N)
 	case KindRSXExtremeSteps:
 		ms, ps, mr := 0.0, 0.0, 0.0
 		if c.MinStepDelta != nil {
@@ -292,6 +303,12 @@ func (c Clause) holdsSource(row Row, src ClosedRSXSource) (bool, error) {
 		return verdict == VerdictPass, nil
 	case KindRSXCross50:
 		verdict, _, err := c.cross50Verdict(row, src)
+		if err != nil {
+			return false, err
+		}
+		return verdict == VerdictPass, nil
+	case KindRSXDivFractalA, KindRSXDivFractalB, KindRSXDivFractalC:
+		verdict, _, err := c.fractalDivVerdict(row, src)
 		if err != nil {
 			return false, err
 		}

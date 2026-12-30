@@ -2760,6 +2760,24 @@ async function main() {
     assert.strictEqual(StarLens.resolveExplain('rsxSearch'), StarLens.LABEL_EXPLAIN.rsxSearch);
     assert.ok(src.includes("xh(searchTip, 'Search Window')"));
     assert.ok(StarLens.LABEL_EXPLAIN.rsxSearchSteps.indexOf('unavailable') >= 0);
+    assert.ok(html.includes('Div Fractal A'));
+    assert.ok(html.includes('data-rsx-kind="rsx_div_fractal_a"'));
+    assert.ok(html.includes('data-rsx-kind="rsx_div_fractal_b"'));
+    assert.ok(html.includes('data-rsx-kind="rsx_div_fractal_c"'));
+    const fa = StarLens.defaultFractalClause('rsx_div_fractal_a', '1h');
+    assert.strictEqual(fa.kind, 'rsx_div_fractal_a');
+    assert.strictEqual(fa.n, 8);
+    assert.ok(StarLens.validClause(fa));
+    assert.strictEqual(StarLens.clauseLabel(fa), '1h Div Fractal A N 8');
+    const expr = StarLens.defaultExpr([
+      StarLens.defaultFractalClause('rsx_div_fractal_a', '15m'),
+      StarLens.defaultFractalClause('rsx_div_fractal_b', '15m'),
+    ]);
+    assert.strictEqual(expr.op, 'all_of');
+    assert.strictEqual(expr.children.length, 2);
+    assert.strictEqual(expr.children[0].clause.kind, 'rsx_div_fractal_a');
+    assert.strictEqual(expr.children[1].clause.kind, 'rsx_div_fractal_b');
+    assert.ok(StarLens.LABEL_EXPLAIN.rsxDivA.indexOf('Class A') >= 0);
     assert.ok(src.includes('function isRsxTypedNumber'));
     assert.ok(src.includes('syncRsxRow(el, next)'));
     const insp = fs.readFileSync(path.join(__dirname, 'ui/star-inspection-panel.js'), 'utf8');

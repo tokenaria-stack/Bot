@@ -112,6 +112,9 @@ const StarLens = (() => {
     rsxMed: 'Detects an RSX critical-zone episode whose visit is no longer than the configured Dwell (any positive length the Search Window can reconstruct). Shorter visits also qualify. Polarity follows the Star: up uses the 30 zone, down uses the 70 zone.',
     rsxSteps: 'Detects an RSX critical-zone recovery episode and characterizes the path from the episode extreme to its exit. Polarity follows the Star color.',
     rsxCross50: 'Detects an actual RSX crossing through 50 on consecutive closed bars. LONG Stars need an upward cross (previous ≤ 50, current > 50). SHORT Stars need a downward cross. Sitting above or below 50 is not enough. The crossing bar is eligible (age 0).',
+    rsxDivA: 'Regular Fractal Class A: a new price extreme with a weaker RSX extreme. Up Stars use bullish A (lower price low, higher RSX low). Down Stars use bearish A. Age is measured from confirmation (pivot + Pivot Radius), not from the visual pivot.',
+    rsxDivB: 'Regular Fractal Class B: approximately equal price extremes with a weaker or stronger RSX. This is not a full double-top structure check. Independently selectable from A and C.',
+    rsxDivC: 'Regular Fractal Class C: a new price extreme with approximately equal RSX extremes. Class C bypasses Min Osc Delta. Independently selectable from A and B.',
     rsxNCross: 'Event lifespan in subsequent closed bars after the 50-line crossing. The crossing bar itself is eligible. Eligible window is N+1 bars (confirmation through confirmation+N).',
     rsxDwell: 'Maximum number of consecutive closed RSX bars permitted inside the critical zone. Shorter episodes also qualify; longer episodes are rejected. Fast allows 1, 2 or 3.',
     rsxDwellMed: 'Maximum number of consecutive closed RSX bars permitted inside the critical zone. Shorter episodes also qualify; longer episodes are rejected.',
@@ -527,6 +530,18 @@ const StarLens = (() => {
       const tf = c.interval === '1d' ? '1D' : (c.interval || '');
       return tf + ' Cross50 N ' + c.n;
     }
+    if (c.kind === 'rsx_div_fractal_a') {
+      const tf = c.interval === '1d' ? '1D' : (c.interval || '');
+      return tf + ' Div Fractal A N ' + c.n;
+    }
+    if (c.kind === 'rsx_div_fractal_b') {
+      const tf = c.interval === '1d' ? '1D' : (c.interval || '');
+      return tf + ' Div Fractal B N ' + c.n;
+    }
+    if (c.kind === 'rsx_div_fractal_c') {
+      const tf = c.interval === '1d' ? '1D' : (c.interval || '');
+      return tf + ' Div Fractal C N ' + c.n;
+    }
     if (c.kind === 'rsx_extreme_steps') {
       const tf = c.interval === '1d' ? '1D' : (c.interval || '');
       let s = tf + ' Extreme Steps N ' + c.n;
@@ -940,7 +955,7 @@ const StarLens = (() => {
 
   function leafKey(c) {
     const x = stripEventDirection(c || {});
-    if (x.kind === 'rsx_extreme_fast' || x.kind === 'rsx_extreme_med' || x.kind === 'rsx_extreme_steps' || x.kind === 'rsx_cross50') {
+    if (x.kind === 'rsx_extreme_fast' || x.kind === 'rsx_extreme_med' || x.kind === 'rsx_extreme_steps' || x.kind === 'rsx_cross50' || isFractalDivKind(x.kind)) {
       return x.kind + ':' + String(x.interval || '');
     }
     return JSON.stringify(x);
@@ -1061,7 +1076,7 @@ const StarLens = (() => {
         && Number.isInteger(dwell) && dwell >= 1
         && n >= 1 && search >= n + dwell + 2;
     }
-    if (c.kind === 'rsx_cross50') {
+    if (c.kind === 'rsx_cross50' || isFractalDivKind(c.kind)) {
       const n = Number(c.n);
       return (c.interval === '15m' || c.interval === '1h' || c.interval === '4h' || c.interval === '1d')
         && n >= 1;
@@ -1085,8 +1100,16 @@ const StarLens = (() => {
     return false;
   }
 
+  function isFractalDivKind(kind) {
+    return kind === 'rsx_div_fractal_a' || kind === 'rsx_div_fractal_b' || kind === 'rsx_div_fractal_c';
+  }
+
+  function isRsxNOnly(kind) {
+    return kind === 'rsx_cross50' || isFractalDivKind(kind);
+  }
+
   function isRsxEvent(c) {
-    return !!(c && (c.kind === 'rsx_extreme_fast' || c.kind === 'rsx_extreme_med' || c.kind === 'rsx_extreme_steps' || c.kind === 'rsx_cross50'));
+    return !!(c && (c.kind === 'rsx_extreme_fast' || c.kind === 'rsx_extreme_med' || c.kind === 'rsx_extreme_steps' || c.kind === 'rsx_cross50' || isFractalDivKind(c.kind)));
   }
 
   function stripEventDirection(c) {
@@ -1116,6 +1139,11 @@ const StarLens = (() => {
     return { kind: 'rsx_cross50', interval: tf, n: 8 };
   }
 
+  function defaultFractalClause(kind, interval) {
+    const tf = interval || '15m';
+    return { kind: kind, interval: tf, n: 8 };
+  }
+
   function defaultStepsClause(interval) {
     const tf = interval || '15m';
     return {
@@ -1129,6 +1157,7 @@ const StarLens = (() => {
     if (kind === 'rsx_extreme_steps') return defaultStepsClause(interval);
     if (kind === 'rsx_extreme_med') return defaultMedClause(interval);
     if (kind === 'rsx_cross50') return defaultCross50Clause(interval);
+    if (isFractalDivKind(kind)) return defaultFractalClause(kind, interval);
     return defaultFastClause(interval);
   }
 
@@ -1423,6 +1452,9 @@ const StarLens = (() => {
     if (c.kind === 'rsx_extreme_med') return 'Extreme Medium';
     if (c.kind === 'rsx_extreme_steps') return 'Extreme Steps';
     if (c.kind === 'rsx_cross50') return 'Cross50';
+    if (c.kind === 'rsx_div_fractal_a') return 'Div Fractal A';
+    if (c.kind === 'rsx_div_fractal_b') return 'Div Fractal B';
+    if (c.kind === 'rsx_div_fractal_c') return 'Div Fractal C';
     if (c.kind === 'continuous' && c.field) {
       return fieldLabel(c.field) + ' ' + (c.cmp || '') + ' ' + formatBoundLabel(toDisplayBound(c.field, c.bound));
     }
@@ -1439,7 +1471,7 @@ const StarLens = (() => {
       const tf = c.interval === '1d' ? '1D' : (c.interval || '');
       return tf + ' · Dwell ' + c.dwell + ' · N ' + c.n;
     }
-    if (c.kind === 'rsx_extreme_steps' || c.kind === 'rsx_cross50') {
+    if (c.kind === 'rsx_extreme_steps' || c.kind === 'rsx_cross50' || isFractalDivKind(c.kind)) {
       const tf = c.interval === '1d' ? '1D' : (c.interval || '');
       return tf + ' · N ' + c.n;
     }
@@ -1463,6 +1495,9 @@ const StarLens = (() => {
       if (node.clause.kind === 'rsx_extreme_med') return 'Medium';
       if (node.clause.kind === 'rsx_extreme_steps') return 'Steps';
       if (node.clause.kind === 'rsx_cross50') return 'Cross50';
+      if (node.clause.kind === 'rsx_div_fractal_a') return 'Div A';
+      if (node.clause.kind === 'rsx_div_fractal_b') return 'Div B';
+      if (node.clause.kind === 'rsx_div_fractal_c') return 'Div C';
       return clauseLabel(node.clause) || 'item';
     }
     return node.op === 'any_of' ? 'Any of' : 'All of';
@@ -2796,7 +2831,7 @@ const StarLens = (() => {
 
   function bumpSearch(c) {
     const out = Object.assign({}, c);
-    if (out.kind === 'rsx_cross50') return out;
+    if (isRsxNOnly(out.kind)) return out;
     if (out.kind === 'rsx_extreme_fast' || out.kind === 'rsx_extreme_med') {
       const min = Number(out.n) + Number(out.dwell) + 2;
       if (!(Number(out.searchBars) >= min)) out.searchBars = min;
@@ -2978,7 +3013,7 @@ const StarLens = (() => {
 
   function rsxEventNeedle(q) {
     if (!q) return true;
-    return 'extreme fast medium med steps dwell search break bars cross50 cross 50 midline'.indexOf(q) >= 0;
+    return 'extreme fast medium med steps dwell search break bars cross50 cross 50 midline fractal div a b c'.indexOf(q) >= 0;
   }
 
   function stepsV2Html(c, interval) {
@@ -3005,7 +3040,7 @@ const StarLens = (() => {
       const on = findEventIndex(kind, interval) >= 0;
       const key = eventRowKey(kind, interval);
       const open = gear === key;
-      const nTip = kind === 'rsx_cross50' ? 'rsxNCross' : 'rsxN';
+      const nTip = isRsxNOnly(kind) ? 'rsxNCross' : 'rsxN';
       const dwell = kind === 'rsx_extreme_fast'
         ? '<label class="star-rsx-mini star-rsx-dwell">' + xh('rsxDwell', 'Dwell') +
           ' <select data-rsx-dwell data-rsx-kind="' + kind + '" data-rsx-tf="' + interval + '">' +
@@ -3017,7 +3052,7 @@ const StarLens = (() => {
             '" type="number" min="1" step="1" value="' + escapeText(String(c.dwell)) + '"></label>'
           : '<span class="star-rsx-dwell" aria-hidden="true"></span>';
       const searchTip = kind === 'rsx_extreme_steps' ? 'rsxSearchSteps' : 'rsxSearch';
-      const search = kind === 'rsx_cross50' ? '' : '<label class="star-rsx-mini">' + xh(searchTip, 'Search Window') +
+      const search = isRsxNOnly(kind) ? '' : '<label class="star-rsx-mini">' + xh(searchTip, 'Search Window') +
         ' <input class="star-rsx-num" data-rsx-search data-rsx-kind="' + kind + '" data-rsx-tf="' + interval +
         '" type="number" min="3" step="1" value="' + escapeText(String(c.searchBars)) + '"></label>';
       const stepsOpen = kind === 'rsx_extreme_steps'
@@ -3038,7 +3073,7 @@ const StarLens = (() => {
         '<label class="star-rsx-mini">' + xh(nTip, 'N') +
           ' <input class="star-rsx-num" data-rsx-n data-rsx-kind="' + kind + '" data-rsx-tf="' + interval +
           '" type="number" min="1" step="1" value="' + escapeText(String(c.n)) + '"></label>' +
-        (kind === 'rsx_cross50' ? '' :
+        (isRsxNOnly(kind) ? '' :
         '<button type="button" class="star-rsx-gear" data-rsx-gear data-rsx-kind="' + kind +
           '" data-rsx-tf="' + interval + '" data-explain="rsxGear" aria-label="Advanced settings">⚙</button>') +
         '</div></div>' +
@@ -3048,14 +3083,17 @@ const StarLens = (() => {
     return row('rsx_extreme_fast', 'Extreme Fast', 'rsxFast') +
       row('rsx_extreme_med', 'Extreme Medium', 'rsxMed') +
       row('rsx_extreme_steps', 'Extreme Steps', 'rsxSteps') +
-      row('rsx_cross50', 'Cross50', 'rsxCross50');
+      row('rsx_cross50', 'Cross50', 'rsxCross50') +
+      row('rsx_div_fractal_a', 'Div Fractal A', 'rsxDivA') +
+      row('rsx_div_fractal_b', 'Div Fractal B', 'rsxDivB') +
+      row('rsx_div_fractal_c', 'Div Fractal C', 'rsxDivC');
   }
 
   function openDraftRow(root, index) {
     const c = state.draftClauses[index];
     if (!c) return;
     if (isRsxEvent(c)) {
-      if (c.kind === 'rsx_cross50') return;
+      if (isRsxNOnly(c.kind)) return;
       state.rsxGear = eventRowKey(c.kind, c.interval);
       if (root) renderCatalog(root, state.catalog);
       return;
@@ -5295,6 +5333,7 @@ const StarLens = (() => {
     defaultMedClause,
     defaultStepsClause,
     defaultCross50Clause,
+    defaultFractalClause,
     defaultExpr,
     flattenExpr,
     unwrapVisual,

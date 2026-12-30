@@ -120,46 +120,53 @@ type extremeEpisode struct {
 
 // ExtremeEvent is the Go-selected Fast/Steps record for Explain.
 type ExtremeEvent struct {
-	Version       string          `json:"version"`
-	Interval      string          `json:"interval"`
-	Direction     string          `json:"direction"`
-	N             int             `json:"n"`
-	Dwell         int             `json:"dwell,omitempty"`
-	EpisodeID     string          `json:"episodeId,omitempty"`
-	ZoneEntryAt   int64           `json:"zoneEntryAt,omitempty"`
-	ExtremeAt     int64           `json:"extremeAt,omitempty"`
-	ExitAt        int64           `json:"exitAt,omitempty"`
-	DwellBars     int             `json:"dwellBars,omitempty"`
-	DurationBars  int             `json:"durationBars,omitempty"`
-	NetProgress   float64         `json:"netProgress,omitempty"`
-	PathLength    float64         `json:"pathLength,omitempty"`
-	Efficiency    *float64        `json:"efficiency,omitempty"`
-	StepCount     int             `json:"stepCount,omitempty"`
-	PauseCount    int             `json:"pauseCount,omitempty"`
-	RetraceCount  int             `json:"retraceCount,omitempty"`
-	SlowdownBars     int      `json:"slowdownBars,omitempty"`
-	ReaccelBars      int      `json:"reaccelBars,omitempty"`
-	PostExitSlope    *float64 `json:"postExitSlope,omitempty"`
-	BreakStrength    float64  `json:"breakStrength,omitempty"`
-	BreakCount       int      `json:"breakCount,omitempty"`
-	BreakFromAt      int64    `json:"breakFromAt,omitempty"`
-	BreakToAt        int64    `json:"breakToAt,omitempty"`
-	ExitAccel        *bool    `json:"exitAccel,omitempty"`
-	BreakThreshold   *float64 `json:"breakThreshold,omitempty"`
-	MinBarsToExit    int      `json:"minBarsToExit,omitempty"`
-	ValidFromAt   int64           `json:"validFromAt,omitempty"`
-	ValidToAt     int64           `json:"validToAt,omitempty"`
-	Age           int             `json:"age"`
-	Settings      ExtremeSettings `json:"settings"`
+	Version        string          `json:"version"`
+	Interval       string          `json:"interval"`
+	Direction      string          `json:"direction"`
+	N              int             `json:"n"`
+	Dwell          int             `json:"dwell,omitempty"`
+	EpisodeID      string          `json:"episodeId,omitempty"`
+	ZoneEntryAt    int64           `json:"zoneEntryAt,omitempty"`
+	ExtremeAt      int64           `json:"extremeAt,omitempty"`
+	ExitAt         int64           `json:"exitAt,omitempty"`
+	DwellBars      int             `json:"dwellBars,omitempty"`
+	DurationBars   int             `json:"durationBars,omitempty"`
+	NetProgress    float64         `json:"netProgress,omitempty"`
+	PathLength     float64         `json:"pathLength,omitempty"`
+	Efficiency     *float64        `json:"efficiency,omitempty"`
+	StepCount      int             `json:"stepCount,omitempty"`
+	PauseCount     int             `json:"pauseCount,omitempty"`
+	RetraceCount   int             `json:"retraceCount,omitempty"`
+	SlowdownBars   int             `json:"slowdownBars,omitempty"`
+	ReaccelBars    int             `json:"reaccelBars,omitempty"`
+	PostExitSlope  *float64        `json:"postExitSlope,omitempty"`
+	BreakStrength  float64         `json:"breakStrength,omitempty"`
+	BreakCount     int             `json:"breakCount,omitempty"`
+	BreakFromAt    int64           `json:"breakFromAt,omitempty"`
+	BreakToAt      int64           `json:"breakToAt,omitempty"`
+	ExitAccel      *bool           `json:"exitAccel,omitempty"`
+	BreakThreshold *float64        `json:"breakThreshold,omitempty"`
+	MinBarsToExit  int             `json:"minBarsToExit,omitempty"`
+	ValidFromAt    int64           `json:"validFromAt,omitempty"`
+	ValidToAt      int64           `json:"validToAt,omitempty"`
+	AnchorAt       int64           `json:"anchorAt,omitempty"`
+	ConfirmedAt    int64           `json:"confirmedAt,omitempty"`
+	Pattern        string          `json:"pattern,omitempty"`
+	PriceP1        float64         `json:"priceP1,omitempty"`
+	PriceP2        float64         `json:"priceP2,omitempty"`
+	OscP1          float64         `json:"oscP1,omitempty"`
+	OscP2          float64         `json:"oscP2,omitempty"`
+	Age            int             `json:"age"`
+	Settings       ExtremeSettings `json:"settings"`
 }
 
 // ExtremeSettings echoes clause knobs on the Explain record.
 type ExtremeSettings struct {
-	Dwell           int      `json:"dwell,omitempty"`
-	N               int      `json:"n"`
-	SearchBars      int      `json:"searchBars"`
-	MinStepDelta    *float64 `json:"minStepDelta,omitempty"`
-	PauseSlope      *float64 `json:"pauseSlope,omitempty"`
+	Dwell            int      `json:"dwell,omitempty"`
+	N                int      `json:"n"`
+	SearchBars       int      `json:"searchBars"`
+	MinStepDelta     *float64 `json:"minStepDelta,omitempty"`
+	PauseSlope       *float64 `json:"pauseSlope,omitempty"`
 	MinRetraceDelta  *float64 `json:"minRetraceDelta,omitempty"`
 	PostExitBars     int      `json:"postExitBars,omitempty"`
 	BreakStrength    *float64 `json:"breakStrength,omitempty"`

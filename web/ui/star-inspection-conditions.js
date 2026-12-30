@@ -53,6 +53,15 @@ const StarInspectionConditions = (() => {
     if (c.kind === 'rsx_cross50') {
       return (formatTf(c.interval) + ' Cross50').trim();
     }
+    if (c.kind === 'rsx_div_fractal_a') {
+      return (formatTf(c.interval) + ' Div Fractal A').trim();
+    }
+    if (c.kind === 'rsx_div_fractal_b') {
+      return (formatTf(c.interval) + ' Div Fractal B').trim();
+    }
+    if (c.kind === 'rsx_div_fractal_c') {
+      return (formatTf(c.interval) + ' Div Fractal C').trim();
+    }
     if (c.kind === 'continuous' && c.field) return fieldLabel(c.field);
     if (c.kind === 'r' && c.level >= 1) return c.level + 'R';
     if (c.kind === 'status') return 'Status';
@@ -91,7 +100,8 @@ const StarInspectionConditions = (() => {
     const result = item && item.result;
     const kind = c && c.kind;
     if (result === 'unavailable') {
-      if (kind === 'rsx_extreme_fast' || kind === 'rsx_extreme_med' || kind === 'rsx_extreme_steps' || kind === 'rsx_cross50') {
+      if (kind === 'rsx_extreme_fast' || kind === 'rsx_extreme_med' || kind === 'rsx_extreme_steps' || kind === 'rsx_cross50' ||
+          kind === 'rsx_div_fractal_a' || kind === 'rsx_div_fractal_b' || kind === 'rsx_div_fractal_c') {
         return 'Required data or a complete causal event was not available.';
       }
       if (kind === 'continuous' || kind === 'same_direction') return 'Value not observed.';
@@ -106,6 +116,9 @@ const StarInspectionConditions = (() => {
       }
       if (kind === 'rsx_cross50') {
         return 'No matching 50-line crossing within N.';
+      }
+      if (kind === 'rsx_div_fractal_a' || kind === 'rsx_div_fractal_b' || kind === 'rsx_div_fractal_c') {
+        return 'No matching fractal divergence within N.';
       }
       return 'Condition evaluated and did not hold.';
     }
@@ -144,6 +157,23 @@ const StarInspectionConditions = (() => {
       if (n != null) lines.push('N: ' + n);
       if (ev && ev.age != null) lines.push('Age: ' + ev.age);
       if (ev && ev.extremeAt) lines.push('Crossing bar open: ' + ev.extremeAt);
+      return lines;
+    }
+    if (c.kind === 'rsx_div_fractal_a' || c.kind === 'rsx_div_fractal_b' || c.kind === 'rsx_div_fractal_c') {
+      const dir = dirLabel(ev && ev.direction);
+      if (dir) lines.push(dir);
+      if (ev && ev.pattern) lines.push('Class: ' + ev.pattern);
+      const n = c.n != null ? c.n : (ev && ev.n);
+      if (n != null) lines.push('N: ' + n);
+      if (ev && ev.age != null) lines.push('Age: ' + ev.age);
+      if (ev && ev.anchorAt) lines.push('Anchor: ' + ev.anchorAt);
+      if (ev && ev.confirmedAt) lines.push('Confirmed: ' + ev.confirmedAt);
+      if (ev && ev.priceP1 != null && ev.priceP2 != null) {
+        lines.push('Price: ' + ev.priceP1 + ' → ' + ev.priceP2);
+      }
+      if (ev && ev.oscP1 != null && ev.oscP2 != null) {
+        lines.push('RSX: ' + ev.oscP1 + ' → ' + ev.oscP2);
+      }
       return lines;
     }
     if (c.kind === 'rsx_extreme_steps') {

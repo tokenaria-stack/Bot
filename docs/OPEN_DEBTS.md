@@ -233,7 +233,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **RSX-CHART-ABC-AND-SETTINGS-1 ✅ frozen `e93107e`.** Live Fractal Div A/B/C markers + independent vis; RSX numeric/vis; window identity; AnnotationOnly. Do not reopen except a real chart/settings regression.
 
-**LENS-DIV-FRACTAL-LOOKUP-1 (open, not accepted).** Lens Div Fractal A/B/C exists in the dirty tree / later commits but is **not** frozen. Per-Star `indexOfOpen` is \(O(S \times F \times B)\). Next named chapter: confirmation-index lookup + research cache identity. Do not change detector math. Do not implement Div TV until this lookup exists.
+**LENS-DIV-FRACTAL-LOOKUP-1 ✅ frozen (this freeze).** One `FractalFacts` per certified series; six ordered lists; O(log F) newest `E ≤ T`; research cache identity. **Limitation:** no kline content-version; same market/span/settings can reuse RAM after in-place SQLite repair until restart. Do not reopen lookup/cache/detector. Div TV is next when named.
 
 **STAR-LENS-RSX-CROSS50-1 ✅ frozen `f5dc38a`.** `rsx_cross50`; latest 50-line crossing; N lifespan; ClosedRSXSource. Timer/Div parked.
 

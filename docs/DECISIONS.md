@@ -2738,6 +2738,16 @@ B1: only RSX implements `RSXImpactOfChange`. Wozduh/ATR later implement the same
 
 ---
 
+## LENS-DIV-FRACTAL-LOOKUP-1
+
+**Context:** Operator accepted chart freeze `e93107e` but refused Lens Div Fractal until lookup cost was fixed. Indexed lists + research cache identity were implemented and operator-verified on the full population.
+
+**Decision:** Freeze Lens Div Fractal A/B/C evaluation as delivered: prepare facts once; six confirmation-ordered lists; binary-search confirm index; per-Star newest `E ≤ T`; frozen age law; research settings fingerprint in `lensRSXCache`. Do not invent a kline version token.
+
+**Rejected:** Per-bar 3D maps or worker pools — **Reason:** upper bound on six lists is sufficient. Falling back to an older event inside N — **Reason:** newest-event contract. Keying Lens cache by live chart settings — **Reason:** research settings remain SSOT. Content hash of SQLite bytes — **Reason:** no existing version token; span+market+settings is the smallest honest identity.
+
+---
+
 ## ADR-014 — Viewport Contract
 
 **Context:** B0 settings sync used `replaceMonolith` + `viewport: 'fresh'`, treating indicator apply as navigation and jumping the camera to the right edge.

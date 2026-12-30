@@ -75,6 +75,9 @@ test('collapsed titles stay short', () => {
   assert.strictEqual(C.shortTitle(fastUnavail.clause), '15m Extreme Fast');
   assert.strictEqual(C.shortTitle({ kind: 'rsx_extreme_med', interval: '4h', dwell: 4, n: 8 }), '4h Extreme Medium');
   assert.strictEqual(C.shortTitle({ kind: 'rsx_cross50', interval: '1h', n: 8 }), '1h Cross50');
+  assert.strictEqual(C.shortTitle({ kind: 'rsx_div_fractal_a', interval: '15m', n: 8 }), '15m Div Fractal A');
+  assert.strictEqual(C.shortTitle({ kind: 'rsx_div_fractal_b', interval: '1h', n: 8 }), '1h Div Fractal B');
+  assert.strictEqual(C.shortTitle({ kind: 'rsx_div_fractal_c', interval: '4h', n: 8 }), '4h Div Fractal C');
   assert.strictEqual(C.shortTitle(ordinary.clause), 'mfePercent');
 });
 
