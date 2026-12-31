@@ -1,0 +1,7 @@
+captured_endTimeMs=1798709245682
+captured_endTimeSec=1798709245
+wall_capture_utc=2026-12-31T09:27:25Z
+wall_capture_utc8=2026-12-31T17:27:25+08
+live_gate_30m_ms=5400000
+now_minus_end_ms=22
+finished_epoch_ms 1798709253093

@@ -1,0 +1,274 @@
+2026/12/31 04:18:26 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 04:18:26 [WS] Connection established
+2026/12/31 04:18:26 [WS] First combined stream message received (362 bytes)
+2026/12/31 04:19:26 [Master] gap-fill BTCUSDT 1m [1798480740000..1798660740000]: FetchClosedRange BTCUSDT 1m [1798480740000..1798660740000]: Get "https://fapi.binance.com/fapi/v1/klines?endTime=1798660740000&interval=1m&limit=1000&startTime=1798480740000&symbol=BTCUSDT": read tcp 192.168.1.2:51434->13.35.36.25:443: read: operation timed out
+2026/12/31 04:19:37 [Master] Timeline Reconcile attempt 1/8: forced REST failed: FetchClosedRange BTCUSDT 1m [1798480740000..1798660740000]: Get "https://fapi.binance.com/fapi/v1/klines?endTime=1798660740000&interval=1m&limit=1000&startTime=1798480740000&symbol=BTCUSDT": read tcp 192.168.1.2:51434->13.35.36.25:443: read: operation timed out (backoff 1s)
+2026/12/31 04:19:51 [HealProbe] phase=pre_flush tf=1m nowMs=1798661991343 capOpenMs=1798661880000 capOpenSec=1798661880 frameLastOpens=[1798661340 1798661400 1798661460 1798661520 1798661580 1798661640 1798661700 1798661760 1798661820 1798661880] pendingOpens=[1798661880 1798661940] verdict=CONTIGUOUS
+2026/12/31 04:19:51 [HealProbe] phase=post_fill tf=1m nowMs=1798661991343 capOpenMs=1798661880000 capOpenSec=1798661880 frameLastOpens=[1798661340 1798661400 1798661460 1798661520 1798661580 1798661640 1798661700 1798661760 1798661820 1798661880] pendingOpens=[1798661880 1798661940] verdict=CONTIGUOUS
+2026/12/31 04:19:51 [HealProbe] phase=post_flush tf=1m nowMs=1798661991345 capOpenMs=1798661880000 capOpenSec=1798661880 frameLastOpens=[1798661400 1798661460 1798661520 1798661580 1798661640 1798661700 1798661760 1798661820 1798661880 1798661940] pendingOpens=[1798661880 1798661940] verdict=CONTIGUOUS
+2026/12/31 04:19:51 [Master] Timeline publishable (flushed 15 pending, dropped 0 during heal)
+2026/12/31 04:20:29 [PersistenceQueue] pruned 5450 micro_klines older than 24h
+2026/12/31 04:20:35 [WS] aggTrade ingested: 60000 total
+2026/12/31 04:45:17 [WS] aggTrade ingested: 80000 total
+2026/12/31 05:10:42 [WS] aggTrade ingested: 100000 total
+2026/12/31 05:31:53 [WS] Connection lost: read tcp 192.168.1.2:51885->52.193.37.181:443: read: connection reset by peer
+2026/12/31 05:31:53 [Master] Timeline unpublishable (Binance WS disconnect)
+2026/12/31 05:31:53 [WS] Attempt failed: read: read tcp 192.168.1.2:51885->52.193.37.181:443: read: connection reset by peer
+2026/12/31 05:31:53 [WS] Retry scheduled in 1s
+2026/12/31 05:31:54 [WS] Attempt started
+2026/12/31 05:31:54 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 05:31:54 [WS] Connection established
+2026/12/31 05:31:54 [Master] Timeline Reconcile started
+2026/12/31 05:31:54 [WS] First combined stream message received (205 bytes)
+2026/12/31 05:32:06 [HealProbe] phase=pre_flush tf=1m nowMs=1798666326692 capOpenMs=1798666260000 capOpenSec=1798666260 frameLastOpens=[1798665660 1798665720 1798665780 1798665840 1798665900 1798665960 1798666020 1798666080 1798666140 1798666200] pendingOpens=[1798666260 1798666320] verdict=CONTIGUOUS
+2026/12/31 05:32:06 [HealProbe] phase=post_fill tf=1m nowMs=1798666326693 capOpenMs=1798666260000 capOpenSec=1798666260 frameLastOpens=[1798665660 1798665720 1798665780 1798665840 1798665900 1798665960 1798666020 1798666080 1798666140 1798666200] pendingOpens=[1798666260 1798666320] verdict=CONTIGUOUS
+2026/12/31 05:32:06 [HealProbe] phase=post_flush tf=1m nowMs=1798666326696 capOpenMs=1798666260000 capOpenSec=1798666260 frameLastOpens=[1798665780 1798665840 1798665900 1798665960 1798666020 1798666080 1798666140 1798666200 1798666260 1798666320] pendingOpens=[1798666260 1798666320] verdict=CONTIGUOUS
+2026/12/31 05:32:06 [Master] Timeline publishable (flushed 15 pending, dropped 0 during heal)
+2026/12/31 05:47:41 [WS] Connection lost: read tcp 192.168.1.2:52559->54.250.216.59:443: read: connection reset by peer
+2026/12/31 05:47:41 [Master] Timeline unpublishable (Binance WS disconnect)
+2026/12/31 05:47:41 [WS] Attempt failed: read: read tcp 192.168.1.2:52559->54.250.216.59:443: read: connection reset by peer
+2026/12/31 05:47:41 [WS] Retry scheduled in 1s
+2026/12/31 05:47:42 [WS] Attempt started
+2026/12/31 05:47:42 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 05:47:42 [WS] Attempt failed: websocket dial: tls: failed to verify certificate: x509: certificate is valid for internetbaik.telkomsel.com, internettepat.telkomsel.com, not fstream.binance.com
+2026/12/31 05:47:42 [WS] Retry scheduled in 1s
+2026/12/31 05:47:43 [WS] Attempt started
+2026/12/31 05:47:43 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 05:47:43 [WS] Attempt failed: websocket dial: tls: failed to verify certificate: x509: certificate is valid for internetbaik.telkomsel.com, internettepat.telkomsel.com, not fstream.binance.com
+2026/12/31 05:47:43 [WS] Retry scheduled in 2s
+2026/12/31 05:47:45 [WS] Attempt started
+2026/12/31 05:47:45 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 05:47:45 [WS] Connection established
+2026/12/31 05:47:45 [Master] Timeline Reconcile started
+2026/12/31 05:47:45 [WS] First combined stream message received (204 bytes)
+2026/12/31 05:47:57 [HealProbe] phase=pre_flush tf=1m nowMs=1798667277615 capOpenMs=1798667160000 capOpenSec=1798667160 frameLastOpens=[1798666620 1798666680 1798666740 1798666800 1798666860 1798666920 1798666980 1798667040 1798667100 1798667160] pendingOpens=[1798667220] verdict=CONTIGUOUS
+2026/12/31 05:47:57 [HealProbe] phase=post_fill tf=1m nowMs=1798667277616 capOpenMs=1798667160000 capOpenSec=1798667160 frameLastOpens=[1798666620 1798666680 1798666740 1798666800 1798666860 1798666920 1798666980 1798667040 1798667100 1798667160] pendingOpens=[1798667220] verdict=CONTIGUOUS
+2026/12/31 05:47:57 [HealProbe] phase=post_flush tf=1m nowMs=1798667277619 capOpenMs=1798667160000 capOpenSec=1798667160 frameLastOpens=[1798666680 1798666740 1798666800 1798666860 1798666920 1798666980 1798667040 1798667100 1798667160 1798667220] pendingOpens=[1798667220] verdict=CONTIGUOUS
+2026/12/31 05:47:57 [Master] Timeline publishable (flushed 14 pending, dropped 0 during heal)
+2026/12/31 06:03:24 [WS] Connection lost: websocket: close 1006 (abnormal closure): unexpected EOF
+2026/12/31 06:03:24 [Master] Timeline unpublishable (Binance WS disconnect)
+2026/12/31 06:03:24 [WS] Attempt failed: read: websocket: close 1006 (abnormal closure): unexpected EOF
+2026/12/31 06:03:24 [WS] Retry scheduled in 1s
+2026/12/31 06:03:25 [WS] Attempt started
+2026/12/31 06:03:25 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 06:03:25 [WS] Attempt failed: websocket dial: tls: failed to verify certificate: x509: certificate is valid for internetbaik.telkomsel.com, internettepat.telkomsel.com, not fstream.binance.com
+2026/12/31 06:03:25 [WS] Retry scheduled in 1s
+2026/12/31 06:03:26 [WS] Attempt started
+2026/12/31 06:03:26 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 06:03:26 [WS] Connection established
+2026/12/31 06:03:26 [Master] Timeline Reconcile started
+2026/12/31 06:03:26 [WS] First combined stream message received (204 bytes)
+2026/12/31 06:03:40 [HealProbe] phase=pre_flush tf=1m nowMs=1798668220087 capOpenMs=1798668120000 capOpenSec=1798668120 frameLastOpens=[1798667580 1798667640 1798667700 1798667760 1798667820 1798667880 1798667940 1798668000 1798668060 1798668120] pendingOpens=[1798667280 1798668180] verdict=CONTIGUOUS
+2026/12/31 06:03:40 [HealProbe] phase=post_fill tf=1m nowMs=1798668220087 capOpenMs=1798668120000 capOpenSec=1798668120 frameLastOpens=[1798667580 1798667640 1798667700 1798667760 1798667820 1798667880 1798667940 1798668000 1798668060 1798668120] pendingOpens=[1798667280 1798668180] verdict=CONTIGUOUS
+2026/12/31 06:03:40 [HealProbe] phase=post_flush tf=1m nowMs=1798668220089 capOpenMs=1798668120000 capOpenSec=1798668120 frameLastOpens=[1798667640 1798667700 1798667760 1798667820 1798667880 1798667940 1798668000 1798668060 1798668120 1798668180] pendingOpens=[1798667280 1798668180] verdict=CONTIGUOUS
+2026/12/31 06:03:40 [Master] Timeline publishable (flushed 21 pending, dropped 0 during heal)
+2026/12/31 06:05:24 [PersistenceQueue] pruned 5801 micro_klines older than 24h
+2026/12/31 06:06:45 [WS] aggTrade ingested: 120000 total
+2026/12/31 06:22:01 [WS] Connection lost: read tcp 192.168.1.2:52888->3.114.161.229:443: read: connection reset by peer
+2026/12/31 06:22:01 [Master] Timeline unpublishable (Binance WS disconnect)
+2026/12/31 06:22:01 [WS] Attempt failed: read: read tcp 192.168.1.2:52888->3.114.161.229:443: read: connection reset by peer
+2026/12/31 06:22:01 [WS] Retry scheduled in 1s
+2026/12/31 06:22:02 [WS] Attempt started
+2026/12/31 06:22:02 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 06:22:02 [WS] Attempt failed: websocket dial: tls: failed to verify certificate: x509: certificate is valid for internetbaik.telkomsel.com, internettepat.telkomsel.com, not fstream.binance.com
+2026/12/31 06:22:02 [WS] Retry scheduled in 1s
+2026/12/31 06:22:03 [WS] Attempt started
+2026/12/31 06:22:03 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 06:22:03 [WS] Attempt failed: websocket dial: tls: failed to verify certificate: x509: certificate is valid for internetbaik.telkomsel.com, internettepat.telkomsel.com, not fstream.binance.com
+2026/12/31 06:22:03 [WS] Retry scheduled in 2s
+2026/12/31 06:22:05 [WS] Attempt started
+2026/12/31 06:22:05 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 06:22:05 [WS] Attempt failed: websocket dial: tls: failed to verify certificate: x509: certificate is valid for internetbaik.telkomsel.com, internettepat.telkomsel.com, not fstream.binance.com
+2026/12/31 06:22:05 [WS] Retry scheduled in 4s
+2026/12/31 06:22:09 [WS] Attempt started
+2026/12/31 06:22:09 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 06:22:10 [WS] Connection established
+2026/12/31 06:22:10 [Master] Timeline Reconcile started
+2026/12/31 06:22:10 [WS] First combined stream message received (205 bytes)
+2026/12/31 06:22:23 [HealProbe] phase=pre_flush tf=1m nowMs=1798669343998 capOpenMs=1798669260000 capOpenSec=1798669260 frameLastOpens=[1798668720 1798668780 1798668840 1798668900 1798668960 1798669020 1798669080 1798669140 1798669200 1798669260] pendingOpens=[1798669320] verdict=CONTIGUOUS
+2026/12/31 06:22:23 [HealProbe] phase=post_fill tf=1m nowMs=1798669343999 capOpenMs=1798669260000 capOpenSec=1798669260 frameLastOpens=[1798668720 1798668780 1798668840 1798668900 1798668960 1798669020 1798669080 1798669140 1798669200 1798669260] pendingOpens=[1798669320] verdict=CONTIGUOUS
+2026/12/31 06:22:24 [HealProbe] phase=post_flush tf=1m nowMs=1798669344001 capOpenMs=1798669260000 capOpenSec=1798669260 frameLastOpens=[1798668780 1798668840 1798668900 1798668960 1798669020 1798669080 1798669140 1798669200 1798669260 1798669320] pendingOpens=[1798669320] verdict=CONTIGUOUS
+2026/12/31 06:22:24 [Master] Timeline publishable (flushed 14 pending, dropped 0 during heal)
+2026/12/31 06:40:05 [WS] Connection lost: read tcp 192.168.1.2:53108->52.69.209.154:443: read: connection reset by peer
+2026/12/31 06:40:05 [Master] Timeline unpublishable (Binance WS disconnect)
+2026/12/31 06:40:05 [WS] Attempt failed: read: read tcp 192.168.1.2:53108->52.69.209.154:443: read: connection reset by peer
+2026/12/31 06:40:05 [WS] Retry scheduled in 1s
+2026/12/31 06:40:06 [WS] Attempt started
+2026/12/31 06:40:06 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 06:40:06 [WS] Connection established
+2026/12/31 06:40:06 [Master] Timeline Reconcile started
+2026/12/31 06:40:06 [WS] First combined stream message received (205 bytes)
+2026/12/31 06:40:19 [HealProbe] phase=pre_flush tf=1m nowMs=1798670419002 capOpenMs=1798670340000 capOpenSec=1798670340 frameLastOpens=[1798669800 1798669860 1798669920 1798669980 1798670040 1798670100 1798670160 1798670220 1798670280 1798670340] pendingOpens=[1798670400] verdict=CONTIGUOUS
+2026/12/31 06:40:19 [HealProbe] phase=post_fill tf=1m nowMs=1798670419003 capOpenMs=1798670340000 capOpenSec=1798670340 frameLastOpens=[1798669800 1798669860 1798669920 1798669980 1798670040 1798670100 1798670160 1798670220 1798670280 1798670340] pendingOpens=[1798670400] verdict=CONTIGUOUS
+2026/12/31 06:40:19 [HealProbe] phase=post_flush tf=1m nowMs=1798670419007 capOpenMs=1798670340000 capOpenSec=1798670340 frameLastOpens=[1798669860 1798669920 1798669980 1798670040 1798670100 1798670160 1798670220 1798670280 1798670340 1798670400] pendingOpens=[1798670400] verdict=CONTIGUOUS
+2026/12/31 06:40:19 [Master] Timeline publishable (flushed 14 pending, dropped 0 during heal)
+2026/12/31 06:45:01 [WS] Connection lost: websocket: close 1006 (abnormal closure): unexpected EOF
+2026/12/31 06:45:01 [Master] Timeline unpublishable (Binance WS disconnect)
+2026/12/31 06:45:01 [WS] Attempt failed: read: websocket: close 1006 (abnormal closure): unexpected EOF
+2026/12/31 06:45:01 [WS] Retry scheduled in 1s
+2026/12/31 06:45:02 [WS] Attempt started
+2026/12/31 06:45:02 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 06:45:02 [WS] Attempt failed: websocket dial: tls: failed to verify certificate: x509: certificate is valid for internetbaik.telkomsel.com, internettepat.telkomsel.com, not fstream.binance.com
+2026/12/31 06:45:02 [WS] Retry scheduled in 1s
+2026/12/31 06:45:03 [WS] Attempt started
+2026/12/31 06:45:03 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 06:45:03 [WS] Attempt failed: websocket dial: tls: failed to verify certificate: x509: certificate is valid for internetbaik.telkomsel.com, internettepat.telkomsel.com, not fstream.binance.com
+2026/12/31 06:45:03 [WS] Retry scheduled in 2s
+2026/12/31 06:45:05 [WS] Attempt started
+2026/12/31 06:45:05 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 06:45:06 [WS] Connection established
+2026/12/31 06:45:06 [Master] Timeline Reconcile started
+2026/12/31 06:45:06 [WS] First combined stream message received (204 bytes)
+2026/12/31 06:45:19 [HealProbe] phase=pre_flush tf=1m nowMs=1798670719231 capOpenMs=1798670640000 capOpenSec=1798670640 frameLastOpens=[1798670100 1798670160 1798670220 1798670280 1798670340 1798670400 1798670460 1798670520 1798670580 1798670640] pendingOpens=[1798670700] verdict=CONTIGUOUS
+2026/12/31 06:45:19 [HealProbe] phase=post_fill tf=1m nowMs=1798670719231 capOpenMs=1798670640000 capOpenSec=1798670640 frameLastOpens=[1798670100 1798670160 1798670220 1798670280 1798670340 1798670400 1798670460 1798670520 1798670580 1798670640] pendingOpens=[1798670700] verdict=CONTIGUOUS
+2026/12/31 06:45:19 [HealProbe] phase=post_flush tf=1m nowMs=1798670719232 capOpenMs=1798670640000 capOpenSec=1798670640 frameLastOpens=[1798670160 1798670220 1798670280 1798670340 1798670400 1798670460 1798670520 1798670580 1798670640 1798670700] pendingOpens=[1798670700] verdict=CONTIGUOUS
+2026/12/31 06:45:19 [Master] Timeline publishable (flushed 14 pending, dropped 0 during heal)
+2026/12/31 07:01:43 [WS] Connection lost: read tcp 192.168.1.2:53331->13.114.224.65:443: read: connection reset by peer
+2026/12/31 07:01:43 [Master] Timeline unpublishable (Binance WS disconnect)
+2026/12/31 07:01:43 [WS] Attempt failed: read: read tcp 192.168.1.2:53331->13.114.224.65:443: read: connection reset by peer
+2026/12/31 07:01:43 [WS] Retry scheduled in 1s
+2026/12/31 07:01:44 [WS] Attempt started
+2026/12/31 07:01:44 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 07:01:44 [WS] Attempt failed: websocket dial: tls: failed to verify certificate: x509: certificate is valid for internetbaik.telkomsel.com, internettepat.telkomsel.com, not fstream.binance.com
+2026/12/31 07:01:44 [WS] Retry scheduled in 1s
+2026/12/31 07:01:45 [WS] Attempt started
+2026/12/31 07:01:45 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 07:01:45 [WS] Attempt failed: websocket dial: tls: failed to verify certificate: x509: certificate is valid for internetbaik.telkomsel.com, internettepat.telkomsel.com, not fstream.binance.com
+2026/12/31 07:01:45 [WS] Retry scheduled in 2s
+2026/12/31 07:01:47 [WS] Attempt started
+2026/12/31 07:01:47 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 07:01:47 [WS] Attempt failed: websocket dial: tls: failed to verify certificate: x509: certificate is valid for internetbaik.telkomsel.com, internettepat.telkomsel.com, not fstream.binance.com
+2026/12/31 07:01:47 [WS] Retry scheduled in 4s
+2026/12/31 07:01:51 [WS] Attempt started
+2026/12/31 07:01:51 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 07:01:52 [WS] Connection established
+2026/12/31 07:01:52 [Master] Timeline Reconcile started
+2026/12/31 07:01:52 [WS] First combined stream message received (205 bytes)
+2026/12/31 07:02:05 [HealProbe] phase=pre_flush tf=1m nowMs=1798671725740 capOpenMs=1798671660000 capOpenSec=1798671660 frameLastOpens=[1798671060 1798671120 1798671180 1798671240 1798671300 1798671360 1798671420 1798671480 1798671540 1798671600] pendingOpens=[1798671660 1798671720] verdict=CONTIGUOUS
+2026/12/31 07:02:05 [HealProbe] phase=post_fill tf=1m nowMs=1798671725741 capOpenMs=1798671660000 capOpenSec=1798671660 frameLastOpens=[1798671060 1798671120 1798671180 1798671240 1798671300 1798671360 1798671420 1798671480 1798671540 1798671600] pendingOpens=[1798671660 1798671720] verdict=CONTIGUOUS
+2026/12/31 07:02:05 [HealProbe] phase=post_flush tf=1m nowMs=1798671725743 capOpenMs=1798671660000 capOpenSec=1798671660 frameLastOpens=[1798671180 1798671240 1798671300 1798671360 1798671420 1798671480 1798671540 1798671600 1798671660 1798671720] pendingOpens=[1798671660 1798671720] verdict=CONTIGUOUS
+2026/12/31 07:02:05 [Master] Timeline publishable (flushed 15 pending, dropped 0 during heal)
+2026/12/31 07:20:39 [WS] Connection lost: read tcp 192.168.1.2:53438->35.75.145.102:443: read: connection reset by peer
+2026/12/31 07:20:39 [Master] Timeline unpublishable (Binance WS disconnect)
+2026/12/31 07:20:39 [WS] Attempt failed: read: read tcp 192.168.1.2:53438->35.75.145.102:443: read: connection reset by peer
+2026/12/31 07:20:39 [WS] Retry scheduled in 1s
+2026/12/31 07:20:40 [WS] Attempt started
+2026/12/31 07:20:40 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 07:20:41 [WS] Connection established
+2026/12/31 07:20:41 [Master] Timeline Reconcile started
+2026/12/31 07:20:41 [WS] First combined stream message received (204 bytes)
+2026/12/31 07:20:53 [HealProbe] phase=pre_flush tf=1m nowMs=1798672853751 capOpenMs=1798672740000 capOpenSec=1798672740 frameLastOpens=[1798672200 1798672260 1798672320 1798672380 1798672440 1798672500 1798672560 1798672620 1798672680 1798672740] pendingOpens=[1798672800] verdict=CONTIGUOUS
+2026/12/31 07:20:53 [HealProbe] phase=post_fill tf=1m nowMs=1798672853752 capOpenMs=1798672740000 capOpenSec=1798672740 frameLastOpens=[1798672200 1798672260 1798672320 1798672380 1798672440 1798672500 1798672560 1798672620 1798672680 1798672740] pendingOpens=[1798672800] verdict=CONTIGUOUS
+2026/12/31 07:20:53 [HealProbe] phase=post_flush tf=1m nowMs=1798672853754 capOpenMs=1798672740000 capOpenSec=1798672740 frameLastOpens=[1798672260 1798672320 1798672380 1798672440 1798672500 1798672560 1798672620 1798672680 1798672740 1798672800] pendingOpens=[1798672800] verdict=CONTIGUOUS
+2026/12/31 07:20:53 [Master] Timeline publishable (flushed 14 pending, dropped 0 during heal)
+2026/12/31 07:38:33 [WS] Connection lost: read tcp 192.168.1.2:53593->54.64.150.166:443: read: connection reset by peer
+2026/12/31 07:38:33 [Master] Timeline unpublishable (Binance WS disconnect)
+2026/12/31 07:38:33 [WS] Attempt failed: read: read tcp 192.168.1.2:53593->54.64.150.166:443: read: connection reset by peer
+2026/12/31 07:38:33 [WS] Retry scheduled in 1s
+2026/12/31 07:38:34 [WS] Attempt started
+2026/12/31 07:38:34 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 07:38:34 [WS] Attempt failed: websocket dial: tls: failed to verify certificate: x509: certificate is valid for internetbaik.telkomsel.com, internettepat.telkomsel.com, not fstream.binance.com
+2026/12/31 07:38:34 [WS] Retry scheduled in 1s
+2026/12/31 07:38:35 [WS] Attempt started
+2026/12/31 07:38:35 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 07:38:36 [WS] Attempt failed: websocket dial: tls: failed to verify certificate: x509: certificate is valid for internetbaik.telkomsel.com, internettepat.telkomsel.com, not fstream.binance.com
+2026/12/31 07:38:36 [WS] Retry scheduled in 2s
+2026/12/31 07:38:38 [WS] Attempt started
+2026/12/31 07:38:38 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 07:38:38 [WS] Attempt failed: websocket dial: tls: failed to verify certificate: x509: certificate is valid for internetbaik.telkomsel.com, internettepat.telkomsel.com, not fstream.binance.com
+2026/12/31 07:38:38 [WS] Retry scheduled in 4s
+2026/12/31 07:38:42 [WS] Attempt started
+2026/12/31 07:38:42 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 07:38:42 [WS] Connection established
+2026/12/31 07:38:42 [Master] Timeline Reconcile started
+2026/12/31 07:38:42 [WS] First combined stream message received (205 bytes)
+2026/12/31 07:38:56 [HealProbe] phase=pre_flush tf=1m nowMs=1798673936282 capOpenMs=1798673820000 capOpenSec=1798673820 frameLastOpens=[1798673280 1798673340 1798673400 1798673460 1798673520 1798673580 1798673640 1798673700 1798673760 1798673820] pendingOpens=[1798673880] verdict=CONTIGUOUS
+2026/12/31 07:38:56 [HealProbe] phase=post_fill tf=1m nowMs=1798673936283 capOpenMs=1798673820000 capOpenSec=1798673820 frameLastOpens=[1798673280 1798673340 1798673400 1798673460 1798673520 1798673580 1798673640 1798673700 1798673760 1798673820] pendingOpens=[1798673880] verdict=CONTIGUOUS
+2026/12/31 07:38:56 [HealProbe] phase=post_flush tf=1m nowMs=1798673936284 capOpenMs=1798673820000 capOpenSec=1798673820 frameLastOpens=[1798673340 1798673400 1798673460 1798673520 1798673580 1798673640 1798673700 1798673760 1798673820 1798673880] pendingOpens=[1798673880] verdict=CONTIGUOUS
+2026/12/31 07:38:56 [Master] Timeline publishable (flushed 14 pending, dropped 0 during heal)
+2026/12/31 07:55:36 [WS] Connection lost: read tcp 192.168.1.2:53864->52.199.173.27:443: read: connection reset by peer
+2026/12/31 07:55:36 [Master] Timeline unpublishable (Binance WS disconnect)
+2026/12/31 07:55:36 [WS] Attempt failed: read: read tcp 192.168.1.2:53864->52.199.173.27:443: read: connection reset by peer
+2026/12/31 07:55:36 [WS] Retry scheduled in 1s
+2026/12/31 07:55:37 [WS] Attempt started
+2026/12/31 07:55:37 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 07:55:37 [WS] Attempt failed: websocket dial: tls: failed to verify certificate: x509: certificate is valid for internetbaik.telkomsel.com, internettepat.telkomsel.com, not fstream.binance.com
+2026/12/31 07:55:37 [WS] Retry scheduled in 1s
+2026/12/31 07:55:38 [WS] Attempt started
+2026/12/31 07:55:38 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 07:55:38 [WS] Attempt failed: websocket dial: tls: failed to verify certificate: x509: certificate is valid for internetbaik.telkomsel.com, internettepat.telkomsel.com, not fstream.binance.com
+2026/12/31 07:55:38 [WS] Retry scheduled in 2s
+2026/12/31 07:55:40 [WS] Attempt started
+2026/12/31 07:55:40 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 07:55:40 [WS] Attempt failed: websocket dial: tls: failed to verify certificate: x509: certificate is valid for internetbaik.telkomsel.com, internettepat.telkomsel.com, not fstream.binance.com
+2026/12/31 07:55:40 [WS] Retry scheduled in 4s
+2026/12/31 07:55:44 [WS] Attempt started
+2026/12/31 07:55:44 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 07:55:45 [WS] Connection established
+2026/12/31 07:55:45 [Master] Timeline Reconcile started
+2026/12/31 07:55:45 [WS] First combined stream message received (204 bytes)
+2026/12/31 07:55:57 [HealProbe] phase=pre_flush tf=1m nowMs=1798674957772 capOpenMs=1798674840000 capOpenSec=1798674840 frameLastOpens=[1798674300 1798674360 1798674420 1798674480 1798674540 1798674600 1798674660 1798674720 1798674780 1798674840] pendingOpens=[1798674900] verdict=CONTIGUOUS
+2026/12/31 07:55:57 [HealProbe] phase=post_fill tf=1m nowMs=1798674957773 capOpenMs=1798674840000 capOpenSec=1798674840 frameLastOpens=[1798674300 1798674360 1798674420 1798674480 1798674540 1798674600 1798674660 1798674720 1798674780 1798674840] pendingOpens=[1798674900] verdict=CONTIGUOUS
+2026/12/31 07:55:57 [HealProbe] phase=post_flush tf=1m nowMs=1798674957775 capOpenMs=1798674840000 capOpenSec=1798674840 frameLastOpens=[1798674360 1798674420 1798674480 1798674540 1798674600 1798674660 1798674720 1798674780 1798674840 1798674900] pendingOpens=[1798674900] verdict=CONTIGUOUS
+2026/12/31 07:55:57 [Master] Timeline publishable (flushed 14 pending, dropped 0 during heal)
+2026/12/31 07:56:30 [WS] aggTrade ingested: 140000 total
+2026/12/31 08:02:49 [WS] Connection lost: read tcp 192.168.1.2:53974->13.197.35.231:443: read: connection reset by peer
+2026/12/31 08:02:49 [Master] Timeline unpublishable (Binance WS disconnect)
+2026/12/31 08:02:49 [WS] Attempt failed: read: read tcp 192.168.1.2:53974->13.197.35.231:443: read: connection reset by peer
+2026/12/31 08:02:49 [WS] Retry scheduled in 1s
+2026/12/31 08:02:50 [WS] Attempt started
+2026/12/31 08:02:50 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 08:02:50 [WS] Connection established
+2026/12/31 08:02:50 [Master] Timeline Reconcile started
+2026/12/31 08:02:50 [WS] First combined stream message received (205 bytes)
+2026/12/31 08:03:03 [HealProbe] phase=pre_flush tf=1m nowMs=1798675383353 capOpenMs=1798675260000 capOpenSec=1798675260 frameLastOpens=[1798674720 1798674780 1798674840 1798674900 1798674960 1798675020 1798675080 1798675140 1798675200 1798675260] pendingOpens=[1798675320 1798675380] verdict=CONTIGUOUS
+2026/12/31 08:03:03 [HealProbe] phase=post_fill tf=1m nowMs=1798675383354 capOpenMs=1798675260000 capOpenSec=1798675260 frameLastOpens=[1798674720 1798674780 1798674840 1798674900 1798674960 1798675020 1798675080 1798675140 1798675200 1798675260] pendingOpens=[1798675320 1798675380] verdict=CONTIGUOUS
+2026/12/31 08:03:03 [HealProbe] phase=post_flush tf=1m nowMs=1798675383358 capOpenMs=1798675260000 capOpenSec=1798675260 frameLastOpens=[1798674840 1798674900 1798674960 1798675020 1798675080 1798675140 1798675200 1798675260 1798675320 1798675380] pendingOpens=[1798675320 1798675380] verdict=CONTIGUOUS
+2026/12/31 08:03:03 [Master] Timeline publishable (flushed 16 pending, dropped 0 during heal)
+2026/12/31 08:09:00 [WS] aggTrade ingested: 160000 total
+2026/12/31 08:20:02 [WS] aggTrade ingested: 180000 total
+2026/12/31 08:22:28 [WS] aggTrade ingested: 200000 total
+2026/12/31 08:24:01 [WS] aggTrade ingested: 220000 total
+2026/12/31 08:26:01 [WS] aggTrade ingested: 240000 total
+2026/12/31 08:26:24 [WS] aggTrade ingested: 260000 total
+2026/12/31 08:28:32 [WS] aggTrade ingested: 280000 total
+2026/12/31 08:31:13 [WS] aggTrade ingested: 300000 total
+2026/12/31 08:35:20 [WS] aggTrade ingested: 320000 total
+2026/12/31 08:37:02 [WS] aggTrade ingested: 340000 total
+2026/12/31 08:38:30 [WS] aggTrade ingested: 360000 total
+2026/12/31 08:42:48 [WS] aggTrade ingested: 380000 total
+2026/12/31 08:49:12 [PersistenceQueue] pruned 8933 micro_klines older than 24h
+2026/12/31 08:50:28 [WS] aggTrade ingested: 400000 total
+2026/12/31 08:56:54 [WS] aggTrade ingested: 420000 total
+2026/12/31 09:00:13 [WS] aggTrade ingested: 440000 total
+2026/12/31 09:00:33 [WS] aggTrade ingested: 460000 total
+2026/12/31 09:00:45 [WS] aggTrade ingested: 480000 total
+2026/12/31 09:01:23 [WS] aggTrade ingested: 500000 total
+2026/12/31 09:03:20 [WS] aggTrade ingested: 520000 total
+2026/12/31 09:05:28 [WS] aggTrade ingested: 540000 total
+2026/12/31 09:09:53 [WS] aggTrade ingested: 560000 total
+2026/12/31 09:17:22 [WS] aggTrade ingested: 580000 total
+2026/12/31 09:25:17 [WS] aggTrade ingested: 600000 total
+2026/12/31 09:31:54 [WS] aggTrade ingested: 620000 total
+2026/12/31 09:37:40 [WS] aggTrade ingested: 640000 total
+2026/12/31 10:00:18 [WS] Connection lost: read tcp 192.168.1.2:54082->43.206.47.193:443: read: connection reset by peer
+2026/12/31 10:00:18 [Master] Timeline unpublishable (Binance WS disconnect)
+2026/12/31 10:00:18 [WS] Attempt failed: read: read tcp 192.168.1.2:54082->43.206.47.193:443: read: connection reset by peer
+2026/12/31 10:00:18 [WS] Retry scheduled in 1s
+2026/12/31 10:00:19 [WS] Attempt started
+2026/12/31 10:00:19 [WS] Connecting to wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m/btcusdt@kline_3m/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_30m/btcusdt@kline_1h/btcusdt@kline_2h/btcusdt@kline_4h/btcusdt@kline_6h/btcusdt@kline_8h/btcusdt@kline_12h/btcusdt@kline_1d/btcusdt@kline_1w/btcusdt@kline_1M/btcusdt@aggTrade (mainnet=true)
+2026/12/31 10:00:19 [WS] Connection established
+2026/12/31 10:00:19 [Master] Timeline Reconcile started
+2026/12/31 10:00:19 [WS] First combined stream message received (204 bytes)
+2026/12/31 10:00:32 [HealProbe] phase=pre_flush tf=1m nowMs=1798682432771 capOpenMs=1798682340000 capOpenSec=1798682340 frameLastOpens=[1798681800 1798681860 1798681920 1798681980 1798682040 1798682100 1798682160 1798682220 1798682280 1798682340] pendingOpens=[1798682400] verdict=CONTIGUOUS
+2026/12/31 10:00:32 [HealProbe] phase=post_fill tf=1m nowMs=1798682432773 capOpenMs=1798682340000 capOpenSec=1798682340 frameLastOpens=[1798681800 1798681860 1798681920 1798681980 1798682040 1798682100 1798682160 1798682220 1798682280 1798682340] pendingOpens=[1798682400] verdict=CONTIGUOUS
+2026/12/31 10:00:32 [HealProbe] phase=post_flush tf=1m nowMs=1798682432776 capOpenMs=1798682340000 capOpenSec=1798682340 frameLastOpens=[1798681860 1798681920 1798681980 1798682040 1798682100 1798682160 1798682220 1798682280 1798682340 1798682400] pendingOpens=[1798682400] verdict=CONTIGUOUS
+2026/12/31 10:00:32 [Master] Timeline publishable (flushed 14 pending, dropped 0 during heal)
+2026/12/31 10:02:05 [WS] aggTrade ingested: 660000 total
+2026/12/31 10:06:40 [PersistenceQueue] pruned 4409 micro_klines older than 24h
+2026/12/31 10:12:34 [WS] aggTrade ingested: 680000 total
+2026/12/31 10:25:05 [WS] aggTrade ingested: 700000 total
+2026/12/31 10:37:33 [WS] aggTrade ingested: 720000 total
+2026/12/31 10:52:09 [WS] aggTrade ingested: 740000 total
+2026/12/31 11:04:15 [WS] aggTrade ingested: 760000 total
+2026/12/31 11:06:40 [PersistenceQueue] pruned 3503 micro_klines older than 24h

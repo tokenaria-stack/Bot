@@ -1,0 +1,507 @@
+[Image]
+<image_files>
+The following images were provided by the user and saved to disk for future use:
+1. /Users/ilmaru/.cursor/projects/Users-ilmaru-trading-bot/assets/image-657bf497-deb9-4cdb-9854-77596d423c4e.png
+
+These files can be read with tools, copied to other locations, or attached to subagents using the file_attachments parameter.
+</image_files>
+<timestamp>Thursday, Dec 31, 2026, 11:48 AM (UTC+8)</timestamp>
+<message_address>t0u</message_address>
+<user_query>
+I went to sleep, The Mac was running from approximately 5–10 AM. During this time, gaps appeared on the chart. Refreshing the page doesn't fix it. A "reboot bot" might resolve the issue, but I haven't tested that yet—I wanted to keep the evidence intact.
+On the 1-minute timeframe, it looks fine (no gaps). On the 3-minute, 5-minute, and 30-minute timeframes, the gaps are clearly visible.
+What do you think might be the cause?
+
+gpt: I think we now have a much stronger explanation. **There are two connected problems: an unstable connection to Binance Futures and potentially incomplete recovery of the individual timeframe data after reconnection.**
+
+The log contains direct evidence of both. I would investigate this before rebooting the bot.
+
+## **1. The primary problem: repeated WebSocket disconnections**
+
+Your bot connects to Binance through one combined WebSocket URL containing all these streams:
+
+`1m / 3m / 5m / 15m / 30m / 1h / 2h / 4h / ...`
+
+This is important: they share a WebSocket connection. When that connection drops, all those streams are interrupted together.&#x20;
+
+Pasted markdown(20261231-033357).md
+
+The log shows repeated disconnections:
+
+| Time (log) | Event            |
+| ---------- | ---------------- |
+| 05:31:53   | Connection reset |
+| 05:47:41   | Connection reset |
+| 06:03:24   | Unexpected EOF   |
+| 06:22:01   | Connection reset |
+| 06:40:05   | Connection reset |
+| 06:45:01   | Unexpected EOF   |
+| 07:01:43   | Connection reset |
+| 07:20:39   | Connection reset |
+| 07:38:33   | Connection reset |
+| 07:55:36   | Connection reset |
+| 08:02:49   | Connection reset |
+| 10:00:18   | Connection reset |
+
+These are not hypothetical interruptions. They are recorded connection failures.&#x20;
+
+Pasted markdown(20261231-033357).md
+
+Pasted markdown(20261231-033357).md
+
+Pasted markdown(20261231-033357).md
+
+Pasted markdown(20261231-033357).md
+
+Pasted markdown(20261231-033357).md
+
+## **2. The TLS certificate errors are particularly suspicious**
+
+Several reconnection attempts fail with:
+
+```plaintext
+tls: failed to verify certificate:
+x509: certificate is valid for
+internetbaik.telkomsel.com,
+internettepat.telkomsel.com,
+not fstream.binance.com
+```
+
+This is a significant clue.
+
+The bot requests a secure connection to Binance, but sometimes receives a certificate issued for Telkomsel-branded internet services instead.
+
+This strongly suggests interception or redirection somewhere along the network path, potentially by the ISP, a proxy, or network security equipment. We cannot establish exactly which component is responsible from this log alone.
+
+Importantly, the bot correctly rejects the certificate. **Do not disable TLS verification to work around this.**&#x20;
+
+Pasted markdown(20261231-033357).md
+
+Pasted markdown(20261231-033357).md
+
+Pasted markdown(20261231-033357).md
+
+I would investigate the network path, including whether WARP, VPN, proxy or ISP filtering is involved.
+
+## **3. Why does 1m look fine while other timeframes have gaps?**
+
+This is the second problem, and potentially the more important engineering defect.
+
+After reconnecting, the logs show:
+
+```plaintext
+[Master] Timeline Reconcile started
+
+[HealProbe] phase=pre_flush tf=1m ... verdict=CONTIGUOUS
+[HealProbe] phase=post_fill tf=1m ... verdict=CONTIGUOUS
+[HealProbe] phase=post_flush tf=1m ... verdict=CONTIGUOUS
+
+[Master] Timeline publishable
+```
+
+We see this repeatedly.
+
+Verified for 1m
+
+The Master timeline reconciliation is explicitly reporting 1m continuity. It does not establish that the 3m, 5m, 15m and 30m stores have also been repaired.
+
+I searched the complete log for `tf=3m`, `tf=5m` and `tf=30m`. There are no corresponding HealProbe records.
+
+That does not prove those timeframes lack a repair mechanism, but it means we have no evidence here that they underwent the same recovery.
+
+This gives us a plausible explanation:
+
+1. The combined WebSocket disconnects.
+2. All timeframe streams are interrupted.
+3. The connection reconnects.
+4. The Master successfully reconciles the 1m timeline.
+5. Other timeframe data may retain missing intervals if their own recovery or reconstruction paths do not backfill them.
+
+The 1m chart can therefore look healthy while higher timeframes remain incomplete.
+
+We need to verify this in the actual ingestion and persistence code before concluding that it is the precise cause.
+
+## **4. There was also a REST timeout**
+
+Early in the log:
+
+```plaintext
+04:19:26 [Master] gap-fill BTCUSDT 1m
+FetchClosedRange ... read: operation timed out
+
+04:19:37 [Master] Timeline Reconcile attempt 1/8:
+forced REST failed
+```
+
+The subsequent 1m HealProbe reports continuity, so the system apparently recovered that particular timeline. Nevertheless, it confirms that REST recovery was also experiencing connectivity problems.&#x20;
+
+Pasted markdown(20261231-033357).md
+
+The bot continued ingesting substantial aggTrade traffic later, so it was not simply frozen or completely offline.&#x20;
+
+Pasted markdown(20261231-033357).md
+
+## **5. My diagnosis**
+
+Primary issue — strong evidence
+
+**Unstable Binance WebSocket connectivity**
+
+Repeated TCP resets, unexpected EOFs and invalid TLS certificates.
+
+Secondary issue — requires code verification
+
+**Incomplete multi-timeframe recovery**
+
+1m continuity is explicitly probed, but equivalent recovery for 3m, 5m, 15m and 30m is not demonstrated.
+
+Not established
+
+**Frontend chart-rendering defect**
+
+The screenshot alone cannot prove this. Missing or incomplete source candles are a more plausible explanation given the server log.
+
+## **6. What I recommend doing now**
+
+I agree with your decision not to reboot immediately. Preserve the current evidence.
+
+I would proceed in this order:
+
+1. Save the current bot log and database state before restarting.
+2. Check the network path to Binance. A test through a different connection, such as a mobile hotspot from another provider, would be particularly useful.
+3. Perform a focused, read-only engineering audit of the multi-timeframe recovery path.
+
+The audit should answer one central question:
+
+**When the combined Binance WebSocket disconnects and reconnects, does the system independently repair every subscribed timeframe, or does it only reconcile the authoritative 1m timeline?**
+
+It should inspect how 3m, 5m, 15m and 30m candles are recovered, persisted and served to the chart. It should also determine whether missing higher-timeframe candles can be reconstructed reliably from the 1m data.
+
+I would not touch FEGap thresholds, disable TLS verification, or introduce automatic chart resets.
+
+**My strongest suspicion is that the network interruptions expose a weakness in multi-timeframe recovery.** Fixing the network instability alone might prevent future gaps, but it would not necessarily repair already missing historical candles. We should address both problems independently.
+
+I would make this a **read-only incident audit**, with one additional requirement: compare this incident against the previous similar gap/recovery problem and establish whether the earlier fix was incomplete, regressed, or whether this is a different failure.
+
+The most important evidence is that the combined Binance WebSocket repeatedly disconnects, several reconnects fail TLS verification with a Telkomsel certificate, and the recovery log explicitly probes 1m continuity without demonstrating equivalent recovery for the other timeframes.
+
+# MULTI-TIMEFRAME DATA GAPS — WEBSOCKET RECONNECT + TIMELINE RECOVERY AUDIT V1
+
+## 1. OBJECTIVE
+
+Perform a strictly READ-ONLY defect audit of the data gaps observed on the 3m, 5m and 30m chart timeframes.
+
+The 1m chart currently appears continuous.
+
+The bot ran unattended overnight on December 31, 2026. During that period, visible gaps appeared on several chart timeframes. Refreshing the browser did not repair them.
+
+The supplied bot log records repeated Binance Futures WebSocket disconnections, TLS certificate verification failures, REST timeouts and successful Timeline Reconcile messages.
+
+We have encountered similar data-gap/recovery problems previously.
+
+**First establish whether this is a recurrence of an earlier defect, a regression of a previous fix, or a different problem.**
+
+Do not assume the previous solution was sufficient merely because its tests passed.
+
+The goal is to identify the exact failure mechanism and explain why the affected timeframes remained incomplete.
+
+---
+
+## 2. EVIDENCE
+
+Use the supplied December 31 bot log and chart screenshot as the incident evidence.
+
+### Observed chart behaviour
+
+- 1m: appears continuous.
+- 3m: visible gaps.
+- 5m: visible gaps.
+- 30m: visible gaps.
+- Refreshing the browser does not repair them.
+- Bot reboot has not been tested. Preserve the current runtime evidence.
+
+### WebSocket stream
+
+The bot uses one combined Binance Futures WebSocket connection containing:
+
+- 1m
+- 3m
+- 5m
+- 15m
+- 30m
+- 1h
+- 2h
+- 4h
+- Additional timeframes and aggTrade.
+
+Therefore, investigate the consequences of one combined connection interruption for every subscribed timeframe.
+
+### Recorded failures
+
+The supplied log includes:
+
+- REST `FetchClosedRange` timeout at 04:19.
+- Repeated TCP connection resets.
+- WebSocket unexpected EOF.
+- Repeated TLS failures:
+
+`x509: certificate is valid for internetbaik.telkomsel.com, internettepat.telkomsel.com, not fstream.binance.com`
+
+- Repeated `Timeline Reconcile started` messages.
+- Repeated successful `Timeline publishable` messages.
+- HealProbe records showing `tf=1m` and `verdict=CONTIGUOUS`.
+
+Important: the supplied log shows 1m HealProbe evidence. It does not establish equivalent recovery of 3m, 5m, 15m or 30m.
+
+Do not interpret a successful 1m reconciliation as proof that every subscribed timeframe has recovered.
+
+---
+
+## 3. PRIOR INCIDENT COMPARISON — REQUIRED
+
+We have experienced similar data-gap and timeline-recovery issues before.
+
+Before proposing a fix:
+
+1. Search the relevant incident notes, engineering decisions and history for previous occurrences involving:
+   - Binance WebSocket disconnects.
+   - Timeline Reconcile.
+   - HealProbe.
+   - Dense gap recovery.
+   - Multi-timeframe continuity.
+   - Closed-kline backfill.
+   - Persistence and chart history reconstruction.
+2. Identify the previous fix or architectural decision most closely related to this incident.
+3. Compare:
+   - Previous symptom.
+   - Previous root cause.
+   - Files/functions previously changed.
+   - Tests added.
+   - Behaviour expected after the previous fix.
+   - Current observed behaviour.
+4. Determine whether:
+   - The previous fix was limited to 1m.
+   - Other timeframes use a separate recovery path that was never fixed.
+   - A later change bypassed or weakened the previous recovery.
+   - The old defect is still present.
+   - This incident introduces a genuinely different failure.
+
+Inspect only relevant historical records and directly related implementation. Do not perform a broad repository or documentation survey.
+
+---
+
+## 4. INVESTIGATION A — WEBSOCKET AND TLS
+
+Trace the actual combined WebSocket lifecycle.
+
+Establish:
+
+- What happens to all timeframe streams when the combined connection disconnects?
+- Are pending candle updates retained independently per timeframe?
+- Can different timeframe updates be lost during reconnect?
+- Does reconnection restore all subscriptions correctly?
+- Does the combined stream produce a reliable indication that each timeframe is receiving updates again?
+- Can one timeframe appear healthy while another remains stale?
+
+Investigate the Telkomsel certificate failures.
+
+Determine:
+
+- Whether the connection is being intercepted or redirected.
+- Whether the application uses the expected Binance hostname and TLS verification.
+- Whether the application retries safely after certificate mismatch.
+- Whether a successful connection after several failures actually restores all required data streams.
+
+Do not assume that Telkomsel itself is conclusively responsible. Identify what the log proves and what remains unproven.
+
+**Never propose disabling TLS certificate verification.**
+
+---
+
+## 5. INVESTIGATION B — MULTI-TIMEFRAME RECOVERY
+
+This is the primary engineering question.
+
+Trace the recovery path from WebSocket disconnection to restored chart data.
+
+Determine whether the system independently repairs every subscribed timeframe or primarily reconciles the authoritative 1m timeline.
+
+For 3m, 5m, 15m and 30m, establish:
+
+1. Where candle data is initially received.
+2. Whether native Binance kline streams or reconstructed 1m data are authoritative.
+3. How closed candles are buffered during disconnection.
+4. How missing candles are detected.
+5. Whether REST backfill is performed for that timeframe.
+6. Whether the returned candles are validated and merged.
+7. Whether the result is persisted.
+8. How the timeframe is marked healthy/publishable.
+9. How the chart receives the recovered data.
+
+Do not assume all timeframes share the same recovery mechanism. Prove the actual implementation.
+
+### Critical question
+
+If 1m reconciliation succeeds, what guarantees that 3m, 5m and 30m candles are also continuous?
+
+If there is no such guarantee, establish exactly where the missing guarantee belongs.
+
+### 1m reconstruction
+
+Determine whether missing higher-timeframe candles can be reconstructed from complete 1m data.
+
+If this is already supported, establish:
+
+- Which component performs reconstruction.
+- Which closed 1m candles are required.
+- How timeframe boundaries are aligned.
+- How missing or incomplete 1m input is handled.
+
+Do not introduce a new reconstruction engine during this audit.
+
+---
+
+## 6. INVESTIGATION C — PERSISTENCE AND CHART DELIVERY
+
+Determine whether the gaps exist in:
+
+- In-memory timeframe stores.
+- Persisted timeframe candles.
+- Server history/API responses.
+- Frontend columnar stores.
+- Chart rendering only.
+
+Trace one representative missing interval through the actual system:
+
+`WebSocket / REST → master or timeframe frame → persistence → history/API → frontend store → chart`
+
+Establish whether refreshing the browser can realistically repair the observed gaps.
+
+If the server history already contains missing candles, frontend refresh cannot manufacture them.
+
+If the server contains complete data but the chart does not, establish the frontend delivery/merge defect instead.
+
+Do not change chart rendering without evidence that the source data is complete.
+
+---
+
+## 7. RECOVERY AND HEALTH INVARIANT
+
+Evaluate whether the current `Timeline publishable` state accurately represents multi-timeframe data health.
+
+Specifically:
+
+- Does it mean only that the 1m timeline is continuous?
+- Does it guarantee all subscribed timeframe stores have been reconciled?
+- Are the timeframes tracked with independent continuity states?
+- Can the system publish a healthy status while some timeframe stores still contain gaps?
+- Does a reconnect trigger appropriate per-timeframe reconciliation?
+
+Do not assume the Master should have only one global health state.
+
+Determine the smallest correct health/recovery contract based on actual ownership and data flows.
+
+Do not modify the established recovery specification during this audit.
+
+---
+
+## 8. STRICT AUDIT SCOPE
+
+Start with the minimum files directly related to:
+
+- Combined Binance WebSocket lifecycle.
+- Master Timeline Reconcile.
+- 1m HealProbe and continuity checks.
+- Native higher-timeframe candle ingestion.
+- Higher-timeframe backfill/reconstruction.
+- Timeframe persistence.
+- Relevant history/API delivery.
+
+Expand only when an actual call path requires it.
+
+Do not inspect the entire repository architecture.
+
+Do not conduct a prolonged general performance or network investigation.
+
+Do not run unrelated tests.
+
+---
+
+## 9. READ-ONLY GUARDRAILS
+
+- No code modifications.
+- No documentation modifications.
+- No commits or pushes.
+- Do not restart or reboot the bot.
+- Do not reconnect the WebSocket manually.
+- Do not trigger history backfill or data repair.
+- Do not reset or clear timeline state.
+- Do not modify persistence or database records.
+- Do not suppress recovery logs.
+- Do not change FEGap thresholds, cooldown or recovery behaviour.
+- Do not disable TLS verification.
+- Preserve the current runtime state and evidence.
+- Preserve all dirty, untracked and parked work.
+- No subagents.
+- No full-suite testing.
+
+This is a diagnostic chapter only.
+
+---
+
+## 10. DELIVERABLE
+
+Provide a concise evidence-based report.
+
+### A. Previous incident comparison
+
+Identify the previous similar issue, its accepted fix and whether that fix was sufficient.
+
+### B. Current root cause
+
+Separate proven causes from hypotheses.
+
+Explain:
+
+- Why the combined WebSocket disconnects.
+- What the TLS failures indicate.
+- Why the 1m timeline reports continuity.
+- Why other timeframes can still contain gaps.
+- Whether persistence or frontend delivery contributes.
+
+### C. Data ownership and recovery table
+
+| Timeframe | Data source | Gap detection | Recovery mechanism | Persistence | Verified continuity |
+| --------- | ----------- | ------------- | ------------------ | ----------- | ------------------- |
+
+Include 1m, 3m, 5m, 15m and 30m.
+
+### D. Exact root-cause locations
+
+List the minimum relevant files and functions, with a short explanation of each.
+
+### E. Smallest correct fix
+
+Describe the recommended fix and where it belongs.
+
+Distinguish:
+
+- Network/TLS reliability.
+- Multi-timeframe recovery.
+- Persistence.
+- Chart delivery.
+
+Do not combine unrelated fixes into an unnecessarily large redesign.
+
+### F. Regression tests required
+
+Propose only directly relevant tests for the proven defects.
+
+Stop after the root cause and smallest safe implementation boundary are established.
+
+**Do not implement anything in this chapter.**
+
+I would specifically keep the bot running until this audit is complete. The TLS errors are strong evidence of a network-path problem, but the missing higher-timeframe recovery evidence is the part that could reveal a recurring defect in our own architecture.
+
+(i have cloudflare WARP running on mac)
+</user_query>

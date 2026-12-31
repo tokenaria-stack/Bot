@@ -1,0 +1,10 @@
+tf=1m http=
+200 url=http://127.0.0.1:8080/api/history?tf=1m&format=columnar&limit=1000&endTimeMs=1798709245682
+tf=3m http=
+200 url=http://127.0.0.1:8080/api/history?tf=3m&format=columnar&limit=1000&endTimeMs=1798709245682
+tf=5m http=
+200 url=http://127.0.0.1:8080/api/history?tf=5m&format=columnar&limit=1000&endTimeMs=1798709245682
+tf=15m http=
+200 url=http://127.0.0.1:8080/api/history?tf=15m&format=columnar&limit=1000&endTimeMs=1798709245682
+tf=30m http=
+200 url=http://127.0.0.1:8080/api/history?tf=30m&format=columnar&limit=1000&endTimeMs=1798709245682

@@ -1,0 +1,5 @@
+http://127.0.0.1:8080/api/history?tf=1m&format=columnar&limit=1000&endTimeMs=1798709245682
+http://127.0.0.1:8080/api/history?tf=3m&format=columnar&limit=1000&endTimeMs=1798709245682
+http://127.0.0.1:8080/api/history?tf=5m&format=columnar&limit=1000&endTimeMs=1798709245682
+http://127.0.0.1:8080/api/history?tf=15m&format=columnar&limit=1000&endTimeMs=1798709245682
+http://127.0.0.1:8080/api/history?tf=30m&format=columnar&limit=1000&endTimeMs=1798709245682
