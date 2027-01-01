@@ -2036,6 +2036,120 @@ async function main() {
     const after = StarLens.getEvaluatedDefinition();
     assert.strictEqual(after.clauses.length, 1);
     assert.strictEqual(after.clauses[0].side, 'up');
+    assert.ok(after.expression && after.expression.op === 'all_of');
+  });
+
+  await test('evaluated definition keeps the submitted nested expression after draft edits', async () => {
+    let submitted = null;
+    StarLens._resetForTests();
+    StarLens.init({
+      fetchEval: async (req) => {
+        submitted = req;
+        return {
+          source: req.source,
+          parentId: 'parent-any',
+          population: 4,
+          lensPass: 3,
+          pass: [{ index: 0, decisionAt: 1, side: 'up' }],
+          numbers: [],
+          events: [],
+        };
+      },
+    });
+    const nested = {
+      op: 'all_of',
+      children: [
+        {
+          op: 'any_of',
+          children: [
+            { clause: { kind: 'side', side: 'up' } },
+            { clause: { kind: 'side', side: 'down' } },
+          ],
+        },
+      ],
+    };
+    StarLens.applyDraftPayload({ source: 'up', clauses: [], expression: nested });
+    await StarLens.evaluate();
+    assert.ok(submitted && submitted.expression && submitted.expression.children[0].op === 'any_of');
+    const ev = StarLens.getEvaluatedDefinition();
+    assert.strictEqual(ev.source, 'up');
+    assert.strictEqual(ev.parentId, 'parent-any');
+    assert.strictEqual(ev.expression.children[0].op, 'any_of');
+    StarLens.applyDraftPayload({
+      source: 'all',
+      clauses: [{ kind: 'side', side: 'up' }],
+      expression: { op: 'all_of', children: [{ clause: { kind: 'side', side: 'up' } }] },
+    });
+    const after = StarLens.getEvaluatedDefinition();
+    assert.strictEqual(after.source, 'up');
+    assert.strictEqual(after.expression.children[0].op, 'any_of');
+    assert.strictEqual(after.expression.children[0].children.length, 2);
+  });
+
+  await test('failed evaluate does not replace the last successful definition', async () => {
+    let fail = false;
+    StarLens._resetForTests();
+    StarLens.init({
+      fetchEval: async (req) => {
+        if (fail) return null;
+        return {
+          source: req.source,
+          parentId: 'parent-ok',
+          population: 2,
+          lensPass: 1,
+          pass: [{ index: 0, decisionAt: 1, side: 'up' }],
+          numbers: [],
+          events: [],
+        };
+      },
+    });
+    StarLens.setDraftClauses([{ kind: 'side', side: 'up' }]);
+    await StarLens.evaluate();
+    fail = true;
+    StarLens.setDraftClauses([{ kind: 'side', side: 'down' }]);
+    await StarLens.evaluate();
+    const ev = StarLens.getEvaluatedDefinition();
+    assert.strictEqual(ev.parentId, 'parent-ok');
+    assert.strictEqual(ev.clauses[0].side, 'up');
+  });
+
+  await test('evaluate snapshot uses the submitted expression, not a later draft', async () => {
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    StarLens._resetForTests();
+    StarLens.init({
+      fetchEval: async (req) => {
+        await gate;
+        return {
+          source: req.source,
+          parentId: 'parent-async',
+          population: 2,
+          lensPass: 1,
+          pass: [{ index: 0, decisionAt: 1, side: 'up' }],
+          numbers: [],
+          events: [],
+          submitted: req.expression,
+        };
+      },
+    });
+    StarLens.applyDraftPayload({
+      source: 'all',
+      clauses: [],
+      expression: {
+        op: 'any_of',
+        children: [
+          { clause: { kind: 'side', side: 'up' } },
+          { clause: { kind: 'side', side: 'down' } },
+        ],
+      },
+    });
+    const pending = StarLens.evaluate();
+    StarLens.setDraftClauses([{ kind: 'status', status: 'survived' }]);
+    release();
+    await pending;
+    const ev = StarLens.getEvaluatedDefinition();
+    assert.strictEqual(ev.expression.op, 'any_of');
+    assert.strictEqual(ev.parentId, 'parent-async');
   });
 
   await test('MFE % and MAE % UI uses percentage points, stored bound stays a fraction', () => {

@@ -186,6 +186,55 @@ test('closed view PnL percent uses packed notional, not a new formula', () => {
   assert.ok(html.includes('-3.68%'));
 });
 
+test('scoped microscope explain uses the selected run definition, not the live Lens draft', () => {
+  SI._resetForTests();
+  const nested = {
+    op: 'any_of',
+    children: [
+      { clause: { kind: 'side', side: 'up' } },
+      { clause: { kind: 'side', side: 'down' } },
+    ],
+  };
+  SI.armBacktestExecution(closed, {
+    pack: {
+      parentId: 'run-parent',
+      lens: {
+        source: 'discovery',
+        clauses: [{ kind: 'side', side: 'up' }, { kind: 'side', side: 'down' }],
+        expression: nested,
+      },
+      trades: [{ tradeId: 'T1', starRef: { index: 4 }, result: 'Loss', entryNotional: 10000 }],
+    },
+    runId: 'r-nested',
+  });
+  const def = SI.getExplainDefinition();
+  assert.strictEqual(def.source, 'discovery');
+  assert.strictEqual(def.parentId, 'run-parent');
+  assert.strictEqual(def.expression.op, 'any_of');
+  assert.strictEqual(def.expression.children.length, 2);
+  SI.armBacktestExecution(closed, {
+    pack: {
+      parentId: 'legacy-parent',
+      lens: {
+        source: 'all',
+        clauses: [{ kind: 'side', side: 'up' }],
+      },
+      trades: [{ tradeId: 'T1', starRef: { index: 4 }, result: 'Loss', entryNotional: 10000 }],
+    },
+    runId: 'r-legacy',
+  });
+  const legacy = SI.getExplainDefinition();
+  assert.strictEqual(legacy.parentId, 'legacy-parent');
+  assert.strictEqual(legacy.expression, null);
+  assert.strictEqual(legacy.clauses[0].side, 'up');
+  SI.armBacktestExecution(closed, {
+    pack: { trades: [{ tradeId: 'T1', starRef: { index: 4 } }] },
+    runId: 'r-missing',
+  });
+  assert.strictEqual(SI.getExplainDefinition(), null);
+  SI.clearBacktestExecution();
+});
+
 test('Path is not an independent fold; primary folds persist', () => {
   const src = fs.readFileSync(path.join(__dirname, 'ui/star-inspection-panel.js'), 'utf8');
   assert.ok(!src.includes("fold('path'"));

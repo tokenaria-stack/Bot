@@ -4189,12 +4189,13 @@ const StarLens = (() => {
     state.viewTo = range.to;
     const source = state.source;
     const clauses = (state.draftClauses || []).map(cloneClause);
+    const expression = cloneNode(state.draftExpr);
     const seq = ++state.seq;
     paintEvalPending(root);
     const body = await fetchEval({
       source: source,
       clauses: clauses,
-      expression: state.draftExpr,
+      expression: expression,
       selectedField: state.selectedField,
       viewFrom: state.viewFrom,
       viewTo: state.viewTo,
@@ -4210,7 +4211,7 @@ const StarLens = (() => {
       source: body.source || source,
       parentId: body.parentId || '',
       clauses: clauses.map(cloneClause),
-      expression: state.draftExpr,
+      expression: cloneNode(expression),
     };
     if (typeof StarResearch !== 'undefined' && typeof StarResearch.setWalk === 'function') {
       StarResearch.setWalk((body.pass || []).map((m) => m.index));
@@ -5204,6 +5205,7 @@ const StarLens = (() => {
       source: ev.source || '',
       parentId: ev.parentId || '',
       clauses: (ev.clauses || []).map(cloneClause),
+      expression: ev.expression ? cloneNode(ev.expression) : null,
     };
   }
 

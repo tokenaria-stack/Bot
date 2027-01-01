@@ -382,10 +382,36 @@ const StarInspection = (() => {
     });
   }
 
+  function cloneDef(value) {
+    return value == null ? null : JSON.parse(JSON.stringify(value));
+  }
+
+  function lensExplainDefinition() {
+    if (typeof StarLens !== 'undefined' && typeof StarLens.getEvaluatedDefinition === 'function') {
+      return StarLens.getEvaluatedDefinition();
+    }
+    return null;
+  }
+
+  function runExplainDefinition() {
+    if (!backtestCtx || !backtestCtx.scoped) return null;
+    const lens = backtestCtx.lens;
+    if (!lens) return null;
+    return {
+      source: lens.source || 'all',
+      parentId: backtestCtx.parentId || '',
+      clauses: Array.isArray(lens.clauses) ? cloneDef(lens.clauses) : [],
+      expression: lens.expression ? cloneDef(lens.expression) : null,
+    };
+  }
+
+  function getExplainDefinition() {
+    if (backtestCtx && backtestCtx.scoped) return runExplainDefinition();
+    return lensExplainDefinition();
+  }
+
   async function fetchExplain(index) {
-    const def = typeof StarLens !== 'undefined' && typeof StarLens.getEvaluatedDefinition === 'function'
-      ? StarLens.getEvaluatedDefinition()
-      : null;
+    const def = getExplainDefinition();
     if (!def) return null;
     const res = await fetch('/api/research/star-lens/explain', {
       method: 'POST',
@@ -578,6 +604,8 @@ const StarInspection = (() => {
       ordinal: meta && meta.ordinal != null ? Number(meta.ordinal) : null,
       color: meta && meta.color ? String(meta.color) : '',
       byIndex: byIndex,
+      parentId: pack && pack.parentId ? String(pack.parentId) : '',
+      lens: pack && pack.lens ? cloneDef(pack.lens) : null,
     };
     return seq;
   }
@@ -953,6 +981,7 @@ const StarInspection = (() => {
     Conditions,
     armBacktestExecution, clearBacktestExecution, syncBacktestExecution,
     getBacktestExecution, backtestExecutionHtml, pathTone, fmtSigned, FOLD_KEY,
+    getExplainDefinition,
     _resetForTests() {
       foldMemory = null;
       lastBody = null;

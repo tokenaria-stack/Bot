@@ -126,6 +126,23 @@ func TestNestedExprExample(t *testing.T) {
 	if got.LensPass != 2 {
 		t.Fatalf("nested %d", got.LensPass)
 	}
+	root, views, err := ExplainExpr(rows[0], expr, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if root != VerdictPass {
+		t.Fatalf("any-of member root %s", root)
+	}
+	if len(views) != 3 {
+		t.Fatalf("views %d", len(views))
+	}
+	flat, _, err := ExplainExpr(rows[0], ExprFromClauses(expr.Flatten()), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if flat == VerdictPass {
+		t.Fatal("flattened AND must not be used as the nested explanation")
+	}
 }
 
 func TestFlatAllOfMatchesEvaluate(t *testing.T) {
