@@ -27,26 +27,27 @@ func (e Error) Error() string {
 }
 
 type Request struct {
-	Source            string            `json:"source"`
-	Clauses           []starlens.Clause `json:"clauses"`
-	Expression        *starlens.Expr    `json:"expression,omitempty"`
-	Symbol            string            `json:"symbol"`
-	Market            string            `json:"market"`
-	ExecutionInterval string            `json:"executionInterval"`
-	TargetR           int               `json:"targetR"`
-	SizingMode        string            `json:"sizingMode"`
+	Source             string            `json:"source"`
+	Clauses            []starlens.Clause `json:"clauses"`
+	Expression         *starlens.Expr    `json:"expression,omitempty"`
+	ValidationContext  string            `json:"validationContext,omitempty"`
+	Symbol             string            `json:"symbol"`
+	Market             string            `json:"market"`
+	ExecutionInterval  string            `json:"executionInterval"`
+	TargetR            int               `json:"targetR"`
+	SizingMode         string            `json:"sizingMode"`
 	Qty                float64           `json:"qty"`
 	RiskFraction       float64           `json:"riskFraction"`
 	AllocationFraction float64           `json:"allocationFraction"`
 	StartingEquity     float64           `json:"startingEquity"`
 	HoldBars           int               `json:"holdBars"`
-	ConcurrentMode    string            `json:"concurrentMode"`
-	TakerRate         float64           `json:"takerRate"`
-	EntrySlippageBps  float64           `json:"entrySlippageBps"`
-	ExitSlippageBps   float64           `json:"exitSlippageBps"`
-	PeriodFromMs      int64             `json:"periodFromMs"`
-	PeriodToMs        int64             `json:"periodToMs"`
-	PeriodPreset      string            `json:"periodPreset,omitempty"`
+	ConcurrentMode     string            `json:"concurrentMode"`
+	TakerRate          float64           `json:"takerRate"`
+	EntrySlippageBps   float64           `json:"entrySlippageBps"`
+	ExitSlippageBps    float64           `json:"exitSlippageBps"`
+	PeriodFromMs       int64             `json:"periodFromMs"`
+	PeriodToMs         int64             `json:"periodToMs"`
+	PeriodPreset       string            `json:"periodPreset,omitempty"`
 }
 
 const (
@@ -86,9 +87,10 @@ type ReturnPoint struct {
 }
 
 type LensSnapshot struct {
-	Source     string            `json:"source"`
-	Clauses    []starlens.Clause `json:"clauses"`
-	Expression *starlens.Expr    `json:"expression,omitempty"`
+	Source            string            `json:"source"`
+	Clauses           []starlens.Clause `json:"clauses"`
+	Expression        *starlens.Expr    `json:"expression,omitempty"`
+	ValidationContext string            `json:"validationContext,omitempty"`
 }
 
 type Pack struct {
@@ -145,8 +147,28 @@ func LoadKlines(symbol, interval string, fromMs, toMs int64) ([]exchange.Kline, 
 	return out, nil
 }
 
+func validateStrategyEntryRequest(req Request) error {
+	ctx, err := starlens.NormalizeValidationContext(req.ValidationContext)
+	if err != nil {
+		return Error{Code: "invalid_request", Message: err.Error()}
+	}
+	if ctx != starlens.ContextStrategyEntry {
+		return nil
+	}
+	if req.Expression == nil {
+		return Error{Code: "evaluate", Message: "starlens: empty group"}
+	}
+	if err := req.Expression.ValidateStrategyEntry(); err != nil {
+		return Error{Code: "evaluate", Message: err.Error()}
+	}
+	return nil
+}
+
 func Execute(req Request, sess *Session, deps Deps) (Pack, error) {
 	if err := validateBacktestRequest(req); err != nil {
+		return Pack{}, err
+	}
+	if err := validateStrategyEntryRequest(req); err != nil {
 		return Pack{}, err
 	}
 	periodFrom, periodTo, preset, err := resolvePeriod(req, deps)
@@ -421,23 +443,23 @@ func assertWarmupAndWindow(k15 []exchange.Kline, warmupFrom int64, warmupN int, 
 
 func executionSpec(req Request, parent starlens.Population, periodFrom, tip int64) starbacktest.Spec {
 	s := starbacktest.Spec{
-		Symbol:            req.Symbol,
-		Market:            starbacktest.MarketUSDMfutures,
-		ExecutionInterval: req.ExecutionInterval,
-		MembershipID:      parent.ID,
-		ParentID:          parent.ParentID,
-		TargetR:           req.TargetR,
+		Symbol:             req.Symbol,
+		Market:             starbacktest.MarketUSDMfutures,
+		ExecutionInterval:  req.ExecutionInterval,
+		MembershipID:       parent.ID,
+		ParentID:           parent.ParentID,
+		TargetR:            req.TargetR,
 		SizingMode:         req.SizingMode,
 		Qty:                req.Qty,
 		RiskFraction:       req.RiskFraction,
 		AllocationFraction: req.AllocationFraction,
 		HoldBars:           req.HoldBars,
 		ConcurrentMode:     req.ConcurrentMode,
-		TakerRate:         req.TakerRate,
-		EntrySlippageBps:  req.EntrySlippageBps,
-		ExitSlippageBps:   req.ExitSlippageBps,
-		DataFromMs:        periodFrom,
-		DataToMs:          tip,
+		TakerRate:          req.TakerRate,
+		EntrySlippageBps:   req.EntrySlippageBps,
+		ExitSlippageBps:    req.ExitSlippageBps,
+		DataFromMs:         periodFrom,
+		DataToMs:           tip,
 	}
 	if req.Market != "" {
 		s.Market = req.Market
@@ -534,7 +556,7 @@ func packReturnSeries(start float64, eq []starbacktest.EquityPoint) ([]ReturnPoi
 }
 
 func snapshotLens(req Request) (LensSnapshot, error) {
-	raw, err := json.Marshal(LensSnapshot{Source: req.Source, Clauses: req.Clauses, Expression: req.Expression})
+	raw, err := json.Marshal(LensSnapshot{Source: req.Source, Clauses: req.Clauses, Expression: req.Expression, ValidationContext: req.ValidationContext})
 	if err != nil {
 		return LensSnapshot{}, Error{Code: "invalid_request", Message: "lens snapshot"}
 	}

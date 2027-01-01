@@ -2075,6 +2075,9 @@ async function main() {
     assert.strictEqual(ev.source, 'up');
     assert.strictEqual(ev.parentId, 'parent-any');
     assert.strictEqual(ev.expression.children[0].op, 'any_of');
+    assert.ok(ev.expression.id);
+    assert.ok(ev.expression.children[0].id);
+    assert.strictEqual(ev.validationContext, 'lens');
     StarLens.applyDraftPayload({
       source: 'all',
       clauses: [{ kind: 'side', side: 'up' }],

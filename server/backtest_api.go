@@ -64,12 +64,16 @@ func liveEvaluatePass(req backtest.Request) ([]starlens.StarRef, starlens.Popula
 	if err != nil {
 		return nil, starlens.Population{}, backtest.Error{Code: "evaluate", Message: err.Error()}
 	}
-	expr, clauses, err := requestExpr(req.Expression, req.Clauses)
+	ctx, err := starlens.NormalizeValidationContext(req.ValidationContext)
+	if err != nil {
+		return nil, starlens.Population{}, backtest.Error{Code: "evaluate", Message: err.Error()}
+	}
+	expr, clauses, err := requestExprContext(req.Expression, req.Clauses, ctx)
 	if err != nil {
 		return nil, starlens.Population{}, backtest.Error{Code: "evaluate", Message: err.Error()}
 	}
 	src := lensSourceFor(clauses)
-	got, err := starlens.EvaluateExprSource(parent, store.rows, expr, src)
+	got, err := starlens.EvaluateExprSourceContext(parent, store.rows, expr, src, ctx)
 	if err != nil {
 		return nil, starlens.Population{}, backtest.Error{Code: "evaluate", Message: err.Error()}
 	}

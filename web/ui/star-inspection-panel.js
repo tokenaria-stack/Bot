@@ -402,6 +402,7 @@ const StarInspection = (() => {
       parentId: backtestCtx.parentId || '',
       clauses: Array.isArray(lens.clauses) ? cloneDef(lens.clauses) : [],
       expression: lens.expression ? cloneDef(lens.expression) : null,
+      validationContext: lens.validationContext || backtestCtx.validationContext || '',
     };
   }
 
@@ -420,6 +421,7 @@ const StarInspection = (() => {
         source: def.source || 'all',
         clauses: def.clauses || [],
         expression: def.expression || null,
+        validationContext: def.validationContext || '',
         index: index,
       }),
     });
@@ -606,6 +608,7 @@ const StarInspection = (() => {
       byIndex: byIndex,
       parentId: pack && pack.parentId ? String(pack.parentId) : '',
       lens: pack && pack.lens ? cloneDef(pack.lens) : null,
+      validationContext: pack && pack.lens && pack.lens.validationContext ? String(pack.lens.validationContext) : '',
     };
     return seq;
   }

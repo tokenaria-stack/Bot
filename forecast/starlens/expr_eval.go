@@ -4,6 +4,7 @@ import "fmt"
 
 // NodeReport is one expression node's membership against the parent.
 type NodeReport struct {
+	ID         string    `json:"id,omitempty"`
 	Path       string    `json:"path"`
 	Op         string    `json:"op,omitempty"`
 	Clause     *Clause   `json:"clause,omitempty"`
@@ -29,7 +30,12 @@ func EvaluateExpr(parent Population, table []Row, expr Expr) (ExprResult, error)
 
 // EvaluateExprSource is EvaluateExpr with a closed RSX series.
 func EvaluateExprSource(parent Population, table []Row, expr Expr, src ClosedRSXSource) (ExprResult, error) {
-	if err := expr.validate(true); err != nil {
+	return EvaluateExprSourceContext(parent, table, expr, src, ContextLens)
+}
+
+// EvaluateExprSourceContext evaluates with an explicit validation context.
+func EvaluateExprSourceContext(parent Population, table []Row, expr Expr, src ClosedRSXSource, ctx string) (ExprResult, error) {
+	if err := expr.validateContext(true, ctx); err != nil {
 		return ExprResult{}, err
 	}
 	clauses := expr.Flatten()
@@ -170,7 +176,7 @@ func collectPass(n Expr, path string, row Row, src ClosedRSXSource, cache map[st
 }
 
 func reportNodes(n Expr, path string, table []Row, nodePass map[string][]int) []NodeReport {
-	rep := NodeReport{Path: path, Count: len(nodePass[path]), Pass: refsOf(table, nodePass[path])}
+	rep := NodeReport{ID: n.ID, Path: path, Count: len(nodePass[path]), Pass: refsOf(table, nodePass[path])}
 	if n.isLeaf() {
 		c := *n.Clause
 		rep.Clause = &c
@@ -220,26 +226,71 @@ func itoa(n int) string {
 	return fmt.Sprintf("%d", n)
 }
 
+// NodeExplain is one expression node's verdict for one candidate.
+type NodeExplain struct {
+	ID     string  `json:"id,omitempty"`
+	Path   string  `json:"path"`
+	Op     string  `json:"op,omitempty"`
+	Clause *Clause `json:"clause,omitempty"`
+	Result string  `json:"result"`
+}
+
 // ExplainExpr reports the root verdict and each leaf clause view.
 func ExplainExpr(row Row, expr Expr, src ClosedRSXSource) (string, []ClauseView, error) {
-	if err := expr.validate(true); err != nil {
-		return "", nil, err
+	root, views, _, err := ExplainExprContext(row, expr, src, ContextLens)
+	return root, views, err
+}
+
+// ExplainExprContext explains one candidate under an explicit validation context.
+func ExplainExprContext(row Row, expr Expr, src ClosedRSXSource, ctx string) (string, []ClauseView, []NodeExplain, error) {
+	if err := expr.validateContext(true, ctx); err != nil {
+		return "", nil, nil, err
 	}
 	clauses := expr.Flatten()
 	if err := requireClosedRSX(clauses, src); err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
 	cache := map[string]string{}
 	n := 0
 	root, err := evalNode(expr, "r", row, src, cache, &n)
 	if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
 	views, err := ExplainSource(row, clauses, src)
 	if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
-	return root, views, nil
+	nodes, err := explainNodes(expr, "r", row, src, cache)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	return root, views, nodes, nil
+}
+
+func explainNodes(n Expr, path string, row Row, src ClosedRSXSource, cache map[string]string) ([]NodeExplain, error) {
+	dummy := 0
+	result, err := evalNode(n, path, row, src, cache, &dummy)
+	if err != nil {
+		return nil, err
+	}
+	rep := NodeExplain{ID: n.ID, Path: path, Result: result}
+	if n.isLeaf() {
+		c := *n.Clause
+		rep.Clause = &c
+	} else {
+		rep.Op = n.Op
+	}
+	out := []NodeExplain{rep}
+	if n.isGroup() {
+		for i := range n.Children {
+			kids, err := explainNodes(n.Children[i], path+"."+itoa(i), row, src, cache)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, kids...)
+		}
+	}
+	return out, nil
 }
 
 // CombineVerdict is the three-valued group rule.

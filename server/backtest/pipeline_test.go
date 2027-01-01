@@ -219,9 +219,10 @@ func TestSnapshotLensIndependentOfRequest(t *testing.T) {
 		Clauses: []starlens.Clause{{
 			Kind: starlens.KindContinuous, Field: "mfe", Cmp: ">=", Bound: 0.2, MinStepDelta: &delta,
 		}},
-		Expression: &starlens.Expr{Op: starlens.OpAllOf, Children: []starlens.Expr{
-			{Clause: &starlens.Clause{Kind: starlens.KindSide, Side: "up"}},
+		Expression: &starlens.Expr{ID: "g1", Op: starlens.OpAllOf, Children: []starlens.Expr{
+			{ID: "c1", Clause: &starlens.Clause{Kind: starlens.KindSide, Side: "up"}},
 		}},
+		ValidationContext: starlens.ContextLens,
 	}
 	snap, err := snapshotLens(req)
 	if err != nil {
@@ -237,6 +238,12 @@ func TestSnapshotLensIndependentOfRequest(t *testing.T) {
 	if snap.Expression == nil || snap.Expression.Children[0].Clause.Side != "up" {
 		t.Fatalf("%+v", snap.Expression)
 	}
+	if snap.Expression.ID != "g1" || snap.Expression.Children[0].ID != "c1" {
+		t.Fatalf("ids %+v", snap.Expression)
+	}
+	if snap.ValidationContext != starlens.ContextLens {
+		t.Fatalf("context %q", snap.ValidationContext)
+	}
 	raw, err := json.Marshal(snap)
 	if err != nil {
 		t.Fatal(err)
@@ -248,6 +255,26 @@ func TestSnapshotLensIndependentOfRequest(t *testing.T) {
 	again, _ := json.Marshal(round)
 	if string(again) != string(raw) {
 		t.Fatalf("round-trip\n%s\n%s", raw, again)
+	}
+}
+
+func TestExecuteRejectsInvalidStrategyEntryBeforeEvaluate(t *testing.T) {
+	req, k15, tip := coveredRequest(t)
+	req.ValidationContext = starlens.ContextStrategyEntry
+	empty := starlens.Expr{ID: "g1", Op: starlens.OpAllOf}
+	req.Expression = &empty
+	called := false
+	deps := pipeDeps(k15, tip, nil, okRun)
+	deps.Evaluate = func(Request) ([]starlens.StarRef, starlens.Population, error) {
+		called = true
+		return []starlens.StarRef{{Index: 0, DecisionAt: 1, Side: "up"}}, starlens.Population{ID: "all"}, nil
+	}
+	_, err := Execute(req, &Session{}, deps)
+	if err == nil {
+		t.Fatal("invalid strategy entry must fail closed")
+	}
+	if called {
+		t.Fatal("Evaluate must not run for an invalid Strategy Entry")
 	}
 }
 

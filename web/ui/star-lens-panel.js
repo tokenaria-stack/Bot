@@ -4212,6 +4212,7 @@ const StarLens = (() => {
       parentId: body.parentId || '',
       clauses: clauses.map(cloneClause),
       expression: cloneNode(expression),
+      validationContext: 'lens',
     };
     if (typeof StarResearch !== 'undefined' && typeof StarResearch.setWalk === 'function') {
       StarResearch.setWalk((body.pass || []).map((m) => m.index));
@@ -5206,6 +5207,7 @@ const StarLens = (() => {
       parentId: ev.parentId || '',
       clauses: (ev.clauses || []).map(cloneClause),
       expression: ev.expression ? cloneNode(ev.expression) : null,
+      validationContext: ev.validationContext || 'lens',
     };
   }
 

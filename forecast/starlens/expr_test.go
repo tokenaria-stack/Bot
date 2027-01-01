@@ -243,6 +243,149 @@ func TestExprIdentityAndLegacySave(t *testing.T) {
 	}
 }
 
+func withID(e Expr, id string) Expr {
+	e.ID = id
+	return e
+}
+
+func TestRepeatedInstancesAcceptedAndReportedSeparately(t *testing.T) {
+	rows := sideRows()
+	parent, err := OutcomeUniverse(rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expr := withID(AllOf(
+		withID(CondExpr(Side("up")), "c1"),
+		withID(CondExpr(Side("up")), "c2"),
+	), "g1")
+	got, err := EvaluateExpr(parent, rows, expr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.LensPass != 2 {
+		t.Fatalf("pass %d", got.LensPass)
+	}
+	ids := map[string]int{}
+	for _, n := range got.Nodes {
+		if n.ID == "" {
+			t.Fatalf("missing id %+v", n)
+		}
+		ids[n.ID] = n.Count
+	}
+	if ids["c1"] != 2 || ids["c2"] != 2 || ids["g1"] != 2 {
+		t.Fatalf("ids %+v", ids)
+	}
+	if err := expr.ValidateStrategyEntry(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestStrategyEntryRejectsIncompleteAndBadIDs(t *testing.T) {
+	empty := withID(AllOf(), "g1")
+	if err := empty.ValidateStrategyEntry(); err == nil {
+		t.Fatal("empty root")
+	}
+	nested := withID(AllOf(withID(AnyOf(), "g2")), "g1")
+	if err := nested.ValidateStrategyEntry(); err == nil {
+		t.Fatal("empty nested")
+	}
+	missing := AllOf(CondExpr(Side("up")))
+	if err := missing.ValidateStrategyEntry(); err == nil {
+		t.Fatal("missing id")
+	}
+	dup := withID(AllOf(withID(CondExpr(Side("up")), "same"), withID(CondExpr(Side("down")), "same")), "g1")
+	if err := dup.ValidateStrategyEntry(); err == nil {
+		t.Fatal("duplicate id")
+	}
+	if _, err := EvaluateExprSourceContext(Population{}, nil, empty, nil, ContextStrategyEntry); err == nil {
+		t.Fatal("strategy evaluate must fail closed")
+	}
+}
+
+func TestLensEmptyRootStillPassesParent(t *testing.T) {
+	rows := sideRows()
+	parent, err := OutcomeUniverse(rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := EvaluateExpr(parent, rows, AllOf())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.LensPass != len(parent.Members) {
+		t.Fatalf("pass-through %d", got.LensPass)
+	}
+}
+
+func TestLensHistoricalExpressionWithoutIDsStillEvaluates(t *testing.T) {
+	rows := sideRows()
+	parent, err := OutcomeUniverse(rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := EvaluateExpr(parent, rows, AnyOf(CondExpr(Side("up")), CondExpr(Side("down"))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.LensPass != 3 {
+		t.Fatalf("legacy any %d", got.LensPass)
+	}
+}
+
+func TestPopulationIDIgnoresNodeIDs(t *testing.T) {
+	rows := sideRows()
+	parent, err := OutcomeUniverse(rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain := AnyOf(CondExpr(Side("up")), CondExpr(Side("down")))
+	named := withID(AnyOf(withID(CondExpr(Side("up")), "a"), withID(CondExpr(Side("down")), "b")), "g")
+	id1, err := ChildIDExpr(parent, plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id2, err := ChildIDExpr(parent, named)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id1 != id2 {
+		t.Fatal("node ids must not change population identity")
+	}
+	if named.ID != "g" || named.Children[0].ID != "a" || named.Children[1].ID != "b" {
+		t.Fatalf("hashing mutated node ids %+v", named)
+	}
+	dir := t.TempDir()
+	saved, err := SaveChildExprSource(parent, rows, named, filepath.Join(dir, "ids.json"), time.Unix(5, 0).UTC(), "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Expression == nil || saved.Expression.ID != "g" || saved.Expression.Children[0].ID != "a" {
+		t.Fatalf("saved expression lost ids %+v", saved.Expression)
+	}
+}
+
+func TestExplainNodesCarryInstanceIDs(t *testing.T) {
+	rows := sideRows()
+	expr := withID(AnyOf(
+		withID(CondExpr(Side("up")), "c1"),
+		withID(CondExpr(Side("down")), "c2"),
+	), "g1")
+	root, _, nodes, err := ExplainExprContext(rows[0], expr, nil, ContextLens)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if root != VerdictPass {
+		t.Fatalf("root %s", root)
+	}
+	seen := map[string]string{}
+	for _, n := range nodes {
+		seen[n.ID] = n.Result
+	}
+	if seen["g1"] != VerdictPass || seen["c1"] != VerdictPass || seen["c2"] != VerdictFail {
+		t.Fatalf("%+v", seen)
+	}
+}
+
 func TestLeafEvalOncePerStar(t *testing.T) {
 	rows := sideRows()[:1]
 	cache := map[string]string{}

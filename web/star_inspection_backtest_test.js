@@ -202,6 +202,7 @@ test('scoped microscope explain uses the selected run definition, not the live L
         source: 'discovery',
         clauses: [{ kind: 'side', side: 'up' }, { kind: 'side', side: 'down' }],
         expression: nested,
+        validationContext: 'lens',
       },
       trades: [{ tradeId: 'T1', starRef: { index: 4 }, result: 'Loss', entryNotional: 10000 }],
     },
@@ -212,6 +213,7 @@ test('scoped microscope explain uses the selected run definition, not the live L
   assert.strictEqual(def.parentId, 'run-parent');
   assert.strictEqual(def.expression.op, 'any_of');
   assert.strictEqual(def.expression.children.length, 2);
+  assert.strictEqual(def.validationContext, 'lens');
   SI.armBacktestExecution(closed, {
     pack: {
       parentId: 'legacy-parent',

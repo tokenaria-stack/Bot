@@ -407,12 +407,13 @@ func (d *DashboardServer) handleStarLensCatalog(w http.ResponseWriter, r *http.R
 }
 
 type lensEvalRequest struct {
-	Source        string            `json:"source"`
-	Clauses       []starlens.Clause `json:"clauses"`
-	Expression    *starlens.Expr    `json:"expression,omitempty"`
-	SelectedField string            `json:"selectedField"`
-	ViewFrom      int64             `json:"viewFrom"`
-	ViewTo        int64             `json:"viewTo"`
+	Source            string            `json:"source"`
+	Clauses           []starlens.Clause `json:"clauses"`
+	Expression        *starlens.Expr    `json:"expression,omitempty"`
+	SelectedField     string            `json:"selectedField"`
+	ViewFrom          int64             `json:"viewFrom"`
+	ViewTo            int64             `json:"viewTo"`
+	ValidationContext string            `json:"validationContext,omitempty"`
 }
 
 type lensHistBin struct {
@@ -529,13 +530,18 @@ func (d *DashboardServer) handleStarLensEvaluate(w http.ResponseWriter, r *http.
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	expr, clauses, err := requestExpr(req.Expression, req.Clauses)
+	ctx, err := starlens.NormalizeValidationContext(req.ValidationContext)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	expr, clauses, err := requestExprContext(req.Expression, req.Clauses, ctx)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	src := lensSourceFor(clauses)
-	got, err := starlens.EvaluateExprSource(parent, store.rows, expr, src)
+	got, err := starlens.EvaluateExprSourceContext(parent, store.rows, expr, src, ctx)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -635,18 +641,41 @@ func retainedPct(pass, parent int) float64 {
 }
 
 func requestExpr(expr *starlens.Expr, clauses []starlens.Clause) (starlens.Expr, []starlens.Clause, error) {
+	return requestExprContext(expr, clauses, starlens.ContextLens)
+}
+
+func requestExprContext(expr *starlens.Expr, clauses []starlens.Clause, ctx string) (starlens.Expr, []starlens.Clause, error) {
+	ctx, err := starlens.NormalizeValidationContext(ctx)
+	if err != nil {
+		return starlens.Expr{}, nil, err
+	}
 	if expr != nil {
+		if err := exprValidateContext(*expr, ctx); err != nil {
+			return starlens.Expr{}, nil, err
+		}
 		flat := expr.Flatten()
 		return *expr, flat, nil
 	}
-	return starlens.ExprFromClauses(clauses), clauses, nil
+	got := starlens.ExprFromClauses(clauses)
+	if err := exprValidateContext(got, ctx); err != nil {
+		return starlens.Expr{}, nil, err
+	}
+	return got, clauses, nil
+}
+
+func exprValidateContext(expr starlens.Expr, ctx string) error {
+	if ctx == starlens.ContextStrategyEntry {
+		return expr.ValidateStrategyEntry()
+	}
+	return nil
 }
 
 type lensExplainRequest struct {
-	Source     string            `json:"source"`
-	Clauses    []starlens.Clause `json:"clauses"`
-	Expression *starlens.Expr    `json:"expression,omitempty"`
-	Index      int               `json:"index"`
+	Source            string            `json:"source"`
+	Clauses           []starlens.Clause `json:"clauses"`
+	Expression        *starlens.Expr    `json:"expression,omitempty"`
+	Index             int               `json:"index"`
+	ValidationContext string            `json:"validationContext,omitempty"`
 }
 
 func (d *DashboardServer) handleStarLensExplain(w http.ResponseWriter, r *http.Request) {
@@ -677,12 +706,17 @@ func (d *DashboardServer) handleStarLensExplain(w http.ResponseWriter, r *http.R
 		return
 	}
 	row := store.rows[req.Index]
-	expr, clauses, err := requestExpr(req.Expression, req.Clauses)
+	ctx, err := starlens.NormalizeValidationContext(req.ValidationContext)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	root, views, err := starlens.ExplainExpr(row, expr, lensSourceFor(clauses))
+	expr, clauses, err := requestExprContext(req.Expression, req.Clauses, ctx)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	root, views, nodes, err := starlens.ExplainExprContext(row, expr, lensSourceFor(clauses), ctx)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -699,6 +733,7 @@ func (d *DashboardServer) handleStarLensExplain(w http.ResponseWriter, r *http.R
 		"inLens":     inParent && root == starlens.VerdictPass,
 		"root":       root,
 		"clauses":    views,
+		"nodes":      nodes,
 	})
 }
 
