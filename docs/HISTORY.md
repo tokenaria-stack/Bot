@@ -10,6 +10,10 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ---
 
+## STRATEGY-BUILDER-CONTRACTS-V1
+
+- Operator accepted freeze as specification: Strategy Builder Contracts V1. Audit remains historical evidence. Lens research, Strategy Builder composition, Backtester execution, and Microscope inspection stay separate. Recursive All/Any retained; `Expr` identity/validation may change later. Lens empty-root pass-through preserved. Incomplete Entry cannot admit the universe. Named universes reuse Lens parents; name is not identity. Preview is Entry only. Exit composition allowed, execution inactive. No source change. Next named chapter: Microscope frozen-definition transport. Checkpoint SHA recorded after the freeze commit.
+
 ## LENS-DIV-FRACTAL-LOOKUP-1
 
 - Operator accepted freeze: Lens Div Fractal A/B/C with one `FractalFacts` per certified series; shared `fractalPrep` six class/direction lists; confirmation index by binary search; per-Star newest `E ≤ T` upper bound; eligibility `0 ≤ T−E ≤ N`; newest-event wins with no older fallback; research cache identity (market, span First/Last/AsOf, timeframe, research RSX fingerprint). Live chart RSX settings are not the Lens cache key. **Cache limitation:** no kline content-version token; in-place SQLite repair under the same identity can reuse RAM until process restart. Tests: `go test ./forecast/starlens/ -count=1 -run FractalDiv` PASS; targeted server Lens cache tests PASS (`navigator_n3_1_pack_test.go` omitted; full `./server/` still blocked). Population 8000 Stars / 76 facts / Div C N=8: 3.93 ms; `BenchmarkFractalDivCLookup` ~3.66 ms/op (Apple M1). Manual: full population evaluates quickly. Checkpoint `b3eac96`.

@@ -9,6 +9,18 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 ---
 
+## STRATEGY-BUILDER-CONTRACTS-V1 — composition contract (Jan 2027)
+
+**Context:** Lens All conditions had become a partial strategy editor. Backtester owned execution exits. Microscope explained a flat clause list. The operator required a Strategy Builder, live Entry preview, named universes, repeated condition instances, and honest Unavailable inspection, without a second evaluator or a Backtester V1 rewrite. Audit: `docs/strategy-lab/STRATEGY-BUILDER-ARCHITECTURE-AND-CONTRACTS-AUDIT-1.md`. Contract: `docs/strategy-lab/STRATEGY-BUILDER-CONTRACTS-V1.md`.
+
+**Decision:** Freeze Strategy Builder Contracts V1 as specification. Lens remains research. Strategy Builder owns Entry/Exit composition. Backtester owns simulation. Microscope explains frozen evaluation definitions. Go owns semantics. Recursive All/Any stays. `Expr` data model, identity, serialization, repeated-leaf validation, and context-specific validation may change. Lens empty-root pass-through stays. Incomplete Strategy Builder Entry is invalid and cannot admit the universe. Named universes reuse the existing Lens parent picker. Universe name is not historical identity. Preview is Entry only. Exit may be composed and saved, execution inactive in V1. Repeated instances before new generic operators. Condition configuration is typed by kind. Microscope Unavailable is distinct from No. Frozen Explain uses the evaluation definition that produced the result, not the live draft. Next implementation chapter is Microscope frozen-definition transport.
+
+**Rejected:** Restyling Lens into the strategy editor — **Reason:** research and composition are different jobs. Changing Lens empty-root Evaluate to fail closed — **Reason:** empty Lens means no research filter. A second universe selector or JS evaluator — **Reason:** existing Go Evaluate and named parents already exist. Treating Star as the rule-tree identity — **Reason:** V1 candidate type is Star; contracts stay candidate/universe. Empty Entry admitting the parent universe — **Reason:** incomplete strategy. Generic operator field on every condition — **Reason:** event kinds are not continuous comparisons. Explaining the live draft after a run — **Reason:** historical runs must stay reproducible. Implementing conditional exits, new operators, hierarchical Microscope, layouts, or Price Behavior Explorer in this freeze — **Reason:** later named chapters.
+
+**Consequences:** Spec freeze only. No source change. Frozen Backtester V1 fill semantics unchanged. Former “Lens is the only condition editor” rule is superseded here, not by editing the frozen UI spec file. Do not reopen except a real spec defect.
+
+---
+
 ## LENS-EVENT-AGE-CONTRACT-1 — confirmation bar is eligible (Dec 2026)
 
 **Context:** Frozen Fast/Medium/Steps/Cross50 used `1 ≤ T−E ≤ N`, so an event confirmed on the same closed bar as the Star could not participate in that Star’s entry. Operator required same-bar confirmation to qualify. Div TV / Fractal A/B/C are not this chapter.
