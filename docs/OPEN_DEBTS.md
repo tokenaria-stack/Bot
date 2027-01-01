@@ -235,7 +235,7 @@ Do not mix these into TP-STOP / FeatureSpec / tape chapters.
 
 **RSX-CHART-ABC-AND-SETTINGS-1 ✅ frozen `e93107e`.** Live Fractal Div A/B/C markers + independent vis; RSX numeric/vis; window identity; AnnotationOnly. Do not reopen except a real chart/settings regression.
 
-**STRATEGY-BUILDER-CONTRACTS-V1 ✅ frozen as specification.** `docs/strategy-lab/STRATEGY-BUILDER-CONTRACTS-V1.md`. Audit evidence: `docs/strategy-lab/STRATEGY-BUILDER-ARCHITECTURE-AND-CONTRACTS-AUDIT-1.md`. Strategy Builder owns Entry/Exit composition. Lens empty-root pass-through stays. No implementation in this freeze. Next named chapter: Microscope frozen evaluation-definition transport. Do not reopen except a real spec defect.
+**STRATEGY-BUILDER-CONTRACTS-V1 ✅ frozen as specification `624289b`.** `docs/strategy-lab/STRATEGY-BUILDER-CONTRACTS-V1.md`. Audit evidence: `docs/strategy-lab/STRATEGY-BUILDER-ARCHITECTURE-AND-CONTRACTS-AUDIT-1.md`. Strategy Builder owns Entry/Exit composition. Lens empty-root pass-through stays. No implementation in this freeze. Next named chapter: Microscope frozen evaluation-definition transport. Do not reopen except a real spec defect.
 
 **LENS-DIV-FRACTAL-LOOKUP-1 ✅ frozen `b3eac96`.** One `FractalFacts` per certified series; six ordered lists; O(log F) newest `E ≤ T`; research cache identity. **Limitation:** no kline content-version; same market/span/settings can reuse RAM after in-place SQLite repair until restart. Do not reopen lookup/cache/detector. Div TV is next when named.
 

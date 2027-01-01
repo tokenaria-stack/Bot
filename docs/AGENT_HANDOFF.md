@@ -55,7 +55,7 @@ Pointer: `docs/NOW.md` (status) and `docs/strategy-lab/` (product/data/event spe
 
 ## Frozen tip
 
-**STRATEGY-BUILDER-CONTRACTS-V1** is frozen as specification (`docs/strategy-lab/STRATEGY-BUILDER-CONTRACTS-V1.md`). Audit evidence: `docs/strategy-lab/STRATEGY-BUILDER-ARCHITECTURE-AND-CONTRACTS-AUDIT-1.md`. Next named chapter: Microscope frozen evaluation-definition transport. Do not start Strategy Builder implementation until named.
+**STRATEGY-BUILDER-CONTRACTS-V1** is frozen as specification `624289b` (`docs/strategy-lab/STRATEGY-BUILDER-CONTRACTS-V1.md`). Audit evidence: `docs/strategy-lab/STRATEGY-BUILDER-ARCHITECTURE-AND-CONTRACTS-AUDIT-1.md`. Next named chapter: Microscope frozen evaluation-definition transport. Do not start Strategy Builder implementation until named.
 
 Backtester V1 Go stack frozen: `starbacktest.Run` (includes capital sizing + `holdBars`; do not reopen except defect), `Project`, `Inspect`. Capital sizing freeze: `BACKTESTER-V1-CAPITAL-SIZING-AND-TIME-EXIT-IMPLEMENTATION-1` (`docs/strategy-lab/BACKTESTER-V1-CAPITAL-SIZING-AND-TIME-EXIT-SPEC.md`). Workspace spec frozen: `docs/strategy-lab/BACKTESTER-V1-UI-FOUNDATION-SPEC.md`. Adapter POST frozen: `BACKTESTER-V1-ADAPTER-IMPLEMENTATION-1`. Inspect GET + pins frozen: `BACKTESTER-V1-INSPECTION-AND-PIN-LIFECYCLE-1`. Chart/journal presentation frozen: `BACKTESTER-V1-CHART-AND-JOURNAL-PRESENTATION-1`. Star Microscope Backtester nav + Inspect polish frozen: `STAR-MICROSCOPE-BACKTESTER-TRADE-NAVIGATION-AND-INSPECTION-POLISH-1` (includes visual/PnL polish and Lens Indigo–Slate headers). Chart default visible width frozen: `CHART-DEFAULT-VISIBLE-BARS-300-1` (`HEALTHY_VISIBLE_BARS` = 300).
 

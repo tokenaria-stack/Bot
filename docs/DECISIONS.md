@@ -17,7 +17,7 @@ Format per entry: Context → Decision → Rejected (with Reason) → Consequenc
 
 **Rejected:** Restyling Lens into the strategy editor — **Reason:** research and composition are different jobs. Changing Lens empty-root Evaluate to fail closed — **Reason:** empty Lens means no research filter. A second universe selector or JS evaluator — **Reason:** existing Go Evaluate and named parents already exist. Treating Star as the rule-tree identity — **Reason:** V1 candidate type is Star; contracts stay candidate/universe. Empty Entry admitting the parent universe — **Reason:** incomplete strategy. Generic operator field on every condition — **Reason:** event kinds are not continuous comparisons. Explaining the live draft after a run — **Reason:** historical runs must stay reproducible. Implementing conditional exits, new operators, hierarchical Microscope, layouts, or Price Behavior Explorer in this freeze — **Reason:** later named chapters.
 
-**Consequences:** Spec freeze only. No source change. Frozen Backtester V1 fill semantics unchanged. Former “Lens is the only condition editor” rule is superseded here, not by editing the frozen UI spec file. Do not reopen except a real spec defect.
+**Consequences:** Spec freeze `624289b`. No source change. Frozen Backtester V1 fill semantics unchanged. Former “Lens is the only condition editor” rule is superseded here, not by editing the frozen UI spec file. Do not reopen except a real spec defect.
 
 ---
 

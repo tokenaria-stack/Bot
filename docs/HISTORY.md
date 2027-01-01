@@ -12,7 +12,7 @@ Full pre-Core-6.0 Russian chronicle lived in `MEMORY.md`; git history retains it
 
 ## STRATEGY-BUILDER-CONTRACTS-V1
 
-- Operator accepted freeze as specification: Strategy Builder Contracts V1. Audit remains historical evidence. Lens research, Strategy Builder composition, Backtester execution, and Microscope inspection stay separate. Recursive All/Any retained; `Expr` identity/validation may change later. Lens empty-root pass-through preserved. Incomplete Entry cannot admit the universe. Named universes reuse Lens parents; name is not identity. Preview is Entry only. Exit composition allowed, execution inactive. No source change. Next named chapter: Microscope frozen-definition transport. Checkpoint SHA recorded after the freeze commit.
+- Operator accepted freeze as specification: Strategy Builder Contracts V1. Audit remains historical evidence. Lens research, Strategy Builder composition, Backtester execution, and Microscope inspection stay separate. Recursive All/Any retained; `Expr` identity/validation may change later. Lens empty-root pass-through preserved. Incomplete Entry cannot admit the universe. Named universes reuse Lens parents; name is not identity. Preview is Entry only. Exit composition allowed, execution inactive. No source change. Next named chapter: Microscope frozen-definition transport. Checkpoint `624289b`.
 
 ## LENS-DIV-FRACTAL-LOOKUP-1
 
